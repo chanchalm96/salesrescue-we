@@ -297,6 +297,8 @@ function leafKeys(value: unknown, prefix = ""): string[] {
   return Object.entries(value).flatMap(([key, child]) => leafKeys(child, prefix ? `${prefix}.${key}` : key));
 }
 assert.deepEqual(leafKeys(copy.bn).sort(), leafKeys(copy.en).sort());
+assert.equal(copy.bn.risk.advanceBoth("৳৭০", "৳১৩০"), "অ্যাডভান্স নিন: ঢাকা ৳৭০ / ঢাকার বাইরে ৳১৩০");
+assert.equal(copy.en.risk.advanceBoth("৳70", "৳130"), "Collect advance: Inside Dhaka ৳70 / Outside Dhaka ৳130");
 assert.equal(copy.en.risk.body.includes("Unverified"), true);
 assert.equal(copy.en.risk.body.includes("10 checks"), true);
 assert.equal(copy.bn.weekdays[5], "শুক্র");
@@ -332,6 +334,9 @@ assert.equal(copy.en.connections.testBody(TEST_LEAD_PHONE).includes(TEST_LEAD_NA
 assert.equal(copy.bn.connections.testBody(TEST_LEAD_PHONE).includes("নিজে থেকে কোনো লিড যোগ হয় না"), true);
 assert.equal(copy.en.connections.testBody(TEST_LEAD_PHONE).includes("stays at 0"), true);
 
+const riskUi = readFileSync(new URL("../src/components/dashboard/risk-tab.tsx", import.meta.url), "utf8");
+assert.match(riskUi, /advanceBoth/);
+assert.doesNotMatch(riskUi, /copy\.area|setIsDhaka|aria-pressed/);
 const connectionsUi = readFileSync(new URL("../src/components/dashboard/connections-tab.tsx", import.meta.url), "utf8");
 assert.match(connectionsUi, /clipboard\.writeText\(value\)/);
 assert.doesNotMatch(connectionsUi, /writeText\(display/);

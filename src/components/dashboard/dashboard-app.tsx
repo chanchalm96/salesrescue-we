@@ -297,7 +297,9 @@ export function DashboardApp({ store }: { store: SessionStore }) {
               onChanged={() => setRefreshKey((value) => value + 1)}
             />
           ) : null}
-          {tab === "risk" ? <RiskTab /> : null}
+          {tab === "risk" ? (
+            <RiskTab dhakaAdvance={store.dhakaAdvance} outsideDhakaAdvance={store.outsideDhakaAdvance} />
+          ) : null}
           {tab === "connections" ? (
             <ConnectionsTab
               store={{ ...store, apiKey }}

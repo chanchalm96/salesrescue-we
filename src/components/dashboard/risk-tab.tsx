@@ -34,11 +34,16 @@ type RiskPayload = {
   courierPlan?: CourierPlan;
 };
 
-export function RiskTab() {
+export function RiskTab({
+  dhakaAdvance,
+  outsideDhakaAdvance,
+}: {
+  dhakaAdvance: number;
+  outsideDhakaAdvance: number;
+}) {
   const { t, count, taka, percent, message, courier } = useI18n();
   const copy = t.risk;
   const [phone, setPhone] = useState("");
-  const [isDhaka, setIsDhaka] = useState(true);
   const [result, setResult] = useState<RiskPayload | null>(null);
   const [entries, setEntries] = useState<BlacklistEntry[]>([]);
   const [reason, setReason] = useState("");
@@ -58,7 +63,7 @@ export function RiskTab() {
     };
   }
 
-  function decisionCopy(decision: string, advance: number): { title: string; detail: string; tone: string } {
+  function decisionCopy(decision: string): { title: string; detail: string; tone: string } {
     if (decision === "blocked") {
       return {
         title: copy.blockedTitle,
@@ -68,7 +73,7 @@ export function RiskTab() {
     }
     if (decision === "partial_cod") {
       return {
-        title: copy.partialTitle(taka(advance)),
+        title: copy.partialTitle,
         detail: copy.partialDetail,
         tone: "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#FBBF24]",
       };
@@ -113,7 +118,7 @@ export function RiskTab() {
     try {
       const data = await api<RiskPayload>("/api/dashboard/risk-check", {
         method: "POST",
-        body: JSON.stringify({ phone, isDhaka }),
+        body: JSON.stringify({ phone }),
       });
       setResult(data);
       if (data.courierPlan) setCourierPlan(data.courierPlan);
@@ -151,7 +156,11 @@ export function RiskTab() {
 
   const courierResult = result?.risk.courier;
   const breakdown = courierResult ? Object.entries(courierResult.providerBreakdown) : [];
-  const decision = result ? decisionCopy(result.risk.codDecision, result.risk.advanceRequired) : null;
+  const decision = result ? decisionCopy(result.risk.codDecision) : null;
+  const partialAdvance =
+    result?.risk.codDecision === "partial_cod"
+      ? copy.advanceBoth(taka(dhakaAdvance), taka(outsideDhakaAdvance))
+      : null;
 
   return (
     <div className="grid gap-4">
@@ -169,24 +178,6 @@ export function RiskTab() {
                 {copy.phone}
                 <input className={darkField} required value={phone} onChange={(event) => setPhone(event.target.value)} placeholder={copy.phonePh} />
               </label>
-              <div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-white/6 p-1" role="group" aria-label={copy.area}>
-                {(
-                  [
-                    [true, copy.inside],
-                    [false, copy.outside],
-                  ] as const
-                ).map(([value, label]) => (
-                  <button
-                    key={label}
-                    type="button"
-                    aria-pressed={isDhaka === value}
-                    className={`min-h-11 rounded-xl text-sm font-semibold ${isDhaka === value ? "bg-[#10B981] text-[#041510]" : "text-white/70"}`}
-                    onClick={() => setIsDhaka(value)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
               <button className="glow-btn mt-4 w-full sm:w-auto" type="submit" disabled={pending}>
                 {pending ? copy.checking : copy.check}
               </button>
@@ -201,14 +192,19 @@ export function RiskTab() {
             <div className={`rounded-2xl border px-4 py-4 ${decision.tone}`}>
               <p className="text-xs font-semibold">{copy.cod}</p>
               <p className="mt-1 text-xl font-semibold">{decision.title}</p>
+              {partialAdvance ? <p className="mt-1 text-sm font-semibold leading-6">{partialAdvance}</p> : null}
               <p className="mt-1 text-sm leading-6">{decision.detail}</p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/6 p-4 text-sm leading-6">
               <p className="font-semibold text-white">{courier(courierResult.label)}</p>
               <p className="text-ivory/75">
                 {copy.ratio}: {courierResult.successRatio === null ? copy.none : <span className="font-numeric font-semibold tabular-nums text-white">{percent(courierResult.successRatio)}</span>}
-                {" · "}
-                {copy.advance}: <span className="font-numeric font-semibold tabular-nums text-white">{taka(result?.risk.advanceRequired ?? 0)}</span>
+                {partialAdvance ? null : (
+                  <>
+                    {" · "}
+                    {copy.advance}: <span className="font-numeric font-semibold tabular-nums text-white">{taka(result?.risk.advanceRequired ?? 0)}</span>
+                  </>
+                )}
               </p>
               {courierResult.totalOrders > 0 ? (
                 <p className="text-ivory/75">

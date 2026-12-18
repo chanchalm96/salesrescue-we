@@ -175,8 +175,9 @@ export type DashboardCopy = {
     cod: string;
     blockedTitle: string;
     blockedDetail: string;
-    partialTitle: (amount: string) => string;
+    partialTitle: string;
     partialDetail: string;
+    advanceBoth: (dhaka: string, outside: string) => string;
     fullTitle: string;
     fullDetail: string;
     ratio: string;
@@ -549,8 +550,9 @@ const bn: DashboardCopy = {
     cod: "স্মার্ট আংশিক COD",
     blockedTitle: "অর্ডার ব্লকড",
     blockedDetail: "এই নম্বর ব্ল্যাকলিস্টে আছে। নতুন অর্ডার নেওয়া হবে না।",
-    partialTitle: (amount) => `আংশিক COD: ${amount} অগ্রিম`,
+    partialTitle: "আংশিক COD",
     partialDetail: "bKash বা Nagad-এ এই অগ্রিম না দিলে ফুল COD যাবে না।",
+    advanceBoth: (dhaka, outside) => `অ্যাডভান্স নিন: ঢাকা ${dhaka} / ঢাকার বাইরে ${outside}`,
     fullTitle: "ফুল COD অনুমোদিত",
     fullDetail: "এই চেক অনুযায়ী সম্পূর্ণ ক্যাশ অন ডেলিভারি প্রযোজ্য।",
     ratio: "রেশিও",
@@ -855,8 +857,9 @@ const en: DashboardCopy = {
     cod: "Smart partial COD",
     blockedTitle: "Order blocked",
     blockedDetail: "This number is blacklisted. New orders will not be accepted.",
-    partialTitle: (amount) => `Partial COD: ${amount} advance`,
+    partialTitle: "Partial COD",
     partialDetail: "Full COD is not offered unless this advance is paid by bKash or Nagad.",
+    advanceBoth: (dhaka, outside) => `Collect advance: Inside Dhaka ${dhaka} / Outside Dhaka ${outside}`,
     fullTitle: "Full COD approved",
     fullDetail: "This check allows full cash on delivery.",
     ratio: "Ratio",
