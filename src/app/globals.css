@@ -991,3 +991,81 @@ html[data-site-theme="dark"] .sr-site .border-\[\#F0C4C4\],
 html[data-site-theme="dark"] .sr-site .border-\[\#E7C4C4\] {
   border-color: rgba(239, 68, 68, 0.3);
 }
+
+/* Light theme for the dark-built hero areas (.hero-shell on the home hero and
+   the fraud checker). The markup is written for a dark ground; in the light
+   theme these rules repaint it light so the theme switch changes the first
+   screen too. */
+html:not([data-site-theme="dark"]) .hero-shell {
+  background: linear-gradient(165deg, #f4faf7 0%, #e6f4ee 58%, #f4faf7 100%);
+  color: #0a1f17;
+}
+html:not([data-site-theme="dark"]) .hero-shell .hero-grid {
+  background-image:
+    linear-gradient(rgba(7, 30, 23, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(7, 30, 23, 0.06) 1px, transparent 1px);
+}
+html:not([data-site-theme="dark"]) .hero-shell :is(.text-white, .text-ivory, .text-ivory\/90, .text-ivory\/85) {
+  color: #0a1f17;
+}
+html:not([data-site-theme="dark"]) .hero-shell :is(.text-ivory\/80, .text-ivory\/75, .text-ivory\/70) {
+  color: #33483f;
+}
+html:not([data-site-theme="dark"]) .hero-shell :is(.text-ivory\/65, .text-ivory\/60, .text-ivory\/55) {
+  color: #4b6158;
+}
+html:not([data-site-theme="dark"]) .hero-shell .hover\:text-white:hover {
+  color: #0a1f17;
+}
+html:not([data-site-theme="dark"]) .hero-shell .text-\[\#34D399\] {
+  color: #047857;
+}
+html:not([data-site-theme="dark"]) .hero-shell .text-\[\#FCA5A5\] {
+  color: #b91c1c;
+}
+html:not([data-site-theme="dark"]) .hero-shell .text-\[\#FBBF24\] {
+  color: #b45309;
+}
+html:not([data-site-theme="dark"]) .hero-shell .from-\[\#34D399\] {
+  --tw-gradient-from: #059669;
+}
+html:not([data-site-theme="dark"]) .hero-shell .to-\[\#FBBF24\] {
+  --tw-gradient-to: #d97706;
+}
+html:not([data-site-theme="dark"]) .hero-shell :is(.border-white\/15, .border-white\/12, .border-white\/10) {
+  border-color: rgba(7, 30, 23, 0.12);
+}
+html:not([data-site-theme="dark"]) .hero-shell :is(.bg-white\/10, .bg-white\/8, .bg-white\/6) {
+  background-color: rgba(7, 30, 23, 0.05);
+}
+html:not([data-site-theme="dark"]) .hero-shell .bg-black\/25 {
+  background-color: #f4faf7;
+}
+html:not([data-site-theme="dark"]) .hero-shell :is(.bg-\[\#07231A\]\/80, .bg-\[\#07231A\]\/85) {
+  background-color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 24px 60px rgba(7, 30, 23, 0.12);
+}
+html:not([data-site-theme="dark"]) .hero-shell .bg-\[\#041510\] {
+  background-color: #ffffff;
+}
+html:not([data-site-theme="dark"]) .hero-shell .bg-\[\#041510\]\/80 {
+  background-color: rgba(255, 255, 255, 0.7);
+}
+html:not([data-site-theme="dark"]) .hero-shell .placeholder\:text-white\/35::placeholder {
+  color: #6b7f76;
+}
+html:not([data-site-theme="dark"]) .hero-shell .glass-btn {
+  border-color: rgba(7, 30, 23, 0.18);
+  background: rgba(255, 255, 255, 0.7);
+  color: #0a1f17;
+}
+html:not([data-site-theme="dark"]) .hero-shell .glass-btn:hover {
+  background: #ffffff;
+}
+/* Trust ring: track and centre figures are SVG attributes, so restyle here. */
+html:not([data-site-theme="dark"]) .hero-shell svg[role="img"] > circle:first-of-type {
+  stroke: #e2ece7;
+}
+html:not([data-site-theme="dark"]) .hero-shell svg[role="img"] text {
+  fill: #0a1f17;
+}

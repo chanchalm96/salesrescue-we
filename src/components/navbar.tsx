@@ -6,7 +6,7 @@ import { navLinks } from "@/lib/content";
 import { setSiteLocale, setSiteTheme, useSiteLocale, useSiteTheme, useT } from "@/lib/site-prefs";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 export function Navbar() {
   const pathname = usePathname();
@@ -14,31 +14,12 @@ export function Navbar() {
   const t = useT();
   const theme = useSiteTheme();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [overHero, setOverHero] = useState(true);
-  const dark = theme === "dark" || overHero || menuOpen;
+  const dark = theme === "dark" || menuOpen;
 
   function go(href: string) {
     if (href.startsWith("#")) return onHome ? href : `/${href}`;
     return href;
   }
-
-  useEffect(() => {
-    const nodes = document.querySelectorAll("#top, #fraud-check");
-    if (nodes.length === 0) return;
-    const visible = new Set<Element>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) visible.add(entry.target);
-          else visible.delete(entry.target);
-        }
-        setOverHero(visible.size > 0);
-      },
-      { rootMargin: "-72px 0px 0px 0px", threshold: 0 },
-    );
-    nodes.forEach((node) => observer.observe(node));
-    return () => observer.disconnect();
-  }, [pathname]);
 
   const cta = t("ফ্রি ডেমো", "Free demo");
 
