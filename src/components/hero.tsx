@@ -84,10 +84,10 @@ export function Hero() {
       <div className="relative border-t border-white/10">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:gap-8">
           <p className="shrink-0 text-sm text-ivory/60">{t("যেসবের সাথে কাজ করে", "Works with")}</p>
-          <div className="marquee min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)] motion-reduce:[mask-image:none]">
-            <div className="marquee-track gap-x-7 gap-y-3 font-numeric text-[15px] font-semibold text-ivory/80">
+          <div className="sr-logos min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
+            <div className="sr-logos-track gap-x-7 gap-y-3 font-numeric text-[15px] font-semibold text-ivory/80">
               {[0, 1].map((copy) => (
-                <ul key={copy} className="flex shrink-0 gap-x-7 gap-y-3 pr-7 motion-reduce:shrink motion-reduce:flex-wrap" aria-hidden={copy === 1 ? "true" : undefined}>
+                <ul key={copy} className="flex shrink-0 gap-x-7 gap-y-3 pr-7" aria-hidden={copy === 1 ? "true" : undefined}>
                   {INTEGRATIONS.map((item) => (
                     <li key={item.name} className="inline-flex items-center gap-2 whitespace-nowrap">
                       <span

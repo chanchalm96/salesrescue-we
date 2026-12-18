@@ -1134,3 +1134,19 @@ html:not([data-site-theme="dark"]) .hero-shell svg path[fill="#FFFFFF"] {
     animation: none;
   }
 }
+
+/* Hero "works with" logos: one line, always running (slow, pauses on hover). */
+.sr-logos-track {
+  display: flex;
+  width: max-content;
+  animation: sr-logos 46s linear infinite;
+}
+
+.sr-logos:hover .sr-logos-track {
+  animation-play-state: paused;
+}
+
+@keyframes sr-logos {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
