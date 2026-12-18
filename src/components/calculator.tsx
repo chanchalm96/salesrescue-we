@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { SectionHeading } from "@/components/section-heading";
 import { estimateReturnLoss } from "@/lib/calculator";
 import { calculatorDisclaimer, calculatorDisclaimerEn } from "@/lib/content";
@@ -24,6 +25,7 @@ export function Calculator() {
   return (
     <section id="calculator" className="scroll-mt-24 bg-[#041510] text-ivory">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:items-start">
+        <div className="lg:sticky lg:top-28">
         <SectionHeading tone="dark" title={t("COD রিটার্ন লস ক্যালকুলেটর", "COD return loss calculator")}>
           <p>
             {t(
@@ -32,6 +34,28 @@ export function Calculator() {
             )}
           </p>
         </SectionHeading>
+        <ul className="mt-7 grid gap-3 text-[15px] leading-7 text-ivory/80">
+          {[
+            [t("দিনে গড়ে কতটা অর্ডার আসে, সেটা বসান", "Set how many orders you get a day")],
+            [t("কুরিয়ার রিপোর্ট দেখে রিটার্ন হার দিন", "Use your courier report for the return rate")],
+            [t("প্রতি ফেরত পার্সেলে ডেলিভারি আর প্যাকিং খরচ যোগ করুন", "Add delivery and packing cost per returned parcel")],
+          ].map(([line], index) => (
+            <li key={index} className="flex gap-3">
+              <span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 font-numeric text-[12px] font-semibold text-ivory">
+                {t(["১", "২", "৩"][index] ?? "", String(index + 1))}
+              </span>
+              <span>{line}</span>
+            </li>
+          ))}
+        </ul>
+        <Link
+          href="/signup"
+          className="mt-8 inline-flex min-h-11 items-center justify-center rounded-full bg-[#10B981] px-6 text-sm font-semibold"
+          style={{ color: "#041510" }}
+        >
+          {t("এই ক্ষতি কমাতে ১৪ দিন ফ্রি শুরু করুন", "Start free for 14 days to cut this loss")}
+        </Link>
+        </div>
 
         <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-7">
           <p className="text-[13px] font-semibold tracking-wide text-[#FBBF24]">{t("আনুমানিক হিসাব", "Estimate")}</p>

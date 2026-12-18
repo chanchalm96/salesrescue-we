@@ -82,7 +82,7 @@ export function FeatureBento() {
             </div>
           </article>
 
-          <article className={`${card} p-6 sm:p-7 lg:col-span-4`}>
+          <article className={`${card} flex flex-col p-6 sm:p-7 lg:col-span-4`}>
             <CardTitle index="03" title={t("স্মার্ট আংশিক COD", "Smart partial COD")} />
             <p className="mt-3 text-sm leading-7 text-muted">
               {t(
@@ -90,9 +90,9 @@ export function FeatureBento() {
                 "A ৳70/৳130 advance on risky orders only, without bothering good customers",
               )}
             </p>
-            <div className="mt-5 space-y-2 text-sm">
-              <SampleBadge />
-              <div className="rounded-xl border border-line bg-ivory p-3">
+            <div className="mt-5 flex flex-1 flex-col gap-2 text-sm">
+              <span className="self-start"><SampleBadge /></span>
+              <div className="flex flex-1 flex-col justify-center rounded-xl border border-line bg-ivory p-3">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[13px] font-semibold text-muted">{t("আংশিক COD", "Partial COD")}</span>
                   <span className="relative h-6 w-11 rounded-full bg-emerald" aria-hidden="true">
@@ -113,15 +113,20 @@ export function FeatureBento() {
             </div>
           </article>
 
-          <article className={`${card} p-6 sm:p-7 lg:col-span-4`}>
+          <article className={`${card} flex flex-col p-6 sm:p-7 lg:col-span-4`}>
             <CardTitle index="04" title={t("ফেক ও ডুপ্লিকেট অর্ডার ব্লকার", "Fake & duplicate order blocker")} />
             <p className="mt-3 text-sm leading-7 text-muted">{t("বাংলা-ইংরেজি ডিজিট নর্মালাইজেশনসহ", "With Bangla/English digit normalization")}</p>
-            <div className="mt-5 rounded-xl border border-[#F0C4C4] bg-[#FFF8F8] p-4">
-              <SampleBadge />
-              <p className="mt-4 inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-[#F0C4C4] bg-white px-3 py-2 text-sm font-semibold">
+            <div className="mt-5 flex flex-1 flex-col justify-center rounded-xl border border-[#F0C4C4] bg-[#FFF8F8] p-4">
+              <span className="self-start"><SampleBadge /></span>
+              <p className="mt-4 inline-flex max-w-full flex-wrap items-center gap-2 self-start rounded-full border border-[#F0C4C4] bg-white px-3 py-2 text-sm font-semibold">
                 <span className="font-numeric tabular-nums">০১৭১১...</span>
                 <span aria-hidden="true">→</span>
                 <span className="text-danger">{t("ডুপ্লিকেট ব্লকড", "Duplicate blocked")}</span>
+              </p>
+              <p className="mt-2 inline-flex max-w-full flex-wrap items-center gap-2 self-start rounded-full border border-[#F0C4C4] bg-white px-3 py-2 text-sm font-semibold">
+                <span className="font-numeric tabular-nums">০১২৩৪৫</span>
+                <span aria-hidden="true">→</span>
+                <span className="text-danger">{t("ভুল নম্বর বাদ", "Invalid number skipped")}</span>
               </p>
               <p className="mt-3 text-[13px] leading-5 text-muted">
                 {t(
