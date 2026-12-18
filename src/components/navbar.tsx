@@ -5,6 +5,7 @@ import { LogoMark } from "@/components/logo";
 import { navLinks } from "@/lib/content";
 import { setSiteLocale, setSiteTheme, useSiteLocale, useSiteTheme, useT } from "@/lib/site-prefs";
 import { Menu, Moon, Sun, X } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
@@ -27,17 +28,25 @@ export function Navbar() {
     <header className="fixed inset-x-0 top-0 z-40 px-3 pt-3 sm:px-5">
       <div className={`sr-pill mx-auto w-full max-w-6xl ${dark ? "is-dark" : ""} ${menuOpen ? "is-open" : ""}`}>
         <div className="flex h-14 items-center gap-2 pl-4 pr-2 sm:h-16 sm:pl-5">
-          <a
-            href={onHome ? "#top" : "/"}
+          <Link
+            href="/"
             className="flex min-w-0 shrink-0 items-center gap-2"
-            onClick={() => setMenuOpen(false)}
+            onClick={(event) => {
+              setMenuOpen(false);
+              if (!onHome) return;
+              // On the homepage: scroll up and keep the address clean, without "#top".
+              event.preventDefault();
+              const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+              window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+              if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+            }}
           >
             <LogoMark className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" tone={dark ? "light" : "ink"} />
             <span className="truncate font-numeric text-[17px] tracking-tight">
               <span className="font-bold">sales</span>
               <span className="font-normal">rescue</span>
             </span>
-          </a>
+          </Link>
 
           <nav className="mx-auto hidden items-center xl:flex" aria-label={t("প্রধান", "Main")}>
             {navLinks.map((link) => (
