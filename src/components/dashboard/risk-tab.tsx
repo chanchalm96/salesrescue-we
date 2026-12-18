@@ -1,8 +1,10 @@
 "use client";
 
+import { CourierPlanBadge } from "@/components/dashboard/courier-plan";
 import { TrustGauge, type GaugeMode } from "@/components/dashboard/trust-gauge";
 import { useI18n } from "@/components/dashboard/prefs";
 import { api } from "@/lib/api-client";
+import type { CourierPlan, FraudReport } from "@/lib/courier";
 import { darkField, panel, quietBtn } from "@/components/dashboard/theme";
 import type { BlacklistEntry } from "@/lib/view-types";
 import { ShieldBan } from "lucide-react";
@@ -25,21 +27,29 @@ type RiskPayload = {
       cancelledOrders: number;
       label: string;
       note?: string;
-      providerBreakdown: Record<string, { total: number; delivered: number; cancelled: number; ratio: number | null }>;
+      reports?: FraudReport[];
+      providerBreakdown: Record<string, { total: number; delivered: number; cancelled: number; ratio: number | null; name?: string }>;
     };
   };
+  courierPlan?: CourierPlan;
 };
 
-export function RiskTab() {
+export function RiskTab({
+  dhakaAdvance,
+  outsideDhakaAdvance,
+}: {
+  dhakaAdvance: number;
+  outsideDhakaAdvance: number;
+}) {
   const { t, count, taka, percent, message, courier } = useI18n();
   const copy = t.risk;
   const [phone, setPhone] = useState("");
-  const [isDhaka, setIsDhaka] = useState(true);
   const [result, setResult] = useState<RiskPayload | null>(null);
   const [entries, setEntries] = useState<BlacklistEntry[]>([]);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [courierPlan, setCourierPlan] = useState<CourierPlan | null>(null);
 
   function gaugeMode(payload: RiskPayload | null): GaugeMode {
     if (!payload) return { kind: "idle" };
@@ -53,7 +63,7 @@ export function RiskTab() {
     };
   }
 
-  function decisionCopy(decision: string, advance: number): { title: string; detail: string; tone: string } {
+  function decisionCopy(decision: string): { title: string; detail: string; tone: string } {
     if (decision === "blocked") {
       return {
         title: copy.blockedTitle,
@@ -63,7 +73,7 @@ export function RiskTab() {
     }
     if (decision === "partial_cod") {
       return {
-        title: copy.partialTitle(taka(advance)),
+        title: copy.partialTitle,
         detail: copy.partialDetail,
         tone: "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#FBBF24]",
       };
@@ -79,6 +89,16 @@ export function RiskTab() {
     const data = await api<{ entries: BlacklistEntry[] }>("/api/dashboard/blacklist");
     setEntries(data.entries);
   }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<{ courierPlan: CourierPlan }>("/api/dashboard/settings", { signal: controller.signal })
+      .then((data) => setCourierPlan(data.courierPlan))
+      .catch(() => {
+        /* the check itself still explains a missing key */
+      });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -98,9 +118,10 @@ export function RiskTab() {
     try {
       const data = await api<RiskPayload>("/api/dashboard/risk-check", {
         method: "POST",
-        body: JSON.stringify({ phone, isDhaka }),
+        body: JSON.stringify({ phone }),
       });
       setResult(data);
+      if (data.courierPlan) setCourierPlan(data.courierPlan);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "চেক করা যায়নি।");
     } finally {
@@ -135,7 +156,11 @@ export function RiskTab() {
 
   const courierResult = result?.risk.courier;
   const breakdown = courierResult ? Object.entries(courierResult.providerBreakdown) : [];
-  const decision = result ? decisionCopy(result.risk.codDecision, result.risk.advanceRequired) : null;
+  const decision = result ? decisionCopy(result.risk.codDecision) : null;
+  const partialAdvance =
+    result?.risk.codDecision === "partial_cod"
+      ? copy.advanceBoth(taka(dhakaAdvance), taka(outsideDhakaAdvance))
+      : null;
 
   return (
     <div className="grid gap-4">
@@ -146,28 +171,13 @@ export function RiskTab() {
             <div className="relative">
               <h2 className="text-lg font-semibold text-white">{copy.title}</h2>
               <p className="mt-2 max-w-xl text-sm leading-6 text-ivory/70">{copy.body}</p>
+              <div className="mt-4">
+                <CourierPlanBadge plan={courierPlan} />
+              </div>
               <label className="mt-5 grid gap-1.5 text-sm font-medium text-ivory/90">
                 {copy.phone}
                 <input className={darkField} required value={phone} onChange={(event) => setPhone(event.target.value)} placeholder={copy.phonePh} />
               </label>
-              <div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-white/6 p-1" role="group" aria-label={copy.area}>
-                {(
-                  [
-                    [true, copy.inside],
-                    [false, copy.outside],
-                  ] as const
-                ).map(([value, label]) => (
-                  <button
-                    key={label}
-                    type="button"
-                    aria-pressed={isDhaka === value}
-                    className={`min-h-11 rounded-xl text-sm font-semibold ${isDhaka === value ? "bg-[#10B981] text-[#041510]" : "text-white/70"}`}
-                    onClick={() => setIsDhaka(value)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
               <button className="glow-btn mt-4 w-full sm:w-auto" type="submit" disabled={pending}>
                 {pending ? copy.checking : copy.check}
               </button>
@@ -182,14 +192,19 @@ export function RiskTab() {
             <div className={`rounded-2xl border px-4 py-4 ${decision.tone}`}>
               <p className="text-xs font-semibold">{copy.cod}</p>
               <p className="mt-1 text-xl font-semibold">{decision.title}</p>
+              {partialAdvance ? <p className="mt-1 text-sm font-semibold leading-6">{partialAdvance}</p> : null}
               <p className="mt-1 text-sm leading-6">{decision.detail}</p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/6 p-4 text-sm leading-6">
               <p className="font-semibold text-white">{courier(courierResult.label)}</p>
               <p className="text-ivory/75">
                 {copy.ratio}: {courierResult.successRatio === null ? copy.none : <span className="font-numeric font-semibold tabular-nums text-white">{percent(courierResult.successRatio)}</span>}
-                {" · "}
-                {copy.advance}: <span className="font-numeric font-semibold tabular-nums text-white">{taka(result?.risk.advanceRequired ?? 0)}</span>
+                {partialAdvance ? null : (
+                  <>
+                    {" · "}
+                    {copy.advance}: <span className="font-numeric font-semibold tabular-nums text-white">{taka(result?.risk.advanceRequired ?? 0)}</span>
+                  </>
+                )}
               </p>
               {courierResult.totalOrders > 0 ? (
                 <p className="text-ivory/75">
@@ -202,14 +217,28 @@ export function RiskTab() {
               ) : null}
               {result?.risk.duplicateWarning ? <p className="text-[#FCD34D]">{copy.duplicate}</p> : null}
               {courierResult.note ? <p className="text-ivory/60">{message(courierResult.note)}</p> : null}
+              {courierResult.reports && courierResult.reports.length > 0 ? (
+                <div className="mt-2">
+                  <p className="font-semibold text-[#FCA5A5]">{copy.reportsTitle}</p>
+                  <ul className="mt-1 grid gap-1">
+                    {courierResult.reports.map((report, index) => (
+                      <li key={report.id || `${report.name}-${index}`}>
+                        <span className="text-white">{report.name || "—"}</span>
+                        {report.courierName ? ` · ${report.courierName}` : ""}
+                        {report.details ? <span className="block text-ivory/70">{report.details}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               {breakdown.length > 0 ? (
                 <ul className="mt-3 grid gap-1.5">
                   {breakdown.map(([name, stat]) => (
                     <li key={name} className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl bg-[#041510] px-3 py-2">
-                      <span>{name === "store" ? copy.store : name}</span>
+                      <span>{name === "store" ? copy.store : stat.name?.trim() || name}</span>
                       <span className="font-numeric tabular-nums text-ivory/80">
                         {count(stat.delivered)}/{count(stat.total)}
-                        {stat.ratio === null ? "" : ` (${percent(stat.ratio)})`}
+                        {stat.ratio === null ? ` · ${copy.none}` : ` (${percent(stat.ratio)})`}
                       </span>
                     </li>
                   ))}

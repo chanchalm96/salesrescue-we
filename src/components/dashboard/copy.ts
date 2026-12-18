@@ -40,6 +40,19 @@ export type DashboardCopy = {
     hours: string;
     close: string;
   };
+  courierPlan: {
+    byok: string;
+    builtin: (left: string) => string;
+    none: string;
+    byokHelp: string;
+    builtinHelp: string;
+    noneHelp: string;
+    keyHint: string;
+    keyPlaceholder: string;
+    builtinOption: string;
+    ownOption: string;
+    ownPending: string;
+  };
   overview: {
     loading: string;
     loadFail: string;
@@ -162,8 +175,9 @@ export type DashboardCopy = {
     cod: string;
     blockedTitle: string;
     blockedDetail: string;
-    partialTitle: (amount: string) => string;
+    partialTitle: string;
     partialDetail: string;
+    advanceBoth: (dhaka: string, outside: string) => string;
     fullTitle: string;
     fullDetail: string;
     ratio: string;
@@ -196,6 +210,7 @@ export type DashboardCopy = {
     gaugeAriaBlocked: string;
     gaugeAriaUnverified: string;
     gaugeAriaIdle: string;
+    reportsTitle: string;
   };
   connections: {
     step: (index: string) => string;
@@ -322,11 +337,22 @@ const errorEn: Record<string, string> = {
   "কুরিয়ার API সাড়া দেয়নি।": "The courier API did not respond.",
   "কুরিয়ার API কী গ্রহণ করেনি।": "The courier API rejected the key.",
   "কুরিয়ার API-এর উত্তর পড়া যায়নি।": "The courier API response could not be read.",
+  "আজকের ১০টি ফ্রি বিল্ট-ইন BD Courier চেক শেষ। আনলিমিটেড চেকের জন্য Settings-এ নিজের BD Courier API কী বসান অথবা প্ল্যান আপগ্রেড করুন।":
+    "Today's 10 free built-in BD Courier checks are used up. Paste your own BD Courier API key in Settings for unlimited checks, or upgrade your plan.",
 };
 
 export function translateMessage(message: string, locale: DashboardLocale): string {
   if (locale === "bn") return message;
-  return errorEn[message] ?? message;
+  const known = errorEn[message];
+  if (known) return known;
+  const fraud = /^এই নম্বরে মার্চেন্টরা (\d+)টি ফ্রড রিপোর্ট দিয়েছেন।$/.exec(message);
+  if (fraud) {
+    const count = Number(fraud[1]);
+    return count === 1
+      ? "Merchants filed 1 fraud report on this number."
+      : `Merchants filed ${fraud[1]} fraud reports on this number.`;
+  }
+  return message;
 }
 
 export function localizeCourierLabel(label: string, locale: DashboardLocale): string {
@@ -388,6 +414,19 @@ const bn: DashboardCopy = {
     email: "ইমেইল",
     hours: "সাপোর্ট সময়",
     close: "বন্ধ করুন",
+  },
+  courierPlan: {
+    byok: "নিজের BD Courier API কী (আনলিমিটেড)",
+    builtin: (left) => `বিল্ট-ইন BD Courier (আজ ${left}/১০ বাকি)`,
+    none: "স্টোর হিস্ট্রি / আনভেরিফায়েড",
+    byokHelp: "এই স্টোরের নিজের কী চলছে। দৈনিক সীমা নেই।",
+    builtinHelp: "SalesRescue-এর বিল্ট-ইন কী চলছে। একই নম্বর ২৪ ঘণ্টা ক্যাশে থাকলে নতুন API কল হয় না। নতুন চেক দিনে ১০টি।",
+    noneHelp: "বিল্ট-ইন কী এখনো সেট হয়নি। চেক স্টোর হিস্ট্রি / আনভেরিফায়েড থাকবে।",
+    keyHint: "আনলিমিটেড চেক চাইলে নিজের BD Courier API কী এখানে বসান। খালি রাখলে দিনে ১০টি বিল্ট-ইন চেক।",
+    keyPlaceholder: "নিজের কী পেস্ট করুন",
+    builtinOption: "বিল্ট-ইন BD Courier (দিনে ১০টি)",
+    ownOption: "নিজের BD Courier API কী (আনলিমিটেড)",
+    ownPending: "কী বসানোর আগে চেক বিল্ট-ইনই থাকবে।",
   },
   overview: {
     loading: "আসল হিসাব লোড হচ্ছে…",
@@ -499,7 +538,7 @@ const bn: DashboardCopy = {
   },
   risk: {
     title: "ইনস্ট্যান্ট রিস্ক চেক",
-    body: "লাইভ API না থাকলে ফলাফল স্টোর হিস্ট্রি / আনভেরিফায়েড। নকল কুরিয়ার রেশিও দেখানো হয় না।",
+    body: "বিল্ট-ইন BD Courier দিনে ১০টি। নিজের কী থাকলে আনলিমিটেড। রেশিও না থাকলে আনভেরিফায়েড। নকল রেশিও নেই।",
     phone: "ফোন",
     phonePh: "০১৭… বা 017…",
     area: "ডেলিভারি এলাকা",
@@ -511,8 +550,9 @@ const bn: DashboardCopy = {
     cod: "স্মার্ট আংশিক COD",
     blockedTitle: "অর্ডার ব্লকড",
     blockedDetail: "এই নম্বর ব্ল্যাকলিস্টে আছে। নতুন অর্ডার নেওয়া হবে না।",
-    partialTitle: (amount) => `আংশিক COD: ${amount} অগ্রিম`,
+    partialTitle: "আংশিক COD",
     partialDetail: "bKash বা Nagad-এ এই অগ্রিম না দিলে ফুল COD যাবে না।",
+    advanceBoth: (dhaka, outside) => `অ্যাডভান্স নিন: ঢাকা ${dhaka} / ঢাকার বাইরে ${outside}`,
     fullTitle: "ফুল COD অনুমোদিত",
     fullDetail: "এই চেক অনুযায়ী সম্পূর্ণ ক্যাশ অন ডেলিভারি প্রযোজ্য।",
     ratio: "রেশিও",
@@ -545,6 +585,7 @@ const bn: DashboardCopy = {
     gaugeAriaBlocked: "ট্রাস্ট স্কোর ০ শতাংশ, ব্লকড",
     gaugeAriaUnverified: "ট্রাস্ট স্কোর আনভেরিফায়েড",
     gaugeAriaIdle: "ট্রাস্ট স্কোর এখনো চেক হয়নি",
+    reportsTitle: "মার্চেন্ট ফ্রড রিপোর্ট",
   },
   connections: {
     step: (index) => `ধাপ ${index}`,
@@ -611,7 +652,7 @@ const bn: DashboardCopy = {
     bkash: "bKash নম্বর",
     nagad: "Nagad নম্বর",
     courierTitle: "কুরিয়ার রেশিও API",
-    courierSub: "কী না থাকলে চেক স্টোর হিস্ট্রি / আনভেরিফায়েড থাকবে",
+    courierSub: "নতুন স্টোরে বিল্ট-ইন BD Courier চালু। নিজের কী বসালে আনলিমিটেড।",
     provider: "প্রোভাইডার",
     manual: "ম্যানুয়াল / স্টোর হিস্ট্রি",
     apiKey: "API কী",
@@ -680,6 +721,19 @@ const en: DashboardCopy = {
     email: "Email",
     hours: "Support hours",
     close: "Close",
+  },
+  courierPlan: {
+    byok: "Your own BD Courier API key (unlimited)",
+    builtin: (left) => `Built-in BD Courier (${left} of 10 left today)`,
+    none: "Store History / Unverified",
+    byokHelp: "Checks use this store's own key. There is no daily cap.",
+    builtinHelp: "SalesRescue's built-in key is on. A number checked in the last 24 hours does not spend a new API call. New checks are limited to 10 a day.",
+    noneHelp: "The built-in key is not configured yet. Checks stay Store History / Unverified.",
+    keyHint: "Paste your own BD Courier API key for unlimited checks. Leave it empty to keep 10 built-in checks a day.",
+    keyPlaceholder: "Paste your own key",
+    builtinOption: "Built-in BD Courier (10/day)",
+    ownOption: "Your own BD Courier API key (unlimited)",
+    ownPending: "Until you paste a key, checks stay on the built-in plan.",
   },
   overview: {
     loading: "Loading real totals…",
@@ -791,7 +845,7 @@ const en: DashboardCopy = {
   },
   risk: {
     title: "Instant risk check",
-    body: "Without a live API, the result is Store History / Unverified. Fake courier ratios are not shown.",
+    body: "Built-in BD Courier includes 10 checks a day. Your own key is unlimited. No ratio means Unverified. No fake ratios.",
     phone: "Phone",
     phonePh: "017… or ০১৭…",
     area: "Delivery area",
@@ -803,8 +857,9 @@ const en: DashboardCopy = {
     cod: "Smart partial COD",
     blockedTitle: "Order blocked",
     blockedDetail: "This number is blacklisted. New orders will not be accepted.",
-    partialTitle: (amount) => `Partial COD: ${amount} advance`,
+    partialTitle: "Partial COD",
     partialDetail: "Full COD is not offered unless this advance is paid by bKash or Nagad.",
+    advanceBoth: (dhaka, outside) => `Collect advance: Inside Dhaka ${dhaka} / Outside Dhaka ${outside}`,
     fullTitle: "Full COD approved",
     fullDetail: "This check allows full cash on delivery.",
     ratio: "Ratio",
@@ -837,6 +892,7 @@ const en: DashboardCopy = {
     gaugeAriaBlocked: "Trust score 0 percent, blocked",
     gaugeAriaUnverified: "Trust score unverified",
     gaugeAriaIdle: "Trust score has not been checked yet",
+    reportsTitle: "Merchant fraud reports",
   },
   connections: {
     step: (index) => `Step ${index}`,
@@ -903,7 +959,7 @@ const en: DashboardCopy = {
     bkash: "bKash number",
     nagad: "Nagad number",
     courierTitle: "Courier ratio API",
-    courierSub: "Without a key, checks stay Store History / Unverified",
+    courierSub: "New stores start on built-in BD Courier. Paste your own key for unlimited checks.",
     provider: "Provider",
     manual: "Manual / store history",
     apiKey: "API key",

@@ -10,6 +10,7 @@ import {
   textField,
   toErrorResponse,
 } from "@/lib/http";
+import { getCourierPlan } from "@/lib/courier-access";
 import {
   COURIER_PROVIDERS,
   PLATFORMS,
@@ -23,7 +24,8 @@ export async function GET() {
   await connection();
   try {
     const store = await requireStore();
-    return json({ ok: true, settings: settingsStore(store) });
+    const courierPlan = await getCourierPlan(store);
+    return json({ ok: true, settings: settingsStore(store), courierPlan });
   } catch (error) {
     return toErrorResponse(error);
   }
@@ -73,21 +75,26 @@ export async function PATCH(request: Request) {
     if ("smsSenderId" in body) patch.sms_sender_id = optionalText(body.smsSenderId, 40);
     if ("smsDelayMinutes" in body) patch.sms_delay_minutes = intField(body.smsDelayMinutes, 30, 1, 1440);
     if ("smsTemplateBn" in body) patch.sms_template_bn = optionalText(body.smsTemplateBn, 500);
-    if ("courierApiProvider" in body) {
-      const provider = textField(body.courierApiProvider, 40);
-      if (!COURIER_PROVIDERS.includes(provider as (typeof COURIER_PROVIDERS)[number])) {
+    if ("courierApiProvider" in body || "courierApiKey" in body) {
+      const requested = textField(
+        "courierApiProvider" in body ? body.courierApiProvider : store.courierApiProvider,
+        40,
+      );
+      if (!COURIER_PROVIDERS.includes(requested as (typeof COURIER_PROVIDERS)[number])) {
         throw new HttpError(400, "কুরিয়ার প্রোভাইডার সঠিক নয়।");
       }
-      patch.courier_api_provider = provider;
+      const key = optionalText("courierApiKey" in body ? body.courierApiKey : store.courierApiKey, 300);
+      patch.courier_api_key = key;
+      patch.courier_api_provider = key ? "bdcourier" : requested === "bdcourier" ? "bdcourier" : "manual";
     }
-    if ("courierApiKey" in body) patch.courier_api_key = optionalText(body.courierApiKey, 300);
     if ("telegramBotToken" in body) patch.telegram_bot_token = optionalText(body.telegramBotToken, 200);
     if ("telegramChatId" in body) patch.telegram_chat_id = optionalText(body.telegramChatId, 64);
     if ("avgReturnCost" in body) patch.avg_return_cost = intField(body.avgReturnCost, 130, 0, 100000);
 
     const updated = await updateStoreSettings(store.id, patch);
     if (!updated) throw new HttpError(404, "স্টোর পাওয়া যায়নি।");
-    return json({ ok: true, settings: settingsStore(updated) });
+    const courierPlan = await getCourierPlan(updated);
+    return json({ ok: true, settings: settingsStore(updated), courierPlan });
   } catch (error) {
     return toErrorResponse(error);
   }

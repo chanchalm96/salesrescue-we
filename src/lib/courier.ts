@@ -1,10 +1,39 @@
 export const UNVERIFIED_LABEL = "স্টোর হিস্ট্রি / আনভেরিফায়েড";
 
+export const BUILTIN_COURIER_DAILY_LIMIT = 10;
+export const PUBLIC_FRAUD_DAILY_LIMIT = 5;
+
+export const BUILTIN_LIMIT_NOTICE =
+  "আজকের ১০টি ফ্রি বিল্ট-ইন BD Courier চেক শেষ। আনলিমিটেড চেকের জন্য Settings-এ নিজের BD Courier API কী বসান অথবা প্ল্যান আপগ্রেড করুন।";
+
+export const PUBLIC_FRAUD_SETUP_ERROR = "ফ্রড চেকার এখন সেটআপ করা হচ্ছে। একটু পর আবার চেষ্টা করুন।";
+
+export const PUBLIC_FRAUD_LIMIT_ERROR =
+  "আজকের ৫টি ফ্রি চেক শেষ হয়ে গেছে। আনলিমিটেড চেক ও অটো ফেক-অর্ডার প্রটেকশনের জন্য ফ্রি অ্যাকাউন্ট খুলুন।";
+
+export type CourierAccessMode = "byok" | "builtin" | "none";
+
+export type CourierPlan = {
+  mode: CourierAccessMode;
+  limit: number;
+  remaining: number | null;
+};
+
 export type ProviderStat = {
   total: number;
   delivered: number;
   cancelled: number;
   ratio: number | null;
+  name?: string;
+};
+
+export type FraudReport = {
+  id: string;
+  name: string;
+  details: string;
+  createdAt: string;
+  courierLogo: string | null;
+  courierName: string | null;
 };
 
 export type CourierSummary = {
@@ -16,6 +45,7 @@ export type CourierSummary = {
   providerBreakdown: Record<string, ProviderStat>;
   label: string;
   note?: string;
+  reports?: FraudReport[];
 };
 
 export type StoreHistoryCounts = {
@@ -23,6 +53,50 @@ export type StoreHistoryCounts = {
   delivered: number;
   cancelled: number;
 };
+
+const SKIP_PROVIDER_KEYS = new Set([
+  "summary",
+  "status",
+  "message",
+  "data",
+  "reports",
+  "error",
+  "ok",
+  "success",
+  "phone",
+  "note",
+  "cached",
+  "courierData",
+  "courier_data",
+]);
+
+/**
+ * Own key wins only when the store explicitly saved BD Courier + a key.
+ * Every other store uses the platform key when it is configured.
+ */
+export function courierAccessMode(
+  provider: string,
+  storeKey: string | null | undefined,
+  platformKey: string | null | undefined,
+): CourierAccessMode {
+  if (provider === "bdcourier" && Boolean(storeKey?.trim())) return "byok";
+  if (platformKey?.trim()) return "builtin";
+  return "none";
+}
+
+export function remainingBuiltinChecks(used: number): number {
+  const safe = Number.isFinite(used) ? Math.max(0, Math.floor(used)) : 0;
+  return Math.max(0, BUILTIN_COURIER_DAILY_LIMIT - safe);
+}
+
+export function bdCourierAttempts(phone: string): Array<{ method: "POST" | "GET"; url: string; body?: string }> {
+  const body = JSON.stringify({ phone });
+  return [
+    { method: "POST", url: "https://api.bdcourier.com/courier-check", body },
+    { method: "POST", url: "https://bdcourier.com/api/courier-check", body },
+    { method: "GET", url: `https://bdcourier.com/api/courier-check?phone=${encodeURIComponent(phone)}` },
+  ];
+}
 
 function finiteNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -33,6 +107,12 @@ function finiteNumber(value: unknown): number | null {
     if (Number.isFinite(parsed)) return parsed;
   }
   return null;
+}
+
+function ratioFor(totalOrders: number, deliveredOrders: number, ratioRaw: number | null): number | null {
+  if (totalOrders <= 0) return null;
+  const ratio = ratioRaw === null ? (deliveredOrders / totalOrders) * 100 : ratioRaw;
+  return Math.max(0, Math.min(100, Math.round(ratio)));
 }
 
 function readBucket(value: unknown): ProviderStat | null {
@@ -50,13 +130,14 @@ function readBucket(value: unknown): ProviderStat | null {
   const totalOrders = Math.max(0, Math.round(total ?? 0));
   const deliveredOrders = Math.max(0, Math.round(delivered ?? 0));
   const cancelledOrders = Math.max(0, Math.round(cancelled ?? 0));
-  const ratio =
-    ratioRaw === null
-      ? totalOrders > 0
-        ? Math.round((deliveredOrders / totalOrders) * 100)
-        : null
-      : Math.max(0, Math.min(100, Math.round(ratioRaw)));
-  return { total: totalOrders, delivered: deliveredOrders, cancelled: cancelledOrders, ratio };
+  const name = typeof row.name === "string" && row.name.trim() ? row.name.trim() : undefined;
+  return {
+    total: totalOrders,
+    delivered: deliveredOrders,
+    cancelled: cancelledOrders,
+    ratio: ratioFor(totalOrders, deliveredOrders, ratioRaw),
+    ...(name ? { name } : {}),
+  };
 }
 
 function findSummaryBucket(payload: unknown): ProviderStat | null {
@@ -87,7 +168,7 @@ function collectProviders(payload: unknown): Record<string, ProviderStat> {
   const breakdown: Record<string, ProviderStat> = {};
   for (const source of sources) {
     for (const [key, value] of Object.entries(source)) {
-      if (key === "summary" || key === "status" || key === "message" || key === "data") continue;
+      if (SKIP_PROVIDER_KEYS.has(key)) continue;
       const bucket = readBucket(value);
       if (!bucket) continue;
       breakdown[key] = bucket;
@@ -96,9 +177,56 @@ function collectProviders(payload: unknown): Record<string, ProviderStat> {
   return breakdown;
 }
 
+function textValue(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
+}
+
+function readReportList(value: unknown, into: FraudReport[]) {
+  if (!Array.isArray(value)) return;
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    const id = textValue(row.id);
+    const name = textValue(row.name);
+    const details = textValue(row.details);
+    const createdAt = textValue(row.created_at ?? row.createdAt);
+    const courierName = textValue(row.courierName ?? row.courier_name);
+    const courierLogo = textValue(row.courierLogo ?? row.courier_logo);
+    if (!id && !name && !details) continue;
+    into.push({
+      id,
+      name,
+      details,
+      createdAt,
+      courierLogo: courierLogo || null,
+      courierName: courierName || null,
+    });
+  }
+}
+
+function readReports(payload: unknown): FraudReport[] {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return [];
+  const root = payload as Record<string, unknown>;
+  const reports: FraudReport[] = [];
+  readReportList(root.reports, reports);
+  const data = root.data;
+  if (data && typeof data === "object" && !Array.isArray(data)) {
+    readReportList((data as Record<string, unknown>).reports, reports);
+  }
+  return reports;
+}
+
+function fraudReportNote(count: number): string | undefined {
+  if (count <= 0) return undefined;
+  return `এই নম্বরে মার্চেন্টরা ${count}টি ফ্রড রিপোর্ট দিয়েছেন।`;
+}
+
 export function parseBdCourierPayload(payload: unknown): CourierSummary | null {
   const providers = collectProviders(payload);
   const summary = findSummaryBucket(payload);
+  const reports = readReports(payload);
   const providerList = Object.values(providers);
   const totalFromProviders = providerList.reduce((sum, item) => sum + item.total, 0);
   const deliveredFromProviders = providerList.reduce((sum, item) => sum + item.delivered, 0);
@@ -106,10 +234,10 @@ export function parseBdCourierPayload(payload: unknown): CourierSummary | null {
   const totalOrders = summary?.total ?? totalFromProviders;
   const deliveredOrders = summary?.delivered ?? deliveredFromProviders;
   const cancelledOrders = summary?.cancelled ?? cancelledFromProviders;
-  if (!summary && providerList.length === 0) return null;
+  if (!summary && providerList.length === 0 && reports.length === 0) return null;
   const successRatio =
-    summary?.ratio ??
-    (totalOrders > 0 ? Math.round((deliveredOrders / totalOrders) * 100) : null);
+    totalOrders > 0 ? (summary?.ratio ?? Math.round((deliveredOrders / totalOrders) * 100)) : null;
+  const note = fraudReportNote(reports.length);
   return {
     source: "bdcourier",
     successRatio,
@@ -121,6 +249,8 @@ export function parseBdCourierPayload(payload: unknown): CourierSummary | null {
       successRatio === null
         ? "কুরিয়ার API — কোনো রেশিও পাওয়া যায়নি"
         : `লাইভ কুরিয়ার রেশিও ${successRatio}%`,
+    ...(note ? { note } : {}),
+    ...(reports.length > 0 ? { reports } : {}),
   };
 }
 
@@ -156,36 +286,25 @@ export function summaryFromStoreHistory(counts: StoreHistoryCounts): CourierSumm
 }
 
 export async function fetchBdCourier(apiKey: string, phone: string): Promise<
-  { ok: true; summary: CourierSummary } | { ok: false; error: string }
+  { ok: true; summary: CourierSummary; payload: unknown } | { ok: false; error: string }
 > {
-  const attempts: RequestInit[] = [
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ phone }),
-    },
-    {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        Accept: "application/json",
-      },
-    },
-  ];
   let lastError = "কুরিয়ার API সাড়া দেয়নি।";
-  for (const [index, init] of attempts.entries()) {
-    const url =
-      index === 0
-        ? "https://bdcourier.com/api/courier-check"
-        : `https://bdcourier.com/api/courier-check?phone=${encodeURIComponent(phone)}`;
+  for (const attempt of bdCourierAttempts(phone)) {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${apiKey}`,
+      Accept: "application/json",
+    };
+    if (attempt.method === "POST") headers["Content-Type"] = "application/json";
     try {
-      const response = await fetch(url, { ...init, signal: AbortSignal.timeout(8000) });
+      const response = await fetch(attempt.url, {
+        method: attempt.method,
+        headers,
+        body: attempt.body,
+        signal: AbortSignal.timeout(8000),
+      });
       if (response.status === 401 || response.status === 403) {
-        return { ok: false, error: "কুরিয়ার API কী গ্রহণ করেনি।" };
+        lastError = "কুরিয়ার API কী গ্রহণ করেনি।";
+        continue;
       }
       if (!response.ok) {
         lastError = "কুরিয়ার API সাড়া দেয়নি।";
@@ -197,7 +316,7 @@ export async function fetchBdCourier(apiKey: string, phone: string): Promise<
         lastError = "কুরিয়ার API-এর উত্তর পড়া যায়নি।";
         continue;
       }
-      return { ok: true, summary };
+      return { ok: true, summary, payload };
     } catch {
       lastError = "কুরিয়ার API সাড়া দেয়নি।";
     }

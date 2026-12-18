@@ -2,11 +2,15 @@ import "server-only";
 
 import { decidePartialCod, type PartialCodDecision } from "@/lib/cod-decision";
 import {
+  BUILTIN_LIMIT_NOTICE,
+  courierAccessMode,
   fetchBdCourier,
   summaryFromStoreHistory,
   UNVERIFIED_LABEL,
   type CourierSummary,
 } from "@/lib/courier";
+import { readFreshFraudCache, rememberFraudCache, reserveStoreBuiltinCheck } from "@/lib/courier-access";
+import { dhakaTodayKey } from "@/lib/overview-series";
 import { asNumber, getSql } from "@/lib/db";
 import type { StoreRecord } from "@/lib/stores";
 
@@ -81,18 +85,28 @@ async function rememberCheck(storeId: string, phone: string, courier: CourierSum
 }
 
 async function resolveCourier(store: StoreRecord, phone: string, excludeLeadId?: string): Promise<CourierSummary> {
-  const liveConfigured = store.courierApiProvider === "bdcourier" && Boolean(store.courierApiKey);
-  if (!liveConfigured) return storeHistory(store.id, phone, excludeLeadId);
+  const mode = courierAccessMode(store.courierApiProvider, store.courierApiKey, process.env.BDCOURIER_API_KEY);
+  if (mode === "none") return storeHistory(store.id, phone, excludeLeadId);
 
-  const live = await fetchBdCourier(store.courierApiKey as string, phone);
-  if (live.ok) return live.summary;
+  const cached = await readFreshFraudCache(phone);
+  if (cached) return cached;
 
-  const history = await storeHistory(store.id, phone, excludeLeadId);
-  return {
-    ...history,
-    label: UNVERIFIED_LABEL,
-    note: live.error,
-  };
+  if (mode === "builtin") {
+    const slot = await reserveStoreBuiltinCheck(store.id, dhakaTodayKey());
+    if (!slot.ok) {
+      const history = await storeHistory(store.id, phone, excludeLeadId);
+      return { ...history, label: UNVERIFIED_LABEL, note: BUILTIN_LIMIT_NOTICE };
+    }
+  }
+
+  const apiKey = mode === "byok" ? (store.courierApiKey as string).trim() : (process.env.BDCOURIER_API_KEY as string).trim();
+  const live = await fetchBdCourier(apiKey, phone);
+  if (!live.ok) {
+    const history = await storeHistory(store.id, phone, excludeLeadId);
+    return { ...history, label: UNVERIFIED_LABEL, note: live.error };
+  }
+  await rememberFraudCache(phone, live.payload);
+  return live.summary;
 }
 
 export async function evaluateOrderRisk(input: {

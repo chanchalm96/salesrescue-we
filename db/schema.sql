@@ -91,3 +91,23 @@ CREATE INDEX IF NOT EXISTS leads_store_status_sms_idx ON leads (store_id, status
 CREATE INDEX IF NOT EXISTS blacklist_store_phone_idx ON blacklist (store_id, phone_normalized);
 CREATE INDEX IF NOT EXISTS courier_checks_store_phone_idx ON courier_checks (store_id, phone_normalized, checked_at DESC);
 CREATE INDEX IF NOT EXISTS sessions_store_idx ON sessions (store_id);
+
+CREATE TABLE IF NOT EXISTS public_fraud_cache (
+  phone TEXT PRIMARY KEY,
+  payload JSONB NOT NULL,
+  checked_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public_rate_limits (
+  ip_hash TEXT NOT NULL,
+  day_key TEXT NOT NULL,
+  count INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (ip_hash, day_key)
+);
+
+CREATE TABLE IF NOT EXISTS store_courier_quota (
+  store_id TEXT NOT NULL,
+  day_key TEXT NOT NULL,
+  count INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (store_id, day_key)
+);
