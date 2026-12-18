@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  House,
   Plus,
   ScrollText,
   Search,
@@ -90,69 +91,177 @@ const accessTone: Record<Access, string> = {
 };
 
 const tabs = [
-  { id: "overview", label: "ওভারভিউ", icon: LayoutDashboard },
-  { id: "stores", label: "দোকান", icon: Store },
-  { id: "payments", label: "পেমেন্ট", icon: CreditCard },
-  { id: "plans", label: "প্যাকেজ", icon: Package },
-  { id: "audit", label: "অডিট লগ", icon: ScrollText },
-  { id: "settings", label: "সেটিংস", icon: Settings },
+  { id: "overview", label: "ওভারভিউ", icon: LayoutDashboard, group: "business", subtitle: "সব দোকান, আয় আর অপেক্ষায় থাকা কাজ এক নজরে" },
+  { id: "stores", label: "দোকান", icon: Store, group: "business", subtitle: "দোকান যোগ করুন, প্যাকেজ ও মেয়াদ সেট করুন, ড্যাশবোর্ডে ঢুকুন" },
+  { id: "payments", label: "পেমেন্ট", icon: CreditCard, group: "business", subtitle: "bKash/Nagad TrxID যাচাই করে অনুমোদন দিন" },
+  { id: "plans", label: "প্যাকেজ", icon: Package, group: "business", subtitle: "মাসিক প্যাকেজের নাম, দাম আর বিবরণ" },
+  { id: "audit", label: "অডিট লগ", icon: ScrollText, group: "system", subtitle: "কে কখন কী করেছে, সব রেকর্ড" },
+  { id: "settings", label: "সেটিংস", icon: Settings, group: "system", subtitle: "পেমেন্ট নম্বর, পাসওয়ার্ড আর 2-ধাপের যাচাই" },
 ] as const;
 type TabId = (typeof tabs)[number]["id"];
+const groups = [
+  { id: "business", label: "ব্যবসা" },
+  { id: "system", label: "সিস্টেম" },
+] as const;
+
+function AdminBrand({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <LogoMark className={`shrink-0 ${compact ? "h-8 w-8" : "h-9 w-9"}`} tone="light" />
+      <span className="min-w-0">
+        <span className="block truncate font-numeric text-sm font-semibold tracking-tight">SalesRescue.com</span>
+        <span className="mt-0.5 block font-numeric text-[10px] font-semibold tracking-[0.18em] text-[#FBBF24]">SUPER · ADMIN</span>
+      </span>
+    </span>
+  );
+}
 
 export function AdminApp({ email }: { email: string }) {
   const [tab, setTab] = useState<TabId>("overview");
   const [pendingCount, setPendingCount] = useState(0);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const current = tabs.find((item) => item.id === tab) ?? tabs[0];
 
   async function logout() {
+    setLoggingOut(true);
     await api("/api/super-admin/logout", { method: "POST" }).catch(() => undefined);
     window.location.reload();
   }
 
+  function badge(id: TabId) {
+    return id === "payments" && pendingCount > 0 ? pendingCount : 0;
+  }
+
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#080C0B]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <LogoMark className="h-8 w-8 shrink-0" tone="light" />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">SalesRescue Super Admin</p>
-              <p className="truncate text-xs text-[#94A3B8]">{email}</p>
-            </div>
+    <div className="min-h-screen lg:flex">
+      <aside className="sticky top-0 z-40 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-white/10 bg-[#0B100E] lg:flex">
+        <div className="px-4 pt-5">
+          <AdminBrand />
+        </div>
+        <div className="mx-3 mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F59E0B]/15 text-[#FBBF24] ring-2 ring-[#F59E0B]/70">
+              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-white">মূল অ্যাডমিন</span>
+              <span className="block truncate text-[11px] text-[#94A3B8]">{email}</span>
+            </span>
           </div>
-          <button type="button" onClick={() => void logout()} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/10 px-3 text-sm text-white/80 hover:bg-white/5">
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">লগআউট</span>
+          <span className="mt-3 inline-flex items-center gap-1 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-1 text-[11px] font-semibold text-[#6EE7B7]">
+            <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+            2FA চালু
+          </span>
+        </div>
+        <nav className="mt-2 px-3 pb-3" aria-label="অ্যাডমিন মেনু">
+          {groups.map((group) => (
+            <div key={group.id}>
+              <p className="px-3 pt-4 pb-1 text-[11px] font-semibold text-white/35">{group.label}</p>
+              <div className="grid gap-1">
+                {tabs
+                  .filter((item) => item.group === group.id)
+                  .map((item) => {
+                    const Icon = item.icon;
+                    const selected = tab === item.id;
+                    const count = badge(item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-current={selected ? "page" : undefined}
+                        onClick={() => setTab(item.id)}
+                        className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold leading-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#34D399] ${
+                          selected ? "bg-[#10B981] text-[#041510] shadow-[0_0_18px_rgba(16,185,129,0.4)]" : "text-white/75 hover:bg-white/5"
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="min-w-0 flex-1">{item.label}</span>
+                        {count > 0 ? (
+                          <span className={`rounded-full px-1.5 py-0.5 font-numeric text-[11px] font-bold ${selected ? "bg-[#041510] text-[#FDBA74]" : "bg-[#F97316] text-white"}`}>
+                            {num(count)}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+          ))}
+        </nav>
+        <div className="mt-auto grid gap-2 border-t border-white/10 p-3">
+          <a href="/" target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-white/70 hover:bg-white/5">
+            <House className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
+            হোমপেজ
+          </a>
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-white/70 hover:bg-white/5 disabled:opacity-60"
+            onClick={() => void logout()}
+            disabled={loggingOut}
+          >
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {loggingOut ? "বের হচ্ছি…" : "লগআউট"}
           </button>
         </div>
-        <nav className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 pb-3 sm:px-6" aria-label="অ্যাডমিন মেনু">
-          {tabs.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                aria-current={active ? "page" : undefined}
-                className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${active ? "bg-[#10B981] text-[#041510]" : "bg-white/5 text-white/80 hover:bg-white/10"}`}
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                {item.label}
-                {item.id === "payments" && pendingCount > 0 ? (
-                  <span className="rounded-full bg-[#F97316] px-1.5 text-xs text-white">{num(pendingCount)}</span>
-                ) : null}
-              </button>
-            );
-          })}
-        </nav>
-      </header>
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        {tab === "overview" ? <OverviewPanel onPending={setPendingCount} onGo={setTab} /> : null}
-        {tab === "stores" ? <StoresPanel /> : null}
-        {tab === "payments" ? <PaymentsPanel onPending={setPendingCount} /> : null}
-        {tab === "plans" ? <PlansPanel /> : null}
-        {tab === "audit" ? <AuditPanel /> : null}
-        {tab === "settings" ? <SettingsPanel email={email} /> : null}
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        <div className="sticky top-0 z-40 border-b border-white/10 bg-[#080C0B]/95 backdrop-blur lg:hidden">
+          <div className="flex items-center gap-2 px-4 py-2.5">
+            <AdminBrand compact />
+            <button
+              type="button"
+              className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 disabled:opacity-60"
+              onClick={() => void logout()}
+              disabled={loggingOut}
+              aria-label="লগআউট"
+              title="লগআউট"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <nav className="flex gap-2 overflow-x-auto px-4 pb-3" aria-label="অ্যাডমিন মেনু">
+            {tabs.map((item) => {
+              const Icon = item.icon;
+              const selected = tab === item.id;
+              const count = badge(item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={selected ? "page" : undefined}
+                  onClick={() => setTab(item.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold ${
+                    selected ? "bg-[#10B981] text-[#041510] shadow-[0_0_18px_rgba(16,185,129,0.35)]" : "bg-white/5 text-white/75"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {item.label}
+                  {count > 0 ? <span className="rounded-full bg-[#F97316] px-1.5 text-[11px] text-white">{num(count)}</span> : null}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+        <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-2 sm:px-6 lg:px-8">
+          <p className="text-xs text-[#94A3B8]">
+            <button type="button" className="hover:text-white" onClick={() => setTab("overview")}>
+              Super Admin
+            </button>
+            <span className="px-1.5 text-white/25">/</span>
+            <span className="text-white/80">{current.label}</span>
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">{current.label}</h1>
+          <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{current.subtitle}</p>
+        </div>
+        <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 lg:px-8">
+          {tab === "overview" ? <OverviewPanel onPending={setPendingCount} onGo={setTab} /> : null}
+          {tab === "stores" ? <StoresPanel /> : null}
+          {tab === "payments" ? <PaymentsPanel onPending={setPendingCount} /> : null}
+          {tab === "plans" ? <PlansPanel /> : null}
+          {tab === "audit" ? <AuditPanel /> : null}
+          {tab === "settings" ? <SettingsPanel email={email} /> : null}
+        </div>
       </div>
     </div>
   );
