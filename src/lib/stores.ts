@@ -1,5 +1,6 @@
 import "server-only";
 
+import { servedStoreSql, storeAccess } from "@/lib/billing";
 import { generateApiKey } from "@/lib/api-key";
 import { courierAccessMode } from "@/lib/courier";
 import { asBoolean, asNumber, asObject, asText, getSql, isUniqueViolation } from "@/lib/db";
@@ -47,6 +48,10 @@ export type StoreRecord = {
   checkoutAlertOpen: boolean;
   checkoutCheckedAt: string | null;
   checkoutLastError: string | null;
+  planId: string | null;
+  paidUntil: string | null;
+  suspended: boolean;
+  websiteUrl: string | null;
   createdAt: string;
 };
 
@@ -57,7 +62,8 @@ const STORE_COLUMNS = `
   sms_delay_minutes, sms_template_bn, courier_api_provider, courier_api_key,
   telegram_bot_token, telegram_chat_id, avg_return_cost,
   followup_enabled, followup_min_cart, followup_delay_hours, followup_template_bn,
-  checkout_url, checkout_alert_open, checkout_checked_at, checkout_last_error, created_at
+  checkout_url, checkout_alert_open, checkout_checked_at, checkout_last_error,
+  plan_id, paid_until, suspended, website_url, created_at
 `;
 
 export function mapStore(row: Record<string, unknown>): StoreRecord {
@@ -93,8 +99,12 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     followupTemplateBn: asText(row.followup_template_bn),
     checkoutUrl: asText(row.checkout_url),
     checkoutAlertOpen: asBoolean(row.checkout_alert_open, false),
-    checkoutCheckedAt: row.checkout_checked_at ? String(row.checkout_checked_at) : null,
+    checkoutCheckedAt: row.checkout_checked_at ? new Date(String(row.checkout_checked_at)).toISOString() : null,
     checkoutLastError: asText(row.checkout_last_error),
+    planId: asText(row.plan_id),
+    paidUntil: row.paid_until ? new Date(String(row.paid_until)).toISOString() : null,
+    suspended: asBoolean(row.suspended, false),
+    websiteUrl: asText(row.website_url),
     createdAt: String(row.created_at ?? ""),
   };
 }
@@ -132,6 +142,7 @@ export function sessionStore(store: StoreRecord) {
     outsideDhakaAdvance: store.outsideDhakaAdvance,
     riskThreshold: store.riskThreshold,
     avgReturnCost: store.avgReturnCost,
+    access: storeAccess(store),
   };
 }
 
@@ -198,8 +209,9 @@ export async function findStoreBySlug(slug: string): Promise<StoreRecord | null>
 export async function listTelegramStores(): Promise<StoreRecord[]> {
   const sql = getSql();
   const rows = await sql.query(
-    `SELECT ${STORE_COLUMNS} FROM stores
-     WHERE COALESCE(telegram_bot_token, '') <> ''
+    `SELECT ${STORE_COLUMNS} FROM stores s
+     WHERE ${servedStoreSql("s")}
+       AND COALESCE(telegram_bot_token, '') <> ''
        AND COALESCE(telegram_chat_id, '') <> ''
      ORDER BY created_at ASC`,
   );

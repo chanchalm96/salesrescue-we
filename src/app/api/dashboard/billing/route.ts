@@ -1,0 +1,88 @@
+import { connection } from "next/server";
+import { requireStore } from "@/lib/auth";
+import {
+  findPlan,
+  getPaymentSettings,
+  listPayments,
+  listPlans,
+  PAYMENT_METHODS,
+  storeAccess,
+  submitPayment,
+  type PaymentMethod,
+  type PaymentRecord,
+} from "@/lib/billing";
+import { HttpError, intField, json, readJson, textField, toErrorResponse } from "@/lib/http";
+import { normalizeBdPhone } from "@/lib/phone";
+import { sendTelegramMessage } from "@/lib/telegram";
+
+/** Payments as the shop sees them (no admin-only fields). */
+function forShop(payment: PaymentRecord) {
+  return {
+    id: payment.id,
+    planName: payment.planName,
+    amount: payment.amount,
+    months: payment.months,
+    method: payment.method,
+    trxId: payment.trxId,
+    status: payment.status,
+    note: payment.note,
+    createdAt: payment.createdAt,
+  };
+}
+
+export async function GET() {
+  await connection();
+  try {
+    const store = await requireStore();
+    const [plans, payment, payments, currentPlan] = await Promise.all([
+      listPlans(true),
+      getPaymentSettings(),
+      listPayments({ storeId: store.id, limit: 20 }),
+      store.planId ? findPlan(store.planId) : Promise.resolve(null),
+    ]);
+    return json({
+      ok: true,
+      access: storeAccess(store),
+      currentPlan,
+      plans,
+      payment,
+      payments: payments.map(forShop),
+    });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}
+
+/** The shop reports a bKash/Nagad payment with its TrxID; the admin approves it from the admin panel. */
+export async function POST(request: Request) {
+  await connection();
+  try {
+    const store = await requireStore();
+    const body = await readJson(request);
+    const method = textField(body.method, 20);
+    if (!PAYMENT_METHODS.includes(method as PaymentMethod)) throw new HttpError(400, "bKash না Nagad, বেছে নিন।");
+    const trxId = textField(body.trxId, 40).toUpperCase();
+    if (!/^[A-Z0-9]{6,30}$/.test(trxId)) throw new HttpError(400, "সঠিক TrxID দিন।");
+    const sender = normalizeBdPhone(textField(body.senderPhone, 30));
+    if (!sender.ok) throw new HttpError(400, "যে নম্বর থেকে টাকা পাঠিয়েছেন, সেটা দিন।");
+    const payment = await submitPayment(store, {
+      planId: textField(body.planId, 40),
+      months: intField(body.months, 1, 1, 12),
+      method: method as PaymentMethod,
+      trxId,
+      senderPhone: sender.phone,
+    });
+    const token = process.env.ADMIN_TELEGRAM_BOT_TOKEN ?? "";
+    const chatId = process.env.ADMIN_TELEGRAM_CHAT_ID ?? "";
+    if (token && chatId) {
+      await sendTelegramMessage(
+        token,
+        chatId,
+        `নতুন পেমেন্ট যাচাই বাকি\nদোকান: ${store.name}\n${method === "bkash" ? "bKash" : "Nagad"}: ৳${payment.amount} (${payment.months} মাস)\nTrxID: ${trxId}\nপ্রেরক: ${sender.phone}`,
+      ).catch(() => undefined);
+    }
+    return json({ ok: true, payment: forShop(payment) });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}

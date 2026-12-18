@@ -1,5 +1,6 @@
 import "server-only";
 
+import { servedStoreSql } from "@/lib/billing";
 import { asNumber, asText, getSql } from "@/lib/db";
 import { DEFAULT_FOLLOWUP_TEMPLATE, DEFAULT_SMS_TEMPLATE } from "@/lib/sms-template";
 
@@ -39,6 +40,7 @@ async function loadPending(storeId?: string): Promise<PendingSms[]> {
      FROM leads l
      JOIN stores s ON s.id = l.store_id
      WHERE l.status = 'incomplete'
+       AND ${servedStoreSql("s")}
        AND l.sms_status = 'pending'
        AND l.source IS DISTINCT FROM 'test'
        AND l.created_at <= now() - (GREATEST(s.sms_delay_minutes, 0) * interval '1 minute')
@@ -81,6 +83,7 @@ async function loadFollowups(storeId?: string): Promise<PendingSms[]> {
      FROM leads l
      JOIN stores s ON s.id = l.store_id
      WHERE s.followup_enabled = true
+       AND ${servedStoreSql("s")}
        AND l.status = 'incomplete'
        AND l.sms_status = 'sent'
        AND l.followup_status = 'pending'

@@ -13,6 +13,14 @@ export type SessionStore = {
   outsideDhakaAdvance: number;
   riskThreshold: number;
   avgReturnCost: number;
+  access: StoreAccessView;
+};
+
+export type StoreAccessView = {
+  state: "active" | "grace" | "locked" | "suspended";
+  paidUntil: string | null;
+  daysLeft: number | null;
+  graceDaysLeft: number | null;
 };
 
 export type PublicStore = {

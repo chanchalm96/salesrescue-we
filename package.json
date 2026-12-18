@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "db:schema": "tsx scripts/apply-schema.ts",
+    "admin:create": "tsx scripts/create-admin.ts",
     "test:guard": "tsx scripts/test-guard.ts"
   },
   "dependencies": {

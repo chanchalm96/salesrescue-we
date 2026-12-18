@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { requireStore } from "@/lib/auth";
+import { requireServedStore } from "@/lib/billing";
 import { getCourierPlan } from "@/lib/courier-access";
 import { HttpError, boolField, json, readJson, toErrorResponse } from "@/lib/http";
 import { normalizeBdPhone } from "@/lib/phone";
@@ -9,6 +10,7 @@ export async function POST(request: Request) {
   await connection();
   try {
     const store = await requireStore();
+    requireServedStore(store);
     const body = await readJson(request);
     const phone = normalizeBdPhone(typeof body.phone === "string" ? body.phone : "");
     if (!phone.ok) throw new HttpError(400, "সঠিক বাংলাদেশি মোবাইল নম্বর দিন।");

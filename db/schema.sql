@@ -137,3 +137,66 @@ ALTER TABLE stores ADD COLUMN IF NOT EXISTS checkout_checked_at TIMESTAMPTZ;
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS checkout_last_error TEXT;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS followup_status TEXT NOT NULL DEFAULT 'pending';
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS followup_sent_at TIMESTAMPTZ;
+
+-- Phase 3: super-admin panel, plans and monthly billing.
+CREATE TABLE IF NOT EXISTS plans (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  price_monthly INT NOT NULL DEFAULT 0,
+  description TEXT,
+  sort_order INT NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+INSERT INTO plans (name, price_monthly, description, sort_order)
+SELECT 'স্ট্যান্ডার্ড', 5000, 'অসম্পূর্ণ অর্ডার রিকভারি, ফ্রড চেক, SMS ও টেলিগ্রাম রিপোর্ট', 1
+WHERE NOT EXISTS (SELECT 1 FROM plans);
+
+CREATE TABLE IF NOT EXISTS admin_users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  admin_id UUID NOT NULL REFERENCES admin_users (id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS platform_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS plan_id UUID REFERENCES plans (id) ON DELETE SET NULL;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS paid_until TIMESTAMPTZ;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS suspended BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS website_url TEXT;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS admin_note TEXT;
+
+CREATE TABLE IF NOT EXISTS payments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  plan_id UUID REFERENCES plans (id) ON DELETE SET NULL,
+  amount INT NOT NULL DEFAULT 0,
+  months INT NOT NULL DEFAULT 1,
+  method TEXT NOT NULL DEFAULT 'bkash',
+  trx_id TEXT,
+  sender_phone TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reviewed_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS payments_status_idx ON payments (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS payments_store_idx ON payments (store_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS payments_trx_unique ON payments (method, upper(trx_id))
+  WHERE trx_id IS NOT NULL AND status <> 'rejected';

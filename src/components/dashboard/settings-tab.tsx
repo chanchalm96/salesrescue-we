@@ -6,12 +6,14 @@ import { api } from "@/lib/api-client";
 import type { CourierPlan } from "@/lib/courier";
 import { DEFAULT_FOLLOWUP_TEMPLATE, DEFAULT_SMS_TEMPLATE } from "@/lib/sms-template";
 import { darkField, panel } from "@/components/dashboard/theme";
+import { formatLeadWhen } from "@/lib/locale-format";
 import type { StoreSettings } from "@/lib/view-types";
 import { Activity, MessageSquare, Send, Store, Truck, Wallet } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "telegram" | null; jump?: number }) {
-  const { t, message, locale, date } = useI18n();
+  const { t, message, locale } = useI18n();
+  const date = (iso: string) => formatLeadWhen(iso, locale);
   const bn = locale === "bn";
   const copy = t.settings;
   const [settings, setSettings] = useState<StoreSettings | null>(null);

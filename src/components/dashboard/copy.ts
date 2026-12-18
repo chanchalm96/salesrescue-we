@@ -8,13 +8,14 @@ export type DashboardCopy = {
   light: string;
   nav: string;
   groups: { home: string; recovery: string; system: string };
-  tabs: { overview: string; leads: string; risk: string; connections: string; settings: string };
+  tabs: { overview: string; leads: string; risk: string; connections: string; settings: string; billing: string };
   pages: {
     overview: { title: string; subtitle: string };
     leads: { title: string; subtitle: string };
     risk: { title: string; subtitle: string };
     connections: { title: string; subtitle: string };
     settings: { title: string; subtitle: string };
+    billing: { title: string; subtitle: string };
   };
   logout: string;
   loggingOut: string;
@@ -406,6 +407,7 @@ const bn: DashboardCopy = {
     risk: "রিস্ক গার্ড ও ব্ল্যাকলিস্ট",
     connections: "কানেকশন হাব",
     settings: "সেটিংস",
+    billing: "বিল ও প্যাকেজ",
   },
   pages: {
     overview: { title: "ওভারভিউ", subtitle: "আসল স্টোর হিসাব — খালি থাকলে সংখ্যা ০" },
@@ -413,6 +415,7 @@ const bn: DashboardCopy = {
     risk: { title: "রিস্ক গার্ড ও ব্ল্যাকলিস্ট", subtitle: "রেশিও না থাকলে আনভেরিফায়েড। নকল স্কোর নেই" },
     connections: { title: "কানেকশন হাব", subtitle: "স্নিপেট, ফেসবুক অর্ডার লিংক ও ওয়েবহুক" },
     settings: { title: "সেটিংস", subtitle: "স্টোর, আংশিক COD, কুরিয়ার, SMS ও টেলিগ্রাম" },
+    billing: { title: "বিল ও প্যাকেজ", subtitle: "আপনার প্যাকেজ, মেয়াদ আর bKash/Nagad পেমেন্ট" },
   },
   logout: "লগআউট",
   loggingOut: "বের হচ্ছি…",
@@ -713,6 +716,7 @@ const en: DashboardCopy = {
     risk: "Risk Guard & blacklist",
     connections: "Connection hub",
     settings: "Settings",
+    billing: "Billing & plan",
   },
   pages: {
     overview: { title: "Overview", subtitle: "Real store totals — empty stores stay at 0" },
@@ -720,6 +724,7 @@ const en: DashboardCopy = {
     risk: { title: "Risk Guard & blacklist", subtitle: "No ratio means Unverified. No fake scores" },
     connections: { title: "Connection hub", subtitle: "Snippet, Facebook order link, and webhook" },
     settings: { title: "Settings", subtitle: "Store, partial COD, courier, SMS, and Telegram" },
+    billing: { title: "Billing & plan", subtitle: "Your plan, paid period and bKash/Nagad payments" },
   },
   logout: "Log out",
   loggingOut: "Signing out…",

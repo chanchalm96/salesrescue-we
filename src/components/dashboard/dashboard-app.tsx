@@ -1,5 +1,6 @@
 "use client";
 
+import { AccessBanner, BillingTab } from "@/components/dashboard/billing-tab";
 import { ConnectionsTab } from "@/components/dashboard/connections-tab";
 import { LeadsTab } from "@/components/dashboard/leads-tab";
 import { OverviewTab, type OverviewPayload } from "@/components/dashboard/overview-tab";
@@ -11,7 +12,7 @@ import { SupportDialog } from "@/components/dashboard/support-panel";
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
 import type { SessionStore } from "@/lib/view-types";
-import { Cable, ClipboardList, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, Plus, Settings, Shield } from "lucide-react";
+import { Cable, ClipboardList, CreditCard, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, Plus, Settings, Shield } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -22,6 +23,7 @@ const tabMeta = [
   { id: "risk", icon: Shield, group: "recovery" },
   { id: "connections", icon: Cable, group: "system" },
   { id: "settings", icon: Settings, group: "system" },
+  { id: "billing", icon: CreditCard, group: "system" },
 ] as const;
 
 type TabId = (typeof tabMeta)[number]["id"];
@@ -284,6 +286,7 @@ export function DashboardApp({ store }: { store: SessionStore }) {
         </div>
 
         <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+          {tab !== "billing" && store.access ? <AccessBanner access={store.access} onBilling={() => openTab("billing")} /> : null}
           {tab === "overview" ? (
             <OverviewTab
               store={store}
@@ -315,6 +318,7 @@ export function DashboardApp({ store }: { store: SessionStore }) {
             />
           ) : null}
           {tab === "settings" ? <SettingsTab focus={settingsFocus} jump={settingsJump} /> : null}
+          {tab === "billing" ? <BillingTab /> : null}
         </div>
       </div>
       <SupportDialog open={supportOpen} onClose={closeSupport} />
@@ -377,6 +381,7 @@ function HeaderAction({
   onNewLead: () => void;
 }) {
   const { t } = useI18n();
+  if (tab === "billing") return null;
   if (tab === "leads" || tab === "risk") {
     return (
       <button type="button" className="glow-btn shrink-0 gap-1.5 whitespace-nowrap" onClick={onNewLead}>

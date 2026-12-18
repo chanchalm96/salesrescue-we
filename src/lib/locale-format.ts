@@ -42,6 +42,18 @@ export function formatShortDate(iso: string, locale: DashboardLocale): string {
   }).format(date);
 }
 
+/** A full timestamp as a Dhaka calendar date with the year, e.g. "18 Feb 2027". */
+export function formatFullDate(iso: string, locale: DashboardLocale): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Dhaka",
+  }).format(date);
+}
+
 export function formatLeadWhen(iso: string, locale: DashboardLocale): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";

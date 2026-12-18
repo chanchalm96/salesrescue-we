@@ -1,0 +1,880 @@
+"use client";
+
+import { darkField, panel } from "@/components/dashboard/theme";
+import { LogoMark } from "@/components/logo";
+import { api } from "@/lib/api-client";
+import { formatFullDate, formatTakaLocale, toBanglaDigits } from "@/lib/locale-format";
+import {
+  CheckCircle2,
+  CreditCard,
+  ExternalLink,
+  LayoutDashboard,
+  LogOut,
+  Package,
+  Plus,
+  Search,
+  Settings,
+  Store,
+  X,
+  XCircle,
+} from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+
+type Access = "active" | "grace" | "locked" | "suspended";
+type Plan = { id: string; name: string; priceMonthly: number; description: string | null; sortOrder: number; isActive: boolean };
+type StoreRow = {
+  id: string;
+  name: string;
+  slug: string;
+  ownerName: string;
+  email: string;
+  phone: string | null;
+  platform: string;
+  websiteUrl: string | null;
+  adminNote: string | null;
+  planId: string | null;
+  planName: string | null;
+  planPrice: number;
+  paidUntil: string | null;
+  suspended: boolean;
+  access: Access;
+  leads30d: number;
+  recovered30d: number;
+  lastLeadAt: string | null;
+  pendingPayments: number;
+  createdAt: string;
+};
+type Payment = {
+  id: string;
+  storeId: string;
+  storeName: string;
+  planName: string | null;
+  amount: number;
+  months: number;
+  method: string;
+  trxId: string | null;
+  senderPhone: string | null;
+  status: "pending" | "approved" | "rejected";
+  note: string | null;
+  createdAt: string;
+};
+type Overview = {
+  stores: number;
+  active: number;
+  grace: number;
+  locked: number;
+  suspended: number;
+  monthlyRevenue: number;
+  pendingPayments: number;
+  pendingAmount: number;
+  collected30d: number;
+  leads30d: number;
+  recoveredValue30d: number;
+  demoRequests7d: number;
+};
+type DemoRequest = { id: string; name: string; storeLink: string; dailyOrders: number; whatsapp: string; createdAt: string };
+
+const taka = (value: number) => formatTakaLocale(value, "bn");
+const num = (value: number) => toBanglaDigits(String(value));
+const date = (iso: string | null) => (iso ? formatFullDate(iso, "bn") : "—");
+
+const accessLabel: Record<Access, string> = { active: "চালু", grace: "গ্রেস পিরিয়ড", locked: "বন্ধ / বকেয়া", suspended: "সাসপেন্ড" };
+const accessTone: Record<Access, string> = {
+  active: "bg-[#10B981]/15 text-[#34D399]",
+  grace: "bg-[#F59E0B]/15 text-[#FCD34D]",
+  locked: "bg-[#EF4444]/15 text-[#FCA5A5]",
+  suspended: "bg-white/10 text-white/70",
+};
+
+const tabs = [
+  { id: "overview", label: "ওভারভিউ", icon: LayoutDashboard },
+  { id: "stores", label: "দোকান", icon: Store },
+  { id: "payments", label: "পেমেন্ট", icon: CreditCard },
+  { id: "plans", label: "প্যাকেজ", icon: Package },
+  { id: "settings", label: "সেটিংস", icon: Settings },
+] as const;
+type TabId = (typeof tabs)[number]["id"];
+
+export function AdminApp({ email }: { email: string }) {
+  const [tab, setTab] = useState<TabId>("overview");
+  const [pendingCount, setPendingCount] = useState(0);
+
+  async function logout() {
+    await api("/api/admin/logout", { method: "POST" }).catch(() => undefined);
+    window.location.reload();
+  }
+
+  return (
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#080C0B]/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <LogoMark className="h-8 w-8 shrink-0" tone="light" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">SalesRescue Admin</p>
+              <p className="truncate text-xs text-[#94A3B8]">{email}</p>
+            </div>
+          </div>
+          <button type="button" onClick={() => void logout()} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/10 px-3 text-sm text-white/80 hover:bg-white/5">
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">লগআউট</span>
+          </button>
+        </div>
+        <nav className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 pb-3 sm:px-6" aria-label="অ্যাডমিন মেনু">
+          {tabs.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                aria-current={active ? "page" : undefined}
+                className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${active ? "bg-[#10B981] text-[#041510]" : "bg-white/5 text-white/80 hover:bg-white/10"}`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {item.label}
+                {item.id === "payments" && pendingCount > 0 ? (
+                  <span className="rounded-full bg-[#F97316] px-1.5 text-xs text-white">{num(pendingCount)}</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+      </header>
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+        {tab === "overview" ? <OverviewPanel onPending={setPendingCount} onGo={setTab} /> : null}
+        {tab === "stores" ? <StoresPanel /> : null}
+        {tab === "payments" ? <PaymentsPanel onPending={setPendingCount} /> : null}
+        {tab === "plans" ? <PlansPanel /> : null}
+        {tab === "settings" ? <SettingsPanel email={email} /> : null}
+      </div>
+    </div>
+  );
+}
+
+function useLoad<T>(url: string) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    try {
+      setData(await api<T>(url));
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "লোড করা যায়নি।");
+    }
+  }, [url]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount and when the url changes
+    void load();
+  }, [load]);
+  return { data, error, reload: load };
+}
+
+function Loading({ error }: { error: string }) {
+  return <p className={`text-sm ${error ? "text-[#FCA5A5]" : "text-[#94A3B8]"}`}>{error || "লোড হচ্ছে…"}</p>;
+}
+
+function Stat({ label, value, note, tone = "text-white" }: { label: string; value: string; note?: string; tone?: string }) {
+  return (
+    <div className={`${panel} p-4`}>
+      <p className="text-xs text-[#94A3B8]">{label}</p>
+      <p className={`mt-1 font-numeric text-2xl font-semibold ${tone}`}>{value}</p>
+      {note ? <p className="mt-1 text-xs text-[#94A3B8]">{note}</p> : null}
+    </div>
+  );
+}
+
+function OverviewPanel({ onPending, onGo }: { onPending: (n: number) => void; onGo: (tab: TabId) => void }) {
+  const { data, error, reload } = useLoad<{ overview: Overview; pending: Payment[]; demoRequests: DemoRequest[] }>("/api/admin/overview");
+  useEffect(() => {
+    if (data) onPending(data.overview.pendingPayments);
+  }, [data, onPending]);
+  if (!data) return <Loading error={error} />;
+  const o = data.overview;
+  return (
+    <div className="grid gap-4">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="মোট দোকান" value={num(o.stores)} note={`চালু ${num(o.active)} · গ্রেস ${num(o.grace)} · বন্ধ ${num(o.locked)}`} />
+        <Stat label="মাসিক আয় (চালু দোকান)" value={taka(o.monthlyRevenue)} tone="text-[#34D399]" />
+        <Stat label="গত ৩০ দিনে আদায়" value={taka(o.collected30d)} />
+        <Stat
+          label="যাচাই বাকি পেমেন্ট"
+          value={num(o.pendingPayments)}
+          note={o.pendingAmount > 0 ? taka(o.pendingAmount) : undefined}
+          tone={o.pendingPayments > 0 ? "text-[#FCD34D]" : "text-white"}
+        />
+        <Stat label="সব দোকানে লিড (৩০ দিন)" value={num(o.leads30d)} />
+        <Stat label="উদ্ধার করা বিক্রি (৩০ দিন)" value={taka(o.recoveredValue30d)} />
+        <Stat label="ডেমো অনুরোধ (৭ দিন)" value={num(o.demoRequests7d)} />
+        <Stat label="সাসপেন্ড" value={num(o.suspended)} />
+      </section>
+
+      {data.pending.length > 0 ? (
+        <section className={`${panel} p-4 sm:p-5`}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold">যাচাই বাকি পেমেন্ট</h2>
+            <button type="button" className="text-sm font-semibold text-emerald" onClick={() => onGo("payments")}>
+              সব দেখুন
+            </button>
+          </div>
+          <PaymentList payments={data.pending} onChanged={reload} />
+        </section>
+      ) : null}
+
+      <section className={`${panel} p-4 sm:p-5`}>
+        <h2 className="text-sm font-semibold">ফ্রি ডেমো অনুরোধ</h2>
+        {data.demoRequests.length === 0 ? (
+          <p className="mt-3 text-sm text-[#94A3B8]">এখনো কোনো অনুরোধ নেই।</p>
+        ) : (
+          <ul className="mt-3 grid gap-2">
+            {data.demoRequests.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] p-3 text-sm">
+                <span className="min-w-0">
+                  <span className="font-semibold">{item.name}</span>
+                  <span className="text-[#94A3B8]">
+                    {" "}· {item.storeLink} · দিনে {num(item.dailyOrders)} অর্ডার · {date(item.createdAt)}
+                  </span>
+                </span>
+                <a
+                  className="inline-flex min-h-9 items-center rounded-full bg-[#25D366] px-3 text-sm font-semibold text-[#052e16]"
+                  href={`https://wa.me/88${item.whatsapp.replace(/^880/, "0")}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  WhatsApp
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function PaymentList({ payments, onChanged }: { payments: Payment[]; onChanged: () => void }) {
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  async function review(id: string, action: "approve" | "reject") {
+    let note: string | null = null;
+    if (action === "reject") {
+      note = window.prompt("বাতিলের কারণ (দোকান মালিক দেখবেন):", "TrxID মেলেনি");
+      if (note === null) return;
+    }
+    setBusy(id);
+    setError("");
+    try {
+      await api(`/api/admin/payments/${id}`, { method: "PATCH", body: JSON.stringify({ action, note }) });
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "হয়নি।");
+    } finally {
+      setBusy("");
+    }
+  }
+  return (
+    <>
+      {error ? <p className="mt-2 text-sm text-[#FCA5A5]">{error}</p> : null}
+      <ul className="mt-3 grid gap-2">
+        {payments.map((item) => (
+          <li key={item.id} className="grid gap-2 rounded-xl border border-white/[0.06] p-3 text-sm sm:flex sm:items-center sm:justify-between">
+            <span className="min-w-0">
+              <span className="font-semibold">{item.storeName}</span>
+              <span className="text-[#94A3B8]">
+                {" "}· <span className="font-numeric text-white">{taka(item.amount)}</span> · {item.planName ?? ""} · {num(item.months)} মাস ·{" "}
+                {item.method === "bkash" ? "bKash" : "Nagad"} · TrxID <span className="font-numeric text-white">{item.trxId}</span> · প্রেরক{" "}
+                <span className="font-numeric">{item.senderPhone}</span> · {date(item.createdAt)}
+              </span>
+              {item.note ? <span className="block text-xs text-[#94A3B8]">নোট: {item.note}</span> : null}
+            </span>
+            {item.status === "pending" ? (
+              <span className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  disabled={busy === item.id}
+                  onClick={() => void review(item.id, "approve")}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[#10B981] px-3 font-semibold text-[#041510]"
+                >
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  অনুমোদন
+                </button>
+                <button
+                  type="button"
+                  disabled={busy === item.id}
+                  onClick={() => void review(item.id, "reject")}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[#EF4444]/40 px-3 font-semibold text-[#FCA5A5]"
+                >
+                  <XCircle className="h-4 w-4" aria-hidden="true" />
+                  বাতিল
+                </button>
+              </span>
+            ) : (
+              <span className={`shrink-0 font-semibold ${item.status === "approved" ? "text-[#34D399]" : "text-[#FCA5A5]"}`}>
+                {item.status === "approved" ? "অনুমোদিত" : "বাতিল"}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function PaymentsPanel({ onPending }: { onPending: (n: number) => void }) {
+  const [status, setStatus] = useState<"pending" | "approved" | "rejected" | "">("pending");
+  const { data, error, reload } = useLoad<{ payments: Payment[] }>(`/api/admin/payments${status ? `?status=${status}` : ""}`);
+  useEffect(() => {
+    if (data && status === "pending") onPending(data.payments.length);
+  }, [data, status, onPending]);
+  return (
+    <section className={`${panel} p-4 sm:p-5`}>
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            ["pending", "যাচাই বাকি"],
+            ["approved", "অনুমোদিত"],
+            ["rejected", "বাতিল"],
+            ["", "সব"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value || "all"}
+            type="button"
+            onClick={() => setStatus(value)}
+            className={`min-h-9 rounded-full px-3 text-sm font-semibold ${status === value ? "bg-white text-[#041510]" : "bg-white/5 text-white/80"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {!data ? (
+        <div className="mt-3">
+          <Loading error={error} />
+        </div>
+      ) : data.payments.length === 0 ? (
+        <p className="mt-3 text-sm text-[#94A3B8]">কোনো পেমেন্ট নেই।</p>
+      ) : (
+        <PaymentList payments={data.payments} onChanged={reload} />
+      )}
+    </section>
+  );
+}
+
+function StoresPanel() {
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const { data, error, reload } = useLoad<{ stores: StoreRow[]; plans: Plan[] }>(`/api/admin/stores?q=${encodeURIComponent(search)}`);
+  const [editing, setEditing] = useState<StoreRow | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  async function loginAs(store: StoreRow) {
+    try {
+      await api(`/api/admin/stores/${store.id}/login-as`, { method: "POST" });
+      window.open("/dashboard", "_blank", "noopener");
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "খোলা যায়নি।");
+    }
+  }
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <form
+          className="relative flex-1"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setSearch(query);
+          }}
+        >
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-white/40" aria-hidden="true" />
+          <input className={`${darkField} pl-9`} placeholder="নাম, ইমেইল, ফোন বা ওয়েবসাইট" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </form>
+        <button type="button" className="glow-btn gap-1.5" onClick={() => setCreating(true)}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          নতুন দোকান যোগ করুন
+        </button>
+      </div>
+      {notice ? <p className="text-sm text-[#34D399]">{notice}</p> : null}
+      {!data ? (
+        <Loading error={error} />
+      ) : data.stores.length === 0 ? (
+        <p className="text-sm text-[#94A3B8]">কোনো দোকান পাওয়া যায়নি।</p>
+      ) : (
+        <ul className="grid gap-3">
+          {data.stores.map((store) => (
+            <li key={store.id} className={`${panel} grid gap-3 p-4`}>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold">{store.name}</p>
+                  <p className="text-sm text-[#94A3B8]">
+                    {store.ownerName} · {store.email}
+                    {store.phone ? ` · ${store.phone}` : ""}
+                  </p>
+                  {store.websiteUrl ? (
+                    <a className="inline-flex items-center gap-1 text-sm text-emerald hover:underline" href={store.websiteUrl} target="_blank" rel="noreferrer">
+                      {store.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  ) : null}
+                </div>
+                <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${accessTone[store.access]}`}>
+                  {accessLabel[store.access]}
+                </span>
+              </div>
+              <p className="text-sm text-[#94A3B8]">
+                প্যাকেজ: <span className="text-white">{store.planName ?? "নেই"}</span>
+                {store.planName ? ` (${taka(store.planPrice)}/মাস)` : ""} · মেয়াদ: <span className="text-white">{date(store.paidUntil)}</span> · ৩০ দিনে লিড{" "}
+                {num(store.leads30d)}, উদ্ধার {num(store.recovered30d)}
+                {store.pendingPayments > 0 ? <span className="text-[#FCD34D]"> · যাচাই বাকি পেমেন্ট {num(store.pendingPayments)}</span> : null}
+              </p>
+              {store.adminNote ? <p className="text-xs text-[#94A3B8]">নোট: {store.adminNote}</p> : null}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="min-h-9 rounded-full bg-white/10 px-3 text-sm font-semibold" onClick={() => setEditing(store)}>
+                  এডিট / প্যাকেজ
+                </button>
+                <button type="button" className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/10 px-3 text-sm font-semibold" onClick={() => void loginAs(store)}>
+                  দোকানের ড্যাশবোর্ড খুলুন
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {creating && data ? (
+        <StoreForm
+          plans={data.plans}
+          onClose={() => setCreating(false)}
+          onSaved={(text) => {
+            setCreating(false);
+            setNotice(text);
+            void reload();
+          }}
+        />
+      ) : null}
+      {editing && data ? (
+        <StoreForm
+          store={editing}
+          plans={data.plans}
+          onClose={() => setEditing(null)}
+          onSaved={(text) => {
+            setEditing(null);
+            setNotice(text);
+            void reload();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`${panel} max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-b-none p-5 sm:rounded-b-[1.25rem]`}>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="বন্ধ করুন" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return (
+    <label className="grid gap-1.5 text-sm font-medium text-white/80">
+      {label}
+      {children}
+      {hint ? <span className="text-xs font-normal text-[#94A3B8]">{hint}</span> : null}
+    </label>
+  );
+}
+
+function toDateInput(iso: string | null): string {
+  if (!iso) return "";
+  return new Date(iso).toISOString().slice(0, 10);
+}
+
+function StoreForm({
+  store,
+  plans,
+  onClose,
+  onSaved,
+}: {
+  store?: StoreRow;
+  plans: Plan[];
+  onClose: () => void;
+  onSaved: (notice: string) => void;
+}) {
+  const editing = Boolean(store);
+  const [form, setForm] = useState({
+    storeName: store?.name ?? "",
+    ownerName: store?.ownerName ?? "",
+    email: store?.email ?? "",
+    phone: store?.phone ?? "",
+    websiteUrl: store?.websiteUrl ?? "",
+    platform: store?.platform ?? "woocommerce",
+    planId: store?.planId ?? plans.find((plan) => plan.isActive)?.id ?? "",
+    password: "",
+    freeMonths: 1,
+    paidUntil: toDateInput(store?.paidUntil ?? null),
+    extendMonths: 0,
+    suspended: store?.suspended ?? false,
+    adminNote: store?.adminNote ?? "",
+  });
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((current) => ({ ...current, [key]: value }));
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setPending(true);
+    try {
+      if (store) {
+        const body: Record<string, unknown> = {
+          name: form.storeName,
+          ownerName: form.ownerName,
+          email: form.email,
+          phone: form.phone,
+          websiteUrl: form.websiteUrl,
+          planId: form.planId || null,
+          suspended: form.suspended,
+          adminNote: form.adminNote,
+        };
+        if (form.extendMonths > 0) body.extendMonths = form.extendMonths;
+        else if (form.paidUntil !== toDateInput(store.paidUntil)) body.paidUntil = form.paidUntil ? `${form.paidUntil}T23:59:59+06:00` : null;
+        if (form.password) body.password = form.password;
+        await api(`/api/admin/stores/${store.id}`, { method: "PATCH", body: JSON.stringify(body) });
+        onSaved(`${form.storeName} আপডেট হয়েছে।`);
+      } else {
+        await api("/api/admin/stores", {
+          method: "POST",
+          body: JSON.stringify({
+            storeName: form.storeName,
+            ownerName: form.ownerName,
+            email: form.email,
+            phone: form.phone,
+            websiteUrl: form.websiteUrl,
+            platform: form.platform,
+            planId: form.planId || null,
+            password: form.password,
+            freeMonths: form.freeMonths,
+          }),
+        });
+        onSaved(`${form.storeName} যোগ হয়েছে। মালিককে লগইনের ইমেইল আর পাসওয়ার্ড পাঠিয়ে দিন।`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "সেভ হয়নি।");
+      setPending(false);
+    }
+  }
+
+  function randomPassword() {
+    const chars = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+    const values = new Uint32Array(12);
+    crypto.getRandomValues(values);
+    set("password", Array.from(values, (value) => chars[value % chars.length]).join(""));
+  }
+
+  return (
+    <Modal title={editing ? `${store?.name} এডিট` : "নতুন দোকান যোগ করুন"} onClose={onClose}>
+      <form className="grid gap-3" onSubmit={(event) => void onSubmit(event)}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="দোকানের নাম">
+            <input className={darkField} value={form.storeName} onChange={(event) => set("storeName", event.target.value)} required />
+          </Field>
+          <Field label="মালিকের নাম">
+            <input className={darkField} value={form.ownerName} onChange={(event) => set("ownerName", event.target.value)} required />
+          </Field>
+          <Field label="লগইন ইমেইল">
+            <input className={darkField} type="email" value={form.email} onChange={(event) => set("email", event.target.value)} required />
+          </Field>
+          <Field label="ফোন">
+            <input className={darkField} inputMode="tel" value={form.phone} onChange={(event) => set("phone", event.target.value)} />
+          </Field>
+        </div>
+        <Field label="ওয়েবসাইট">
+          <input className={darkField} placeholder="https://shop.com" value={form.websiteUrl} onChange={(event) => set("websiteUrl", event.target.value)} />
+        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {!editing ? (
+            <Field label="প্ল্যাটফর্ম">
+              <select className={darkField} value={form.platform} onChange={(event) => set("platform", event.target.value)}>
+                <option value="woocommerce">WooCommerce</option>
+                <option value="shopify">Shopify</option>
+                <option value="facebook">Facebook পেজ</option>
+                <option value="custom">কাস্টম ওয়েবসাইট</option>
+              </select>
+            </Field>
+          ) : null}
+          <Field label="মাসিক প্যাকেজ">
+            <select className={darkField} value={form.planId} onChange={(event) => set("planId", event.target.value)}>
+              <option value="">প্যাকেজ নেই</option>
+              {plans.map((plan) => (
+                <option key={plan.id} value={plan.id}>
+                  {plan.name} — {taka(plan.priceMonthly)}/মাস{plan.isActive ? "" : " (বন্ধ)"}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+
+        {editing ? (
+          <div className="grid gap-3 rounded-2xl border border-white/10 p-3 sm:grid-cols-2">
+            <Field label="মেয়াদ শেষের তারিখ">
+              <input className={darkField} type="date" value={form.paidUntil} onChange={(event) => set("paidUntil", event.target.value)} disabled={form.extendMonths > 0} />
+            </Field>
+            <Field label="অথবা মেয়াদ বাড়ান" hint="ক্যাশে টাকা পেলে এখান থেকে মাস যোগ করুন">
+              <select className={darkField} value={form.extendMonths} onChange={(event) => set("extendMonths", Number(event.target.value))}>
+                {[0, 1, 2, 3, 6, 12].map((value) => (
+                  <option key={value} value={value}>
+                    {value === 0 ? "বাড়াব না" : `+${num(value)} মাস`}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <input type="checkbox" className="h-4 w-4 accent-[#EF4444]" checked={form.suspended} onChange={(event) => set("suspended", event.target.checked)} />
+              দোকান সাসপেন্ড করুন (লগইন থাকবে, সব ফিচার বন্ধ, সব ডিভাইস থেকে লগআউট)
+            </label>
+          </div>
+        ) : (
+          <Field label="ফ্রি / আগাম পরিশোধিত মাস" hint="০ দিলে দোকান পেমেন্ট না করা পর্যন্ত ফিচার বন্ধ থাকবে">
+            <select className={darkField} value={form.freeMonths} onChange={(event) => set("freeMonths", Number(event.target.value))}>
+              {[0, 1, 2, 3, 6, 12].map((value) => (
+                <option key={value} value={value}>
+                  {num(value)} মাস
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+
+        <Field label={editing ? "নতুন পাসওয়ার্ড (খালি রাখলে বদলাবে না)" : "লগইন পাসওয়ার্ড"}>
+          <div className="flex gap-2">
+            <input
+              className={darkField}
+              value={form.password}
+              onChange={(event) => set("password", event.target.value)}
+              minLength={8}
+              required={!editing}
+              autoComplete="new-password"
+            />
+            <button type="button" onClick={randomPassword} className="shrink-0 rounded-xl border border-white/10 px-3 text-sm">
+              বানিয়ে দিন
+            </button>
+          </div>
+        </Field>
+        {editing ? (
+          <Field label="অ্যাডমিন নোট (শুধু আপনি দেখবেন)">
+            <textarea className={`${darkField} min-h-20 py-2`} value={form.adminNote} onChange={(event) => set("adminNote", event.target.value)} />
+          </Field>
+        ) : null}
+        {error ? (
+          <p role="alert" className="text-sm text-[#FCA5A5]">
+            {error}
+          </p>
+        ) : null}
+        <button type="submit" className="glow-btn w-full" disabled={pending}>
+          {pending ? "সেভ হচ্ছে…" : editing ? "সেভ করুন" : "দোকান যোগ করুন"}
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+function PlansPanel() {
+  const { data, error, reload } = useLoad<{ plans: Plan[] }>("/api/admin/plans");
+  const [editing, setEditing] = useState<Plan | "new" | null>(null);
+  if (!data) return <Loading error={error} />;
+  return (
+    <div className="grid gap-3">
+      <div className="flex justify-end">
+        <button type="button" className="glow-btn gap-1.5" onClick={() => setEditing("new")}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          নতুন প্যাকেজ
+        </button>
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {data.plans.map((plan) => (
+          <li key={plan.id} className={`${panel} grid gap-2 p-4`}>
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-semibold">{plan.name}</p>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${plan.isActive ? "bg-[#10B981]/15 text-[#34D399]" : "bg-white/10 text-white/60"}`}>
+                {plan.isActive ? "চালু" : "বন্ধ"}
+              </span>
+            </div>
+            <p className="font-numeric text-xl font-semibold">
+              {taka(plan.priceMonthly)}
+              <span className="text-sm font-normal text-[#94A3B8]"> / মাস</span>
+            </p>
+            {plan.description ? <p className="text-sm text-[#94A3B8]">{plan.description}</p> : null}
+            <button type="button" className="justify-self-start text-sm font-semibold text-emerald" onClick={() => setEditing(plan)}>
+              এডিট
+            </button>
+          </li>
+        ))}
+      </ul>
+      {editing ? (
+        <PlanForm
+          plan={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            void reload();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({
+    name: plan?.name ?? "",
+    priceMonthly: plan?.priceMonthly ?? 0,
+    description: plan?.description ?? "",
+    sortOrder: plan?.sortOrder ?? 0,
+    isActive: plan?.isActive ?? true,
+  });
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    try {
+      await api(plan ? `/api/admin/plans/${plan.id}` : "/api/admin/plans", {
+        method: plan ? "PATCH" : "POST",
+        body: JSON.stringify(form),
+      });
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "সেভ হয়নি।");
+      setPending(false);
+    }
+  }
+  return (
+    <Modal title={plan ? "প্যাকেজ এডিট" : "নতুন প্যাকেজ"} onClose={onClose}>
+      <form className="grid gap-3" onSubmit={(event) => void onSubmit(event)}>
+        <Field label="নাম">
+          <input className={darkField} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
+        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="মাসিক দাম (৳)">
+            <input className={darkField} inputMode="numeric" value={form.priceMonthly} onChange={(event) => setForm({ ...form, priceMonthly: Number(event.target.value) || 0 })} />
+          </Field>
+          <Field label="ক্রম (ছোট সংখ্যা আগে)">
+            <input className={darkField} inputMode="numeric" value={form.sortOrder} onChange={(event) => setForm({ ...form, sortOrder: Number(event.target.value) || 0 })} />
+          </Field>
+        </div>
+        <Field label="বিবরণ (দোকান মালিক দেখবেন)">
+          <textarea className={`${darkField} min-h-20 py-2`} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
+        </Field>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="h-4 w-4 accent-[#10B981]" checked={form.isActive} onChange={(event) => setForm({ ...form, isActive: event.target.checked })} />
+          দোকানগুলো এই প্যাকেজ কিনতে পারবে
+        </label>
+        {error ? <p className="text-sm text-[#FCA5A5]">{error}</p> : null}
+        <button type="submit" className="glow-btn w-full" disabled={pending}>
+          {pending ? "সেভ হচ্ছে…" : "সেভ করুন"}
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+function SettingsPanel({ email }: { email: string }) {
+  const { data, error } = useLoad<{ payment: { bkashNumber: string; nagadNumber: string; instructions: string } }>("/api/admin/settings");
+  const [payment, setPayment] = useState<{ bkashNumber: string; nagadNumber: string; instructions: string } | null>(null);
+  const [notice, setNotice] = useState("");
+  const [fail, setFail] = useState("");
+  const [pw, setPw] = useState({ current: "", next: "" });
+  const [pwNotice, setPwNotice] = useState("");
+  const [pwFail, setPwFail] = useState("");
+  const current = payment ?? data?.payment ?? null;
+  if (!current) return <Loading error={error} />;
+
+  async function savePayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setNotice("");
+    setFail("");
+    try {
+      const result = await api<{ payment: typeof current }>("/api/admin/settings", { method: "PATCH", body: JSON.stringify(current) });
+      setPayment(result.payment);
+      setNotice("সেভ হয়েছে। দোকানগুলো এখন এই নম্বরে টাকা পাঠাতে পারবে।");
+    } catch (err) {
+      setFail(err instanceof Error ? err.message : "সেভ হয়নি।");
+    }
+  }
+
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPwNotice("");
+    setPwFail("");
+    try {
+      await api("/api/admin/password", { method: "POST", body: JSON.stringify(pw) });
+      setPw({ current: "", next: "" });
+      setPwNotice("পাসওয়ার্ড বদলানো হয়েছে।");
+    } catch (err) {
+      setPwFail(err instanceof Error ? err.message : "হয়নি।");
+    }
+  }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <form className={`${panel} grid gap-3 p-5`} onSubmit={(event) => void savePayment(event)}>
+        <h2 className="font-semibold">পেমেন্ট নেওয়ার নম্বর</h2>
+        <p className="text-sm text-[#94A3B8]">দোকান মালিকরা বিল ও প্যাকেজ পেজে এই নম্বর দেখে Send Money করবেন।</p>
+        <Field label="bKash নম্বর">
+          <input className={darkField} inputMode="tel" value={current.bkashNumber} onChange={(event) => setPayment({ ...current, bkashNumber: event.target.value })} />
+        </Field>
+        <Field label="Nagad নম্বর">
+          <input className={darkField} inputMode="tel" value={current.nagadNumber} onChange={(event) => setPayment({ ...current, nagadNumber: event.target.value })} />
+        </Field>
+        <Field label="নির্দেশনা (ঐচ্ছিক)">
+          <textarea
+            className={`${darkField} min-h-20 py-2`}
+            placeholder="যেমন: রেফারেন্সে দোকানের নাম লিখুন"
+            value={current.instructions}
+            onChange={(event) => setPayment({ ...current, instructions: event.target.value })}
+          />
+        </Field>
+        {notice ? <p className="text-sm text-[#34D399]">{notice}</p> : null}
+        {fail ? <p className="text-sm text-[#FCA5A5]">{fail}</p> : null}
+        <button type="submit" className="glow-btn">
+          সেভ করুন
+        </button>
+      </form>
+      <form className={`${panel} grid content-start gap-3 p-5`} onSubmit={(event) => void changePassword(event)}>
+        <h2 className="font-semibold">অ্যাডমিন পাসওয়ার্ড</h2>
+        <p className="text-sm text-[#94A3B8]">{email}</p>
+        <Field label="বর্তমান পাসওয়ার্ড">
+          <input className={darkField} type="password" autoComplete="current-password" value={pw.current} onChange={(event) => setPw({ ...pw, current: event.target.value })} required />
+        </Field>
+        <Field label="নতুন পাসওয়ার্ড (অন্তত ১০ অক্ষর)">
+          <input className={darkField} type="password" autoComplete="new-password" minLength={10} value={pw.next} onChange={(event) => setPw({ ...pw, next: event.target.value })} required />
+        </Field>
+        {pwNotice ? <p className="text-sm text-[#34D399]">{pwNotice}</p> : null}
+        {pwFail ? <p className="text-sm text-[#FCA5A5]">{pwFail}</p> : null}
+        <button type="submit" className="glow-btn">
+          পাসওয়ার্ড বদলান
+        </button>
+      </form>
+    </div>
+  );
+}
