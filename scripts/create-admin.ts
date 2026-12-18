@@ -56,6 +56,7 @@ async function main() {
     );
     if (!Array.isArray(rows) || rows.length === 0) throw new Error(`No admin with email ${email}.`);
     await sql.query(`DELETE FROM admin_sessions WHERE admin_id = $1`, [String((rows[0] as Record<string, unknown>).id)]);
+    await sql.query(`DELETE FROM admin_trusted_devices WHERE admin_id = $1`, [String((rows[0] as Record<string, unknown>).id)]);
     await sql.query(
       `INSERT INTO audit_logs (actor_type, actor_label, action, details) VALUES ('system', 'admin:create script', 'admin.mfa_reset', $1::jsonb)`,
       [JSON.stringify({ email })],

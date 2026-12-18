@@ -889,6 +889,15 @@ function SettingsPanel({ email }: { email: string }) {
 
 function TwoFactorCard() {
   const { data, reload } = useLoad<{ left: number }>("/api/super-admin/recovery-codes");
+  const devices = useLoad<{ devices: { id: string; userAgent: string; createdAt: string; lastUsedAt: string | null }[] }>("/api/super-admin/devices");
+  const [deviceNote, setDeviceNote] = useState("");
+
+  async function forgetDevices() {
+    if (!window.confirm("সব মনে রাখা ডিভাইস ভুলে যাবে? প্রতিটাতে পরের লগইনে আবার কোড লাগবে।")) return;
+    await api("/api/super-admin/devices", { method: "DELETE" });
+    setDeviceNote("সব ডিভাইস ভুলে যাওয়া হয়েছে।");
+    void devices.reload();
+  }
   const [code, setCode] = useState("");
   const [codes, setCodes] = useState<string[] | null>(null);
   const [fail, setFail] = useState("");
@@ -928,7 +937,7 @@ function TwoFactorCard() {
         2-ধাপের যাচাই (চালু আছে)
       </h2>
       <p className="text-sm leading-6 text-[#94A3B8]">
-        প্রতিবার লগইনে পাসওয়ার্ডের সাথে Authenticator অ্যাপের কোড লাগে। কেউ ৩০ মিনিট কিছু না করলে নিজে থেকে লগআউট হয়।
+        নতুন ডিভাইসে লগইনে পাসওয়ার্ডের সাথে Authenticator অ্যাপের কোড লাগে। “মনে রাখুন” দেওয়া ডিভাইসে ৩০ দিন শুধু পাসওয়ার্ডেই ঢোকা যায়। ৩০ মিনিট কিছু না করলে নিজে থেকে লগআউট হয়।
         {left !== null ? ` রিকভারি কোড বাকি: ${num(left)}টা।` : ""}
         {left !== null && left <= 2 ? " নতুন কোড বানিয়ে নিন।" : ""}
       </p>
@@ -948,8 +957,28 @@ function TwoFactorCard() {
         </button>
       </div>
       {fail ? <p className="text-sm text-[#FCA5A5]">{fail}</p> : null}
+      <div className="mt-2 grid gap-2 border-t border-white/10 pt-4">
+        <p className="text-sm font-semibold">মনে রাখা ডিভাইস ({num(devices.data?.devices.length ?? 0)}টা)</p>
+        {(devices.data?.devices ?? []).map((device) => (
+          <p key={device.id} className="text-xs text-[#94A3B8]">
+            {deviceName(device.userAgent)} · যোগ হয়েছে {formatFullDate(device.createdAt, "bn")}
+          </p>
+        ))}
+        {devices.data?.devices.length ? (
+          <button type="button" className="justify-self-start rounded-full border border-[#EF4444]/40 px-4 py-2 text-sm text-[#FCA5A5] hover:bg-[#EF4444]/10" onClick={() => void forgetDevices()}>
+            সব ডিভাইস ভুলে যান
+          </button>
+        ) : null}
+        {deviceNote ? <p className="text-sm text-[#34D399]">{deviceNote}</p> : null}
+      </div>
     </form>
   );
+}
+
+function deviceName(userAgent: string): string {
+  const os = /iPhone|iPad/.test(userAgent) ? "iPhone/iPad" : /Android/.test(userAgent) ? "Android" : /Windows/.test(userAgent) ? "Windows" : /Mac OS/.test(userAgent) ? "Mac" : /Linux/.test(userAgent) ? "Linux" : "অজানা ডিভাইস";
+  const browser = /Edg\//.test(userAgent) ? "Edge" : /Chrome\//.test(userAgent) ? "Chrome" : /Firefox\//.test(userAgent) ? "Firefox" : /Safari\//.test(userAgent) ? "Safari" : "";
+  return browser ? `${os} · ${browser}` : os;
 }
 
 type AuditLog = {
@@ -969,6 +998,9 @@ const auditLabels: Record<string, string> = {
   "admin.login_failed": "ভুল পাসওয়ার্ডে লগইনের চেষ্টা",
   "admin.mfa_failed": "ভুল 2FA কোড",
   "admin.mfa_enabled": "2FA চালু",
+  "admin.login_trusted_device": "মনে রাখা ডিভাইস থেকে লগইন",
+  "admin.device_trusted": "ডিভাইস ৩০ দিনের জন্য মনে রাখা",
+  "admin.devices_forgotten": "সব ডিভাইস ভুলে যাওয়া",
   "admin.mfa_reset": "2FA রিসেট (স্ক্রিপ্ট দিয়ে)",
   "admin.recovery_codes_reset": "নতুন রিকভারি কোড",
   "admin.password_changed": "অ্যাডমিন পাসওয়ার্ড বদল",

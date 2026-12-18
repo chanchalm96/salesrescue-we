@@ -32,6 +32,24 @@ const ADMIN_SESSION_HOURS = 12;
 const IDLE_MINUTES = 30;
 const LOGIN_ATTEMPTS_PER_DAY = 20;
 const MFA_ATTEMPTS_PER_SESSION = 5;
+// "Remember this device": after one passed 2FA check, this browser skips the code for 30 days.
+// The password is still asked every time.
+export const TRUST_COOKIE = PRODUCTION ? "__Host-sr_admin_trust" : "sr_admin_trust";
+const TRUST_DAYS = 30;
+
+export function trustCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: PRODUCTION,
+    sameSite: "strict" as const,
+    path: "/",
+    maxAge: TRUST_DAYS * 24 * 60 * 60,
+  };
+}
+
+function trustTokenHash(token: string): string {
+  return hashSessionToken(`admin-trust:${token}`);
+}
 
 export type AdminUser = { id: string; email: string };
 
@@ -80,8 +98,16 @@ async function limitLoginAttempts(request: Request) {
   }
 }
 
-/** Step 1: email + password. Returns a session token that is not usable until 2FA passes. */
-export async function loginAdmin(request: Request, email: string, password: string): Promise<{ token: string; hasTotp: boolean }> {
+/**
+ * Step 1: email + password. Returns a session token that is not usable until 2FA passes,
+ * unless this browser carries a valid "remember this device" cookie for the same admin.
+ */
+export async function loginAdmin(
+  request: Request,
+  email: string,
+  password: string,
+  trustToken?: string,
+): Promise<{ token: string; hasTotp: boolean; trusted: boolean }> {
   await limitLoginAttempts(request);
   const sql = getSql();
   const row = firstRow(await sql.query(`SELECT id, password_hash, totp_secret_enc FROM admin_users WHERE email = $1 LIMIT 1`, [email]));
@@ -98,7 +124,65 @@ export async function loginAdmin(request: Request, email: string, password: stri
      VALUES ($1, $2, now() + ($3::int * interval '1 hour'))`,
     [String(row.id), adminTokenHash(token), ADMIN_SESSION_HOURS],
   );
-  return { token, hasTotp: Boolean(row.totp_secret_enc) };
+  const hasTotp = Boolean(row.totp_secret_enc);
+  if (hasTotp && trustToken) {
+    const trusted = await sql.query(
+      `UPDATE admin_trusted_devices SET last_used_at = now()
+       WHERE token_hash = $1 AND admin_id = $2 AND expires_at > now()
+       RETURNING id`,
+      [trustTokenHash(trustToken), String(row.id)],
+    );
+    if (Array.isArray(trusted) && trusted.length > 0) {
+      await sql.query(`UPDATE admin_sessions SET mfa_at = now() WHERE token_hash = $1`, [adminTokenHash(token)]);
+      await sql.query(`UPDATE admin_users SET last_login_at = now() WHERE id = $1`, [String(row.id)]);
+      await audit({ actor: { type: "admin", id: String(row.id), label: email }, action: "admin.login_trusted_device", request });
+      return { token, hasTotp, trusted: true };
+    }
+  }
+  return { token, hasTotp, trusted: false };
+}
+
+/** Remembers this browser for 30 days. Call only right after a passed 2FA check. */
+export async function trustThisDevice(request: Request, admin: AdminUser): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
+  const sql = getSql();
+  await sql.query(`DELETE FROM admin_trusted_devices WHERE expires_at < now()`);
+  await sql.query(
+    `INSERT INTO admin_trusted_devices (admin_id, token_hash, user_agent, expires_at)
+     VALUES ($1, $2, $3, now() + ($4::int * interval '1 day'))`,
+    [admin.id, trustTokenHash(token), (request.headers.get("user-agent") ?? "").slice(0, 300), TRUST_DAYS],
+  );
+  await audit({ actor: adminActor(admin), action: "admin.device_trusted", request });
+  return token;
+}
+
+export type TrustedDevice = { id: string; userAgent: string; createdAt: string; lastUsedAt: string | null; expiresAt: string };
+
+export async function listTrustedDevices(admin: AdminUser): Promise<TrustedDevice[]> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT id, user_agent, created_at, last_used_at, expires_at FROM admin_trusted_devices
+     WHERE admin_id = $1 AND expires_at > now() ORDER BY created_at DESC`,
+    [admin.id],
+  );
+  const iso = (value: unknown) => (value instanceof Date ? value.toISOString() : value == null ? null : String(value));
+  return (Array.isArray(rows) ? rows : []).map((raw) => {
+    const row = raw as Record<string, unknown>;
+    return {
+      id: String(row.id),
+      userAgent: asText(row.user_agent) ?? "",
+      createdAt: iso(row.created_at) ?? "",
+      lastUsedAt: iso(row.last_used_at),
+      expiresAt: iso(row.expires_at) ?? "",
+    };
+  });
+}
+
+/** Forgets every remembered browser: each one needs the authenticator code again. */
+export async function forgetTrustedDevices(request: Request, admin: AdminUser) {
+  const sql = getSql();
+  await sql.query(`DELETE FROM admin_trusted_devices WHERE admin_id = $1`, [admin.id]);
+  await audit({ actor: adminActor(admin), action: "admin.devices_forgotten", request });
 }
 
 export async function logoutAdmin(token: string | undefined) {
@@ -179,7 +263,10 @@ async function markMfaDone(session: AdminSession) {
 }
 
 /** Step 2 for an admin who already has an authenticator: a 6-digit code or a recovery code. */
-export async function verifyAdminMfa(request: Request, code: string): Promise<{ usedRecovery: boolean; recoveryLeft: number }> {
+export async function verifyAdminMfa(
+  request: Request,
+  code: string,
+): Promise<{ usedRecovery: boolean; recoveryLeft: number; admin: AdminUser }> {
   const session = await requirePasswordStep();
   if (!session.hasTotp) throw new HttpError(409, "আগে Authenticator অ্যাপ যুক্ত করুন।");
   const sql = getSql();
@@ -200,7 +287,7 @@ export async function verifyAdminMfa(request: Request, code: string): Promise<{ 
     if (!Array.isArray(updated) || updated.length === 0) return countMfaFailure(session, request);
     await markMfaDone(session);
     await audit({ actor, action: "admin.login", request });
-    return { usedRecovery: false, recoveryLeft: recovery.length };
+    return { usedRecovery: false, recoveryLeft: recovery.length, admin: session.admin };
   }
 
   const hash = recoveryHash(clean);
@@ -212,7 +299,7 @@ export async function verifyAdminMfa(request: Request, code: string): Promise<{ 
   if (!Array.isArray(updated) || updated.length === 0) return countMfaFailure(session, request);
   await markMfaDone(session);
   await audit({ actor, action: "admin.login_recovery_code", request, details: { left: recovery.length - 1 } });
-  return { usedRecovery: true, recoveryLeft: recovery.length - 1 };
+  return { usedRecovery: true, recoveryLeft: recovery.length - 1, admin: session.admin };
 }
 
 /** First sign-in: makes a new authenticator secret and shows it as a QR code. */
@@ -227,7 +314,7 @@ export async function startTotpSetup(): Promise<{ secret: string; qrSvg: string;
 }
 
 /** Confirms the first code from the app, turns 2FA on and returns one-time recovery codes. */
-export async function confirmTotpSetup(request: Request, code: string): Promise<{ recoveryCodes: string[] }> {
+export async function confirmTotpSetup(request: Request, code: string): Promise<{ recoveryCodes: string[]; admin: AdminUser }> {
   const session = await requirePasswordStep();
   if (session.hasTotp) throw new HttpError(409, "Authenticator আগেই যুক্ত আছে।");
   const sql = getSql();
@@ -247,7 +334,7 @@ export async function confirmTotpSetup(request: Request, code: string): Promise<
   if (!Array.isArray(updated) || updated.length === 0) throw new HttpError(409, "আবার চেষ্টা করুন।");
   await markMfaDone(session);
   await audit({ actor: { type: "admin", id: session.admin.id, label: session.admin.email }, action: "admin.mfa_enabled", request });
-  return { recoveryCodes: codes };
+  return { recoveryCodes: codes, admin: session.admin };
 }
 
 /** Replaces the recovery codes (old ones stop working). Needs a current 6-digit code. */
@@ -276,6 +363,7 @@ export async function changeAdminPassword(request: Request, admin: AdminUser, cu
   await sql.query(`UPDATE admin_users SET password_hash = $2 WHERE id = $1`, [admin.id, hashPassword(next)]);
   // Sign out every other admin session: a changed password should end any stolen session.
   const session = await getAdminSession();
+  await sql.query(`DELETE FROM admin_trusted_devices WHERE admin_id = $1`, [admin.id]);
   await sql.query(`DELETE FROM admin_sessions WHERE admin_id = $1 AND id <> $2`, [admin.id, session?.sessionId ?? "00000000-0000-0000-0000-000000000000"]);
   await audit({ actor: { type: "admin", id: admin.id, label: admin.email }, action: "admin.password_changed", request });
 }

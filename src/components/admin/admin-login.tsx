@@ -87,7 +87,11 @@ function PasswordStep({ onNext }: { onNext: (step: Step) => void }) {
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void run(async () => {
-      const result = await api<{ next: "verify" | "setup" }>("/api/super-admin/login", { method: "POST", body: JSON.stringify({ email, password }) });
+      const result = await api<{ next: "verify" | "setup" | "done" }>("/api/super-admin/login", { method: "POST", body: JSON.stringify({ email, password }) });
+      if (result.next === "done") {
+        window.location.reload();
+        return;
+      }
       onNext(result.next);
     });
   }
@@ -132,6 +136,7 @@ function SetupStep({ onDone, onRestart }: { onDone: (codes: string[]) => void; o
   const [loadError, setLoadError] = useState("");
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
+  const [remember, setRemember] = useState(true);
   const { error, pending, run } = useSubmit();
 
   useEffect(() => {
@@ -143,7 +148,7 @@ function SetupStep({ onDone, onRestart }: { onDone: (codes: string[]) => void; o
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void run(async () => {
-      const result = await api<{ recoveryCodes: string[] }>("/api/super-admin/mfa/confirm", { method: "POST", body: JSON.stringify({ code }) });
+      const result = await api<{ recoveryCodes: string[] }>("/api/super-admin/mfa/confirm", { method: "POST", body: JSON.stringify({ code, remember }) });
       onDone(result.recoveryCodes);
     });
   }
@@ -199,6 +204,7 @@ function SetupStep({ onDone, onRestart }: { onDone: (codes: string[]) => void; o
         অ্যাপে দেখানো ৬ সংখ্যার কোড
         <CodeInput value={code} onChange={setCode} />
       </label>
+      <RememberDevice checked={remember} onChange={setRemember} />
       <ErrorText>{error}</ErrorText>
       <button type="submit" className="glow-btn w-full" disabled={pending || !qr || code.length !== 6}>
         {pending ? "যাচাই হচ্ছে…" : "চালু করুন"}
@@ -210,12 +216,13 @@ function SetupStep({ onDone, onRestart }: { onDone: (codes: string[]) => void; o
 function VerifyStep({ onRestart }: { onRestart: () => void }) {
   const [code, setCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
+  const [remember, setRemember] = useState(true);
   const { error, pending, run } = useSubmit();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void run(async () => {
-      await api("/api/super-admin/mfa/verify", { method: "POST", body: JSON.stringify({ code }) });
+      await api("/api/super-admin/mfa/verify", { method: "POST", body: JSON.stringify({ code, remember }) });
       window.location.reload();
     });
   }
@@ -234,6 +241,7 @@ function VerifyStep({ onRestart }: { onRestart: () => void }) {
         </p>
       </div>
       <CodeInput value={code} onChange={setCode} allowRecovery={useRecovery} />
+      <RememberDevice checked={remember} onChange={setRemember} />
       <ErrorText>{error}</ErrorText>
       <button type="submit" className="glow-btn w-full" disabled={pending || (!useRecovery && code.length !== 6)}>
         {pending ? "যাচাই হচ্ছে…" : "ঢুকুন"}
@@ -254,6 +262,18 @@ function VerifyStep({ onRestart }: { onRestart: () => void }) {
         </button>
       </div>
     </form>
+  );
+}
+
+function RememberDevice({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label className="flex items-start gap-2 text-sm text-white/80">
+      <input type="checkbox" className="mt-1 h-4 w-4 accent-[#10B981]" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <span>
+        এই ডিভাইস ৩০ দিন মনে রাখুন
+        <span className="block text-xs text-[#94A3B8]">নিজের ফোন বা ল্যাপটপ হলে টিক রাখুন। অন্যের বা অফিসের শেয়ার করা কম্পিউটারে টিক তুলে দিন।</span>
+      </span>
+    </label>
   );
 }
 
