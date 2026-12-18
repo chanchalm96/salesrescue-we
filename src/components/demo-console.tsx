@@ -7,7 +7,8 @@ import { SampleChart } from "@/components/sample-chart";
 import { SectionHeading } from "@/components/section-heading";
 import { TelegramPanel } from "@/components/telegram-panel";
 import { useT } from "@/lib/site-prefs";
-import { useState } from "react";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { useRef, useState } from "react";
 
 const tabs = [
   { id: "overview", label: "ওভারভিউ ও চার্ট", en: "Overview & chart" },
@@ -27,6 +28,12 @@ const strip = [
 export function DemoConsole() {
   const [tab, setTab] = useState<TabId>("overview");
   const t = useT();
+  const reduce = useReducedMotion();
+  const stageRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: stageRef, offset: ["start end", "start 0.35"] });
+  const rotateX = useTransform(scrollYProgress, [0, 1], [12, 0]);
+  const rise = useTransform(scrollYProgress, [0, 1], [56, 0]);
+  const scale = useTransform(scrollYProgress, [0, 1], [0.95, 1]);
 
   return (
     <section id="demo" className="scroll-mt-24 bg-[#F6F4EE]">
@@ -37,7 +44,11 @@ export function DemoConsole() {
           <p>{t("প্রতিদিন যে স্ক্রিনে কাজ করবেন, সেটাই। এখানের সংখ্যাগুলো নমুনা, কোনো স্টোরের আসল হিসাব নয়।", "This is the screen you'll work from every day. The numbers here are samples, not any store's real data.")}</p>
         </SectionHeading>
 
-        <div className="mt-8 overflow-hidden rounded-[1.4rem] border border-[#0B2A20] bg-[#041510] shadow-[0_28px_70px_rgba(4,21,16,0.28)]">
+        <div ref={stageRef} className="mt-8 [perspective:1400px]">
+        <motion.div
+          style={reduce ? undefined : { rotateX, y: rise, scale }}
+          className="origin-top overflow-hidden rounded-[1.4rem] border border-[#0B2A20] bg-[#041510] shadow-[0_28px_70px_rgba(4,21,16,0.28)] will-change-transform"
+        >
           <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
             <span className="flex shrink-0 gap-1.5" aria-hidden="true">
               <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" />
@@ -114,6 +125,7 @@ export function DemoConsole() {
               </div>
             </div>
           </div>
+        </motion.div>
         </div>
       </div>
     </section>

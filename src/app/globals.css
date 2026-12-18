@@ -682,7 +682,7 @@ html[data-sr-locale="en"] .sr-dashboard .sr-lang-en {
     justify-content: center;
   }
 
-  .marquee-track [aria-hidden="true"] {
+  .marquee-track > [aria-hidden="true"] {
     display: none !important;
   }
 

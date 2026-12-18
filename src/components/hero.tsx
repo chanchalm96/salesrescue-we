@@ -84,26 +84,32 @@ export function Hero() {
       <div className="relative border-t border-white/10">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:gap-8">
           <p className="shrink-0 text-sm text-ivory/60">{t("যেসবের সাথে কাজ করে", "Works with")}</p>
-          <ul className="flex flex-wrap gap-x-5 gap-y-3 font-numeric text-[15px] font-semibold text-ivory/80">
-            {INTEGRATIONS.map((item) => (
-              <li key={item.name} className="inline-flex items-center gap-2">
-                <span
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white shadow-[0_2px_8px_rgba(0,0,0,0.12)]"
-                  style={{ backgroundColor: item.color, color: "#ffffff" }}
-                  aria-hidden="true"
-                >
-                  {item.path ? (
-                    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor">
-                      <path d={item.path} />
-                    </svg>
-                  ) : (
-                    <span className={`font-sans font-bold leading-none ${(item.initials ?? "").length > 1 ? "text-[9px]" : "text-[12px]"}`}>{item.initials}</span>
-                  )}
-                </span>
-                {item.name}
-              </li>
-            ))}
-          </ul>
+          <div className="marquee min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)] motion-reduce:[mask-image:none]">
+            <div className="marquee-track gap-x-7 gap-y-3 font-numeric text-[15px] font-semibold text-ivory/80">
+              {[0, 1].map((copy) => (
+                <ul key={copy} className="flex shrink-0 gap-x-7 gap-y-3 pr-7 motion-reduce:shrink motion-reduce:flex-wrap" aria-hidden={copy === 1 ? "true" : undefined}>
+                  {INTEGRATIONS.map((item) => (
+                    <li key={item.name} className="inline-flex items-center gap-2 whitespace-nowrap">
+                      <span
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md shadow-[0_2px_8px_rgba(0,0,0,0.12)]"
+                        style={{ backgroundColor: item.color, color: "#ffffff" }}
+                        aria-hidden="true"
+                      >
+                        {item.path ? (
+                          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor">
+                            <path d={item.path} />
+                          </svg>
+                        ) : (
+                          <span className={`font-sans font-bold leading-none ${(item.initials ?? "").length > 1 ? "text-[9px]" : "text-[12px]"}`}>{item.initials}</span>
+                        )}
+                      </span>
+                      {item.name}
+                    </li>
+                  ))}
+                </ul>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </section>
