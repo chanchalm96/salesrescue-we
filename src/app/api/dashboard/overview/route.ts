@@ -2,11 +2,11 @@ import { connection } from "next/server";
 import { requireStore } from "@/lib/auth";
 import { json, toErrorResponse } from "@/lib/http";
 import { dailyActivity, funnel30d, overviewStats, peakHours } from "@/lib/leads";
-import type { StoreRecord } from "@/lib/stores";
+import { storeCourierLive, type StoreRecord } from "@/lib/stores";
 import type { StoreHealth } from "@/lib/view-types";
 
 function storeHealth(store: StoreRecord): StoreHealth {
-  const courierLive = store.courierApiProvider === "bdcourier" && Boolean(store.courierApiKey?.trim());
+  const courierLive = storeCourierLive(store);
   return {
     partialCodEnabled: store.partialCodEnabled,
     courierLive,

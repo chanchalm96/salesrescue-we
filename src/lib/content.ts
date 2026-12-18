@@ -11,6 +11,7 @@ export const platforms = [
 
 export const navLinks = [
   { href: "#how", label: "কীভাবে কাজ করে" },
+  { href: "/fraud-check", label: "ফ্রড চেকার" },
   { href: "#demo", label: "লাইভ ডেমো" },
   { href: "#calculator", label: "লস ক্যালকুলেটর" },
   { href: "#pricing", label: "প্রাইসিং" },

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { generateApiKey } from "@/lib/api-key";
+import { courierAccessMode } from "@/lib/courier";
 import { asBoolean, asNumber, asObject, asText, getSql, isUniqueViolation } from "@/lib/db";
 
 export const PLATFORMS = ["woocommerce", "shopify", "custom", "facebook"] as const;
@@ -93,6 +94,10 @@ export function publicStore(store: StoreRecord) {
   };
 }
 
+export function storeCourierLive(store: Pick<StoreRecord, "courierApiProvider" | "courierApiKey">): boolean {
+  return courierAccessMode(store.courierApiProvider, store.courierApiKey, process.env.BDCOURIER_API_KEY) !== "none";
+}
+
 export function sessionStore(store: StoreRecord) {
   return {
     id: store.id,
@@ -103,7 +108,7 @@ export function sessionStore(store: StoreRecord) {
     phone: store.phone,
     platform: store.platform,
     apiKey: store.apiKey,
-    courierLive: store.courierApiProvider === "bdcourier" && Boolean(store.courierApiKey),
+    courierLive: storeCourierLive(store),
     partialCodEnabled: store.partialCodEnabled,
     dhakaAdvance: store.dhakaAdvance,
     outsideDhakaAdvance: store.outsideDhakaAdvance,

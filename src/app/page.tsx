@@ -6,6 +6,7 @@ import { DemoRequestProvider } from "@/components/demo-request";
 import { Faq } from "@/components/faq";
 import { FeatureBento } from "@/components/feature-bento";
 import { FinalCta } from "@/components/final-cta";
+import { FraudCheckSection } from "@/components/fraud-checker";
 import { Footer } from "@/components/footer";
 import { Hero } from "@/components/hero";
 import { HowItWorks } from "@/components/how-it-works";
@@ -23,6 +24,7 @@ export default function HomePage() {
       <Navbar />
       <main id="main">
         <Hero />
+        <FraudCheckSection />
         <Reveal>
           <BeforeAfter />
         </Reveal>

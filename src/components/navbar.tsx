@@ -4,23 +4,38 @@ import { AccountLinks } from "@/components/account-links";
 import { LogoMark } from "@/components/logo";
 import { navLinks } from "@/lib/content";
 import { Menu, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 export function Navbar() {
+  const pathname = usePathname();
+  const onHome = pathname === "/";
   const [menuOpen, setMenuOpen] = useState(false);
   const [overHero, setOverHero] = useState(true);
   const dark = overHero && !menuOpen;
 
+  function go(href: string) {
+    if (href.startsWith("#")) return onHome ? href : `/${href}`;
+    return href;
+  }
+
   useEffect(() => {
-    const hero = document.getElementById("top");
-    if (!hero) return;
+    const nodes = document.querySelectorAll("#top, #fraud-check");
+    if (nodes.length === 0) return;
+    const visible = new Set<Element>();
     const observer = new IntersectionObserver(
-      ([entry]) => setOverHero(Boolean(entry?.isIntersecting)),
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) visible.add(entry.target);
+          else visible.delete(entry.target);
+        }
+        setOverHero(visible.size > 0);
+      },
       { rootMargin: "-64px 0px 0px 0px", threshold: 0 },
     );
-    observer.observe(hero);
+    nodes.forEach((node) => observer.observe(node));
     return () => observer.disconnect();
-  }, []);
+  }, [pathname]);
 
   return (
     <header
@@ -30,7 +45,7 @@ export function Navbar() {
     >
       <div className={`h-0.5 ${dark ? "bg-[#10B981]" : "bg-emerald"}`} />
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4 sm:px-6">
-        <a href="#top" className="flex min-w-0 items-center gap-2" onClick={() => setMenuOpen(false)}>
+        <a href={onHome ? "#top" : "/"} className="flex min-w-0 items-center gap-2" onClick={() => setMenuOpen(false)}>
           <LogoMark className="h-8 w-8 shrink-0" tone={dark ? "light" : "ink"} />
           <span className="truncate font-numeric text-[15px] font-semibold tracking-tight sm:text-base">
             SalesRescue.com
@@ -41,20 +56,20 @@ export function Navbar() {
           {navLinks.map((link) => (
             <a
               key={link.href}
-              href={link.href}
+              href={go(link.href)}
               className={`text-sm font-medium ${dark ? "text-ivory/75 hover:text-white" : "text-muted hover:text-ink"}`}
             >
               {link.label}
             </a>
           ))}
           <AccountLinks variant="bar" dark={dark} />
-          <a href="#demo" className="glow-btn min-h-10 px-4 text-sm">
+          <a href={go("#demo")} className="glow-btn min-h-10 px-4 text-sm">
             ফ্রি ডেমো দেখুন
           </a>
         </nav>
 
         <div className="ml-auto flex items-center gap-2 lg:hidden">
-          <a href="#demo" className="glow-btn hidden min-h-10 px-3 text-sm min-[420px]:inline-flex">
+          <a href={go("#demo")} className="glow-btn hidden min-h-10 px-3 text-sm min-[420px]:inline-flex">
             ফ্রি ডেমো দেখুন
           </a>
           <button
@@ -78,7 +93,7 @@ export function Navbar() {
             {navLinks.map((link) => (
               <li key={link.href}>
                 <a
-                  href={link.href}
+                  href={go(link.href)}
                   className="flex min-h-12 items-center text-base font-medium"
                   onClick={() => setMenuOpen(false)}
                 >
@@ -88,7 +103,7 @@ export function Navbar() {
             ))}
             <AccountLinks variant="menu" />
           </ul>
-          <a href="#demo" className="glow-btn mt-2 w-full" onClick={() => setMenuOpen(false)}>
+          <a href={go("#demo")} className="glow-btn mt-2 w-full" onClick={() => setMenuOpen(false)}>
             ফ্রি ডেমো দেখুন
           </a>
         </nav>

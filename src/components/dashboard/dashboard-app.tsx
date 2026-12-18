@@ -171,7 +171,6 @@ export function DashboardApp({ store }: { store: SessionStore }) {
           ))}
         </nav>
         <div className="mt-auto grid gap-2 border-t border-white/10 p-3">
-          <DashboardPreferences stacked />
           <button
             type="button"
             className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-white/70 hover:bg-white/5"
@@ -208,7 +207,9 @@ export function DashboardApp({ store }: { store: SessionStore }) {
                 <BrandLockup compact />
               </Link>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-                <DashboardPreferences />
+                <div className="sm:hidden">
+                  <DashboardPreferences />
+                </div>
                 <button
                   type="button"
                   className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-white/70"
@@ -269,7 +270,7 @@ export function DashboardApp({ store }: { store: SessionStore }) {
               <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{copy.subtitle}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="hidden lg:block">
+              <div className="hidden sm:flex">
                 <DashboardPreferences />
               </div>
               <HeaderAction tab={tab} orderHref={orderHref} onConnections={() => openTab("connections")} onNewLead={openNewLead} />

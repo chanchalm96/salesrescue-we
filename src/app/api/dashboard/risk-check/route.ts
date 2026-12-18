@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { requireStore } from "@/lib/auth";
+import { getCourierPlan } from "@/lib/courier-access";
 import { HttpError, boolField, json, readJson, toErrorResponse } from "@/lib/http";
 import { normalizeBdPhone } from "@/lib/phone";
 import { evaluateOrderRisk } from "@/lib/risk-engine";
@@ -16,7 +17,8 @@ export async function POST(request: Request) {
       phoneNormalized: phone.phone,
       isDhaka: boolField(body.isDhaka, true),
     });
-    return json({ ok: true, phone: phone.phone, risk });
+    const courierPlan = await getCourierPlan(store);
+    return json({ ok: true, phone: phone.phone, risk, courierPlan });
   } catch (error) {
     return toErrorResponse(error);
   }

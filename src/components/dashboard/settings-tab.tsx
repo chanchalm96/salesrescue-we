@@ -1,7 +1,9 @@
 "use client";
 
+import { CourierPlanBadge } from "@/components/dashboard/courier-plan";
 import { useI18n } from "@/components/dashboard/prefs";
 import { api } from "@/lib/api-client";
+import type { CourierPlan } from "@/lib/courier";
 import { DEFAULT_SMS_TEMPLATE } from "@/lib/sms-template";
 import { darkField, panel } from "@/components/dashboard/theme";
 import type { StoreSettings } from "@/lib/view-types";
@@ -12,6 +14,7 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
   const { t, message } = useI18n();
   const copy = t.settings;
   const [settings, setSettings] = useState<StoreSettings | null>(null);
+  const [courierPlan, setCourierPlan] = useState<CourierPlan | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
@@ -19,8 +22,11 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
 
   useEffect(() => {
     const controller = new AbortController();
-    api<{ settings: StoreSettings }>("/api/dashboard/settings", { signal: controller.signal })
-      .then((data) => setSettings(data.settings))
+    api<{ settings: StoreSettings; courierPlan: CourierPlan }>("/api/dashboard/settings", { signal: controller.signal })
+      .then((data) => {
+        setSettings(data.settings);
+        setCourierPlan(data.courierPlan);
+      })
       .catch((caught: unknown) => {
         if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "সেটিংস লোড করা যায়নি।");
       });
@@ -43,11 +49,12 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
     setError("");
     setNotice("");
     try {
-      const data = await api<{ settings: StoreSettings }>("/api/dashboard/settings", {
+      const data = await api<{ settings: StoreSettings; courierPlan: CourierPlan }>("/api/dashboard/settings", {
         method: "PATCH",
         body: JSON.stringify(settings),
       });
       setSettings(data.settings);
+      setCourierPlan(data.courierPlan);
       setNotice("সেটিংস সেভ হয়েছে।");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "সেভ করা যায়নি।");
@@ -130,15 +137,53 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
       </Section>
 
       <Section id="settings-courier" icon={<Truck className="h-5 w-5" aria-hidden="true" />} title={copy.courierTitle} subtitle={copy.courierSub}>
+        <CourierPlanBadge plan={courierPlan} />
         <Field label={copy.provider}>
-          <select className={darkField} value={settings.courierApiProvider} onChange={(event) => update("courierApiProvider", event.target.value)}>
-            <option value="manual">{copy.manual}</option>
-            <option value="bdcourier">BD Courier</option>
+          <select
+            className={darkField}
+            value={settings.courierApiProvider === "bdcourier" ? "bdcourier" : "manual"}
+            onChange={(event) => {
+              const own = event.target.value === "bdcourier";
+              setSettings((current) =>
+                current
+                  ? {
+                      ...current,
+                      courierApiProvider: own ? "bdcourier" : "manual",
+                      courierApiKey: own ? current.courierApiKey : "",
+                    }
+                  : current,
+              );
+            }}
+          >
+            <option value="manual">{t.courierPlan.builtinOption}</option>
+            <option value="bdcourier">{t.courierPlan.ownOption}</option>
           </select>
         </Field>
-        <Field label={copy.apiKey}>
-          <input className={darkField} value={settings.courierApiKey} onChange={(event) => update("courierApiKey", event.target.value)} />
+        <Field label={t.courierPlan.byok}>
+          <input
+            className={darkField}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={t.courierPlan.keyPlaceholder}
+            value={settings.courierApiKey}
+            onChange={(event) => {
+              const value = event.target.value;
+              setSettings((current) =>
+                current
+                  ? {
+                      ...current,
+                      courierApiKey: value,
+                      courierApiProvider: value.trim() ? "bdcourier" : "manual",
+                    }
+                  : current,
+              );
+            }}
+          />
         </Field>
+        <p className="text-sm leading-6 text-[#94A3B8]">{t.courierPlan.keyHint}</p>
+        {settings.courierApiProvider === "bdcourier" && !settings.courierApiKey.trim() ? (
+          <p className="text-sm leading-6 text-[#FBBF24]">{t.courierPlan.ownPending}</p>
+        ) : null}
       </Section>
 
       <Section id="settings-sms" icon={<MessageSquare className="h-5 w-5" aria-hidden="true" />} title={copy.smsTitle} subtitle={copy.smsSub}>
