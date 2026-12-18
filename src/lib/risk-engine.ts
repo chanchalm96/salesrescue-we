@@ -10,6 +10,7 @@ import {
   type CourierSummary,
 } from "@/lib/courier";
 import { readFreshFraudCache, rememberFraudCache, reserveStoreBuiltinCheck } from "@/lib/courier-access";
+import { storePlanLimits } from "@/lib/billing";
 import { dhakaTodayKey } from "@/lib/overview-series";
 import { asNumber, getSql } from "@/lib/db";
 import type { StoreRecord } from "@/lib/stores";
@@ -92,7 +93,8 @@ async function resolveCourier(store: StoreRecord, phone: string, excludeLeadId?:
   if (cached) return cached;
 
   if (mode === "builtin") {
-    const slot = await reserveStoreBuiltinCheck(store.id, dhakaTodayKey());
+    const { courierChecksDay } = await storePlanLimits(store);
+    const slot = await reserveStoreBuiltinCheck(store.id, dhakaTodayKey(), courierChecksDay);
     if (!slot.ok) {
       const history = await storeHistory(store.id, phone, excludeLeadId);
       return { ...history, label: UNVERIFIED_LABEL, note: BUILTIN_LIMIT_NOTICE };

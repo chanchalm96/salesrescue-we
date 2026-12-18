@@ -1,6 +1,5 @@
 "use client";
 
-import { OpenDemoButton } from "@/components/demo-request";
 import { useT } from "@/lib/site-prefs";
 import { primaryBtn } from "@/lib/ui";
 import { useEffect, useState } from "react";
@@ -26,7 +25,7 @@ export function MobileCtaBar() {
         <a href="/login" className="shrink-0 px-2 text-sm font-semibold text-ink">
           {t("লগইন", "Log in")}
         </a>
-        <OpenDemoButton className={`${primaryBtn} flex-1`}>{t("ফ্রি ডেমো বুক করুন", "Book a free demo")}</OpenDemoButton>
+        <a href="/signup" className={`${primaryBtn} flex-1`}>{t("১৪ দিন ফ্রি শুরু করুন", "Start 14-day free trial")}</a>
       </div>
     </div>
   );

@@ -48,8 +48,8 @@ export function SignupForm() {
 
   return (
     <AuthShell
-      title={t("অ্যাকাউন্ট খুলুন", "Create your account")}
-      subtitle={t("নতুন স্টোর শূন্য লিড নিয়ে শুরু হয়। কোনো নমুনা অর্ডার বা কুরিয়ার রেশিও যোগ করা হয় না।", "New stores start with zero leads. We never add sample orders or courier ratios.")}
+      title={t("১৪ দিন ফ্রি শুরু করুন", "Start your 14-day free trial")}
+      subtitle={t("কোনো কার্ড বা আগাম টাকা লাগবে না। সব ফিচার চালু থাকবে, ১৪ দিন পর পছন্দের প্যাকেজ বেছে নেবেন।", "No card or advance payment. Every feature is on; pick a plan after 14 days.")}
     >
       <DocTitle bn="অ্যাকাউন্ট খুলুন — SalesRescue.com" en="Create account — SalesRescue.com" />
       <form className="grid gap-4" onSubmit={onSubmit}>
@@ -66,8 +66,8 @@ export function SignupForm() {
           <input className={textField} type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
-          {t("মোবাইল (ঐচ্ছিক)", "Mobile (optional)")}
-          <input className={textField} inputMode="tel" placeholder={t("০১৭… বা 017…", "017…")} value={phone} onChange={(event) => setPhone(event.target.value)} />
+          {t("মোবাইল নম্বর", "Mobile number")}
+          <input className={textField} inputMode="tel" autoComplete="tel" required placeholder={t("০১৭… বা 017…", "017…")} value={phone} onChange={(event) => setPhone(event.target.value)} />
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
           {t("প্ল্যাটফর্ম", "Platform")}
@@ -93,7 +93,7 @@ export function SignupForm() {
         </label>
         {error ? <p className="text-sm leading-6 text-danger">{error}</p> : null}
         <button className="glow-btn w-full disabled:opacity-60" type="submit" disabled={pending}>
-          {pending ? t("তৈরি হচ্ছে…", "Creating…") : t("অ্যাকাউন্ট তৈরি করুন", "Create account")}
+          {pending ? t("তৈরি হচ্ছে…", "Creating…") : t("ফ্রি ট্রায়াল শুরু করুন", "Start free trial")}
         </button>
         <p className="text-sm text-muted">
           {t("আগেই অ্যাকাউন্ট আছে?", "Already have an account?")}{" "}

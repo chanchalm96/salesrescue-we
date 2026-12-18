@@ -4,6 +4,7 @@ import { darkField, panel } from "@/components/dashboard/theme";
 import { RecoveryCodes } from "@/components/admin/admin-login";
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
+import { courierLimitText, FEATURE_LABELS, FEATURE_ORDER, leadLimitText } from "@/lib/plan-copy";
 import { formatFullDate, formatTakaLocale, toBanglaDigits } from "@/lib/locale-format";
 import {
   CheckCircle2,
@@ -25,7 +26,19 @@ import {
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 type Access = "active" | "grace" | "locked" | "suspended";
-type Plan = { id: string; name: string; priceMonthly: number; description: string | null; sortOrder: number; isActive: boolean };
+type Plan = {
+  id: string;
+  name: string;
+  priceMonthly: number;
+  description: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  isTrial: boolean;
+  isPopular: boolean;
+  leadLimit: number | null;
+  courierChecksDay: number;
+  features: string[];
+};
 type StoreRow = {
   id: string;
   name: string;
@@ -829,15 +842,29 @@ function PlansPanel() {
         {data.plans.map((plan) => (
           <li key={plan.id} className={`${panel} grid gap-2 p-4`}>
             <div className="flex items-start justify-between gap-2">
-              <p className="font-semibold">{plan.name}</p>
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${plan.isActive ? "bg-[#10B981]/15 text-[#34D399]" : "bg-white/10 text-white/60"}`}>
-                {plan.isActive ? "চালু" : "বন্ধ"}
+              <p className="font-semibold">
+                {plan.name}
+                {plan.isPopular ? <span className="ml-2 rounded-full bg-[#10B981] px-2 py-0.5 text-[11px] font-bold text-[#04130D]">জনপ্রিয়</span> : null}
+              </p>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${plan.isTrial ? "bg-[#38BDF8]/15 text-[#7DD3FC]" : plan.isActive ? "bg-[#10B981]/15 text-[#34D399]" : "bg-white/10 text-white/60"}`}
+              >
+                {plan.isTrial ? "ট্রায়াল (সাইনআপে নিজে থেকে)" : plan.isActive ? "চালু" : "বন্ধ"}
               </span>
             </div>
             <p className="font-numeric text-xl font-semibold">
-              {taka(plan.priceMonthly)}
-              <span className="text-sm font-normal text-[#94A3B8]"> / মাস</span>
+              {plan.isTrial ? "ফ্রি" : taka(plan.priceMonthly)}
+              {plan.isTrial ? null : <span className="text-sm font-normal text-[#94A3B8]"> / মাস</span>}
             </p>
+            <ul className="grid gap-0.5 text-xs leading-5 text-[#CBD5E1]">
+              <li>• {leadLimitText(plan, true, plan.isTrial)}</li>
+              <li>• {courierLimitText(plan, true)}</li>
+              {FEATURE_ORDER.map((feature) => (
+                <li key={feature} className={plan.features.includes(feature) ? "" : "text-[#64748B] line-through"}>
+                  • {FEATURE_LABELS[feature].bn}
+                </li>
+              ))}
+            </ul>
             {plan.description ? <p className="text-sm text-[#94A3B8]">{plan.description}</p> : null}
             <button type="button" className="justify-self-start text-sm font-semibold text-emerald" onClick={() => setEditing(plan)}>
               এডিট
@@ -866,7 +893,12 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
     description: plan?.description ?? "",
     sortOrder: plan?.sortOrder ?? 0,
     isActive: plan?.isActive ?? true,
+    isPopular: plan?.isPopular ?? false,
+    leadLimit: plan ? (plan.leadLimit === null ? "" : String(plan.leadLimit)) : "300",
+    courierChecksDay: plan?.courierChecksDay ?? 20,
+    features: plan?.features ?? [],
   });
+  const trial = Boolean(plan?.isTrial);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -876,7 +908,7 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
     try {
       await api(plan ? `/api/super-admin/plans/${plan.id}` : "/api/super-admin/plans", {
         method: plan ? "PATCH" : "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, leadLimit: form.leadLimit.trim() === "" ? null : Number(form.leadLimit) }),
       });
       onSaved();
     } catch (err) {
@@ -898,13 +930,50 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
             <input className={darkField} inputMode="numeric" value={form.sortOrder} onChange={(event) => setForm({ ...form, sortOrder: Number(event.target.value) || 0 })} />
           </Field>
         </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={trial ? "ট্রায়ালে মোট লিড (খালি = আনলিমিটেড)" : "মাসে লিড সীমা (খালি = আনলিমিটেড)"}>
+            <input className={darkField} inputMode="numeric" value={form.leadLimit} onChange={(event) => setForm({ ...form, leadLimit: event.target.value.replace(/[^0-9]/g, "") })} />
+          </Field>
+          <Field label="দিনে কুরিয়ার চেক">
+            <input className={darkField} inputMode="numeric" value={form.courierChecksDay} onChange={(event) => setForm({ ...form, courierChecksDay: Number(event.target.value) || 0 })} />
+          </Field>
+        </div>
+        <fieldset className="grid gap-2">
+          <legend className="mb-1 text-sm font-medium text-white/80">ফিচার</legend>
+          {FEATURE_ORDER.map((feature) => (
+            <label key={feature} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-[#10B981]"
+                checked={form.features.includes(feature)}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    features: event.target.checked ? [...form.features, feature] : form.features.filter((item) => item !== feature),
+                  })
+                }
+              />
+              {FEATURE_LABELS[feature].bn}
+            </label>
+          ))}
+        </fieldset>
         <Field label="বিবরণ (দোকান মালিক দেখবেন)">
           <textarea className={`${darkField} min-h-20 py-2`} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
         </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="h-4 w-4 accent-[#10B981]" checked={form.isActive} onChange={(event) => setForm({ ...form, isActive: event.target.checked })} />
-          দোকানগুলো এই প্যাকেজ কিনতে পারবে
-        </label>
+        {trial ? (
+          <p className="text-sm text-[#94A3B8]">নতুন দোকান নিজে সাইনআপ করলে এই প্যাকেজ ১৪ দিনের জন্য নিজে থেকে পায়। এটা কেনা যায় না।</p>
+        ) : (
+          <>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="h-4 w-4 accent-[#10B981]" checked={form.isActive} onChange={(event) => setForm({ ...form, isActive: event.target.checked })} />
+              দোকানগুলো এই প্যাকেজ কিনতে পারবে
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="h-4 w-4 accent-[#10B981]" checked={form.isPopular} onChange={(event) => setForm({ ...form, isPopular: event.target.checked })} />
+              &ldquo;সবচেয়ে জনপ্রিয়&rdquo; ব্যাজ দেখাও
+            </label>
+          </>
+        )}
         {error ? <p className="text-sm text-[#FCA5A5]">{error}</p> : null}
         <button type="submit" className="glow-btn w-full" disabled={pending}>
           {pending ? "সেভ হচ্ছে…" : "সেভ করুন"}

@@ -1,6 +1,5 @@
 "use client";
 
-import { OpenDemoButton } from "@/components/demo-request";
 import { useT } from "@/lib/site-prefs";
 import { supportContacts } from "@/lib/support";
 import { Clock, Mail, MessageCircle } from "lucide-react";
@@ -12,16 +11,16 @@ export function FinalCta() {
     <section id="support" className="scroll-mt-24 bg-[#041510] px-4 py-16 text-ivory sm:px-6 sm:py-24">
       <div className="mx-auto w-full max-w-4xl text-center">
         <h2 className="text-[1.8rem] font-semibold leading-snug tracking-tight text-balance text-white sm:text-[2.6rem]">
-          {t("আপনার স্টোরে SalesRescue কেমন কাজ করবে, দেখে নিন", "See how SalesRescue works on your store")}
+          {t("আজই নিজের স্টোরে চালু করে দেখুন", "Try it on your own store today")}
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-[17px] leading-8 text-ivory/75">
           {t(
-            "নাম, স্টোরের লিংক আর WhatsApp নম্বর দিন। আমরা যোগাযোগ করে আপনার অর্ডার দিয়েই দেখিয়ে দেব।",
-            "Share your name, store link and WhatsApp number. We'll reach out and walk you through it with your own orders.",
+            "২ মিনিটে অ্যাকাউন্ট খুলুন, স্নিপেট বসান, আর ১৪ দিন ফ্রিতে নিজের অর্ডারেই ফল দেখুন। কার্ড লাগবে না। সেটআপে আটকালে WhatsApp-এ আমরা আছি।",
+            "Open an account in 2 minutes, add the snippet and see results on your own orders for 14 days free. No card needed. Stuck on setup? We're on WhatsApp.",
           )}
         </p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-          <OpenDemoButton className="glow-btn">{t("ফ্রি ডেমো বুক করুন", "Book a free demo")}</OpenDemoButton>
+          <a href="/signup" className="glow-btn">{t("১৪ দিন ফ্রি শুরু করুন", "Start 14-day free trial")}</a>
           <a href={supportContacts.whatsappHref} target="_blank" rel="noopener noreferrer" className="glass-btn">
             {t("WhatsApp-এ সরাসরি কথা বলুন", "Chat on WhatsApp")}
           </a>

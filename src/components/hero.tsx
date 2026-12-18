@@ -1,6 +1,5 @@
 "use client";
 
-import { OpenDemoButton } from "@/components/demo-request";
 import { LiveFeed } from "@/components/live-feed";
 import { SampleBadge } from "@/components/sample-badge";
 import { TrustRing } from "@/components/trust-ring";
@@ -18,7 +17,7 @@ const works = ["WooCommerce", "Shopify", "Facebook Page", "Steadfast", "Pathao",
 export function Hero() {
   const t = useT();
   const promises = [
-    t("ডেমোর জন্য কোনো চার্জ নেই", "Free demo, no charge"),
+    t("১৪ দিন সম্পূর্ণ ফ্রি", "14 days completely free"),
     t("কার্ড লাগবে না", "No card needed"),
     t("বাংলায় সাপোর্ট", "Support in Bangla"),
   ];
@@ -42,7 +41,7 @@ export function Hero() {
             )}
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <OpenDemoButton className="glow-btn">{t("ফ্রি ডেমো বুক করুন", "Book a free demo")}</OpenDemoButton>
+            <a href="/signup" className="glow-btn">{t("১৪ দিন ফ্রি শুরু করুন", "Start 14-day free trial")}</a>
             <a href="#demo" className="glass-btn">
               {t("ড্যাশবোর্ড ঘুরে দেখুন", "Explore the dashboard")}
             </a>

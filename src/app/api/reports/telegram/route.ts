@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { requireStore } from "@/lib/auth";
+import { hasFeature, storePlanLimits, UPGRADE_MESSAGE } from "@/lib/billing";
 import { HttpError, isCronRequest, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { findStoreById, findStoreBySlug, listTelegramStores, type StoreRecord } from "@/lib/stores";
 import { sendStoreWeeklyReport } from "@/lib/telegram";
@@ -25,7 +26,9 @@ export async function POST(request: Request) {
         stores = await listTelegramStores();
       }
     } else {
-      stores = [await requireStore()];
+      const store = await requireStore();
+      if (!hasFeature(await storePlanLimits(store), "telegram_reports")) throw new HttpError(402, UPGRADE_MESSAGE);
+      stores = [store];
     }
     if (stores.length === 0) {
       return json({ ok: true, reports: [], message: "কোনো স্টোরে টেলিগ্রাম সেট করা নেই।" });

@@ -11,6 +11,7 @@ import {
   toErrorResponse,
 } from "@/lib/http";
 import { isMonitorableUrl } from "@/lib/checkout-monitor";
+import { storePlanLimits } from "@/lib/billing";
 import { getCourierPlan } from "@/lib/courier-access";
 import {
   COURIER_PROVIDERS,
@@ -25,8 +26,8 @@ export async function GET() {
   await connection();
   try {
     const store = await requireStore();
-    const courierPlan = await getCourierPlan(store);
-    return json({ ok: true, settings: settingsStore(store), courierPlan });
+    const [courierPlan, limits] = await Promise.all([getCourierPlan(store), storePlanLimits(store)]);
+    return json({ ok: true, settings: settingsStore(store), courierPlan, features: limits.features });
   } catch (error) {
     return toErrorResponse(error);
   }

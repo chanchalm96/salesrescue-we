@@ -23,6 +23,8 @@ export type StoreAccessView = {
   paidUntil: string | null;
   daysLeft: number | null;
   graceDaysLeft: number | null;
+  trial?: boolean;
+  planName?: string | null;
 };
 
 export type PublicStore = {

@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import { cookies } from "next/headers";
 import { createSession, registerStore, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
-import { HttpError, json, optionalText, readJson, textField, toErrorResponse } from "@/lib/http";
+import { startTrialIfEligible } from "@/lib/billing";
+import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { normalizeBdPhone } from "@/lib/phone";
 import { PLATFORMS, sessionStore } from "@/lib/stores";
 
@@ -21,21 +22,22 @@ export async function POST(request: Request) {
     if (password.length < 8 || password.length > 200) {
       throw new HttpError(400, "পাসওয়ার্ড অন্তত ৮ অক্ষরের হতে হবে।");
     }
-    const phone = phoneRaw ? normalizeBdPhone(phoneRaw) : null;
-    if (phoneRaw && !phone?.ok) throw new HttpError(400, "সঠিক বাংলাদেশি মোবাইল নম্বর দিন।");
+    const phone = normalizeBdPhone(phoneRaw);
+    if (!phone.ok) throw new HttpError(400, "সঠিক বাংলাদেশি মোবাইল নম্বর দিন।");
     const platform = PLATFORMS.includes(platformRaw as (typeof PLATFORMS)[number]) ? platformRaw : "custom";
     const store = await registerStore({
       storeName,
       ownerName,
       email,
       password,
-      phone: phone?.ok ? phone.phone : optionalText(phoneRaw, 30),
+      phone: phone.phone,
       platform,
     });
+    const trialStarted = await startTrialIfEligible(store);
     const token = await createSession(store.id);
     const jar = await cookies();
     jar.set(SESSION_COOKIE, token, sessionCookieOptions());
-    return json({ ok: true, store: sessionStore(store) });
+    return json({ ok: true, trialStarted, store: sessionStore(store) });
   } catch (error) {
     return toErrorResponse(error);
   }

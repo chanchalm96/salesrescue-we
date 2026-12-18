@@ -18,6 +18,8 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
   const copy = t.settings;
   const [settings, setSettings] = useState<StoreSettings | null>(null);
   const [courierPlan, setCourierPlan] = useState<CourierPlan | null>(null);
+  const [features, setFeatures] = useState<string[] | null>(null);
+  const locked = (feature: string) => features !== null && !features.includes(feature);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
@@ -25,10 +27,11 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
 
   useEffect(() => {
     const controller = new AbortController();
-    api<{ settings: StoreSettings; courierPlan: CourierPlan }>("/api/dashboard/settings", { signal: controller.signal })
+    api<{ settings: StoreSettings; courierPlan: CourierPlan; features?: string[] }>("/api/dashboard/settings", { signal: controller.signal })
       .then((data) => {
         setSettings(data.settings);
         setCourierPlan(data.courierPlan);
+        setFeatures(data.features ?? null);
       })
       .catch((caught: unknown) => {
         if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "সেটিংস লোড করা যায়নি।");
@@ -215,6 +218,7 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
         <p className="text-sm text-[#94A3B8]">{copy.smsTokens}</p>
 
         <div className="mt-2 grid gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+          {locked("followup") ? <PlanLockNote bn={bn} /> : null}
           <label className="flex items-start gap-3 text-sm text-white">
             <input
               type="checkbox"
@@ -264,6 +268,7 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
             : "Your checkout page is opened every 5 minutes. If it fails twice in a row, you get a Telegram alert right away."
         }
       >
+        {locked("checkout_monitor") ? <PlanLockNote bn={bn} /> : null}
         <Field label={bn ? "চেকআউট পেজের লিংক" : "Checkout page link"}>
           <input
             className={darkField}
@@ -358,5 +363,15 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       {label}
       {children}
     </label>
+  );
+}
+
+function PlanLockNote({ bn }: { bn: boolean }) {
+  return (
+    <p className="rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-3 py-2 text-sm leading-6 text-[#FCD34D]">
+      {bn
+        ? "এই ফিচারটি আপনার বর্তমান প্যাকেজে নেই। সেট করে রাখতে পারেন, বিল ও প্যাকেজ পেজ থেকে আপগ্রেড করলেই চালু হবে।"
+        : "This feature isn't in your current plan. You can set it up now; it turns on as soon as you upgrade from Billing."}
+    </p>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { AccountLinks } from "@/components/account-links";
-import { OpenDemoButton } from "@/components/demo-request";
 import { LogoMark } from "@/components/logo";
 import { navLinks } from "@/lib/content";
 import { setSiteLocale, setSiteTheme, useSiteLocale, useSiteTheme, useT } from "@/lib/site-prefs";
@@ -22,7 +21,7 @@ export function Navbar() {
     return href;
   }
 
-  const cta = t("ফ্রি ডেমো বুক করুন", "Book a free demo");
+  const cta = t("ফ্রি শুরু করুন", "Start free");
 
   return (
     <header className="fixed inset-x-0 top-0 z-40 px-3 pt-3 sm:px-5">
@@ -56,7 +55,7 @@ export function Navbar() {
             <div className="hidden xl:block">
               <AccountLinks variant="pill" dark={dark} />
             </div>
-            <OpenDemoButton className="sr-pill-cta hidden md:inline-flex">{cta}</OpenDemoButton>
+            <a href="/signup" className="sr-pill-cta hidden md:inline-flex">{cta}</a>
             <button
               type="button"
               className={`sr-icon-btn xl:hidden ${dark ? "is-dark" : ""}`}
@@ -82,8 +81,10 @@ export function Navbar() {
               ))}
               <AccountLinks variant="menu" />
             </ul>
-            <div className="mt-3" onClick={() => setMenuOpen(false)}>
-              <OpenDemoButton className="sr-pill-cta w-full">{cta}</OpenDemoButton>
+            <div className="mt-3">
+              <a href="/signup" className="sr-pill-cta w-full" onClick={() => setMenuOpen(false)}>
+                {cta}
+              </a>
             </div>
           </nav>
         ) : null}

@@ -228,7 +228,7 @@ assert.equal(remainingBuiltinChecks(10), 0);
 assert.equal(remainingBuiltinChecks(12), 0);
 assert.equal(
   BUILTIN_LIMIT_NOTICE,
-  "আজকের ১০টি ফ্রি বিল্ট-ইন BD Courier চেক শেষ। আনলিমিটেড চেকের জন্য Settings-এ নিজের BD Courier API কী বসান অথবা প্ল্যান আপগ্রেড করুন।",
+  "আজকের বিল্ট-ইন কুরিয়ার চেক শেষ। আরও চেকের জন্য প্যাকেজ আপগ্রেড করুন, অথবা Settings-এ নিজের BD Courier API কী বসান।",
 );
 assert.equal(PUBLIC_FRAUD_SETUP_ERROR, "ফ্রড চেকার এখন সেটআপ করা হচ্ছে। একটু পর আবার চেষ্টা করুন।");
 assert.equal(
@@ -239,7 +239,7 @@ assert.equal(copy.bn.courierPlan.byok, "নিজের BD Courier API কী (�
 assert.equal(copy.bn.courierPlan.builtin("৭"), "বিল্ট-ইন BD Courier (আজ ৭/১০ বাকি)");
 assert.equal(copy.en.courierPlan.byok, "Your own BD Courier API key (unlimited)");
 assert.equal(copy.en.courierPlan.builtin("7"), "Built-in BD Courier (7 of 10 left today)");
-assert.equal(translateMessage(BUILTIN_LIMIT_NOTICE, "en")?.includes("10 free built-in"), true);
+assert.equal(translateMessage(BUILTIN_LIMIT_NOTICE, "en")?.includes("built-in courier checks are used up"), true);
 assert.equal(translateMessage("এই নম্বরে মার্চেন্টরা 1টি ফ্রড রিপোর্ট দিয়েছেন।", "en"), "Merchants filed 1 fraud report on this number.");
 assert.equal(translateMessage("এই নম্বরে মার্চেন্টরা 2টি ফ্রড রিপোর্ট দিয়েছেন।", "bn"), "এই নম্বরে মার্চেন্টরা 2টি ফ্রড রিপোর্ট দিয়েছেন।");
 

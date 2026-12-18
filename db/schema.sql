@@ -243,3 +243,46 @@ CREATE TABLE IF NOT EXISTS admin_trusted_devices (
 );
 
 CREATE INDEX IF NOT EXISTS admin_trusted_devices_admin_idx ON admin_trusted_devices (admin_id);
+
+-- Phase 4: plan limits, feature flags and a 14-day free trial on self sign-up.
+-- lead_limit: leads per month that get SMS/automation (NULL = unlimited); for the trial plan it
+-- counts from sign-up. Leads above the limit are still saved and shown.
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS lead_limit INT;
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS courier_checks_day INT NOT NULL DEFAULT 10;
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS features TEXT[] NOT NULL DEFAULT ARRAY['followup', 'checkout_monitor', 'loss_report', 'telegram_reports'];
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS is_trial BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS is_popular BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS trial_used BOOLEAN NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS stores_phone_idx ON stores (phone);
+
+INSERT INTO plans (name, price_monthly, description, sort_order, is_active, is_trial, lead_limit, courier_checks_day, features)
+SELECT 'ফ্রি ট্রায়াল', 0, '১৪ দিন সব ফিচার, কম সীমায়', 0, false, true, 100, 10,
+       ARRAY['followup', 'checkout_monitor', 'loss_report', 'telegram_reports']
+WHERE NOT EXISTS (SELECT 1 FROM plans WHERE is_trial);
+
+-- One-time: create the Starter / Growth / Pro plans, move shops on the old "স্ট্যান্ডার্ড" plan to
+-- Growth and stop selling it. Guarded by a marker so it never runs twice.
+WITH go AS (
+  SELECT 1 AS one WHERE NOT EXISTS (SELECT 1 FROM platform_settings WHERE key = 'plans_v2_seeded')
+), ins AS (
+  INSERT INTO plans (name, price_monthly, description, sort_order, is_active, is_popular, lead_limit, courier_checks_day, features)
+  SELECT v.name, v.price, v.descr, v.sort_order, true, v.popular, v.lead_limit, v.checks, v.features
+  FROM (VALUES
+    ('স্টার্টার', 990, 'নতুন ও ছোট দোকানের জন্য', 1, false, 300, 20, ARRAY['telegram_reports']),
+    ('গ্রোথ', 2490, 'দিনে ২০–১০০ অর্ডারের দোকানের জন্য', 2, true, 1500, 100, ARRAY['followup', 'checkout_monitor', 'loss_report', 'telegram_reports']),
+    ('প্রো', 4990, 'বড় দোকান ও একাধিক পেজের জন্য, অগ্রাধিকার সাপোর্টসহ', 3, false, NULL::int, 500, ARRAY['followup', 'checkout_monitor', 'loss_report', 'telegram_reports'])
+  ) AS v (name, price, descr, sort_order, popular, lead_limit, checks, features)
+  CROSS JOIN go
+  RETURNING id, name
+), moved AS (
+  UPDATE stores SET plan_id = (SELECT id FROM ins WHERE name = 'গ্রোথ')
+  WHERE plan_id IN (SELECT id FROM plans WHERE name = 'স্ট্যান্ডার্ড' AND NOT is_trial)
+    AND EXISTS (SELECT 1 FROM ins)
+  RETURNING id
+), retired AS (
+  UPDATE plans SET is_active = false
+  WHERE name = 'স্ট্যান্ডার্ড' AND NOT is_trial AND EXISTS (SELECT 1 FROM go)
+  RETURNING id
+)
+INSERT INTO platform_settings (key, value, updated_at)
+SELECT 'plans_v2_seeded', 'yes', now() FROM go;

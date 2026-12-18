@@ -4,11 +4,30 @@ import { useI18n } from "@/components/dashboard/prefs";
 import { darkField, panel } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
 import { formatFullDate } from "@/lib/locale-format";
+import { courierLimitText, FEATURE_LABELS, FEATURE_ORDER, leadLimitText } from "@/lib/plan-copy";
 import type { StoreAccessView } from "@/lib/view-types";
-import { CheckCircle2, Clock, Copy, XCircle } from "lucide-react";
+import { Check, CheckCircle2, Clock, Copy, Lock, Sparkles, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-type Plan = { id: string; name: string; priceMonthly: number; description: string | null };
+type Plan = {
+  id: string;
+  name: string;
+  priceMonthly: number;
+  description: string | null;
+  isPopular?: boolean;
+  isTrial?: boolean;
+  leadLimit: number | null;
+  courierChecksDay: number;
+  features: string[];
+};
+type Usage = {
+  leadsUsed: number;
+  leadLimit: number | null;
+  period: "trial" | "month";
+  courierUsed: number;
+  courierLimit: number;
+  features: string[];
+};
 type Payment = {
   id: string;
   planName: string | null;
@@ -22,6 +41,8 @@ type Payment = {
 };
 type BillingData = {
   access: StoreAccessView;
+  trialDays: number;
+  usage: Usage;
   currentPlan: Plan | null;
   plans: Plan[];
   payment: { bkashNumber: string; nagadNumber: string; instructions: string };
@@ -32,13 +53,28 @@ export function AccessBanner({ access, onBilling }: { access: StoreAccessView; o
   const { locale, count } = useI18n();
   const date = (iso: string) => formatFullDate(iso, locale);
   const bn = locale === "bn";
-  if (access.state === "active" && (access.daysLeft ?? 99) > 5) return null;
-  const tone =
-    access.state === "active"
+  const trial = Boolean(access.trial);
+  if (access.state === "active" && !trial && (access.daysLeft ?? 99) > 5) return null;
+  const calm = trial && access.state === "active" && (access.daysLeft ?? 99) > 3;
+  const tone = calm
+    ? "border-[#10B981]/35 bg-[#10B981]/10 text-[#A7F3D0]"
+    : access.state === "active"
       ? "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#FCD34D]"
       : "border-[#EF4444]/40 bg-[#EF4444]/10 text-[#FCA5A5]";
   let text = "";
-  if (access.state === "active") {
+  if (trial && access.state === "active") {
+    text = bn
+      ? `ফ্রি ট্রায়াল চলছে, আর ${count(access.daysLeft ?? 0)} দিন বাকি। সব ফিচার চালু আছে, তবে সীমা কম। পছন্দের প্যাকেজ নিলে সীমা বাড়বে।`
+      : `Free trial: ${count(access.daysLeft ?? 0)} days left. Every feature is on with lower limits. Pick a plan to raise them.`;
+  } else if (trial && access.state === "grace") {
+    text = bn
+      ? `ফ্রি ট্রায়াল শেষ। ${count(access.graceDaysLeft ?? 0)} দিনের মধ্যে প্যাকেজ নিলে কিছুই বন্ধ হবে না।`
+      : `Your free trial has ended. Pick a plan within ${count(access.graceDaysLeft ?? 0)} days and nothing stops.`;
+  } else if (trial && access.state === "locked") {
+    text = bn
+      ? "ফ্রি ট্রায়াল শেষ। লিড জমা হচ্ছে, কোনো ডেটা হারাবে না; তবে SMS, রিস্ক চেক আর অ্যালার্ট বন্ধ। প্যাকেজ নিলেই আবার চালু হবে।"
+      : "Your free trial has ended. Leads are still saved, nothing is lost; SMS, risk checks and alerts are off until you pick a plan.";
+  } else if (access.state === "active") {
     text = bn
       ? `প্যাকেজের মেয়াদ আর ${count(access.daysLeft ?? 0)} দিন বাকি। সময়মতো পেমেন্ট করে রাখুন।`
       : `Your plan ends in ${count(access.daysLeft ?? 0)} days. Pay ahead to keep things running.`;
@@ -62,7 +98,7 @@ export function AccessBanner({ access, onBilling }: { access: StoreAccessView; o
       <p>{text}</p>
       {access.state !== "suspended" ? (
         <button type="button" className="glow-btn w-full shrink-0 sm:w-auto" onClick={onBilling}>
-          {bn ? "পেমেন্ট করুন" : "Pay now"}
+          {trial ? (bn ? "প্যাকেজ দেখুন" : "See plans") : bn ? "পেমেন্ট করুন" : "Pay now"}
         </button>
       ) : null}
     </div>
@@ -88,7 +124,12 @@ export function BillingTab() {
     try {
       const next = await api<BillingData>("/api/dashboard/billing");
       setData(next);
-      setPlanId((current) => current || next.currentPlan?.id || next.plans[0]?.id || "");
+      const paid = next.currentPlan && !next.currentPlan.isTrial ? next.currentPlan : null;
+      const popular = next.plans.find((item) => item.isPopular)?.id ?? "";
+      const nearLimit = next.usage.leadLimit !== null && next.usage.leadsUsed >= next.usage.leadLimit * 0.8;
+      // Near the limit, suggest the next plan up rather than renewing the one that ran out.
+      const upgrade = paid && nearLimit ? next.plans.find((item) => item.priceMonthly > paid.priceMonthly)?.id : undefined;
+      setPlanId((current) => current || upgrade || paid?.id || popular || next.plans[0]?.id || "");
       if (!next.payment.bkashNumber && next.payment.nagadNumber) setMethod("nagad");
     } catch (err) {
       setError(err instanceof Error ? err.message : "লোড করা যায়নি।");
@@ -109,7 +150,7 @@ export function BillingTab() {
   }
 
   const plan = data.plans.find((item) => item.id === planId) ?? null;
-  const total = (plan?.priceMonthly ?? 0) * months;
+  const total = (plan?.priceMonthly ?? 0) * (months >= 12 ? months - 2 : months);
   const number = method === "bkash" ? data.payment.bkashNumber : data.payment.nagadNumber;
   const anyNumber = Boolean(data.payment.bkashNumber || data.payment.nagadNumber);
   const stateLabel: Record<StoreAccessView["state"], string> = bn
@@ -162,7 +203,9 @@ export function BillingTab() {
         <div>
           <p className="text-xs text-[#94A3B8]">{bn ? "বর্তমান প্যাকেজ" : "Current plan"}</p>
           <p className="mt-1 text-lg font-semibold text-white">{data.currentPlan?.name ?? (bn ? "নেই" : "None")}</p>
-          {data.currentPlan ? (
+          {data.currentPlan?.isTrial ? (
+            <p className="text-sm text-[#94A3B8]">{bn ? `${count(data.trialDays)} দিন ফ্রি` : `${data.trialDays} days free`}</p>
+          ) : data.currentPlan ? (
             <p className="font-numeric text-sm text-[#94A3B8]">
               {taka(data.currentPlan.priceMonthly)} / {bn ? "মাস" : "month"}
             </p>
@@ -185,6 +228,8 @@ export function BillingTab() {
         </div>
       </section>
 
+      <UsageCard usage={data.usage} trial={Boolean(data.access.trial)} />
+
       <form className={`${panel} grid gap-4 p-5 sm:p-6`} onSubmit={(event) => void onSubmit(event)}>
         <div>
           <h2 className="text-lg font-semibold text-white">{bn ? "bKash / Nagad-এ পেমেন্ট" : "Pay with bKash / Nagad"}</h2>
@@ -203,12 +248,18 @@ export function BillingTab() {
           </p>
         ) : (
           <>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-5 pt-1 lg:grid-cols-3 lg:gap-3">
               {data.plans.map((item) => (
                 <label
                   key={item.id}
-                  className={`flex cursor-pointer flex-col gap-1 rounded-2xl border p-4 ${planId === item.id ? "border-[#10B981] bg-[#10B981]/10" : "border-white/10 bg-white/[0.02]"}`}
+                  className={`relative flex cursor-pointer flex-col gap-1.5 rounded-2xl border p-4 ${planId === item.id ? "border-[#10B981] bg-[#10B981]/10" : "border-white/10 bg-white/[0.02]"}`}
                 >
+                  {item.isPopular ? (
+                    <span className="absolute -top-2.5 left-4 inline-flex items-center gap-1 rounded-full bg-[#10B981] px-2.5 py-0.5 text-[11px] font-bold text-[#04130D]">
+                      <Sparkles className="h-3 w-3" aria-hidden="true" />
+                      {bn ? "সবচেয়ে জনপ্রিয়" : "Most popular"}
+                    </span>
+                  ) : null}
                   <span className="flex items-center justify-between gap-3">
                     <span className="font-semibold text-white">{item.name}</span>
                     <input type="radio" name="plan" className="accent-[#10B981]" checked={planId === item.id} onChange={() => setPlanId(item.id)} />
@@ -216,7 +267,20 @@ export function BillingTab() {
                   <span className="font-numeric text-sm text-white">
                     {taka(item.priceMonthly)} / {bn ? "মাস" : "month"}
                   </span>
-                  {item.description ? <span className="text-xs leading-5 text-[#94A3B8]">{item.description}</span> : null}
+                  <ul className="mt-1 grid gap-1 text-xs leading-5 text-[#CBD5E1]">
+                    <li className="flex gap-1.5"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#34D399]" aria-hidden="true" />{leadLimitText(item, bn)}</li>
+                    <li className="flex gap-1.5"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#34D399]" aria-hidden="true" />{courierLimitText(item, bn)}</li>
+                    {FEATURE_ORDER.map((feature) => {
+                      const on = item.features.includes(feature);
+                      const Icon = on ? Check : Lock;
+                      return (
+                        <li key={feature} className={`flex gap-1.5 ${on ? "" : "text-[#64748B]"}`}>
+                          <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${on ? "text-[#34D399]" : ""}`} aria-hidden="true" />
+                          {bn ? FEATURE_LABELS[feature].bn : FEATURE_LABELS[feature].en}
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </label>
               ))}
             </div>
@@ -228,6 +292,7 @@ export function BillingTab() {
                   {[1, 2, 3, 6, 12].map((value) => (
                     <option key={value} value={value}>
                       {bn ? `${count(value)} মাস` : `${value} month${value > 1 ? "s" : ""}`}
+                      {value === 12 ? (bn ? " (২ মাস ফ্রি)" : " (2 months free)") : ""}
                     </option>
                   ))}
                 </select>
@@ -332,5 +397,81 @@ export function BillingTab() {
         )}
       </section>
     </div>
+  );
+}
+
+function Meter({ label, used, limit, note }: { label: string; used: number; limit: number | null; note: string }) {
+  const { count } = useI18n();
+  const pct = limit ? Math.min(100, Math.round((used / Math.max(limit, 1)) * 100)) : 0;
+  const tone = limit === null ? "bg-[#10B981]" : pct >= 100 ? "bg-[#EF4444]" : pct >= 80 ? "bg-[#F59E0B]" : "bg-[#10B981]";
+  return (
+    <div className="min-w-0">
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <span className="text-[#CBD5E1]">{label}</span>
+        <span className="font-numeric font-semibold text-white">
+          {count(used)}
+          {limit !== null ? <span className="text-[#94A3B8]"> / {count(limit)}</span> : null}
+        </span>
+      </div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden="true">
+        <div className={`h-full rounded-full ${tone}`} style={{ width: `${limit === null ? 100 : pct}%`, opacity: limit === null ? 0.35 : 1 }} />
+      </div>
+      <p className="mt-1.5 text-xs leading-5 text-[#94A3B8]">{note}</p>
+    </div>
+  );
+}
+
+function UsageCard({ usage, trial }: { usage: Usage; trial: boolean }) {
+  const { locale } = useI18n();
+  const bn = locale === "bn";
+  const leadFull = usage.leadLimit !== null && usage.leadsUsed >= usage.leadLimit;
+  const courierFull = usage.courierUsed >= usage.courierLimit;
+  return (
+    <section className={`${panel} grid gap-5 p-5`} aria-labelledby="usage-title">
+      <div>
+        <h2 id="usage-title" className="text-sm font-semibold text-white">{bn ? "ব্যবহার" : "Usage"}</h2>
+        <p className="mt-1 text-xs leading-5 text-[#94A3B8]">
+          {trial
+            ? bn ? "ট্রায়ালে সব ফিচার চালু, তবে সীমা কম।" : "Every feature is on in the trial, with lower limits."
+            : bn ? "সীমা প্রতি মাসের ১ তারিখে নতুন করে শুরু হয়।" : "Limits reset on the 1st of every month."}
+        </p>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Meter
+          label={usage.period === "trial" ? (bn ? "ট্রায়ালের লিড" : "Trial leads") : bn ? "এই মাসের লিড" : "Leads this month"}
+          used={usage.leadsUsed}
+          limit={usage.leadLimit}
+          note={
+            leadFull
+              ? bn ? "সীমা শেষ। নতুন লিড জমা হচ্ছে, তবে তাদের SMS যাবে না। আপগ্রেড করলেই আবার যাবে।" : "Limit reached. New leads are saved but get no SMS until you upgrade."
+              : usage.leadLimit === null ? (bn ? "আনলিমিটেড" : "Unlimited") : bn ? "সীমার মধ্যের লিডে SMS ও ফলো-আপ যায়।" : "Leads within the limit get SMS and follow-ups."
+          }
+        />
+        <Meter
+          label={bn ? "আজকের কুরিয়ার চেক" : "Courier checks today"}
+          used={Math.min(usage.courierUsed, usage.courierLimit)}
+          limit={usage.courierLimit}
+          note={
+            courierFull
+              ? bn ? "আজকের চেক শেষ, কাল আবার শুরু হবে। বেশি চেকের জন্য আপগ্রেড করুন।" : "Today's checks are used up; they reset tomorrow. Upgrade for more."
+              : bn ? "প্রতিদিন রাত ১২টায় নতুন করে শুরু হয়।" : "Resets every midnight."
+          }
+        />
+      </div>
+      <ul className="flex flex-wrap gap-2 text-xs">
+        {FEATURE_ORDER.map((feature) => {
+          const on = usage.features.includes(feature);
+          return (
+            <li
+              key={feature}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 ${on ? "border-[#10B981]/30 text-[#A7F3D0]" : "border-white/10 text-[#64748B]"}`}
+            >
+              {on ? <Check className="h-3 w-3" aria-hidden="true" /> : <Lock className="h-3 w-3" aria-hidden="true" />}
+              {bn ? FEATURE_LABELS[feature].bn : FEATURE_LABELS[feature].en}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

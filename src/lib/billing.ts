@@ -48,9 +48,22 @@ export function servedStoreSql(alias: string): string {
 
 export const LOCKED_MESSAGE = "আপনার প্যাকেজের মেয়াদ শেষ। বিল ও প্যাকেজ পেজ থেকে পেমেন্ট করলে আবার চালু হবে।";
 
+export const UPGRADE_MESSAGE = "এই ফিচারটি আপনার প্যাকেজে নেই। বিল ও প্যাকেজ পেজ থেকে আপগ্রেড করুন।";
+
 export function requireServedStore(store: StoreRecord) {
   if (!storeIsServed(store)) throw new HttpError(402, LOCKED_MESSAGE);
 }
+
+/** Months charged when paying for a number of months: a full year costs 10 months. */
+export function billableMonths(months: number): number {
+  return months >= 12 ? months - 2 : months;
+}
+
+/** Length of the free trial a self-signed-up shop gets. */
+export const TRIAL_DAYS = 14;
+
+export const PLAN_FEATURES = ["followup", "checkout_monitor", "loss_report", "telegram_reports"] as const;
+export type PlanFeature = (typeof PLAN_FEATURES)[number];
 
 export type Plan = {
   id: string;
@@ -59,9 +72,20 @@ export type Plan = {
   description: string | null;
   sortOrder: number;
   isActive: boolean;
+  isTrial: boolean;
+  isPopular: boolean;
+  /** Leads per month that get SMS and automation; null means unlimited. */
+  leadLimit: number | null;
+  courierChecksDay: number;
+  features: PlanFeature[];
 };
 
+const PLAN_COLUMNS =
+  "id, name, price_monthly, description, sort_order, is_active, is_trial, is_popular, lead_limit, courier_checks_day, features";
+
 function mapPlan(row: Record<string, unknown>): Plan {
+  const rawFeatures = Array.isArray(row.features) ? row.features.map(String) : [];
+  const limit = row.lead_limit === null || row.lead_limit === undefined ? null : asNumber(row.lead_limit, 0);
   return {
     id: String(row.id),
     name: String(row.name ?? ""),
@@ -69,14 +93,112 @@ function mapPlan(row: Record<string, unknown>): Plan {
     description: asText(row.description),
     sortOrder: asNumber(row.sort_order, 0),
     isActive: asBoolean(row.is_active, true),
+    isTrial: asBoolean(row.is_trial, false),
+    isPopular: asBoolean(row.is_popular, false),
+    leadLimit: limit,
+    courierChecksDay: asNumber(row.courier_checks_day, 10),
+    features: PLAN_FEATURES.filter((feature) => rawFeatures.includes(feature)),
   };
+}
+
+/** What a shop without a plan (set up by hand before plans existed) gets: everything, default courier quota. */
+export const NO_PLAN_LIMITS = {
+  leadLimit: null as number | null,
+  courierChecksDay: 10,
+  features: [...PLAN_FEATURES] as PlanFeature[],
+  isTrial: false,
+};
+
+export type PlanLimits = typeof NO_PLAN_LIMITS;
+
+export async function storePlanLimits(store: Pick<StoreRecord, "planId">): Promise<PlanLimits & { plan: Plan | null }> {
+  const plan = store.planId ? await findPlan(store.planId) : null;
+  if (!plan) return { ...NO_PLAN_LIMITS, plan: null };
+  return {
+    leadLimit: plan.leadLimit,
+    courierChecksDay: plan.courierChecksDay,
+    features: plan.features,
+    isTrial: plan.isTrial,
+    plan,
+  };
+}
+
+export function hasFeature(limits: Pick<PlanLimits, "features">, feature: PlanFeature): boolean {
+  return limits.features.includes(feature);
+}
+
+/** Join that brings the store's plan in as "pl" (alias is the stores table alias). */
+export function planJoinSql(storeAlias: string): string {
+  return `LEFT JOIN plans pl ON pl.id = ${storeAlias}.plan_id`;
+}
+
+/** SQL condition: the store's plan (joined as "pl") includes the feature; no plan means all features. */
+export function planFeatureSql(feature: PlanFeature): string {
+  return `(pl.id IS NULL OR '${feature}' = ANY(pl.features))`;
+}
+
+/** SQL condition without a join: the store (by alias) has the feature on its plan, or has no plan. */
+export function storeFeatureSql(storeAlias: string, feature: PlanFeature): string {
+  return `(${storeAlias}.plan_id IS NULL OR EXISTS (
+    SELECT 1 FROM plans pf WHERE pf.id = ${storeAlias}.plan_id AND '${feature}' = ANY(pf.features)))`;
+}
+
+/** Start of the period a lead limit counts in: sign-up for the trial, else the calendar month in Dhaka. */
+function periodStartSql(storeAlias: string): string {
+  return `(CASE WHEN pl.is_trial THEN ${storeAlias}.created_at
+           ELSE date_trunc('month', now() AT TIME ZONE 'Asia/Dhaka') AT TIME ZONE 'Asia/Dhaka' END)`;
+}
+
+/** SQL condition: the lead is within the plan's lead limit for its period (needs "pl" joined). */
+export function leadWithinLimitSql(leadAlias: string, storeAlias: string): string {
+  return `(pl.lead_limit IS NULL OR (
+    SELECT COUNT(*) FROM leads lx
+    WHERE lx.store_id = ${leadAlias}.store_id
+      AND lx.source IS DISTINCT FROM 'test'
+      AND lx.created_at >= ${periodStartSql(storeAlias)}
+      AND lx.created_at <= ${leadAlias}.created_at
+  ) <= pl.lead_limit)`;
+}
+
+export type StoreUsage = {
+  leadsUsed: number;
+  leadLimit: number | null;
+  periodLabel: "trial" | "month";
+};
+
+export async function storeLeadUsage(store: Pick<StoreRecord, "id" | "planId">): Promise<StoreUsage> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT COUNT(l.id)::int AS n, pl.lead_limit, COALESCE(pl.is_trial, false) AS is_trial
+     FROM stores s
+     ${planJoinSql("s")}
+     LEFT JOIN leads l ON l.store_id = s.id
+       AND l.source IS DISTINCT FROM 'test'
+       AND l.created_at >= ${periodStartSql("s")}
+     WHERE s.id = $1
+     GROUP BY pl.lead_limit, pl.is_trial`,
+    [store.id],
+  );
+  const row = (Array.isArray(rows) ? rows[0] : null) as Record<string, unknown> | null;
+  return {
+    leadsUsed: asNumber(row?.n, 0),
+    leadLimit: row && row.lead_limit !== null && row.lead_limit !== undefined ? asNumber(row.lead_limit, 0) : null,
+    periodLabel: row && asBoolean(row.is_trial, false) ? "trial" : "month",
+  };
+}
+
+export async function findTrialPlan(): Promise<Plan | null> {
+  const sql = getSql();
+  const rows = await sql.query(`SELECT ${PLAN_COLUMNS} FROM plans WHERE is_trial ORDER BY created_at ASC LIMIT 1`);
+  const row = Array.isArray(rows) ? rows[0] : null;
+  return row ? mapPlan(row as Record<string, unknown>) : null;
 }
 
 export async function listPlans(activeOnly: boolean): Promise<Plan[]> {
   const sql = getSql();
   const rows = await sql.query(
-    `SELECT id, name, price_monthly, description, sort_order, is_active FROM plans
-     WHERE ($1::boolean = false OR is_active)
+    `SELECT ${PLAN_COLUMNS} FROM plans
+     WHERE ($1::boolean = false OR (is_active AND NOT is_trial))
      ORDER BY sort_order ASC, price_monthly ASC, created_at ASC`,
     [activeOnly],
   );
@@ -87,7 +209,7 @@ export async function findPlan(id: string): Promise<Plan | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const sql = getSql();
   const rows = await sql.query(
-    `SELECT id, name, price_monthly, description, sort_order, is_active FROM plans WHERE id = $1 LIMIT 1`,
+    `SELECT ${PLAN_COLUMNS} FROM plans WHERE id = $1 LIMIT 1`,
     [id],
   );
   const row = Array.isArray(rows) ? rows[0] : null;
@@ -101,20 +223,37 @@ export async function savePlan(input: {
   description: string | null;
   sortOrder: number;
   isActive: boolean;
+  isPopular: boolean;
+  leadLimit: number | null;
+  courierChecksDay: number;
+  features: PlanFeature[];
 }): Promise<Plan> {
   const sql = getSql();
+  const values = [
+    input.name,
+    input.priceMonthly,
+    input.description,
+    input.sortOrder,
+    input.isActive,
+    input.isPopular,
+    input.leadLimit,
+    input.courierChecksDay,
+    input.features,
+  ];
   const rows = input.id
     ? await sql.query(
-        `UPDATE plans SET name = $2, price_monthly = $3, description = $4, sort_order = $5, is_active = $6
+        `UPDATE plans SET name = $2, price_monthly = $3, description = $4, sort_order = $5,
+           is_active = CASE WHEN is_trial THEN false ELSE $6 END, is_popular = $7, lead_limit = $8,
+           courier_checks_day = $9, features = $10::text[]
          WHERE id = $1
-         RETURNING id, name, price_monthly, description, sort_order, is_active`,
-        [input.id, input.name, input.priceMonthly, input.description, input.sortOrder, input.isActive],
+         RETURNING ${PLAN_COLUMNS}`,
+        [input.id, ...values],
       )
     : await sql.query(
-        `INSERT INTO plans (name, price_monthly, description, sort_order, is_active)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING id, name, price_monthly, description, sort_order, is_active`,
-        [input.name, input.priceMonthly, input.description, input.sortOrder, input.isActive],
+        `INSERT INTO plans (name, price_monthly, description, sort_order, is_active, is_popular, lead_limit, courier_checks_day, features)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text[])
+         RETURNING ${PLAN_COLUMNS}`,
+        values,
       );
   const row = Array.isArray(rows) ? rows[0] : null;
   if (!row) throw new HttpError(404, "প্যাকেজ পাওয়া যায়নি।");
@@ -228,7 +367,7 @@ export async function submitPayment(
   input: { planId: string; months: number; method: PaymentMethod; trxId: string; senderPhone: string },
 ): Promise<PaymentRecord> {
   const plan = await findPlan(input.planId);
-  if (!plan || !plan.isActive) throw new HttpError(400, "প্যাকেজ বেছে নিন।");
+  if (!plan || !plan.isActive || plan.isTrial) throw new HttpError(400, "প্যাকেজ বেছে নিন।");
   const sql = getSql();
   const pending = await sql.query(`SELECT COUNT(*)::int AS n FROM payments WHERE store_id = $1 AND status = 'pending'`, [
     store.id,
@@ -240,7 +379,7 @@ export async function submitPayment(
       `INSERT INTO payments (store_id, plan_id, amount, months, method, trx_id, sender_phone)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING id`,
-      [store.id, plan.id, plan.priceMonthly * input.months, input.months, input.method, input.trxId, input.senderPhone],
+      [store.id, plan.id, plan.priceMonthly * billableMonths(input.months), input.months, input.method, input.trxId, input.senderPhone],
     );
     const id = String((Array.isArray(rows) ? rows[0] : {})?.id ?? "");
     const created = await findPayment(id);
@@ -284,4 +423,53 @@ export async function reviewPayment(id: string, action: "approve" | "reject", no
     );
   }
   return findPayment(id);
+}
+
+/** Reads the limit and feature fields of a plan form; fields left out keep the current value. */
+export function planLimitInput(
+  body: Record<string, unknown>,
+  current?: Pick<Plan, "isPopular" | "leadLimit" | "courierChecksDay" | "features">,
+) {
+  const num = (value: unknown, fallback: number, max: number) => {
+    const n = typeof value === "number" ? value : Number(String(value ?? "").trim());
+    return Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 0), max) : fallback;
+  };
+  const leadLimit =
+    "leadLimit" in body
+      ? body.leadLimit === null || String(body.leadLimit ?? "").trim() === ""
+        ? null
+        : num(body.leadLimit, 0, 10_000_000)
+      : (current?.leadLimit ?? null);
+  const features =
+    "features" in body && Array.isArray(body.features)
+      ? PLAN_FEATURES.filter((feature) => (body.features as unknown[]).map(String).includes(feature))
+      : (current?.features ?? [...PLAN_FEATURES]);
+  return {
+    isPopular: "isPopular" in body ? body.isPopular === true : (current?.isPopular ?? false),
+    leadLimit,
+    courierChecksDay: "courierChecksDay" in body ? num(body.courierChecksDay, 10, 100_000) : (current?.courierChecksDay ?? 10),
+    features,
+  };
+}
+
+/**
+ * Gives a newly signed-up shop the free trial, once per phone number: a phone that already had a
+ * trial, or belongs to a shop that has paid, gets none (the shop then picks a plan to start).
+ */
+export async function startTrialIfEligible(store: Pick<StoreRecord, "id" | "phone">): Promise<boolean> {
+  if (!store.phone) return false;
+  const trial = await findTrialPlan();
+  if (!trial) return false;
+  const sql = getSql();
+  const rows = await sql.query(
+    `UPDATE stores SET plan_id = $2, paid_until = now() + ($3::int * interval '1 day'), trial_used = true
+     WHERE id = $1
+       AND NOT EXISTS (
+         SELECT 1 FROM stores o
+         WHERE o.id <> $1 AND o.phone = $4 AND (o.trial_used OR o.paid_until IS NOT NULL)
+       )
+     RETURNING id`,
+    [store.id, trial.id, TRIAL_DAYS, store.phone],
+  );
+  return Array.isArray(rows) && rows.length > 0;
 }

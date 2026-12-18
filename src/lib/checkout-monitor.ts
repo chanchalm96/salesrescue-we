@@ -1,6 +1,6 @@
 import "server-only";
 
-import { servedStoreSql } from "@/lib/billing";
+import { servedStoreSql, storeFeatureSql } from "@/lib/billing";
 import { asBoolean, asNumber, asText, getSql } from "@/lib/db";
 import { sendTelegramMessage } from "@/lib/telegram";
 
@@ -58,9 +58,10 @@ async function loadStores(): Promise<MonitoredStore[]> {
   const rows = await sql.query(
     `SELECT id, name, checkout_url, checkout_fail_count, checkout_alert_open, telegram_bot_token, telegram_chat_id
      FROM stores s
-     WHERE COALESCE(checkout_url, '') <> ''
+     WHERE COALESCE(s.checkout_url, '') <> ''
        AND ${servedStoreSql("s")}
-     ORDER BY created_at ASC
+       AND ${storeFeatureSql("s", "checkout_monitor")}
+     ORDER BY s.created_at ASC
      LIMIT 500`,
   );
   return (Array.isArray(rows) ? rows : []).map((row) => {

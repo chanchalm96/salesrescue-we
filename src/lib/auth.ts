@@ -91,7 +91,9 @@ export async function destroySession(token: string | undefined) {
 async function storeFromToken(token: string): Promise<StoreRecord | null> {
   const sql = getSql();
   const rows = await sql.query(
-    `SELECT s.*, sess.impersonator_admin_id
+    `SELECT s.*, sess.impersonator_admin_id,
+       (SELECT p.is_trial FROM plans p WHERE p.id = s.plan_id) AS plan_is_trial,
+       (SELECT p.name FROM plans p WHERE p.id = s.plan_id) AS plan_name
      FROM sessions sess
      JOIN stores s ON s.id = sess.store_id
      WHERE sess.token_hash = $1 AND sess.expires_at > now()

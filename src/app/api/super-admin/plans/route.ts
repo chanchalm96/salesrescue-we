@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { adminActor, requireAdmin } from "@/lib/admin-auth";
 import { audit } from "@/lib/audit";
-import { listPlans, savePlan } from "@/lib/billing";
+import { listPlans, planLimitInput, savePlan } from "@/lib/billing";
 import { HttpError, boolField, intField, json, optionalText, readJson, textField, toErrorResponse } from "@/lib/http";
 
 export async function GET() {
@@ -27,13 +27,14 @@ export async function POST(request: Request) {
       description: optionalText(body.description, 300),
       sortOrder: intField(body.sortOrder, 0, 0, 1000),
       isActive: boolField(body.isActive, true),
+      ...planLimitInput(body),
     });
     await audit({
       actor: adminActor(admin),
       action: "plan.create",
       targetType: "plan",
       targetId: plan.id,
-      details: { name: plan.name, priceMonthly: plan.priceMonthly, isActive: plan.isActive },
+      details: { name: plan.name, priceMonthly: plan.priceMonthly, isActive: plan.isActive, leadLimit: plan.leadLimit, courierChecksDay: plan.courierChecksDay, features: plan.features },
       request,
     });
     return json({ ok: true, plan });

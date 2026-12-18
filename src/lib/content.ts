@@ -196,7 +196,7 @@ export const faqs = [
   },
   {
     q: "SMS পাঠানোর খরচ কে দেবে?",
-    a: "SMS-এর খরচ আপনার নিজস্ব গেটওয়ে থেকে যাবে। SalesRescue-এর সেটআপ বা মাসিক ফিতে SMS ক্রেডিট ধরা নেই। হট-লিডের ফোন কলও আপনার নিজের টিম থেকেই করতে হবে।",
+    a: "SMS-এর খরচ আপনার নিজস্ব গেটওয়ে থেকে যাবে। SalesRescue-এর মাসিক ফিতে SMS ক্রেডিট ধরা নেই। হট-লিডের ফোন কলও আপনার নিজের টিম থেকেই করতে হবে।",
   },
   {
     q: "ভালো কাস্টমার কি অগ্রিম পেমেন্টের কারণে অর্ডার বাতিল করবে?",
@@ -204,7 +204,7 @@ export const faqs = [
   },
   {
     q: "সেটআপ করতে কত সময় লাগে?",
-    a: "পাইলট প্যাকেজে ৩০ দিনের পূর্ণ সেটআপ ও ট্রায়াল থাকে। ওয়েবসাইট হলে প্লাগইন বা ১-লাইন স্ক্রিপ্ট, শুধু Facebook পেজ হলে অর্ডার লিংক — অ্যাক্সেস পাওয়ার পর সাধারণত কয়েক কর্মদিবসের মধ্যে চালু করা যায়। কুরিয়ার অ্যাকাউন্ট ও প্ল্যাটফর্ম ভেদে সময় কমবেশি হতে পারে।",
+    a: "সাধারণত ১০–১৫ মিনিট। অ্যাকাউন্ট খুললেই ১৪ দিনের ফ্রি ট্রায়াল শুরু হয়। ওয়েবসাইট হলে ১-লাইন স্ক্রিপ্ট বসান, শুধু Facebook পেজ হলে অর্ডার লিংক শেয়ার করুন। কোথাও আটকালে WhatsApp-এ আমরা সাহায্য করি।",
   },
   {
     q: "কোন কোন কুরিয়ারের ডেটা চেক করা যাবে?",
@@ -219,7 +219,7 @@ export const faqsEn = [
   },
   {
     q: "Who pays for the SMS?",
-    a: "SMS costs come from your own gateway. SalesRescue's setup or monthly fee does not include SMS credit. Phone calls to hot leads are made by your own team.",
+    a: "SMS costs come from your own gateway. SalesRescue's monthly fee does not include SMS credit. Phone calls to hot leads are made by your own team.",
   },
   {
     q: "Will good customers cancel because of an advance payment?",
@@ -227,7 +227,7 @@ export const faqsEn = [
   },
   {
     q: "How long does setup take?",
-    a: "The pilot package includes 30 days of full setup and trial. A website gets a plugin or 1-line script; a Facebook page gets an order link. Once we have access it usually goes live within a few working days. Timing can vary with courier accounts and platforms.",
+    a: "Usually 10–15 minutes. Your 14-day free trial starts as soon as you sign up. Add a 1-line script to your website, or share an order link on your Facebook page. If you get stuck, we help on WhatsApp.",
   },
   {
     q: "Which couriers can be checked?",

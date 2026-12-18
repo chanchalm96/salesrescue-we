@@ -4,7 +4,7 @@ export const BUILTIN_COURIER_DAILY_LIMIT = 10;
 export const PUBLIC_FRAUD_DAILY_LIMIT = 5;
 
 export const BUILTIN_LIMIT_NOTICE =
-  "আজকের ১০টি ফ্রি বিল্ট-ইন BD Courier চেক শেষ। আনলিমিটেড চেকের জন্য Settings-এ নিজের BD Courier API কী বসান অথবা প্ল্যান আপগ্রেড করুন।";
+  "আজকের বিল্ট-ইন কুরিয়ার চেক শেষ। আরও চেকের জন্য প্যাকেজ আপগ্রেড করুন, অথবা Settings-এ নিজের BD Courier API কী বসান।";
 
 export const PUBLIC_FRAUD_SETUP_ERROR = "ফ্রড চেকার এখন সেটআপ করা হচ্ছে। একটু পর আবার চেষ্টা করুন।";
 
@@ -84,9 +84,9 @@ export function courierAccessMode(
   return "none";
 }
 
-export function remainingBuiltinChecks(used: number): number {
+export function remainingBuiltinChecks(used: number, limit: number = BUILTIN_COURIER_DAILY_LIMIT): number {
   const safe = Number.isFinite(used) ? Math.max(0, Math.floor(used)) : 0;
-  return Math.max(0, BUILTIN_COURIER_DAILY_LIMIT - safe);
+  return Math.max(0, limit - safe);
 }
 
 export function bdCourierAttempts(phone: string): Array<{ method: "POST" | "GET"; url: string; body?: string }> {

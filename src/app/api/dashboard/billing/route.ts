@@ -7,10 +7,14 @@ import {
   listPlans,
   PAYMENT_METHODS,
   storeAccess,
+  storeLeadUsage,
+  storePlanLimits,
   submitPayment,
+  TRIAL_DAYS,
   type PaymentMethod,
   type PaymentRecord,
 } from "@/lib/billing";
+import { readStoreBuiltinUsed } from "@/lib/courier-access";
 import { HttpError, intField, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { normalizeBdPhone } from "@/lib/phone";
 import { sendTelegramMessage } from "@/lib/telegram";
@@ -34,15 +38,27 @@ export async function GET() {
   await connection();
   try {
     const store = await requireStore();
-    const [plans, payment, payments, currentPlan] = await Promise.all([
+    const [plans, payment, payments, currentPlan, limits, usage, courierUsed] = await Promise.all([
       listPlans(true),
       getPaymentSettings(),
       listPayments({ storeId: store.id, limit: 20 }),
       store.planId ? findPlan(store.planId) : Promise.resolve(null),
+      storePlanLimits(store),
+      storeLeadUsage(store),
+      readStoreBuiltinUsed(store.id).catch(() => 0),
     ]);
     return json({
       ok: true,
-      access: storeAccess(store),
+      access: { ...storeAccess(store), trial: store.onTrial, planName: store.planName },
+      trialDays: TRIAL_DAYS,
+      usage: {
+        leadsUsed: usage.leadsUsed,
+        leadLimit: usage.leadLimit,
+        period: usage.periodLabel,
+        courierUsed,
+        courierLimit: limits.courierChecksDay,
+        features: limits.features,
+      },
       currentPlan,
       plans,
       payment,

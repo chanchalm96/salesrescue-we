@@ -1,6 +1,6 @@
 import "server-only";
 
-import { servedStoreSql, storeAccess } from "@/lib/billing";
+import { servedStoreSql, storeAccess, storeFeatureSql } from "@/lib/billing";
 import { generateApiKey } from "@/lib/api-key";
 import { courierAccessMode } from "@/lib/courier";
 import { asBoolean, asNumber, asObject, asText, getSql, isUniqueViolation } from "@/lib/db";
@@ -51,6 +51,8 @@ export type StoreRecord = {
   checkoutCheckedAt: string | null;
   checkoutLastError: string | null;
   planId: string | null;
+  planName: string | null;
+  onTrial: boolean;
   paidUntil: string | null;
   suspended: boolean;
   websiteUrl: string | null;
@@ -65,7 +67,9 @@ const STORE_COLUMNS = `
   telegram_bot_token, telegram_chat_id, avg_return_cost,
   followup_enabled, followup_min_cart, followup_delay_hours, followup_template_bn,
   checkout_url, checkout_alert_open, checkout_checked_at, checkout_last_error,
-  plan_id, paid_until, suspended, website_url, created_at
+  plan_id, paid_until, suspended, website_url, created_at,
+  (SELECT p.is_trial FROM plans p WHERE p.id = plan_id) AS plan_is_trial,
+  (SELECT p.name FROM plans p WHERE p.id = plan_id) AS plan_name
 `;
 
 export function mapStore(row: Record<string, unknown>): StoreRecord {
@@ -105,6 +109,8 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     checkoutCheckedAt: row.checkout_checked_at ? new Date(String(row.checkout_checked_at)).toISOString() : null,
     checkoutLastError: asText(row.checkout_last_error),
     planId: asText(row.plan_id),
+    planName: asText(row.plan_name),
+    onTrial: asBoolean(row.plan_is_trial, false),
     paidUntil: row.paid_until ? new Date(String(row.paid_until)).toISOString() : null,
     suspended: asBoolean(row.suspended, false),
     websiteUrl: asText(row.website_url),
@@ -146,7 +152,7 @@ export function sessionStore(store: StoreRecord) {
     outsideDhakaAdvance: store.outsideDhakaAdvance,
     riskThreshold: store.riskThreshold,
     avgReturnCost: store.avgReturnCost,
-    access: storeAccess(store),
+    access: { ...storeAccess(store), trial: store.onTrial, planName: store.planName },
   };
 }
 
@@ -215,6 +221,7 @@ export async function listTelegramStores(): Promise<StoreRecord[]> {
   const rows = await sql.query(
     `SELECT ${STORE_COLUMNS} FROM stores s
      WHERE ${servedStoreSql("s")}
+       AND ${storeFeatureSql("s", "telegram_reports")}
        AND COALESCE(telegram_bot_token, '') <> ''
        AND COALESCE(telegram_chat_id, '') <> ''
      ORDER BY created_at ASC`,

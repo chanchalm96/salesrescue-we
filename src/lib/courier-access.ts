@@ -11,6 +11,7 @@ import {
   type CourierSummary,
   type FraudReport,
 } from "@/lib/courier";
+import { storePlanLimits } from "@/lib/billing";
 import { asNumber, asObject, getSql } from "@/lib/db";
 import { dhakaTodayKey } from "@/lib/overview-series";
 
@@ -91,7 +92,11 @@ export async function reservePublicCheck(ipHash: string, dayKey: string): Promis
   return { ok: true, remainingChecks: Math.max(0, PUBLIC_FRAUD_DAILY_LIMIT - count) };
 }
 
-export async function reserveStoreBuiltinCheck(storeId: string, dayKey = dhakaTodayKey()): Promise<
+export async function reserveStoreBuiltinCheck(
+  storeId: string,
+  dayKey = dhakaTodayKey(),
+  limit: number = BUILTIN_COURIER_DAILY_LIMIT,
+): Promise<
   { ok: true; remaining: number } | { ok: false }
 > {
   await ensureFraudTables();
@@ -103,21 +108,21 @@ export async function reserveStoreBuiltinCheck(storeId: string, dayKey = dhakaTo
      DO UPDATE SET count = store_courier_quota.count + 1
      WHERE store_courier_quota.count < $3
      RETURNING count`,
-    [storeId, dayKey, BUILTIN_COURIER_DAILY_LIMIT],
+    [storeId, dayKey, limit],
   );
   const count = firstCount(rows);
   if (count === null) return { ok: false };
-  return { ok: true, remaining: remainingBuiltinChecks(count) };
+  return { ok: true, remaining: remainingBuiltinChecks(count, limit) };
 }
 
-export async function readStoreBuiltinRemaining(storeId: string, dayKey = dhakaTodayKey()): Promise<number> {
+export async function readStoreBuiltinUsed(storeId: string, dayKey = dhakaTodayKey()): Promise<number> {
   await ensureFraudTables();
   const sql = getSql();
   const rows = await sql.query(
     `SELECT count FROM store_courier_quota WHERE store_id = $1 AND day_key = $2`,
     [storeId, dayKey],
   );
-  return remainingBuiltinChecks(firstCount(rows) ?? 0);
+  return firstCount(rows) ?? 0;
 }
 
 export async function readFreshFraudCache(phone: string): Promise<CourierSummary | null> {
@@ -164,13 +169,15 @@ export function reportsFromSummary(summary: CourierSummary): FraudReport[] {
 
 export async function getCourierPlan(store: {
   id: string;
+  planId: string | null;
   courierApiProvider: string;
   courierApiKey: string | null;
 }): Promise<CourierPlan> {
   const mode = courierAccessMode(store.courierApiProvider, store.courierApiKey, process.env.BDCOURIER_API_KEY);
+  const { courierChecksDay: limit } = await storePlanLimits(store);
   if (mode !== "builtin") {
-    return { mode, limit: BUILTIN_COURIER_DAILY_LIMIT, remaining: null };
+    return { mode, limit, remaining: null };
   }
-  const remaining = await readStoreBuiltinRemaining(store.id);
-  return { mode, limit: BUILTIN_COURIER_DAILY_LIMIT, remaining };
+  const used = await readStoreBuiltinUsed(store.id);
+  return { mode, limit, remaining: remainingBuiltinChecks(used, limit) };
 }

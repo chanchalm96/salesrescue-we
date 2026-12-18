@@ -14,7 +14,9 @@ export type OverviewPayload = {
   dailyActivity: DailyActivityPoint[];
   funnel30d: Funnel30d;
   peakHours: PeakHours;
-  loss?: LossBreakdown;
+  loss?: LossBreakdown | null;
+  lossLocked?: boolean;
+  usage?: { leadsUsed: number; leadLimit: number | null; period: "trial" | "month" };
   health: StoreHealth;
 };
 
@@ -27,7 +29,7 @@ export function OverviewTab({
   store: SessionStore;
   data: OverviewPayload | null;
   error: string;
-  onNavigate: (tab: "leads" | "connections" | "settings", focus?: "cod" | "telegram") => void;
+  onNavigate: (tab: "leads" | "connections" | "settings" | "billing", focus?: "cod" | "telegram") => void;
 }) {
   const { t, count, taka, percent, index, date, digits } = useI18n();
   const copy = t.overview;
@@ -79,7 +81,10 @@ export function OverviewTab({
 
       <p className="px-1 text-xs leading-5 text-[#94A3B8]">{copy.totals(count(data.all.leads), taka(data.all.recoveredValue))}</p>
 
+      {data.usage ? <LeadLimitNotice usage={data.usage} onUpgrade={() => onNavigate("billing")} /> : null}
+
       {data.loss ? <LossCard loss={data.loss} onLeads={() => onNavigate("leads")} onSettings={() => onNavigate("settings", "cod")} /> : null}
+      {data.lossLocked ? <LockedLossTeaser onUpgrade={() => onNavigate("billing")} /> : null}
 
       <section className={`${panel} p-4 sm:p-5`}>
         <h2 className="text-sm font-semibold text-white">{copy.health}</h2>
@@ -407,6 +412,71 @@ function LossCard({ loss, onLeads, onSettings }: { loss: LossBreakdown; onLeads:
           <span className="font-numeric font-semibold text-emerald">{taka(loss.recoveredValue)}</span>
         </p>
       ) : null}
+    </section>
+  );
+}
+
+function LeadLimitNotice({
+  usage,
+  onUpgrade,
+}: {
+  usage: { leadsUsed: number; leadLimit: number | null; period: "trial" | "month" };
+  onUpgrade: () => void;
+}) {
+  const { locale, count } = useI18n();
+  const bn = locale === "bn";
+  if (usage.leadLimit === null || usage.leadsUsed < usage.leadLimit * 0.8) return null;
+  const full = usage.leadsUsed >= usage.leadLimit;
+  const where = usage.period === "trial" ? (bn ? "ট্রায়ালের" : "trial") : bn ? "এই মাসের" : "this month's";
+  const text = full
+    ? bn
+      ? `${where} ${count(usage.leadLimit)}টি লিডের সীমা শেষ। নতুন লিড জমা হচ্ছে, কিন্তু তাদের কাছে SMS যাচ্ছে না, তাই অর্ডার হারানোর ঝুঁকি আছে।`
+      : `You've used all ${usage.leadLimit} of ${where} leads. New leads are saved but get no SMS, so orders may slip away.`
+    : bn
+      ? `${where} সীমার ${count(usage.leadsUsed)}/${count(usage.leadLimit)}টি লিড ব্যবহার হয়েছে। সীমা শেষ হলে নতুন লিডে SMS যাবে না।`
+      : `${usage.leadsUsed} of ${usage.leadLimit} ${where} leads used. Once the limit is reached, new leads get no SMS.`;
+  return (
+    <div
+      className={`flex flex-col gap-3 rounded-2xl border p-4 text-sm leading-6 sm:flex-row sm:items-center sm:justify-between ${full ? "border-[#EF4444]/40 bg-[#EF4444]/10 text-[#FCA5A5]" : "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#FCD34D]"}`}
+      role="status"
+    >
+      <p>{text}</p>
+      <button type="button" className="glow-btn w-full shrink-0 sm:w-auto" onClick={onUpgrade}>
+        {bn ? "সীমা বাড়ান" : "Raise the limit"}
+      </button>
+    </div>
+  );
+}
+
+function LockedLossTeaser({ onUpgrade }: { onUpgrade: () => void }) {
+  const { locale } = useI18n();
+  const bn = locale === "bn";
+  const rows = bn
+    ? ["অসম্পূর্ণ চেকআউট থেকে লস", "ফেক ও ডুপ্লিকেট অর্ডার থেকে লস", "ঝুঁকিপূর্ণ COD থেকে লস"]
+    : ["Lost to unfinished checkouts", "Lost to fake and duplicate orders", "Lost to risky COD"];
+  return (
+    <section className={`${panel} relative overflow-hidden p-4 sm:p-5`} aria-labelledby="loss-locked-title">
+      <h2 id="loss-locked-title" className="text-sm font-semibold text-white">
+        {bn ? "কোথায় টাকা হারাচ্ছেন (গত ৩০ দিন)" : "Where you're losing money (last 30 days)"}
+      </h2>
+      <ul className="mt-3 grid gap-2 select-none" aria-hidden="true">
+        {rows.map((row) => (
+          <li key={row} className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] p-3 text-sm text-[#94A3B8]">
+            <span>{row}</span>
+            <span className="font-numeric font-semibold text-white blur-[6px]">৳ ১২,৩৪০</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm leading-6 text-[#CBD5E1]">
+          {bn
+            ? "লস রিপোর্ট গ্রোথ ও প্রো প্যাকেজে আছে। আপগ্রেড করলেই আপনার আসল হিসাব দেখাবে।"
+            : "The loss report comes with Growth and Pro. Upgrade to see your real numbers."}
+        </p>
+        <button type="button" className="glow-btn w-full shrink-0 sm:w-auto" onClick={onUpgrade}>
+          {bn ? "আপগ্রেড করুন" : "Upgrade"}
+        </button>
+      </div>
     </section>
   );
 }
