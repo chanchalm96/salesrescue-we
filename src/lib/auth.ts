@@ -6,6 +6,7 @@ import { cache } from "react";
 import { getSql, isUniqueViolation } from "@/lib/db";
 import { HttpError } from "@/lib/http";
 import { DEFAULT_SMS_TEMPLATE } from "@/lib/sms-template";
+import { generateApiKey } from "@/lib/api-key";
 import { findStoreByEmail, findStoreById, mapStore, type StoreRecord } from "@/lib/stores";
 
 export const SESSION_COOKIE = "sr_session";
@@ -131,9 +132,9 @@ export async function registerStore(input: {
 }): Promise<StoreRecord> {
   const sql = getSql();
   const passwordHash = hashPassword(input.password);
-  const apiKey = `sr_${randomBytes(24).toString("base64url")}`;
   let lastError: unknown;
   for (let attempt = 0; attempt < 5; attempt += 1) {
+    const apiKey = generateApiKey();
     const slug = `${slugBase(input.storeName)}-${randomBytes(3).toString("hex")}`;
     try {
       const rows = await sql.query(

@@ -1,6 +1,7 @@
 import "server-only";
 
-import { asBoolean, asNumber, asObject, asText, getSql } from "@/lib/db";
+import { generateApiKey } from "@/lib/api-key";
+import { asBoolean, asNumber, asObject, asText, getSql, isUniqueViolation } from "@/lib/db";
 
 export const PLATFORMS = ["woocommerce", "shopify", "custom", "facebook"] as const;
 export type Platform = (typeof PLATFORMS)[number];
@@ -204,6 +205,24 @@ const SETTINGS_COLUMNS = {
 } as const;
 
 export type SettingsPatch = Partial<Record<keyof typeof SETTINGS_COLUMNS, string | number | boolean | null>>;
+
+export async function rotateStoreApiKey(id: string): Promise<string | null> {
+  const sql = getSql();
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const apiKey = generateApiKey();
+    try {
+      const rows = await sql.query(`UPDATE stores SET api_key = $1 WHERE id = $2 RETURNING api_key`, [apiKey, id]);
+      const row = Array.isArray(rows) ? rows[0] : null;
+      if (!row || typeof row !== "object") return null;
+      const next = String((row as { api_key?: unknown }).api_key ?? "");
+      return next || null;
+    } catch (error) {
+      if (isUniqueViolation(error)) continue;
+      throw error;
+    }
+  }
+  return null;
+}
 
 export async function updateStoreSettings(id: string, patch: SettingsPatch): Promise<StoreRecord | null> {
   const sets: string[] = [];

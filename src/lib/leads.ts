@@ -84,6 +84,29 @@ const LEAD_RETURNING = `
   created_at, updated_at
 `;
 
+export async function findOpenTestLead(storeId: string): Promise<LeadRecord | null> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT ${LEAD_RETURNING}
+     FROM leads
+     WHERE store_id = $1 AND source = 'test' AND status = 'incomplete'
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [storeId],
+  );
+  return leadFrom(rows);
+}
+
+export async function skipLeadSms(storeId: string, id: string): Promise<void> {
+  const sql = getSql();
+  await sql.query(
+    `UPDATE leads
+     SET sms_status = 'skipped', updated_at = now()
+     WHERE store_id = $1 AND id = $2 AND source = 'test' AND sms_status IS DISTINCT FROM 'sent'`,
+    [storeId, id],
+  );
+}
+
 export async function findIncompleteLead(storeId: string, phone: string): Promise<LeadRecord | null> {
   const sql = getSql();
   const rows = await sql.query(

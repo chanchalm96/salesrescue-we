@@ -132,7 +132,10 @@ export type DashboardCopy = {
     unverified: string;
     ratio: (value: string) => string;
     history: (value: string) => string;
-    sources: { manual: string; snippet: string; facebook: string; order: string; webhook: string };
+    sources: { manual: string; snippet: string; facebook: string; order: string; webhook: string; test: string };
+    testBadge: string;
+    deleteTest: string;
+    deleting: string;
     manualTitle: string;
     manualBody: string;
     close: string;
@@ -206,7 +209,29 @@ export type DashboardCopy = {
     copy: string;
     copied: string;
     copyFail: string;
+    copyHint: string;
     loading: string;
+    show: string;
+    hide: string;
+    keyCaption: string;
+    regenerate: string;
+    rotateWarn: string;
+    rotateConfirm: string;
+    rotateCancel: string;
+    rotating: string;
+    rotated: string;
+    rotateFail: string;
+    testTitle: string;
+    testBody: (phone: string) => string;
+    testAction: string;
+    testing: string;
+    testPass: string;
+    testBlocked: string;
+    testFail: string;
+    viewLeads: string;
+    deleteTest: string;
+    deleted: string;
+    deleteFail: string;
   };
   settings: {
     loading: string;
@@ -290,6 +315,10 @@ const errorEn: Record<string, string> = {
   "সেটিংস সেভ হয়েছে।": "Settings saved.",
   "টেস্ট রিপোর্ট পাঠানো হয়েছে।": "Test report sent.",
   "লগইন করা নেই।": "You are not signed in.",
+  "API কী সঠিক নয়।": "The API key is not valid.",
+  "নতুন API কী তৈরি করা যায়নি।": "Couldn't create a new API key.",
+  "টেস্ট লিড পাঠানো যায়নি।": "Couldn't send the test lead.",
+  "টেস্ট লিড মুছা যায়নি।": "Couldn't delete the test lead.",
   "কুরিয়ার API সাড়া দেয়নি।": "The courier API did not respond.",
   "কুরিয়ার API কী গ্রহণ করেনি।": "The courier API rejected the key.",
   "কুরিয়ার API-এর উত্তর পড়া যায়নি।": "The courier API response could not be read.",
@@ -452,7 +481,10 @@ const bn: DashboardCopy = {
     unverified: "আনভেরিফায়েড",
     ratio: (value) => `রেশিও ${value}%`,
     history: (value) => `স্টোর হিস্ট্রি ${value}%`,
-    sources: { manual: "ম্যানুয়াল", snippet: "ওয়েবসাইট", facebook: "ফেসবুক", order: "ফেসবুক", webhook: "ওয়েবহুক" },
+    sources: { manual: "ম্যানুয়াল", snippet: "ওয়েবসাইট", facebook: "ফেসবুক", order: "ফেসবুক", webhook: "ওয়েবহুক", test: "টেস্ট" },
+    testBadge: "টেস্ট",
+    deleteTest: "টেস্ট লিড মুছুন",
+    deleting: "মুছছি…",
     manualTitle: "নতুন লিড যোগ করুন",
     manualBody: "ঢাকার ভেতরে, অসম্পূর্ণ লিড হিসেবে সেভ হবে।",
     close: "বন্ধ করুন",
@@ -526,7 +558,30 @@ const bn: DashboardCopy = {
     copy: "কপি করুন",
     copied: "কপি হয়েছে ✓",
     copyFail: "কপি করা যায়নি। টেক্সটটি নিজে সিলেক্ট করুন।",
+    copyHint: "কপি করুন সবসময় আসল কী বা স্নিপেট কপি করে — স্ক্রিনে লুকানো থাকলেও।",
     loading: "ঠিকানা লোড হচ্ছে…",
+    show: "দেখুন",
+    hide: "লুকান",
+    keyCaption: "API কী",
+    regenerate: "নতুন কী তৈরি",
+    rotateWarn: "নতুন কী তৈরি করলে আগের স্নিপেট URL ও ওয়েবহুক কী সাথে সাথে বাতিল হবে। ওয়েবসাইটে নতুন স্নিপেট বসানো না পর্যন্ত পুরনো কী দিয়ে লিড আসবে না।",
+    rotateConfirm: "হ্যাঁ, নতুন কী তৈরি করুন",
+    rotateCancel: "বাতিল",
+    rotating: "তৈরি হচ্ছে…",
+    rotated: "নতুন কী তৈরি হয়েছে। ওয়েবসাইটে স্নিপেট আপডেট করুন।",
+    rotateFail: "নতুন কী তৈরি করা যায়নি।",
+    testTitle: "কানেকশন টেস্ট",
+    testBody: (phone) =>
+      `একটি স্পষ্ট টেস্ট লিড পাঠান। নাম «টেস্ট লিড (SalesRescue)», ফোন ${phone}। লিড তালিকা ও ওভারভিউতে যোগ হবে। নতুন স্টোরে নিজে থেকে কোনো লিড যোগ হয় না।`,
+    testAction: "টেস্ট লিড পাঠান",
+    testing: "পাঠানো হচ্ছে…",
+    testPass: "টেস্ট লিড সেভ হয়েছে। লিড তালিকা ও ওভারভিউতে এখন এই লিড দেখা যাবে।",
+    testBlocked: "টেস্ট লিড সেভ হয়েছে, কিন্তু রিস্ক গার্ড এই নম্বর ব্লক করেছে। লিড তালিকায় ব্লকড হিসেবে দেখা যাবে।",
+    testFail: "টেস্ট লিড পাঠানো যায়নি।",
+    viewLeads: "লিড দেখুন",
+    deleteTest: "টেস্ট লিড মুছুন",
+    deleted: "টেস্ট লিড মুছে ফেলা হয়েছে।",
+    deleteFail: "টেস্ট লিড মুছা যায়নি।",
   },
   settings: {
     loading: "সেটিংস লোড হচ্ছে…",
@@ -718,7 +773,10 @@ const en: DashboardCopy = {
     unverified: "Unverified",
     ratio: (value) => `Ratio ${value}%`,
     history: (value) => `Store history ${value}%`,
-    sources: { manual: "Manual", snippet: "Website", facebook: "Facebook", order: "Facebook", webhook: "Webhook" },
+    sources: { manual: "Manual", snippet: "Website", facebook: "Facebook", order: "Facebook", webhook: "Webhook", test: "Test" },
+    testBadge: "Test",
+    deleteTest: "Delete test lead",
+    deleting: "Deleting…",
     manualTitle: "Add a lead",
     manualBody: "Saved as an incomplete lead inside Dhaka.",
     close: "Close",
@@ -792,7 +850,30 @@ const en: DashboardCopy = {
     copy: "Copy",
     copied: "Copied ✓",
     copyFail: "Couldn't copy. Select the text yourself.",
+    copyHint: "Copy always copies the real key or snippet, even while it is hidden on screen.",
     loading: "Loading address…",
+    show: "Show",
+    hide: "Hide",
+    keyCaption: "API key",
+    regenerate: "Regenerate Key",
+    rotateWarn: "Regenerating immediately invalidates the previous snippet URL and webhook key. Leads stop arriving on the old key until you update it on your website.",
+    rotateConfirm: "Yes, regenerate key",
+    rotateCancel: "Cancel",
+    rotating: "Regenerating…",
+    rotated: "New key created. Update the snippet on your website.",
+    rotateFail: "Couldn't create a new API key.",
+    testTitle: "Test connection",
+    testBody: (phone) =>
+      `Send one clearly labeled test lead. The name is “Test Lead (SalesRescue)” and the phone is ${phone}. It shows in Leads and Overview. A new store stays at 0 until you click this or real traffic arrives.`,
+    testAction: "Send Test Lead",
+    testing: "Sending…",
+    testPass: "Test lead saved. It now shows in your leads list and overview.",
+    testBlocked: "Test lead saved, but Risk Guard blocked this number. It shows as blocked in your leads list.",
+    testFail: "Couldn't send the test lead.",
+    viewLeads: "View leads",
+    deleteTest: "Delete test lead",
+    deleted: "Test lead deleted.",
+    deleteFail: "Couldn't delete the test lead.",
   },
   settings: {
     loading: "Loading settings…",

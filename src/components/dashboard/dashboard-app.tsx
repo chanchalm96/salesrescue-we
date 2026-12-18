@@ -62,6 +62,12 @@ export function DashboardApp({ store }: { store: SessionStore }) {
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
   const [overviewError, setOverviewError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [apiKey, setApiKey] = useState(store.apiKey);
+  const [propApiKey, setPropApiKey] = useState(store.apiKey);
+  if (propApiKey !== store.apiKey) {
+    setPropApiKey(store.apiKey);
+    setApiKey(store.apiKey);
+  }
   const router = useRouter();
   const copy = t.pages[tab];
   const orderHref = `/order/${store.slug}`;
@@ -291,7 +297,14 @@ export function DashboardApp({ store }: { store: SessionStore }) {
             />
           ) : null}
           {tab === "risk" ? <RiskTab /> : null}
-          {tab === "connections" ? <ConnectionsTab store={store} /> : null}
+          {tab === "connections" ? (
+            <ConnectionsTab
+              store={{ ...store, apiKey }}
+              onApiKey={setApiKey}
+              onOpenLeads={() => openTab("leads")}
+              onActivity={() => setRefreshKey((value) => value + 1)}
+            />
+          ) : null}
           {tab === "settings" ? <SettingsTab focus={settingsFocus} jump={settingsJump} /> : null}
         </div>
       </div>
