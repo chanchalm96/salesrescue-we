@@ -1,23 +1,23 @@
 /**
- * SalesRescue pinwheel mark: four folded blades turning around an open
- * centre, set as a "+". Each blade has a light and a shaded half.
+ * SalesRescue "+" mark: a green upright bar and a white crossbar woven
+ * around an open diamond, each arm folded once in deep green.
  */
-const BLADES = [
-  { white: true, fold: false, d: "M16.00 9.74 23.30 17.04 30.60 9.74Z" },
-  { white: true, fold: true, d: "M23.30 17.04 30.60 24.34 30.60 9.74Z" },
-  { white: false, fold: false, d: "M22.26 16.00 14.96 23.30 22.26 30.60Z" },
-  { white: false, fold: true, d: "M14.96 23.30 7.66 30.60 22.26 30.60Z" },
-  { white: true, fold: false, d: "M16.00 22.26 8.70 14.96 1.40 22.26Z" },
-  { white: true, fold: true, d: "M8.70 14.96 1.40 7.66 1.40 22.26Z" },
-  { white: false, fold: false, d: "M9.74 16.00 17.04 8.70 9.74 1.40Z" },
-  { white: false, fold: true, d: "M17.04 8.70 24.34 1.40 9.74 1.40Z" },
+const PIECES = [
+  { arm: "green", fold: false, d: "M14.4 24 L14.4 2.4 A2.4 2.4 0 0 1 16.8 0 L31.2 0 L24 14.4Z" },
+  { arm: "green", fold: true, d: "M31.2 0 A2.4 2.4 0 0 1 33.6 2.4 L33.6 14.4 L24 14.4Z" },
+  { arm: "white", fold: false, d: "M24 14.4 L45.6 14.4 A2.4 2.4 0 0 1 48 16.8 L48 31.2 L33.6 24Z" },
+  { arm: "white", fold: true, d: "M48 31.2 A2.4 2.4 0 0 1 45.6 33.6 L33.6 33.6 L33.6 24Z" },
+  { arm: "green", fold: false, d: "M33.6 24 L33.6 45.6 A2.4 2.4 0 0 1 31.2 48 L16.8 48 L24 33.6Z" },
+  { arm: "green", fold: true, d: "M16.8 48 A2.4 2.4 0 0 1 14.4 45.6 L14.4 33.6 L24 33.6Z" },
+  { arm: "white", fold: false, d: "M24 33.6 L2.4 33.6 A2.4 2.4 0 0 1 0 31.2 L0 16.8 L14.4 24Z" },
+  { arm: "white", fold: true, d: "M0 16.8 A2.4 2.4 0 0 1 2.4 14.4 L14.4 14.4 L14.4 24Z" },
 ] as const;
 
 const PALETTES = {
-  // On dark backgrounds: white and green blades.
-  light: { white: ["#FFFFFF", "#CFE3DA"], green: ["#10B981", "#0B8F64"] },
-  // On light backgrounds: the white blades turn deep green-black.
-  ink: { white: ["#0A1F17", "#24463A"], green: ["#10B981", "#0B8F64"] },
+  // On dark backgrounds.
+  light: { green: "#1CC98B", white: "#FFFFFF", fold: "#0F9A69" },
+  // On light backgrounds: the white crossbar turns deep green-black.
+  ink: { green: "#1CC98B", white: "#0A1F17", fold: "#0F9A69" },
 } as const;
 
 export function LogoMark({
@@ -29,12 +29,10 @@ export function LogoMark({
 }) {
   const palette = PALETTES[tone];
   return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      {BLADES.map((blade) => {
-        const fill = (blade.white ? palette.white : palette.green)[blade.fold ? 1 : 0];
-        return (
-          <path key={blade.d} d={blade.d} fill={fill} stroke={fill} strokeWidth="1" strokeLinejoin="round" />
-        );
+    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+      {PIECES.map((piece) => {
+        const fill = piece.fold ? palette.fold : palette[piece.arm];
+        return <path key={piece.d} d={piece.d} fill={fill} stroke={fill} strokeWidth="0.25" />;
       })}
     </svg>
   );
