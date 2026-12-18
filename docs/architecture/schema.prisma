@@ -1,0 +1,793 @@
+// SalesRescue.com — multi-tenant schema (PostgreSQL 16 on Neon).
+//
+// Design rules
+// - Every tenant-owned row carries shop_id (denormalised onto child tables too) so that
+//   app-level scoping AND Postgres row-level security (see rls.sql) can filter on one column.
+// - Super-admin identities and shop identities live in separate tables with separate session
+//   tables and cookies. There is no "role" column a bug could flip from SHOP_OWNER to SUPER_ADMIN.
+// - Soft delete: deleted_at (gone for the tenant, kept for audit/billing) and archived_at
+//   (hidden from default lists, restorable). Hot-path indexes are partial on
+//   "deleted_at IS NULL" and live in rls.sql, because Prisma cannot express partial indexes.
+// - Money is stored as integer paisa (1 BDT = 100 paisa). Never floats.
+// - Secrets (SMS keys, bot tokens, courier keys, webhook secrets) are stored encrypted
+//   (AES-256-GCM, key in DATA_ENCRYPTION_KEY) in *_enc columns. API keys are stored hashed.
+// - Table and column names are snake_case to match the existing database (stores, leads, ...).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum AdminRole {
+  SUPER_ADMIN
+  SUPPORT // read-mostly: can view shops and impersonate read-only, cannot touch billing or plans
+}
+
+enum ShopRole {
+  SHOP_OWNER
+  SHOP_STAFF
+}
+
+/// Fine-grained permissions for SHOP_STAFF. SHOP_OWNER implicitly has all of them.
+enum ShopPermission {
+  LEADS_VIEW
+  LEADS_EDIT
+  LEADS_EXPORT
+  LEADS_DELETE
+  CALL_NOTES
+  PHONE_UNMASKED // without it staff see 017****678
+  RISK_CHECK
+  BLACKLIST_MANAGE
+  SETTINGS_VIEW
+  SETTINGS_EDIT
+  INTEGRATIONS_MANAGE // Telegram, webhooks, SMS gateway
+  API_KEYS_MANAGE
+  BILLING_VIEW
+  BILLING_MANAGE
+  STAFF_MANAGE
+}
+
+enum ShopStatus {
+  TRIAL
+  ACTIVE
+  GRACE // period ended, still served for GRACE_DAYS (2)
+  EXPIRED // features off, login + billing still work
+  SUSPENDED // set by super admin, features off, sessions revoked
+}
+
+enum SubscriptionSource {
+  GATEWAY
+  MANUAL_TRX
+  ADMIN_OVERRIDE
+  TRIAL
+}
+
+enum LimitKey {
+  LEADS_PER_MONTH
+  SMS_PER_MONTH
+  COURIER_CHECKS_PER_MONTH
+  RISK_CHECKS_PER_MONTH
+  STAFF_SEATS
+  API_KEYS
+  DOMAINS
+  WEBHOOK_ENDPOINTS
+}
+
+enum CouponType {
+  PERCENT
+  FIXED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  OPEN
+  PAID
+  VOID
+  REFUNDED
+}
+
+enum PaymentProvider {
+  SSLCOMMERZ
+  BKASH
+  UDDOKTAPAY
+  MANUAL_BKASH
+  MANUAL_NAGAD
+  CASH
+}
+
+enum PaymentStatus {
+  INITIATED // redirected to gateway, no money yet
+  PENDING_REVIEW // manual TrxID waiting for super admin
+  SUCCEEDED
+  FAILED
+  REJECTED
+  REFUNDED
+}
+
+enum LeadStatus {
+  INCOMPLETE
+  RECOVERED
+  ORDERED
+  BLOCKED
+}
+
+enum CallStatus {
+  PENDING
+  CALLBACK
+  CONFIRMED
+  FAKE
+}
+
+enum BlacklistStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AnnouncementSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum ActorType {
+  SUPER_ADMIN
+  SHOP_USER
+  IMPERSONATION // a super admin acting inside a shop panel
+  SYSTEM // cron, webhooks
+  API_KEY
+}
+
+enum DeliveryStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  GAVE_UP
+}
+
+// ─────────────────────── Platform (super admin) ───────────────────────
+
+model AdminUser {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique // stored lower-case
+  passwordHash String    @map("password_hash")
+  role         AdminRole @default(SUPER_ADMIN)
+  totpSecretEnc String?  @map("totp_secret_enc") // 2FA is mandatory before the panel opens
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz
+  disabledAt   DateTime? @map("disabled_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  sessions      AdminSession[]
+  announcements Announcement[]
+
+  @@map("admin_users")
+}
+
+model AdminSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  adminId    String    @map("admin_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") // sha256(SESSION_SECRET + token)
+  mfaAt      DateTime? @map("mfa_at") @db.Timestamptz // step-up: impersonation needs mfa_at within 15 min
+  ipHash     String?   @map("ip_hash")
+  userAgent  String?   @map("user_agent")
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz // idle timeout 30 min
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz // absolute 12 h
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  admin AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+model Announcement {
+  id          String               @id @default(uuid()) @db.Uuid
+  title       String
+  body        String
+  severity    AnnouncementSeverity @default(INFO)
+  /// null = every shop; otherwise only shops on these plans / these shops
+  planIds     String[]             @default([]) @map("plan_ids") @db.Uuid
+  shopIds     String[]             @default([]) @map("shop_ids") @db.Uuid
+  dismissible Boolean              @default(true)
+  startsAt    DateTime             @default(now()) @map("starts_at") @db.Timestamptz
+  endsAt      DateTime?            @map("ends_at") @db.Timestamptz
+  createdById String               @map("created_by_id") @db.Uuid
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz
+
+  createdBy  AdminUser               @relation(fields: [createdById], references: [id])
+  dismissals AnnouncementDismissal[]
+
+  @@index([startsAt, endsAt])
+  @@map("announcements")
+}
+
+model AnnouncementDismissal {
+  announcementId String   @map("announcement_id") @db.Uuid
+  shopUserId     String   @map("shop_user_id") @db.Uuid
+  dismissedAt    DateTime @default(now()) @map("dismissed_at") @db.Timestamptz
+
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  shopUser     ShopUser     @relation(fields: [shopUserId], references: [id], onDelete: Cascade)
+
+  @@id([announcementId, shopUserId])
+  @@map("announcement_dismissals")
+}
+
+/// Key/value platform settings: manual payment numbers, default grace days, etc.
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("platform_settings")
+}
+
+// ───────────────────────────── Plans ─────────────────────────────
+
+model Plan {
+  id            String   @id @default(uuid()) @db.Uuid
+  code          String   @unique // "starter", "growth", "custom-<shop>"
+  name          String
+  description   String?
+  pricePaisa    Int      @map("price_paisa") // monthly price
+  trialDays     Int      @default(0) @map("trial_days")
+  isPublic      Boolean  @default(true) @map("is_public") // false = custom plan built for one shop
+  isActive      Boolean  @default(true) @map("is_active")
+  sortOrder     Int      @default(0) @map("sort_order")
+  archivedAt    DateTime? @map("archived_at") @db.Timestamptz
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  limits        PlanLimit[]
+  features      PlanFeature[]
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+/// value null = unlimited.
+model PlanLimit {
+  planId String   @map("plan_id") @db.Uuid
+  key    LimitKey
+  value  Int?
+
+  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@id([planId, key])
+  @@map("plan_limits")
+}
+
+/// Feature flags per plan. Keys are code constants (src/server/flags/keys.ts), e.g.
+/// "sms.followup", "checkout.monitor", "loss.attribution", "webhooks.outbound", "staff.accounts".
+model PlanFeature {
+  planId  String  @map("plan_id") @db.Uuid
+  flag    String
+  enabled Boolean @default(true)
+
+  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@id([planId, flag])
+  @@map("plan_features")
+}
+
+// ───────────────────────────── Tenants ─────────────────────────────
+
+model Shop {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String     @unique
+  status    ShopStatus @default(TRIAL)
+  platform  String     @default("custom")
+  phone     String?
+  timezone  String     @default("Asia/Dhaka")
+
+  // Recovery / COD settings (existing columns, unchanged)
+  partialCodEnabled   Boolean @default(true) @map("partial_cod_enabled")
+  riskThreshold       Int     @default(60) @map("risk_threshold")
+  dhakaAdvance        Int     @default(70) @map("dhaka_advance")
+  outsideDhakaAdvance Int     @default(130) @map("outside_dhaka_advance")
+  avgReturnCost       Int     @default(130) @map("avg_return_cost")
+  smsProvider         String  @default("none") @map("sms_provider")
+  smsApiKeyEnc        String? @map("sms_api_key_enc")
+  smsSenderId         String? @map("sms_sender_id")
+  smsDelayMinutes     Int     @default(30) @map("sms_delay_minutes")
+  smsTemplateBn       String? @map("sms_template_bn")
+  courierApiKeyEnc    String? @map("courier_api_key_enc")
+
+  adminNote  String?   @map("admin_note") // visible to super admin only
+  createdById String?  @map("created_by_id") @db.Uuid // admin who added the shop, null = self sign-up
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  users            ShopUser[]
+  sessions         ShopSession[]
+  domains          ShopDomain[]
+  apiKeys          ApiKey[]
+  subscription     Subscription?
+  limitOverrides   ShopLimitOverride[]
+  featureOverrides ShopFeatureOverride[]
+  usage            UsageCounter[]
+  invoices         Invoice[]
+  payments         Payment[]
+  couponRedemptions CouponRedemption[]
+  leads            Lead[]
+  leadNotes        LeadNote[]
+  blacklist        ShopBlacklistEntry[]
+  globalReports    GlobalBlacklistEntry[]
+  telegram         TelegramIntegration?
+  webhookEndpoints WebhookEndpoint[]
+  auditLogs        AuditLog[]
+
+  @@index([status])
+  @@index([createdAt(sort: Desc)])
+  @@map("stores") // existing table name
+}
+
+/// Owner and staff logins. A shop user belongs to exactly one shop.
+model ShopUser {
+  id           String           @id @default(uuid()) @db.Uuid
+  shopId       String           @map("shop_id") @db.Uuid
+  email        String           @unique // lower-case; one login = one shop
+  passwordHash String           @map("password_hash")
+  name         String
+  phone        String?
+  role         ShopRole         @default(SHOP_STAFF)
+  permissions  ShopPermission[] @default([])
+  invitedById  String?          @map("invited_by_id") @db.Uuid
+  lastLoginAt  DateTime?        @map("last_login_at") @db.Timestamptz
+  disabledAt   DateTime?        @map("disabled_at") @db.Timestamptz
+  deletedAt    DateTime?        @map("deleted_at") @db.Timestamptz
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  shop          Shop                    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  sessions      ShopSession[]
+  leadNotes     LeadNote[]
+  dismissals    AnnouncementDismissal[]
+
+  @@index([shopId])
+  @@map("shop_users")
+}
+
+model ShopSession {
+  id             String    @id @default(uuid()) @db.Uuid
+  shopId         String    @map("shop_id") @db.Uuid
+  shopUserId     String?   @map("shop_user_id") @db.Uuid // null for impersonation sessions
+  impersonatorId String?   @map("impersonator_id") @db.Uuid // admin_users.id when a super admin logs in as the shop
+  readOnly       Boolean   @default(false) @map("read_only")
+  tokenHash      String    @unique @map("token_hash")
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz // 30 days owner/staff, 30 min impersonation
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  shop     Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopUser ShopUser? @relation(fields: [shopUserId], references: [id], onDelete: Cascade)
+
+  @@index([shopId])
+  @@index([shopUserId])
+  @@index([expiresAt])
+  @@map("sessions") // existing table name
+}
+
+/// Hostnames allowed to call the public ingest API with this shop's publishable key.
+model ShopDomain {
+  id         String    @id @default(uuid()) @db.Uuid
+  shopId     String    @map("shop_id") @db.Uuid
+  hostname   String // "shop.com" or "*.shop.com"; stored lower-case, punycode
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz // optional DNS TXT / meta-tag proof
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, hostname])
+  @@index([hostname])
+  @@map("shop_domains")
+}
+
+/// Publishable keys (pk_live_...) go in the JS snippet and are origin-locked.
+/// Secret keys (sk_live_...) are for server-to-server calls (order-complete webhook) and never sent to browsers.
+model ApiKey {
+  id          String    @id @default(uuid()) @db.Uuid
+  shopId      String    @map("shop_id") @db.Uuid
+  kind        String // "publishable" | "secret"
+  prefix      String    @unique // first 12 chars, shown in UI and used for lookup
+  keyHash     String    @map("key_hash") // sha256(pepper + full key)
+  label       String?
+  /// Empty = every hostname in shop_domains. Otherwise a subset of them.
+  allowedHosts String[] @default([]) @map("allowed_hosts")
+  rateLimitPerMin Int    @default(120) @map("rate_limit_per_min")
+  lastUsedAt  DateTime? @map("last_used_at") @db.Timestamptz
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([shopId])
+  @@map("api_keys")
+}
+
+// ─────────────────────── Billing & subscriptions ───────────────────────
+
+model Subscription {
+  id                 String             @id @default(uuid()) @db.Uuid
+  shopId             String             @unique @map("shop_id") @db.Uuid
+  planId             String             @map("plan_id") @db.Uuid
+  source             SubscriptionSource @default(TRIAL)
+  currentPeriodStart DateTime           @map("current_period_start") @db.Timestamptz
+  currentPeriodEnd   DateTime           @map("current_period_end") @db.Timestamptz
+  graceEndsAt        DateTime?          @map("grace_ends_at") @db.Timestamptz // set by the expiry cron
+  /// Super admin override: keep the shop served until this time regardless of payment.
+  overrideUntil      DateTime?          @map("override_until") @db.Timestamptz
+  overrideReason     String?            @map("override_reason")
+  cancelAtPeriodEnd  Boolean            @default(false) @map("cancel_at_period_end")
+  lastReminderAt     DateTime?          @map("last_reminder_at") @db.Timestamptz
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  plan Plan @relation(fields: [planId], references: [id])
+
+  @@index([currentPeriodEnd])
+  @@index([graceEndsAt])
+  @@map("subscriptions")
+}
+
+/// Per-shop override of a plan limit (manual deal, temporary boost).
+model ShopLimitOverride {
+  shopId    String    @map("shop_id") @db.Uuid
+  key       LimitKey
+  value     Int? // null = unlimited
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@id([shopId, key])
+  @@map("shop_limit_overrides")
+}
+
+model ShopFeatureOverride {
+  shopId    String    @map("shop_id") @db.Uuid
+  flag      String
+  enabled   Boolean
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@id([shopId, flag])
+  @@map("shop_feature_overrides")
+}
+
+/// One row per shop, metric and billing period. Incremented atomically:
+///   UPDATE ... SET count = count + 1 WHERE count < $limit RETURNING count
+model UsageCounter {
+  shopId      String   @map("shop_id") @db.Uuid
+  key         LimitKey
+  periodStart DateTime @map("period_start") @db.Date // first day of the shop's billing month
+  count       Int      @default(0)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@id([shopId, key, periodStart])
+  @@map("usage_counters")
+}
+
+model Coupon {
+  id              String     @id @default(uuid()) @db.Uuid
+  code            String     @unique // upper-case
+  type            CouponType
+  value           Int // percent (1-100) or paisa
+  /// How many billing months the discount applies to (1 = first invoice only).
+  durationMonths  Int        @default(1) @map("duration_months")
+  planIds         String[]   @default([]) @map("plan_ids") @db.Uuid // empty = any plan
+  maxRedemptions  Int?       @map("max_redemptions")
+  perShopLimit    Int        @default(1) @map("per_shop_limit")
+  redeemedCount   Int        @default(0) @map("redeemed_count")
+  validFrom       DateTime   @default(now()) @map("valid_from") @db.Timestamptz
+  validUntil      DateTime?  @map("valid_until") @db.Timestamptz
+  isActive        Boolean    @default(true) @map("is_active")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  redemptions CouponRedemption[]
+
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  id         String   @id @default(uuid()) @db.Uuid
+  couponId   String   @map("coupon_id") @db.Uuid
+  shopId     String   @map("shop_id") @db.Uuid
+  invoiceId  String   @unique @map("invoice_id") @db.Uuid
+  discountPaisa Int   @map("discount_paisa")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  coupon  Coupon  @relation(fields: [couponId], references: [id])
+  shop    Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([couponId, shopId])
+  @@map("coupon_redemptions")
+}
+
+/// Invoices are immutable once OPEN: totals and line items are a snapshot, so the PDF can be
+/// regenerated byte-for-byte from the row at any time (no file storage required).
+model Invoice {
+  id            String        @id @default(uuid()) @db.Uuid
+  number        String        @unique // SR-2026-000123, from a Postgres sequence
+  shopId        String        @map("shop_id") @db.Uuid
+  status        InvoiceStatus @default(OPEN)
+  periodStart   DateTime      @map("period_start") @db.Timestamptz
+  periodEnd     DateTime      @map("period_end") @db.Timestamptz
+  months        Int           @default(1)
+  subtotalPaisa Int           @map("subtotal_paisa")
+  discountPaisa Int           @default(0) @map("discount_paisa")
+  totalPaisa    Int           @map("total_paisa")
+  currency      String        @default("BDT")
+  lines         Json // [{ description, planCode, months, unitPaisa, amountPaisa }]
+  billTo        Json          @map("bill_to") // shop name, owner, phone, address at issue time
+  dueAt         DateTime      @map("due_at") @db.Timestamptz
+  paidAt        DateTime?     @map("paid_at") @db.Timestamptz
+  voidedAt      DateTime?     @map("voided_at") @db.Timestamptz
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  shop       Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  payments   Payment[]
+  redemption CouponRedemption?
+
+  @@index([shopId, createdAt(sort: Desc)])
+  @@index([status, dueAt])
+  @@map("invoices")
+}
+
+model Payment {
+  id             String          @id @default(uuid()) @db.Uuid
+  shopId         String          @map("shop_id") @db.Uuid
+  invoiceId      String?         @map("invoice_id") @db.Uuid
+  provider       PaymentProvider
+  status         PaymentStatus   @default(INITIATED)
+  amountPaisa    Int             @map("amount_paisa")
+  /// Gateway transaction id (SSLCommerz val_id / bKash paymentID / UddoktaPay invoice_id).
+  providerRef    String?         @map("provider_ref")
+  /// Manual flows: the TrxID and sender number the shop typed.
+  trxId          String?         @map("trx_id")
+  senderPhone    String?         @map("sender_phone")
+  idempotencyKey String          @unique @map("idempotency_key")
+  failureReason  String?         @map("failure_reason")
+  reviewedById   String?         @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?       @map("reviewed_at") @db.Timestamptz
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  shop    Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  invoice Invoice? @relation(fields: [invoiceId], references: [id])
+
+  @@unique([provider, providerRef])
+  @@index([shopId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("payments")
+}
+
+/// Raw inbound gateway callbacks/IPNs. unique(provider, event_key) makes processing idempotent.
+model PaymentEvent {
+  id          String          @id @default(uuid()) @db.Uuid
+  provider    PaymentProvider
+  eventKey    String          @map("event_key") // tran_id + status, or the gateway's event id
+  verified    Boolean         @default(false) // true only after server-to-server validation API call
+  payload     Json
+  processedAt DateTime?       @map("processed_at") @db.Timestamptz
+  error       String?
+  receivedAt  DateTime        @default(now()) @map("received_at") @db.Timestamptz
+
+  @@unique([provider, eventKey])
+  @@index([receivedAt(sort: Desc)])
+  @@map("payment_events")
+}
+
+// ───────────────────────────── Leads ─────────────────────────────
+
+model Lead {
+  id              String     @id @default(uuid()) @db.Uuid
+  shopId          String     @map("shop_id") @db.Uuid
+  source          String?
+  customerName    String?    @map("customer_name")
+  phoneRaw        String?    @map("phone_raw")
+  phone           String?    @map("phone_normalized") // 01XXXXXXXXX
+  address         String?
+  district        String?
+  isDhaka         Boolean    @default(true) @map("is_dhaka")
+  productSummary  String?    @map("product_summary")
+  cartValue       Int        @default(0) @map("cart_value") // taka, as today
+  status          LeadStatus @default(INCOMPLETE)
+  callStatus      CallStatus @default(PENDING) @map("call_status")
+  callbackAt      DateTime?  @map("callback_at") @db.Timestamptz
+  riskScore       Int        @default(50) @map("risk_score")
+  riskLevel       String     @default("medium") @map("risk_level")
+  courierSummary  Json       @default("{}") @map("courier_summary")
+  codDecision     String     @default("full_cod") @map("cod_decision")
+  advanceRequired Int        @default(0) @map("advance_required")
+  advanceTrxId    String?    @map("advance_trx_id")
+  smsStatus       String     @default("pending") @map("sms_status")
+  smsSentAt       DateTime?  @map("sms_sent_at") @db.Timestamptz
+  followupStatus  String     @default("pending") @map("followup_status")
+  followupSentAt  DateTime?  @map("followup_sent_at") @db.Timestamptz
+  externalOrderId String?    @map("external_order_id")
+  apiKeyId        String?    @map("api_key_id") @db.Uuid
+  archivedAt      DateTime?  @map("archived_at") @db.Timestamptz
+  deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  shop  Shop       @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  notes LeadNote[]
+
+  // Plain indexes Prisma can express. The partial "deleted_at IS NULL" versions that the
+  // dashboard actually uses are in rls.sql.
+  @@index([shopId, createdAt(sort: Desc)])
+  @@index([shopId, phone])
+  @@index([phone]) // global fraud history across shops (super admin + risk engine)
+  @@index([shopId, status, createdAt(sort: Desc)])
+  @@index([shopId, callStatus, callbackAt])
+  @@map("leads")
+}
+
+model LeadNote {
+  id         String     @id @default(uuid()) @db.Uuid
+  shopId     String     @map("shop_id") @db.Uuid // denormalised for RLS
+  leadId     String     @map("lead_id") @db.Uuid
+  authorId   String?    @map("author_id") @db.Uuid // null = written during impersonation (see audit log)
+  callStatus CallStatus @map("call_status") // status set by this note
+  body       String?
+  callbackAt DateTime?  @map("callback_at") @db.Timestamptz
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  shop   Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  lead   Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  author ShopUser? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@index([shopId, createdAt(sort: Desc)])
+  @@map("lead_notes")
+}
+
+// ─────────────────────────── Fraud blacklist ───────────────────────────
+
+model ShopBlacklistEntry {
+  id        String    @id @default(uuid()) @db.Uuid
+  shopId    String    @map("shop_id") @db.Uuid
+  phone     String    @map("phone_normalized")
+  reason    String?
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, phone])
+  @@index([phone])
+  @@map("blacklist") // existing table name
+}
+
+/// Shops report a number; super admin moderates. Only APPROVED entries affect other shops' risk scores.
+model GlobalBlacklistEntry {
+  id               String          @id @default(uuid()) @db.Uuid
+  phone            String          @unique @map("phone_normalized")
+  status           BlacklistStatus @default(PENDING)
+  reason           String?
+  reportCount      Int             @default(1) @map("report_count")
+  firstReporterId  String?         @map("first_reporter_shop_id") @db.Uuid
+  moderatedById    String?         @map("moderated_by_id") @db.Uuid
+  moderatedAt      DateTime?       @map("moderated_at") @db.Timestamptz
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  firstReporter Shop? @relation(fields: [firstReporterId], references: [id], onDelete: SetNull)
+
+  @@index([status, reportCount(sort: Desc)])
+  @@map("global_blacklist")
+}
+
+// ─────────────────────── Integrations & webhooks ───────────────────────
+
+/// Per-shop Telegram bot. Alerts: new high-risk lead, checkout down, payment approved, expiry.
+model TelegramIntegration {
+  shopId        String    @id @map("shop_id") @db.Uuid
+  botTokenEnc   String    @map("bot_token_enc")
+  chatId        String    @map("chat_id")
+  /// Secret path segment for Telegram -> us webhook (/api/webhooks/telegram/<secret>), and
+  /// checked against the X-Telegram-Bot-Api-Secret-Token header.
+  webhookSecretHash String @map("webhook_secret_hash")
+  events        String[]  @default(["lead.high_risk", "checkout.down", "billing.expiring"])
+  lastOkAt      DateTime? @map("last_ok_at") @db.Timestamptz
+  lastError     String?   @map("last_error")
+  failureCount  Int       @default(0) @map("failure_count")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@map("telegram_integrations")
+}
+
+/// Outbound webhooks a shop registers (e.g. to its own CRM). Signed with HMAC-SHA256.
+model WebhookEndpoint {
+  id                  String    @id @default(uuid()) @db.Uuid
+  shopId              String    @map("shop_id") @db.Uuid
+  url                 String
+  secretEnc           String    @map("secret_enc")
+  events              String[]  @default([])
+  isActive            Boolean   @default(true) @map("is_active")
+  consecutiveFailures Int       @default(0) @map("consecutive_failures")
+  disabledAt          DateTime? @map("disabled_at") @db.Timestamptz // auto-disabled after 20 straight failures
+  lastSuccessAt       DateTime? @map("last_success_at") @db.Timestamptz
+  lastFailureAt       DateTime? @map("last_failure_at") @db.Timestamptz
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  shop       Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
+
+  @@index([shopId])
+  @@index([isActive, consecutiveFailures(sort: Desc)])
+  @@map("webhook_endpoints")
+}
+
+model WebhookDelivery {
+  id          String         @id @default(uuid()) @db.Uuid
+  shopId      String         @map("shop_id") @db.Uuid
+  endpointId  String         @map("endpoint_id") @db.Uuid
+  event       String
+  payload     Json
+  status      DeliveryStatus @default(PENDING)
+  attempt     Int            @default(0)
+  httpStatus  Int?           @map("http_status")
+  latencyMs   Int?           @map("latency_ms")
+  error       String?
+  nextRetryAt DateTime?      @map("next_retry_at") @db.Timestamptz // backoff 1m, 5m, 30m, 2h, 12h
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([endpointId, createdAt(sort: Desc)])
+  @@index([status, nextRetryAt])
+  @@index([shopId, createdAt(sort: Desc)])
+  @@map("webhook_deliveries")
+}
+
+// ───────────────────────────── Audit ─────────────────────────────
+
+/// Append-only. The app's database role has INSERT/SELECT only on this table (see rls.sql).
+model AuditLog {
+  id             BigInt    @id @default(autoincrement())
+  actorType      ActorType @map("actor_type")
+  actorId        String?   @map("actor_id") @db.Uuid
+  impersonatorId String?   @map("impersonator_id") @db.Uuid
+  shopId         String?   @map("shop_id") @db.Uuid // null = platform-level action
+  action         String // "shop.suspend", "payment.approve", "lead.delete", "plan.update", ...
+  targetType     String?   @map("target_type")
+  targetId       String?   @map("target_id")
+  changes        Json? // { field: [before, after] } — secrets are never written here
+  ipHash         String?   @map("ip_hash")
+  userAgent      String?   @map("user_agent")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  shop Shop? @relation(fields: [shopId], references: [id], onDelete: SetNull)
+
+  @@index([shopId, createdAt(sort: Desc)])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+// ───────────────────────── Rate limiting ─────────────────────────
+
+/// Fixed-window counters. Created UNLOGGED in rls.sql: fast, and losing them on a crash is fine.
+model RateLimitWindow {
+  bucket      String // "ingest:key:<api_key_id>", "ingest:ip:<hash>", "login:shop:<ip_hash>", ...
+  windowStart DateTime @map("window_start") @db.Timestamptz
+  count       Int      @default(0)
+
+  @@id([bucket, windowStart])
+  @@index([windowStart])
+  @@map("rate_limit_windows")
+}
