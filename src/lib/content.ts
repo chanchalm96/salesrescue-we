@@ -16,6 +16,7 @@ export const navLinks = [
   { href: "#calculator", label: "লস ক্যালকুলেটর", en: "Loss calculator" },
   { href: "#pricing", label: "প্রাইসিং", en: "Pricing" },
   { href: "#support", label: "সাপোর্ট", en: "Support" },
+  { href: "/blog", label: "ব্লগ", en: "Blog" },
 ] as const;
 
 /**
