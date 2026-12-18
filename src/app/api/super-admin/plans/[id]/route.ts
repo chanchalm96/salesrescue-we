@@ -1,12 +1,13 @@
 import { connection } from "next/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { adminActor, requireAdmin } from "@/lib/admin-auth";
+import { audit } from "@/lib/audit";
 import { findPlan, savePlan } from "@/lib/billing";
 import { HttpError, boolField, intField, json, optionalText, readJson, textField, toErrorResponse } from "@/lib/http";
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   await connection();
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const { id } = await context.params;
     const current = await findPlan(id);
     if (!current) throw new HttpError(404, "প্যাকেজ পাওয়া যায়নি।");
@@ -20,6 +21,14 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       description: "description" in body ? optionalText(body.description, 300) : current.description,
       sortOrder: "sortOrder" in body ? intField(body.sortOrder, current.sortOrder, 0, 1000) : current.sortOrder,
       isActive: "isActive" in body ? boolField(body.isActive, current.isActive) : current.isActive,
+    });
+    await audit({
+      actor: adminActor(admin),
+      action: "plan.update",
+      targetType: "plan",
+      targetId: plan.id,
+      details: { name: plan.name, priceMonthly: plan.priceMonthly, isActive: plan.isActive },
+      request,
     });
     return json({ ok: true, plan });
   } catch (error) {

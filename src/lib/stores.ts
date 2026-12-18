@@ -24,6 +24,8 @@ export type StoreRecord = {
   phone: string | null;
   platform: string;
   apiKey: string;
+  /** Set only when the super admin opened this shop's dashboard ("Login as shop"). */
+  impersonatedBy: string | null;
   partialCodEnabled: boolean;
   riskThreshold: number;
   dhakaAdvance: number;
@@ -77,6 +79,7 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     phone: asText(row.phone),
     platform: String(row.platform ?? "custom"),
     apiKey: String(row.api_key ?? ""),
+    impersonatedBy: asText(row.impersonator_admin_id),
     partialCodEnabled: asBoolean(row.partial_cod_enabled, true),
     riskThreshold: asNumber(row.risk_threshold, 60),
     dhakaAdvance: asNumber(row.dhaka_advance, 70),
@@ -136,6 +139,7 @@ export function sessionStore(store: StoreRecord) {
     phone: store.phone,
     platform: store.platform,
     apiKey: store.apiKey,
+    impersonating: Boolean(store.impersonatedBy),
     courierLive: storeCourierLive(store),
     partialCodEnabled: store.partialCodEnabled,
     dhakaAdvance: store.dhakaAdvance,

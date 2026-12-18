@@ -286,6 +286,21 @@ export function DashboardApp({ store }: { store: SessionStore }) {
         </div>
 
         <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+          {store.impersonating ? (
+            <div
+              role="status"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-3 text-sm text-[#FCA5A5]"
+            >
+              <span>
+                {locale === "bn"
+                  ? "আপনি Super Admin হিসেবে এই দোকানের ড্যাশবোর্ড দেখছেন। সেশন ৩০ মিনিটে নিজে থেকে বন্ধ হবে।"
+                  : "You are viewing this shop as Super Admin. This session ends by itself after 30 minutes."}
+              </span>
+              <button type="button" className="rounded-full border border-[#EF4444]/50 px-3 py-1 font-semibold text-white hover:bg-[#EF4444]/20" onClick={() => void logout()}>
+                {locale === "bn" ? "বের হোন" : "Exit"}
+              </button>
+            </div>
+          ) : null}
           {tab !== "billing" && store.access ? <AccessBanner access={store.access} onBilling={() => openTab("billing")} /> : null}
           {tab === "overview" ? (
             <OverviewTab

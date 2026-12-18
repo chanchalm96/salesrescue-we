@@ -7,6 +7,8 @@ export type SessionStore = {
   phone: string | null;
   platform: string;
   apiKey: string;
+  /** True while the super admin is viewing this dashboard through "Login as shop". */
+  impersonating?: boolean;
   courierLive: boolean;
   partialCodEnabled: boolean;
   dhakaAdvance: number;

@@ -58,6 +58,7 @@ export async function POST(request: Request) {
   await connection();
   try {
     const store = await requireStore();
+    if (store.impersonatedBy) throw new HttpError(403, "Super Admin হিসেবে দেখার সময় পেমেন্ট জমা দেওয়া যায় না।");
     const body = await readJson(request);
     const method = textField(body.method, 20);
     if (!PAYMENT_METHODS.includes(method as PaymentMethod)) throw new HttpError(400, "bKash না Nagad, বেছে নিন।");

@@ -9,7 +9,7 @@ export async function POST(request: Request) {
     const body = await readJson(request);
     const current = typeof body.current === "string" ? body.current : "";
     const next = typeof body.next === "string" ? body.next : "";
-    await changeAdminPassword(admin, current, next);
+    await changeAdminPassword(request, admin, current, next);
     return json({ ok: true });
   } catch (error) {
     return toErrorResponse(error);

@@ -57,14 +57,22 @@ export function sessionCookieOptions() {
   };
 }
 
-export async function createSession(storeId: string): Promise<string> {
+/**
+ * A shop login. With impersonatorAdminId it is the super admin viewing the shop: the session
+ * is short and the dashboard shows a banner saying so.
+ */
+export async function createSession(
+  storeId: string,
+  options: { impersonatorAdminId?: string; minutes?: number } = {},
+): Promise<string> {
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashSessionToken(token);
   const sql = getSql();
+  const minutes = options.minutes ?? SESSION_DAYS * 24 * 60;
   await sql.query(
-    `INSERT INTO sessions (store_id, token_hash, expires_at)
-     VALUES ($1, $2, now() + interval '30 days')`,
-    [storeId, tokenHash],
+    `INSERT INTO sessions (store_id, token_hash, expires_at, impersonator_admin_id)
+     VALUES ($1, $2, now() + ($3::int * interval '1 minute'), $4)`,
+    [storeId, tokenHash, minutes, options.impersonatorAdminId ?? null],
   );
   return token;
 }
@@ -83,7 +91,7 @@ export async function destroySession(token: string | undefined) {
 async function storeFromToken(token: string): Promise<StoreRecord | null> {
   const sql = getSql();
   const rows = await sql.query(
-    `SELECT s.*
+    `SELECT s.*, sess.impersonator_admin_id
      FROM sessions sess
      JOIN stores s ON s.id = sess.store_id
      WHERE sess.token_hash = $1 AND sess.expires_at > now()

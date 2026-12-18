@@ -1,5 +1,6 @@
 import { connection } from "next/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { adminActor, requireAdmin } from "@/lib/admin-auth";
+import { audit } from "@/lib/audit";
 import { cleanWebsiteUrl, createStoreByAdmin, listAdminStores } from "@/lib/admin-stores";
 import { listPlans } from "@/lib/billing";
 import { HttpError, intField, json, optionalText, readJson, textField, toErrorResponse } from "@/lib/http";
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   await connection();
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const body = await readJson(request);
     const storeName = textField(body.storeName, 80);
     const ownerName = textField(body.ownerName, 80);
@@ -46,6 +47,15 @@ export async function POST(request: Request) {
       websiteUrl: cleanWebsiteUrl(optionalText(body.websiteUrl, 300)),
       planId: optionalText(body.planId, 40),
       freeMonths: intField(body.freeMonths, 0, 0, 24),
+    });
+    await audit({
+      actor: adminActor(admin),
+      action: "store.create",
+      storeId: store.id,
+      targetType: "store",
+      targetId: store.id,
+      details: { storeName, email, planId: optionalText(body.planId, 40), freeMonths: intField(body.freeMonths, 0, 0, 24) },
+      request,
     });
     return json({ ok: true, id: store.id });
   } catch (error) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { darkField, panel } from "@/components/dashboard/theme";
+import { RecoveryCodes } from "@/components/admin/admin-login";
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
 import { formatFullDate, formatTakaLocale, toBanglaDigits } from "@/lib/locale-format";
@@ -12,8 +13,10 @@ import {
   LogOut,
   Package,
   Plus,
+  ScrollText,
   Search,
   Settings,
+  ShieldCheck,
   Store,
   X,
   XCircle,
@@ -91,6 +94,7 @@ const tabs = [
   { id: "stores", label: "দোকান", icon: Store },
   { id: "payments", label: "পেমেন্ট", icon: CreditCard },
   { id: "plans", label: "প্যাকেজ", icon: Package },
+  { id: "audit", label: "অডিট লগ", icon: ScrollText },
   { id: "settings", label: "সেটিংস", icon: Settings },
 ] as const;
 type TabId = (typeof tabs)[number]["id"];
@@ -100,7 +104,7 @@ export function AdminApp({ email }: { email: string }) {
   const [pendingCount, setPendingCount] = useState(0);
 
   async function logout() {
-    await api("/api/admin/logout", { method: "POST" }).catch(() => undefined);
+    await api("/api/super-admin/logout", { method: "POST" }).catch(() => undefined);
     window.location.reload();
   }
 
@@ -111,7 +115,7 @@ export function AdminApp({ email }: { email: string }) {
           <div className="flex min-w-0 items-center gap-2.5">
             <LogoMark className="h-8 w-8 shrink-0" tone="light" />
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">SalesRescue Admin</p>
+              <p className="truncate text-sm font-semibold">SalesRescue Super Admin</p>
               <p className="truncate text-xs text-[#94A3B8]">{email}</p>
             </div>
           </div>
@@ -147,6 +151,7 @@ export function AdminApp({ email }: { email: string }) {
         {tab === "stores" ? <StoresPanel /> : null}
         {tab === "payments" ? <PaymentsPanel onPending={setPendingCount} /> : null}
         {tab === "plans" ? <PlansPanel /> : null}
+        {tab === "audit" ? <AuditPanel /> : null}
         {tab === "settings" ? <SettingsPanel email={email} /> : null}
       </div>
     </div>
@@ -186,7 +191,7 @@ function Stat({ label, value, note, tone = "text-white" }: { label: string; valu
 }
 
 function OverviewPanel({ onPending, onGo }: { onPending: (n: number) => void; onGo: (tab: TabId) => void }) {
-  const { data, error, reload } = useLoad<{ overview: Overview; pending: Payment[]; demoRequests: DemoRequest[] }>("/api/admin/overview");
+  const { data, error, reload } = useLoad<{ overview: Overview; pending: Payment[]; demoRequests: DemoRequest[] }>("/api/super-admin/overview");
   useEffect(() => {
     if (data) onPending(data.overview.pendingPayments);
   }, [data, onPending]);
@@ -265,7 +270,7 @@ function PaymentList({ payments, onChanged }: { payments: Payment[]; onChanged: 
     setBusy(id);
     setError("");
     try {
-      await api(`/api/admin/payments/${id}`, { method: "PATCH", body: JSON.stringify({ action, note }) });
+      await api(`/api/super-admin/payments/${id}`, { method: "PATCH", body: JSON.stringify({ action, note }) });
       onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "হয়নি।");
@@ -323,7 +328,7 @@ function PaymentList({ payments, onChanged }: { payments: Payment[]; onChanged: 
 
 function PaymentsPanel({ onPending }: { onPending: (n: number) => void }) {
   const [status, setStatus] = useState<"pending" | "approved" | "rejected" | "">("pending");
-  const { data, error, reload } = useLoad<{ payments: Payment[] }>(`/api/admin/payments${status ? `?status=${status}` : ""}`);
+  const { data, error, reload } = useLoad<{ payments: Payment[] }>(`/api/super-admin/payments${status ? `?status=${status}` : ""}`);
   useEffect(() => {
     if (data && status === "pending") onPending(data.payments.length);
   }, [data, status, onPending]);
@@ -364,14 +369,16 @@ function PaymentsPanel({ onPending }: { onPending: (n: number) => void }) {
 function StoresPanel() {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
-  const { data, error, reload } = useLoad<{ stores: StoreRow[]; plans: Plan[] }>(`/api/admin/stores?q=${encodeURIComponent(search)}`);
+  const { data, error, reload } = useLoad<{ stores: StoreRow[]; plans: Plan[] }>(`/api/super-admin/stores?q=${encodeURIComponent(search)}`);
   const [editing, setEditing] = useState<StoreRow | null>(null);
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState("");
 
   async function loginAs(store: StoreRow) {
+    const reason = window.prompt(`"${store.name}" দোকানের ড্যাশবোর্ডে কেন ঢুকছেন? (অডিট লগে থাকবে)`, "সাপোর্ট");
+    if (reason === null) return;
     try {
-      await api(`/api/admin/stores/${store.id}/login-as`, { method: "POST" });
+      await api(`/api/super-admin/stores/${store.id}/login-as`, { method: "POST", body: JSON.stringify({ reason }) });
       window.open("/dashboard", "_blank", "noopener");
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "খোলা যায়নি।");
@@ -558,10 +565,10 @@ function StoreForm({
         if (form.extendMonths > 0) body.extendMonths = form.extendMonths;
         else if (form.paidUntil !== toDateInput(store.paidUntil)) body.paidUntil = form.paidUntil ? `${form.paidUntil}T23:59:59+06:00` : null;
         if (form.password) body.password = form.password;
-        await api(`/api/admin/stores/${store.id}`, { method: "PATCH", body: JSON.stringify(body) });
+        await api(`/api/super-admin/stores/${store.id}`, { method: "PATCH", body: JSON.stringify(body) });
         onSaved(`${form.storeName} আপডেট হয়েছে।`);
       } else {
-        await api("/api/admin/stores", {
+        await api("/api/super-admin/stores", {
           method: "POST",
           body: JSON.stringify({
             storeName: form.storeName,
@@ -698,7 +705,7 @@ function StoreForm({
 }
 
 function PlansPanel() {
-  const { data, error, reload } = useLoad<{ plans: Plan[] }>("/api/admin/plans");
+  const { data, error, reload } = useLoad<{ plans: Plan[] }>("/api/super-admin/plans");
   const [editing, setEditing] = useState<Plan | "new" | null>(null);
   if (!data) return <Loading error={error} />;
   return (
@@ -758,7 +765,7 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
     setPending(true);
     setError("");
     try {
-      await api(plan ? `/api/admin/plans/${plan.id}` : "/api/admin/plans", {
+      await api(plan ? `/api/super-admin/plans/${plan.id}` : "/api/super-admin/plans", {
         method: plan ? "PATCH" : "POST",
         body: JSON.stringify(form),
       });
@@ -799,7 +806,7 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
 }
 
 function SettingsPanel({ email }: { email: string }) {
-  const { data, error } = useLoad<{ payment: { bkashNumber: string; nagadNumber: string; instructions: string } }>("/api/admin/settings");
+  const { data, error } = useLoad<{ payment: { bkashNumber: string; nagadNumber: string; instructions: string } }>("/api/super-admin/settings");
   const [payment, setPayment] = useState<{ bkashNumber: string; nagadNumber: string; instructions: string } | null>(null);
   const [notice, setNotice] = useState("");
   const [fail, setFail] = useState("");
@@ -814,7 +821,7 @@ function SettingsPanel({ email }: { email: string }) {
     setNotice("");
     setFail("");
     try {
-      const result = await api<{ payment: typeof current }>("/api/admin/settings", { method: "PATCH", body: JSON.stringify(current) });
+      const result = await api<{ payment: typeof current }>("/api/super-admin/settings", { method: "PATCH", body: JSON.stringify(current) });
       setPayment(result.payment);
       setNotice("সেভ হয়েছে। দোকানগুলো এখন এই নম্বরে টাকা পাঠাতে পারবে।");
     } catch (err) {
@@ -827,7 +834,7 @@ function SettingsPanel({ email }: { email: string }) {
     setPwNotice("");
     setPwFail("");
     try {
-      await api("/api/admin/password", { method: "POST", body: JSON.stringify(pw) });
+      await api("/api/super-admin/password", { method: "POST", body: JSON.stringify(pw) });
       setPw({ current: "", next: "" });
       setPwNotice("পাসওয়ার্ড বদলানো হয়েছে।");
     } catch (err) {
@@ -875,6 +882,171 @@ function SettingsPanel({ email }: { email: string }) {
           পাসওয়ার্ড বদলান
         </button>
       </form>
+      <TwoFactorCard />
+    </div>
+  );
+}
+
+function TwoFactorCard() {
+  const { data, reload } = useLoad<{ left: number }>("/api/super-admin/recovery-codes");
+  const [code, setCode] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [fail, setFail] = useState("");
+
+  async function regenerate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFail("");
+    try {
+      const result = await api<{ recoveryCodes: string[] }>("/api/super-admin/recovery-codes", { method: "POST", body: JSON.stringify({ code }) });
+      setCodes(result.recoveryCodes);
+      setCode("");
+    } catch (err) {
+      setFail(err instanceof Error ? err.message : "হয়নি।");
+    }
+  }
+
+  if (codes) {
+    return (
+      <div className={`${panel} p-5 lg:col-span-2`}>
+        <RecoveryCodes
+          codes={codes}
+          continueLabel="ঠিক আছে"
+          onContinue={() => {
+            setCodes(null);
+            void reload();
+          }}
+        />
+      </div>
+    );
+  }
+
+  const left = data?.left ?? null;
+  return (
+    <form className={`${panel} grid content-start gap-3 p-5 lg:col-span-2`} onSubmit={(event) => void regenerate(event)}>
+      <h2 className="flex items-center gap-2 font-semibold">
+        <ShieldCheck className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
+        2-ধাপের যাচাই (চালু আছে)
+      </h2>
+      <p className="text-sm leading-6 text-[#94A3B8]">
+        প্রতিবার লগইনে পাসওয়ার্ডের সাথে Authenticator অ্যাপের কোড লাগে। কেউ ৩০ মিনিট কিছু না করলে নিজে থেকে লগআউট হয়।
+        {left !== null ? ` রিকভারি কোড বাকি: ${num(left)}টা।` : ""}
+        {left !== null && left <= 2 ? " নতুন কোড বানিয়ে নিন।" : ""}
+      </p>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          className={`${darkField} sm:max-w-48`}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          placeholder="অ্যাপের ৬ সংখ্যার কোড"
+          value={code}
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
+          aria-label="Authenticator কোড"
+        />
+        <button type="submit" className="rounded-full border border-white/15 px-4 py-2 text-sm font-semibold hover:bg-white/5" disabled={code.length !== 6}>
+          নতুন রিকভারি কোড বানান
+        </button>
+      </div>
+      {fail ? <p className="text-sm text-[#FCA5A5]">{fail}</p> : null}
+    </form>
+  );
+}
+
+type AuditLog = {
+  id: string;
+  actorType: string;
+  actorLabel: string | null;
+  storeId: string | null;
+  storeName: string | null;
+  action: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+};
+
+const auditLabels: Record<string, string> = {
+  "admin.login": "অ্যাডমিন লগইন",
+  "admin.login_recovery_code": "রিকভারি কোডে লগইন",
+  "admin.login_failed": "ভুল পাসওয়ার্ডে লগইনের চেষ্টা",
+  "admin.mfa_failed": "ভুল 2FA কোড",
+  "admin.mfa_enabled": "2FA চালু",
+  "admin.mfa_reset": "2FA রিসেট (স্ক্রিপ্ট দিয়ে)",
+  "admin.recovery_codes_reset": "নতুন রিকভারি কোড",
+  "admin.password_changed": "অ্যাডমিন পাসওয়ার্ড বদল",
+  "admin.logout": "লগআউট",
+  "store.create": "দোকান যোগ",
+  "store.update": "দোকানের তথ্য বদল",
+  "store.suspend": "দোকান সাসপেন্ড",
+  "store.activate": "দোকান চালু",
+  "store.login_as": "দোকানে ঢোকা (Login as Shop)",
+  "payment.approve": "পেমেন্ট অনুমোদন",
+  "payment.reject": "পেমেন্ট বাতিল",
+  "plan.create": "প্যাকেজ তৈরি",
+  "plan.update": "প্যাকেজ বদল",
+  "settings.payment_update": "পেমেন্ট নম্বর বদল",
+};
+
+const auditFilters = [
+  { id: "", label: "সব" },
+  { id: "admin.", label: "লগইন ও নিরাপত্তা" },
+  { id: "store.", label: "দোকান" },
+  { id: "payment.", label: "পেমেন্ট" },
+  { id: "plan.", label: "প্যাকেজ" },
+] as const;
+
+function detailText(details: Record<string, unknown>): string {
+  return Object.entries(details)
+    .filter(([, value]) => value !== null && value !== "" && value !== undefined)
+    .map(([key, value]) => `${key}: ${typeof value === "object" ? JSON.stringify(value) : String(value)}`)
+    .join(" · ");
+}
+
+function AuditPanel() {
+  const [filter, setFilter] = useState("");
+  const { data, error } = useLoad<{ logs: AuditLog[] }>(`/api/super-admin/audit${filter ? `?action=${filter}` : ""}`);
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="অডিট লগ ফিল্টার">
+        {auditFilters.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setFilter(item.id)}
+            aria-pressed={filter === item.id}
+            className={`rounded-full px-3 py-1.5 text-sm ${filter === item.id ? "bg-white text-[#080C0B]" : "bg-white/5 text-white/80 hover:bg-white/10"}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {!data ? (
+        <Loading error={error} />
+      ) : data.logs.length === 0 ? (
+        <p className="text-sm text-[#94A3B8]">এখনো কিছু নেই।</p>
+      ) : (
+        <ol className={`${panel} divide-y divide-white/5`}>
+          {data.logs.map((log) => {
+            const warn = log.action.endsWith("_failed") || log.action === "store.suspend";
+            const details = detailText(log.details);
+            return (
+              <li key={log.id} className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:gap-4">
+                <time className="text-xs text-[#94A3B8]" dateTime={log.createdAt}>
+                  {formatFullDate(log.createdAt, "bn")}
+                  <br />
+                  {new Date(log.createdAt).toLocaleTimeString("bn-BD", { timeZone: "Asia/Dhaka", hour: "numeric", minute: "2-digit" })}
+                </time>
+                <div className="min-w-0">
+                  <p className={`text-sm font-semibold ${warn ? "text-[#FCA5A5]" : "text-white"}`}>
+                    {auditLabels[log.action] ?? log.action}
+                    {log.storeName ? <span className="font-normal text-[#94A3B8]"> · {log.storeName}</span> : null}
+                  </p>
+                  <p className="text-xs text-[#94A3B8]">{log.actorLabel ?? log.actorType}</p>
+                  {details ? <p className="mt-1 break-words text-xs text-white/60">{details}</p> : null}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { HttpError } from "@/lib/http";
 import type { StoreRecord } from "@/lib/stores";
 
 /** Days a shop keeps working after its paid period ends. */
-export const GRACE_DAYS = 3;
+export const GRACE_DAYS = 2;
 
 export const PAYMENT_METHODS = ["bkash", "nagad"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];

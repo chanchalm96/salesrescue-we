@@ -1,5 +1,6 @@
 import { connection } from "next/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { adminActor, requireAdmin } from "@/lib/admin-auth";
+import { audit } from "@/lib/audit";
 import { cleanWebsiteUrl, updateStoreByAdmin, type AdminStorePatch } from "@/lib/admin-stores";
 import { isUniqueViolation } from "@/lib/db";
 import { HttpError, boolField, intField, json, optionalText, readJson, textField, toErrorResponse } from "@/lib/http";
@@ -10,7 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   await connection();
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const { id } = await context.params;
     if (!UUID.test(id)) throw new HttpError(404, "দোকান পাওয়া যায়নি।");
     const body = await readJson(request);
@@ -56,6 +57,17 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       if (isUniqueViolation(error)) throw new HttpError(409, "এই ইমেইলে আরেকটা দোকান আছে।");
       throw error;
     }
+    const { password, ...visible } = patch;
+    const action = patch.suspended === true ? "store.suspend" : patch.suspended === false ? "store.activate" : "store.update";
+    await audit({
+      actor: adminActor(admin),
+      action,
+      storeId: id,
+      targetType: "store",
+      targetId: id,
+      details: { ...visible, passwordReset: password ? true : undefined },
+      request,
+    });
     return json({ ok: true });
   } catch (error) {
     return toErrorResponse(error);

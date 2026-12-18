@@ -200,3 +200,33 @@ CREATE INDEX IF NOT EXISTS payments_status_idx ON payments (status, created_at D
 CREATE INDEX IF NOT EXISTS payments_store_idx ON payments (store_id, created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS payments_trx_unique ON payments (method, upper(trx_id))
   WHERE trx_id IS NOT NULL AND status <> 'rejected';
+
+-- Phase 3b: super-admin 2FA, idle timeout, impersonation marker and audit log.
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS totp_secret_enc TEXT;
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS totp_pending_enc TEXT;
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT;
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS recovery_codes TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE admin_sessions ADD COLUMN IF NOT EXISTS mfa_at TIMESTAMPTZ;
+ALTER TABLE admin_sessions ADD COLUMN IF NOT EXISTS mfa_failures INT NOT NULL DEFAULT 0;
+ALTER TABLE admin_sessions ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS impersonator_admin_id UUID REFERENCES admin_users (id) ON DELETE CASCADE;
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id BIGSERIAL PRIMARY KEY,
+  actor_type TEXT NOT NULL,
+  actor_id UUID,
+  actor_label TEXT,
+  store_id UUID REFERENCES stores (id) ON DELETE SET NULL,
+  action TEXT NOT NULL,
+  target_type TEXT,
+  target_id TEXT,
+  details JSONB NOT NULL DEFAULT '{}',
+  ip_hash TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS audit_logs_created_idx ON audit_logs (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS audit_logs_store_created_idx ON audit_logs (store_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS audit_logs_action_created_idx ON audit_logs (action, created_at DESC);
