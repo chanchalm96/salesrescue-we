@@ -4,14 +4,15 @@ import { CourierPlanBadge } from "@/components/dashboard/courier-plan";
 import { useI18n } from "@/components/dashboard/prefs";
 import { api } from "@/lib/api-client";
 import type { CourierPlan } from "@/lib/courier";
-import { DEFAULT_SMS_TEMPLATE } from "@/lib/sms-template";
+import { DEFAULT_FOLLOWUP_TEMPLATE, DEFAULT_SMS_TEMPLATE } from "@/lib/sms-template";
 import { darkField, panel } from "@/components/dashboard/theme";
 import type { StoreSettings } from "@/lib/view-types";
-import { MessageSquare, Send, Store, Truck, Wallet } from "lucide-react";
+import { Activity, MessageSquare, Send, Store, Truck, Wallet } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "telegram" | null; jump?: number }) {
-  const { t, message } = useI18n();
+  const { t, message, locale, date } = useI18n();
+  const bn = locale === "bn";
   const copy = t.settings;
   const [settings, setSettings] = useState<StoreSettings | null>(null);
   const [courierPlan, setCourierPlan] = useState<CourierPlan | null>(null);
@@ -210,6 +211,83 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
           <textarea className={`${darkField} min-h-28 py-3`} value={settings.smsTemplateBn} placeholder={DEFAULT_SMS_TEMPLATE} onChange={(event) => update("smsTemplateBn", event.target.value)} />
         </Field>
         <p className="text-sm text-[#94A3B8]">{copy.smsTokens}</p>
+
+        <div className="mt-2 grid gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+          <label className="flex items-start gap-3 text-sm text-white">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 shrink-0 accent-[#10B981]"
+              checked={settings.followupEnabled}
+              onChange={(event) => update("followupEnabled", event.target.checked)}
+            />
+            <span>
+              <span className="font-semibold">{bn ? "২য় ফলো-আপ SMS (বড় কার্টে অফার)" : "2nd follow-up SMS (offer for big carts)"}</span>
+              <span className="mt-1 block text-[#94A3B8]">
+                {bn
+                  ? "প্রথম SMS-এর পরেও অর্ডার না হলে, শুধু বড় কার্টে একবার অফারসহ মনে করিয়ে দেবে। ছোট অর্ডারে ডিসকাউন্ট যাবে না, তাই লাভ কমবে না।"
+                  : "If the first SMS doesn't bring the order back, big carts get one reminder with an offer. Small carts never get a discount, so margins stay safe."}
+              </span>
+            </span>
+          </label>
+          {settings.followupEnabled ? (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={bn ? "সর্বনিম্ন কার্ট (৳)" : "Minimum cart (৳)"}>
+                  <input className={darkField} inputMode="numeric" value={settings.followupMinCart} onChange={(event) => update("followupMinCart", Number(event.target.value) || 0)} />
+                </Field>
+                <Field label={bn ? "প্রথম SMS-এর কত ঘণ্টা পর" : "Hours after the first SMS"}>
+                  <input className={darkField} inputMode="numeric" value={settings.followupDelayHours} onChange={(event) => update("followupDelayHours", Number(event.target.value) || 8)} />
+                </Field>
+              </div>
+              <Field label={bn ? "২য় SMS-এর লেখা (অফার বদলে নিন)" : "2nd SMS text (edit the offer)"}>
+                <textarea className={`${darkField} min-h-28 py-3`} value={settings.followupTemplateBn} placeholder={DEFAULT_FOLLOWUP_TEMPLATE} onChange={(event) => update("followupTemplateBn", event.target.value)} />
+              </Field>
+              <p className="text-sm text-[#94A3B8]">
+                {bn
+                  ? "খালি রাখলে উপরের ধূসর লেখাটা যাবে, যেখানে ফ্রি ডেলিভারির কথা আছে। কার্টের দাম জানা না থাকলে ২য় SMS যাবে না।"
+                  : "Leave empty to send the grey text above, which offers free delivery. Leads without a known cart value never get the 2nd SMS."}
+              </p>
+            </>
+          ) : null}
+        </div>
+      </Section>
+
+      <Section
+        id="settings-monitor"
+        icon={<Activity className="h-5 w-5" aria-hidden="true" />}
+        title={bn ? "চেকআউট ডাউন অ্যালার্ট" : "Checkout down alert"}
+        subtitle={
+          bn
+            ? "প্রতি ৫ মিনিটে আপনার চেকআউট পেজ খুলে দেখা হবে। পরপর দুবার না খুললে Telegram-এ সাথে সাথে জানাবে।"
+            : "Your checkout page is opened every 5 minutes. If it fails twice in a row, you get a Telegram alert right away."
+        }
+      >
+        <Field label={bn ? "চেকআউট পেজের লিংক" : "Checkout page link"}>
+          <input
+            className={darkField}
+            type="url"
+            inputMode="url"
+            placeholder="https://yourshop.com/checkout"
+            value={settings.checkoutUrl}
+            onChange={(event) => update("checkoutUrl", event.target.value)}
+          />
+        </Field>
+        {settings.checkoutUrl.trim() ? (
+          <p className={`text-sm leading-6 ${settings.checkoutLastError ? "text-[#FCA5A5]" : "text-[#94A3B8]"}`}>
+            {settings.checkoutCheckedAt
+              ? settings.checkoutLastError
+                ? `${bn ? "শেষ চেকে সমস্যা" : "Last check failed"} (${date(settings.checkoutCheckedAt)}): ${settings.checkoutLastError}`
+                : `${bn ? "শেষ চেকে পেজ ঠিক ছিল" : "Page was up at the last check"} (${date(settings.checkoutCheckedAt)})`
+              : bn
+                ? "সেভ করার পর ৫ মিনিটের মধ্যে প্রথম চেক হবে।"
+                : "The first check runs within 5 minutes of saving."}
+          </p>
+        ) : null}
+        <p className="text-sm leading-6 text-[#94A3B8]">
+          {bn
+            ? "অ্যালার্ট যায় নিচের Telegram সেটিংসে দেওয়া চ্যাটে। পেজ আবার চালু হলে সেটাও জানাবে।"
+            : "Alerts go to the Telegram chat set below. You'll also hear when the page is back."}
+        </p>
       </Section>
 
       <Section id="settings-telegram" icon={<Send className="h-5 w-5" aria-hidden="true" />} title={copy.tgTitle} subtitle={copy.tgSub}>

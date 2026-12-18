@@ -39,6 +39,14 @@ export type StoreRecord = {
   telegramBotToken: string | null;
   telegramChatId: string | null;
   avgReturnCost: number;
+  followupEnabled: boolean;
+  followupMinCart: number;
+  followupDelayHours: number;
+  followupTemplateBn: string | null;
+  checkoutUrl: string | null;
+  checkoutAlertOpen: boolean;
+  checkoutCheckedAt: string | null;
+  checkoutLastError: string | null;
   createdAt: string;
 };
 
@@ -47,7 +55,9 @@ const STORE_COLUMNS = `
   partial_cod_enabled, risk_threshold, dhaka_advance, outside_dhaka_advance,
   bkash_number, nagad_number, sms_provider, sms_api_key, sms_sender_id,
   sms_delay_minutes, sms_template_bn, courier_api_provider, courier_api_key,
-  telegram_bot_token, telegram_chat_id, avg_return_cost, created_at
+  telegram_bot_token, telegram_chat_id, avg_return_cost,
+  followup_enabled, followup_min_cart, followup_delay_hours, followup_template_bn,
+  checkout_url, checkout_alert_open, checkout_checked_at, checkout_last_error, created_at
 `;
 
 export function mapStore(row: Record<string, unknown>): StoreRecord {
@@ -77,6 +87,14 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     telegramBotToken: asText(row.telegram_bot_token),
     telegramChatId: asText(row.telegram_chat_id),
     avgReturnCost: asNumber(row.avg_return_cost, 130),
+    followupEnabled: asBoolean(row.followup_enabled, false),
+    followupMinCart: asNumber(row.followup_min_cart, 1500),
+    followupDelayHours: asNumber(row.followup_delay_hours, 8),
+    followupTemplateBn: asText(row.followup_template_bn),
+    checkoutUrl: asText(row.checkout_url),
+    checkoutAlertOpen: asBoolean(row.checkout_alert_open, false),
+    checkoutCheckedAt: row.checkout_checked_at ? String(row.checkout_checked_at) : null,
+    checkoutLastError: asText(row.checkout_last_error),
     createdAt: String(row.created_at ?? ""),
   };
 }
@@ -141,6 +159,14 @@ export function settingsStore(store: StoreRecord) {
     telegramBotToken: store.telegramBotToken ?? "",
     telegramChatId: store.telegramChatId ?? "",
     avgReturnCost: store.avgReturnCost,
+    followupEnabled: store.followupEnabled,
+    followupMinCart: store.followupMinCart,
+    followupDelayHours: store.followupDelayHours,
+    followupTemplateBn: store.followupTemplateBn ?? "",
+    checkoutUrl: store.checkoutUrl ?? "",
+    checkoutAlertOpen: store.checkoutAlertOpen,
+    checkoutCheckedAt: store.checkoutCheckedAt,
+    checkoutLastError: store.checkoutLastError ?? "",
   };
 }
 
@@ -207,6 +233,13 @@ const SETTINGS_COLUMNS = {
   telegram_bot_token: "telegram_bot_token",
   telegram_chat_id: "telegram_chat_id",
   avg_return_cost: "avg_return_cost",
+  followup_enabled: "followup_enabled",
+  followup_min_cart: "followup_min_cart",
+  followup_delay_hours: "followup_delay_hours",
+  followup_template_bn: "followup_template_bn",
+  checkout_url: "checkout_url",
+  checkout_fail_count: "checkout_fail_count",
+  checkout_alert_open: "checkout_alert_open",
 } as const;
 
 export type SettingsPatch = Partial<Record<keyof typeof SETTINGS_COLUMNS, string | number | boolean | null>>;

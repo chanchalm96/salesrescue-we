@@ -57,11 +57,26 @@ async function fetchLeadBundle(status: string, query: string, signal?: AbortSign
   return { leads: list.leads, counts };
 }
 
+/** Customer-facing WhatsApp text: always Bangla, prefilled so the seller only presses send. */
+function recoveryWhatsAppText(storeName: string, lead: LeadView): string {
+  const name = lead.customerName?.trim();
+  const product = lead.productSummary?.trim();
+  const price = lead.cartValue > 0 ? ` (৳${lead.cartValue.toLocaleString("en-IN")})` : "";
+  const what = product ? `${product}${price}` : `অর্ডারটি${price}`;
+  return [
+    `আসসালামু আলাইকুম${name ? ` ${name}` : ""},`,
+    `${storeName || "আমাদের স্টোর"} থেকে বলছি। আপনার ${what} অর্ডারটি শেষ হয়নি।`,
+    "অর্ডারটি কনফার্ম করে দেব? এখানে রিপ্লাই দিলেই হবে।",
+  ].join("\n");
+}
+
 export function LeadsTab({
+  storeName = "",
   manualOpen = false,
   onManualOpenChange,
   onChanged,
 }: {
+  storeName?: string;
   manualOpen?: boolean;
   onManualOpenChange?: (open: boolean) => void;
   onChanged?: () => void;
@@ -342,7 +357,11 @@ export function LeadsTab({
                 {wa ? (
                   <a
                     className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 text-sm font-semibold text-[#052e16]"
-                    href={`https://wa.me/${wa}`}
+                    href={
+                      lead.status === "incomplete"
+                        ? `https://wa.me/${wa}?text=${encodeURIComponent(recoveryWhatsAppText(storeName, lead))}`
+                        : `https://wa.me/${wa}`
+                    }
                     target="_blank"
                     rel="noreferrer"
                   >

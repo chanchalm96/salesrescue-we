@@ -10,6 +10,7 @@ import {
   textField,
   toErrorResponse,
 } from "@/lib/http";
+import { isMonitorableUrl } from "@/lib/checkout-monitor";
 import { getCourierPlan } from "@/lib/courier-access";
 import {
   COURIER_PROVIDERS,
@@ -90,6 +91,31 @@ export async function PATCH(request: Request) {
     if ("telegramBotToken" in body) patch.telegram_bot_token = optionalText(body.telegramBotToken, 200);
     if ("telegramChatId" in body) patch.telegram_chat_id = optionalText(body.telegramChatId, 64);
     if ("avgReturnCost" in body) patch.avg_return_cost = intField(body.avgReturnCost, 130, 0, 100000);
+    if ("followupEnabled" in body) patch.followup_enabled = boolField(body.followupEnabled, false);
+    if ("followupMinCart" in body) patch.followup_min_cart = intField(body.followupMinCart, 1500, 0, 1000000);
+    if ("followupDelayHours" in body) patch.followup_delay_hours = intField(body.followupDelayHours, 8, 1, 72);
+    if ("followupTemplateBn" in body) patch.followup_template_bn = optionalText(body.followupTemplateBn, 500);
+    if ("checkoutUrl" in body) {
+      const raw = optionalText(body.checkoutUrl, 500);
+      if (raw) {
+        let parsed: URL;
+        try {
+          parsed = new URL(raw);
+        } catch {
+          throw new HttpError(400, "চেকআউট পেজের পূর্ণ লিংক দিন (https://...)।");
+        }
+        if (!isMonitorableUrl(parsed.toString())) {
+          throw new HttpError(400, "চেকআউট পেজের পূর্ণ লিংক দিন (https://...)।");
+        }
+        patch.checkout_url = parsed.toString();
+      } else {
+        patch.checkout_url = null;
+      }
+      if ((patch.checkout_url ?? null) !== store.checkoutUrl) {
+        patch.checkout_fail_count = 0;
+        patch.checkout_alert_open = false;
+      }
+    }
 
     const updated = await updateStoreSettings(store.id, patch);
     if (!updated) throw new HttpError(404, "স্টোর পাওয়া যায়নি।");

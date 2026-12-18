@@ -124,3 +124,16 @@ CREATE TABLE IF NOT EXISTS demo_requests (
 );
 
 CREATE INDEX IF NOT EXISTS demo_requests_created_idx ON demo_requests (created_at DESC);
+
+-- Phase 2: two-step follow-up and checkout monitor.
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS followup_enabled BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS followup_min_cart INT NOT NULL DEFAULT 1500;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS followup_delay_hours INT NOT NULL DEFAULT 8;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS followup_template_bn TEXT;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS checkout_url TEXT;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS checkout_fail_count INT NOT NULL DEFAULT 0;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS checkout_alert_open BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS checkout_checked_at TIMESTAMPTZ;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS checkout_last_error TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS followup_status TEXT NOT NULL DEFAULT 'pending';
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS followup_sent_at TIMESTAMPTZ;

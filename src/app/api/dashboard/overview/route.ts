@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { requireStore } from "@/lib/auth";
 import { json, toErrorResponse } from "@/lib/http";
-import { dailyActivity, funnel30d, overviewStats, peakHours } from "@/lib/leads";
+import { dailyActivity, funnel30d, lossBreakdown30d, overviewStats, peakHours } from "@/lib/leads";
 import { storeCourierLive, type StoreRecord } from "@/lib/stores";
 import type { StoreHealth } from "@/lib/view-types";
 
@@ -20,12 +20,13 @@ export async function GET() {
   await connection();
   try {
     const store = await requireStore();
-    const [week, all, activity, funnel, hours] = await Promise.all([
+    const [week, all, activity, funnel, hours, loss] = await Promise.all([
       overviewStats(store.id, 7),
       overviewStats(store.id, null),
       dailyActivity(store.id),
       funnel30d(store.id),
       peakHours(store.id),
+      lossBreakdown30d(store.id, store.avgReturnCost),
     ]);
     const health = storeHealth(store);
     return json({
@@ -38,6 +39,7 @@ export async function GET() {
       dailyActivity: activity,
       funnel30d: funnel,
       peakHours: hours,
+      loss,
       health,
     });
   } catch (error) {

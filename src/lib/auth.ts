@@ -87,7 +87,9 @@ async function storeFromToken(token: string): Promise<StoreRecord | null> {
             s.partial_cod_enabled, s.risk_threshold, s.dhaka_advance, s.outside_dhaka_advance,
             s.bkash_number, s.nagad_number, s.sms_provider, s.sms_api_key, s.sms_sender_id,
             s.sms_delay_minutes, s.sms_template_bn, s.courier_api_provider, s.courier_api_key,
-            s.telegram_bot_token, s.telegram_chat_id, s.avg_return_cost, s.created_at
+            s.telegram_bot_token, s.telegram_chat_id, s.avg_return_cost,
+            s.followup_enabled, s.followup_min_cart, s.followup_delay_hours, s.followup_template_bn,
+            s.checkout_url, s.checkout_alert_open, s.checkout_checked_at, s.checkout_last_error, s.created_at
      FROM sessions sess
      JOIN stores s ON s.id = sess.store_id
      WHERE sess.token_hash = $1 AND sess.expires_at > now()

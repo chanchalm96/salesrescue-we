@@ -174,7 +174,7 @@ export async function upsertLead(
          district = $7,
          is_dhaka = $8,
          product_summary = $9,
-         cart_value = $10,
+         cart_value = CASE WHEN $10::int > 0 THEN $10::int ELSE cart_value END,
          status = $11,
          risk_score = $12,
          risk_level = $13,
@@ -458,4 +458,48 @@ export async function markRecoveredByPhone(store: StoreRecord, input: {
     externalOrderId: input.externalOrderId,
   });
   return { updated: 0, created: true };
+}
+
+export type LossBreakdown = {
+  abandonedCount: number;
+  abandonedValue: number;
+  abandonedUnpriced: number;
+  recoveredValue: number;
+  duplicateCount: number;
+  blockedCount: number;
+  highRiskCodCount: number;
+  avgReturnCost: number;
+};
+
+/** Where the last 30 days' money went: unfinished checkouts, fake/duplicate orders, risky full-COD orders. */
+export async function lossBreakdown30d(storeId: string, avgReturnCost: number): Promise<LossBreakdown> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT
+       COUNT(*) FILTER (WHERE status = 'incomplete')::int AS abandoned_count,
+       COALESCE(SUM(cart_value) FILTER (WHERE status = 'incomplete'), 0)::int AS abandoned_value,
+       COUNT(*) FILTER (WHERE status = 'incomplete' AND cart_value <= 0)::int AS abandoned_unpriced,
+       COALESCE(SUM(cart_value) FILTER (WHERE status = 'recovered'), 0)::int AS recovered_value,
+       COUNT(*) FILTER (
+         WHERE status <> 'blocked' AND COALESCE((courier_summary->>'duplicateWarning')::boolean, false)
+       )::int AS duplicate_count,
+       COUNT(*) FILTER (WHERE status = 'blocked')::int AS blocked_count,
+       COUNT(*) FILTER (WHERE status <> 'blocked' AND risk_level = 'high' AND cod_decision = 'full_cod')::int AS high_risk_cod
+     FROM leads
+     WHERE store_id = $1
+       AND source IS DISTINCT FROM 'test'
+       AND created_at >= now() - interval '30 days'`,
+    [storeId],
+  );
+  const row = (Array.isArray(rows) ? rows[0] : {}) as Record<string, unknown>;
+  return {
+    abandonedCount: asNumber(row.abandoned_count, 0),
+    abandonedValue: asNumber(row.abandoned_value, 0),
+    abandonedUnpriced: asNumber(row.abandoned_unpriced, 0),
+    recoveredValue: asNumber(row.recovered_value, 0),
+    duplicateCount: asNumber(row.duplicate_count, 0),
+    blockedCount: asNumber(row.blocked_count, 0),
+    highRiskCodCount: asNumber(row.high_risk_cod, 0),
+    avgReturnCost: Math.max(0, avgReturnCost),
+  };
 }

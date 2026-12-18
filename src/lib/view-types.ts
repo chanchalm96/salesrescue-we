@@ -109,6 +109,14 @@ export type StoreSettings = {
   telegramBotToken: string;
   telegramChatId: string;
   avgReturnCost: number;
+  followupEnabled: boolean;
+  followupMinCart: number;
+  followupDelayHours: number;
+  followupTemplateBn: string;
+  checkoutUrl: string;
+  checkoutAlertOpen: boolean;
+  checkoutCheckedAt: string | null;
+  checkoutLastError: string;
 };
 
 export type BlacklistEntry = {
@@ -134,4 +142,15 @@ export type CustomerRisk = {
     totalOrders: number;
     label: string;
   };
+};
+
+export type LossBreakdown = {
+  abandonedCount: number;
+  abandonedValue: number;
+  abandonedUnpriced: number;
+  recoveredValue: number;
+  duplicateCount: number;
+  blockedCount: number;
+  highRiskCodCount: number;
+  avgReturnCost: number;
 };

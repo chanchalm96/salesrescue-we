@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/components/dashboard/prefs";
 import { panel } from "@/components/dashboard/theme";
-import type { DailyActivityPoint, Funnel30d, OverviewStats, PeakHours, SessionStore, StoreHealth } from "@/lib/view-types";
+import type { DailyActivityPoint, Funnel30d, LossBreakdown, OverviewStats, PeakHours, SessionStore, StoreHealth } from "@/lib/view-types";
 import { weekdayIndex } from "@/lib/overview-series";
 
 export type OverviewPayload = {
@@ -14,6 +14,7 @@ export type OverviewPayload = {
   dailyActivity: DailyActivityPoint[];
   funnel30d: Funnel30d;
   peakHours: PeakHours;
+  loss?: LossBreakdown;
   health: StoreHealth;
 };
 
@@ -77,6 +78,8 @@ export function OverviewTab({
       </section>
 
       <p className="px-1 text-xs leading-5 text-[#94A3B8]">{copy.totals(count(data.all.leads), taka(data.all.recoveredValue))}</p>
+
+      {data.loss ? <LossCard loss={data.loss} onLeads={() => onNavigate("leads")} onSettings={() => onNavigate("settings", "cod")} /> : null}
 
       <section className={`${panel} p-4 sm:p-5`}>
         <h2 className="text-sm font-semibold text-white">{copy.health}</h2>
@@ -314,4 +317,96 @@ function heatClass(count: number, max: number): string {
   if (ratio > 0.45) return "bg-[#10B981]/70 text-white";
   if (ratio > 0.2) return "bg-[#F59E0B]/80 text-[#1C1406]";
   return "bg-[#10B981]/25 text-[#D1FAE5]";
+}
+
+function LossCard({ loss, onLeads, onSettings }: { loss: LossBreakdown; onLeads: () => void; onSettings: () => void }) {
+  const { locale, count, taka } = useI18n();
+  const bn = locale === "bn";
+  const fakeCount = loss.duplicateCount + loss.blockedCount;
+  const rows = [
+    {
+      key: "abandoned",
+      color: "bg-[#FB7185]",
+      label: bn ? "অসম্পূর্ণ চেকআউট" : "Unfinished checkouts",
+      amount: loss.abandonedValue,
+      detail: bn
+        ? `${count(loss.abandonedCount)}টা অর্ডার শেষ হয়নি${loss.abandonedUnpriced > 0 ? `, এর মধ্যে ${count(loss.abandonedUnpriced)}টার দাম জানা নেই` : ""}`
+        : `${count(loss.abandonedCount)} orders not finished${loss.abandonedUnpriced > 0 ? `, ${count(loss.abandonedUnpriced)} without a known price` : ""}`,
+      action: { label: bn ? "লিড দেখুন" : "See leads", onClick: onLeads },
+    },
+    {
+      key: "fake",
+      color: "bg-[#F59E0B]",
+      label: bn ? "ফেক / ডুপ্লিকেট অর্ডার" : "Fake / duplicate orders",
+      amount: fakeCount * loss.avgReturnCost,
+      detail: bn
+        ? `${count(loss.blockedCount)}টা ব্লক, ${count(loss.duplicateCount)}টা ডুপ্লিকেট · প্রতি রিটার্নে ${taka(loss.avgReturnCost)}`
+        : `${count(loss.blockedCount)} blocked, ${count(loss.duplicateCount)} duplicate · ${taka(loss.avgReturnCost)} per return`,
+      action: null,
+    },
+    {
+      key: "risk",
+      color: "bg-[#A78BFA]",
+      label: bn ? "হাই-রিস্ক ফুল COD" : "High-risk full COD",
+      amount: loss.highRiskCodCount * loss.avgReturnCost,
+      detail: bn
+        ? `${count(loss.highRiskCodCount)}টা ঝুঁকিপূর্ণ অর্ডার অগ্রিম ছাড়াই গেছে`
+        : `${count(loss.highRiskCodCount)} risky orders went out without an advance`,
+      action: loss.highRiskCodCount > 0 ? { label: bn ? "আংশিক COD চালু করুন" : "Turn on partial COD", onClick: onSettings } : null,
+    },
+  ];
+  const total = rows.reduce((sum, row) => sum + row.amount, 0);
+  const max = Math.max(1, ...rows.map((row) => row.amount));
+
+  return (
+    <section className={`${panel} p-4 sm:p-5`} aria-labelledby="loss-title">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 id="loss-title" className="text-sm font-semibold text-white">
+            {bn ? "টাকা কোথায় হারাচ্ছেন" : "Where you're losing money"}
+          </h2>
+          <p className="mt-1 text-xs text-[#94A3B8]">{bn ? "গত ৩০ দিন · আনুমানিক হিসাব" : "Last 30 days · estimate"}</p>
+        </div>
+        <p className="font-numeric text-2xl font-semibold text-white">{taka(total)}</p>
+      </div>
+      {total === 0 ? (
+        <p className="mt-4 text-sm leading-6 text-[#94A3B8]">
+          {bn
+            ? "গত ৩০ দিনে হারানোর মতো কিছু পাওয়া যায়নি। স্নিপেট বসানো থাকলে লিড এলেই এখানে হিসাব দেখাবে।"
+            : "Nothing lost in the last 30 days. Once the snippet sends leads, the breakdown shows here."}
+        </p>
+      ) : (
+        <ul className="mt-4 grid gap-4">
+          {rows.map((row) => (
+            <li key={row.key} className="grid gap-1.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="flex items-center gap-2 text-sm text-white">
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${row.color}`} aria-hidden="true" />
+                  {row.label}
+                </span>
+                <span className="font-numeric text-sm font-semibold text-white">{taka(row.amount)}</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
+                <div className={`h-full rounded-full ${row.color}`} style={{ width: `${Math.round((row.amount / max) * 100)}%` }} />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs leading-5 text-[#94A3B8]">{row.detail}</p>
+                {row.action ? (
+                  <button type="button" onClick={row.action.onClick} className="text-xs font-semibold text-emerald hover:underline">
+                    {row.action.label}
+                  </button>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {loss.recoveredValue > 0 ? (
+        <p className="mt-4 border-t border-white/[0.06] pt-3 text-xs text-[#94A3B8]">
+          {bn ? "এই সময়ে ফেরত আনা হয়েছে: " : "Recovered in this period: "}
+          <span className="font-numeric font-semibold text-emerald">{taka(loss.recoveredValue)}</span>
+        </p>
+      ) : null}
+    </section>
+  );
 }

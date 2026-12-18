@@ -297,6 +297,7 @@ export function DashboardApp({ store }: { store: SessionStore }) {
           ) : null}
           {tab === "leads" ? (
             <LeadsTab
+              storeName={store.name}
               manualOpen={leadOpen}
               onManualOpenChange={setLeadOpen}
               onChanged={() => setRefreshKey((value) => value + 1)}

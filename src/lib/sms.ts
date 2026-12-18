@@ -1,15 +1,16 @@
 import "server-only";
 
 import { asNumber, asText, getSql } from "@/lib/db";
-import { DEFAULT_SMS_TEMPLATE } from "@/lib/sms-template";
+import { DEFAULT_FOLLOWUP_TEMPLATE, DEFAULT_SMS_TEMPLATE } from "@/lib/sms-template";
 
-export { DEFAULT_SMS_TEMPLATE };
+export { DEFAULT_FOLLOWUP_TEMPLATE, DEFAULT_SMS_TEMPLATE };
 
 export function renderSmsTemplate(
   template: string | null,
   vars: { name: string; store: string; amount: string },
+  fallback: string = DEFAULT_SMS_TEMPLATE,
 ): string {
-  const source = template?.trim() || DEFAULT_SMS_TEMPLATE;
+  const source = template?.trim() || fallback;
   return source
     .replaceAll("{name}", vars.name || "গ্রাহক")
     .replaceAll("{store}", vars.store || "স্টোর")
@@ -17,6 +18,7 @@ export function renderSmsTemplate(
 }
 
 type PendingSms = {
+  step: 1 | 2;
   leadId: string;
   phone: string;
   customerName: string | null;
@@ -45,9 +47,14 @@ async function loadPending(storeId?: string): Promise<PendingSms[]> {
      LIMIT 100`,
     [storeId ?? null],
   );
+  return mapPending(rows, 1);
+}
+
+function mapPending(rows: unknown, step: 1 | 2): PendingSms[] {
   return (Array.isArray(rows) ? rows : []).map((row) => {
     const record = row as Record<string, unknown>;
     return {
+      step,
       leadId: String(record.id),
       phone: String(record.phone_normalized ?? ""),
       customerName: asText(record.customer_name),
@@ -56,13 +63,53 @@ async function loadPending(storeId?: string): Promise<PendingSms[]> {
       provider: String(record.sms_provider ?? "none"),
       apiKey: asText(record.sms_api_key),
       senderId: asText(record.sms_sender_id),
-      template: asText(record.sms_template_bn),
+      template: asText(step === 2 ? record.followup_template_bn : record.sms_template_bn),
     };
   });
 }
 
-async function markSms(leadId: string, status: "sent" | "failed") {
+/**
+ * Step 2: one offer reminder, only for carts at or above the store's minimum, a set number of
+ * hours after the first SMS went out, and only while the lead is still incomplete.
+ */
+async function loadFollowups(storeId?: string): Promise<PendingSms[]> {
   const sql = getSql();
+  const rows = await sql.query(
+    `SELECT
+       l.id, l.phone_normalized, l.customer_name, l.cart_value,
+       s.name AS store_name, s.sms_provider, s.sms_api_key, s.sms_sender_id, s.followup_template_bn
+     FROM leads l
+     JOIN stores s ON s.id = l.store_id
+     WHERE s.followup_enabled = true
+       AND l.status = 'incomplete'
+       AND l.sms_status = 'sent'
+       AND l.followup_status = 'pending'
+       AND l.source IS DISTINCT FROM 'test'
+       AND l.cart_value > 0
+       AND l.cart_value >= s.followup_min_cart
+       AND l.sms_sent_at <= now() - (GREATEST(s.followup_delay_hours, 1) * interval '1 hour')
+       AND l.sms_sent_at > now() - interval '3 days'
+       AND ($1::uuid IS NULL OR l.store_id = $1::uuid)
+     ORDER BY l.sms_sent_at ASC
+     LIMIT 100`,
+    [storeId ?? null],
+  );
+  return mapPending(rows, 2);
+}
+
+async function markSms(leadId: string, status: "sent" | "failed", step: 1 | 2 = 1) {
+  const sql = getSql();
+  if (step === 2) {
+    await sql.query(
+      `UPDATE leads
+       SET followup_status = $2,
+           followup_sent_at = CASE WHEN $2 = 'sent' THEN now() ELSE followup_sent_at END,
+           updated_at = now()
+       WHERE id = $1`,
+      [leadId, status],
+    );
+    return;
+  }
   await sql.query(
     `UPDATE leads
      SET sms_status = $2,
@@ -160,40 +207,46 @@ async function dispatch(row: PendingSms, message: string): Promise<void> {
 }
 
 export async function processRecoverySms(storeId?: string) {
-  const pending = await loadPending(storeId);
-  const results: { leadId: string; status: "sent" | "failed" | "skipped"; error?: string }[] = [];
+  const [first, second] = await Promise.all([loadPending(storeId), loadFollowups(storeId)]);
+  const pending = [...first, ...second];
+  const results: { leadId: string; step: 1 | 2; status: "sent" | "failed" | "skipped"; error?: string }[] = [];
   for (const row of pending) {
     if (!/^01[3-9]\d{8}$/.test(row.phone)) {
-      await markSms(row.leadId, "failed");
-      results.push({ leadId: row.leadId, status: "failed", error: "ফোন নম্বর সঠিক নয়।" });
+      await markSms(row.leadId, "failed", row.step);
+      results.push({ leadId: row.leadId, step: row.step, status: "failed", error: "ফোন নম্বর সঠিক নয়।" });
       continue;
     }
     if (row.provider === "none" || !row.apiKey) {
-      results.push({ leadId: row.leadId, status: "skipped", error: "SMS গেটওয়ে এখনো সেট করা নেই।" });
+      results.push({ leadId: row.leadId, step: row.step, status: "skipped", error: "SMS গেটওয়ে এখনো সেট করা নেই।" });
       continue;
     }
-    const message = renderSmsTemplate(row.template, {
-      name: row.customerName ?? "গ্রাহক",
-      store: row.storeName,
-      amount: String(row.cartValue),
-    });
+    const message = renderSmsTemplate(
+      row.template,
+      {
+        name: row.customerName ?? "গ্রাহক",
+        store: row.storeName,
+        amount: String(row.cartValue),
+      },
+      row.step === 2 ? DEFAULT_FOLLOWUP_TEMPLATE : DEFAULT_SMS_TEMPLATE,
+    );
     try {
       await dispatch(row, message);
-      await markSms(row.leadId, "sent");
-      results.push({ leadId: row.leadId, status: "sent" });
+      await markSms(row.leadId, "sent", row.step);
+      results.push({ leadId: row.leadId, step: row.step, status: "sent" });
     } catch (error) {
       const reason = error instanceof Error ? error.message : "SMS ব্যর্থ হয়েছে।";
       if (reason === "SKIP_UNCONFIGURED") {
-        results.push({ leadId: row.leadId, status: "skipped", error: "SMS গেটওয়ে এখনো সেট করা নেই।" });
+        results.push({ leadId: row.leadId, step: row.step, status: "skipped", error: "SMS গেটওয়ে এখনো সেট করা নেই।" });
         continue;
       }
-      await markSms(row.leadId, "failed");
-      results.push({ leadId: row.leadId, status: "failed", error: reason.slice(0, 180) });
+      await markSms(row.leadId, "failed", row.step);
+      results.push({ leadId: row.leadId, step: row.step, status: "failed", error: reason.slice(0, 180) });
     }
   }
   return {
     processed: results.length,
     sent: results.filter((item) => item.status === "sent").length,
+    followupsSent: results.filter((item) => item.step === 2 && item.status === "sent").length,
     failed: results.filter((item) => item.status === "failed").length,
     skipped: results.filter((item) => item.status === "skipped").length,
     results,

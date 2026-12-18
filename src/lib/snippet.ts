@@ -30,6 +30,52 @@ export function buildSnippet(origin: string, apiKey: string): string {
     }
     return "";
   }
+  function toNumber(text) {
+    var map = "০১২৩৪৫৬৭৮৯";
+    var out = "";
+    var value = String(text || "");
+    for (var i = 0; i < value.length; i += 1) {
+      var ch = value.charAt(i);
+      var index = map.indexOf(ch);
+      if (index >= 0) out += String(index);
+      else if (ch >= "0" && ch <= "9") out += ch;
+      else if (ch === "." && out && out.indexOf(".") < 0) out += ch;
+      else if (ch === "," || ch === " ") continue;
+      else if (out) break;
+    }
+    var n = Math.round(parseFloat(out));
+    return n > 0 && n < 10000000 ? n : 0;
+  }
+  function cartTotal() {
+    var own = window.SalesRescue && Number(window.SalesRescue.cartValue);
+    if (own > 0) return Math.round(own);
+    var tagged = document.querySelector("[data-sr-total]");
+    if (tagged) {
+      var t = toNumber(tagged.getAttribute("data-sr-total") || tagged.textContent);
+      if (t) return t;
+    }
+    var picks = [".order-total .amount", ".order-total .woocommerce-Price-amount", "[data-checkout-payment-due-target]", ".payment-due__price", ".total-price", ".cart-total", ".grand-total", "#total", ".total"];
+    for (var i = 0; i < picks.length; i += 1) {
+      var node = document.querySelector(picks[i]);
+      if (node) {
+        var v = toNumber(node.textContent);
+        if (v) return v;
+      }
+    }
+    var best = 0;
+    var labels = document.querySelectorAll("td, th, span, div, p, strong, b, label, li");
+    for (var j = 0; j < labels.length && j < 3000; j += 1) {
+      var el = labels[j];
+      if (el.children.length > 3) continue;
+      var text = (el.textContent || "").trim();
+      if (text.length > 60) continue;
+      if (!/(^|\s)(total|grand total|সর্বমোট|মোট)/i.test(text)) continue;
+      var row = el.parentElement || el;
+      var found = toNumber((row.textContent || "").replace(/^[^0-9০-৯]*/, ""));
+      if (found > best) best = found;
+    }
+    return best;
+  }
   function payload() {
     var phoneInput = "";
     var nodes = document.querySelectorAll("input, textarea");
@@ -47,7 +93,7 @@ export function buildSnippet(origin: string, apiKey: string): string {
       customerName: firstValue(["name", "নাম"], "input"),
       address: firstValue(["address", "ঠিকানা"], "input, textarea"),
       productSummary: document.title || "",
-      cartValue: 0
+      cartValue: cartTotal()
     };
   }
   function send(beacon) {
