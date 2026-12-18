@@ -3,47 +3,31 @@
 import { ConnectionsTab } from "@/components/dashboard/connections-tab";
 import { LeadsTab } from "@/components/dashboard/leads-tab";
 import { OverviewTab, type OverviewPayload } from "@/components/dashboard/overview-tab";
+import { DashboardPreferences } from "@/components/dashboard/preferences";
+import { useI18n } from "@/components/dashboard/prefs";
 import { RiskTab } from "@/components/dashboard/risk-tab";
 import { SettingsTab } from "@/components/dashboard/settings-tab";
+import { SupportDialog } from "@/components/dashboard/support-panel";
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
 import type { SessionStore } from "@/lib/view-types";
-import { Cable, ClipboardList, ExternalLink, House, LayoutDashboard, LogOut, Plus, Settings, Shield } from "lucide-react";
+import { Cable, ClipboardList, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, Plus, Settings, Shield } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-const tabs = [
-  { id: "overview", label: "ওভারভিউ", icon: LayoutDashboard, group: "হোম" },
-  { id: "leads", label: "লিড ও অর্ডার", icon: ClipboardList, group: "রিকভারি" },
-  { id: "risk", label: "রিস্ক গার্ড ও ব্ল্যাকলিস্ট", icon: Shield, group: "রিকভারি" },
-  { id: "connections", label: "কানেকশন হাব", icon: Cable, group: "সিস্টেম" },
-  { id: "settings", label: "সেটিংস", icon: Settings, group: "সিস্টেম" },
+const tabMeta = [
+  { id: "overview", icon: LayoutDashboard, group: "home" },
+  { id: "leads", icon: ClipboardList, group: "recovery" },
+  { id: "risk", icon: Shield, group: "recovery" },
+  { id: "connections", icon: Cable, group: "system" },
+  { id: "settings", icon: Settings, group: "system" },
 ] as const;
 
-type TabId = (typeof tabs)[number]["id"];
+type TabId = (typeof tabMeta)[number]["id"];
 type SettingsFocus = "cod" | "telegram";
 
-const groups = ["হোম", "রিকভারি", "সিস্টেম"] as const;
-
-const platformLabel: Record<string, string> = {
-  woocommerce: "WooCommerce",
-  shopify: "Shopify",
-  custom: "কাস্টম ওয়েবসাইট",
-  facebook: "Facebook পেজ",
-};
-
-const pageCopy: Record<TabId, { title: string; subtitle: string }> = {
-  overview: { title: "ওভারভিউ", subtitle: "আসল স্টোর হিসাব — খালি থাকলে সংখ্যা ০" },
-  leads: { title: "লিড ও অর্ডার", subtitle: "অসম্পূর্ণ লিড, উদ্ধার ও কনফার্ম করা অর্ডার" },
-  risk: { title: "রিস্ক গার্ড ও ব্ল্যাকলিস্ট", subtitle: "রেশিও না থাকলে আনভেরিফায়েড। নকল স্কোর নেই" },
-  connections: { title: "কানেকশন হাব", subtitle: "স্নিপেট, ফেসবুক অর্ডার লিংক ও ওয়েবহুক" },
-  settings: { title: "সেটিংস", subtitle: "স্টোর, আংশিক COD, কুরিয়ার, SMS ও টেলিগ্রাম" },
-};
-
-function platformName(platform: string): string {
-  return platformLabel[platform] ?? platform;
-}
+const groups = ["home", "recovery", "system"] as const;
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -52,18 +36,36 @@ function initials(name: string): string {
   return first.slice(0, 1);
 }
 
+function BrandLockup({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <span className={`relative block shrink-0 ${compact ? "h-8 w-8" : "h-9 w-9"}`}>
+        <LogoMark className={`sr-logo-for-dark absolute inset-0 ${compact ? "h-8 w-8" : "h-9 w-9"}`} tone="light" />
+        <LogoMark className={`sr-logo-for-light absolute inset-0 ${compact ? "h-8 w-8" : "h-9 w-9"}`} tone="ink" />
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate font-numeric text-sm font-semibold tracking-tight">SalesRescue.com</span>
+        <span className="mt-0.5 block font-numeric text-[10px] font-semibold tracking-[0.18em] text-[#34D399]">PANEL · PRO</span>
+      </span>
+    </span>
+  );
+}
+
 export function DashboardApp({ store }: { store: SessionStore }) {
+  const { locale, t, count: formatBadge, message } = useI18n();
   const [tab, setTab] = useState<TabId>("overview");
   const [loggingOut, setLoggingOut] = useState(false);
   const [leadOpen, setLeadOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [settingsFocus, setSettingsFocus] = useState<SettingsFocus | null>(null);
   const [settingsJump, setSettingsJump] = useState(0);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
   const [overviewError, setOverviewError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const router = useRouter();
-  const copy = pageCopy[tab];
+  const copy = t.pages[tab];
   const orderHref = `/order/${store.slug}`;
+  const closeSupport = useCallback(() => setSupportOpen(false), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -108,18 +110,21 @@ export function DashboardApp({ store }: { store: SessionStore }) {
     setLeadOpen(true);
   }
 
+  function platformName(platform: string): string {
+    if (platform === "woocommerce" || platform === "shopify" || platform === "custom" || platform === "facebook") {
+      return t.platforms[platform];
+    }
+    return platform;
+  }
+
   const incomplete = overview?.all.incomplete ?? 0;
   const highRisk = overview?.all.highRisk ?? 0;
 
   return (
-    <div className="min-h-screen bg-[#080C0B] text-white lg:flex">
+    <div lang={locale} className="sr-dashboard min-h-screen bg-[#080C0B] text-white lg:flex">
       <aside className="sticky top-0 z-40 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-white/10 bg-[#0B100E] lg:flex">
-        <Link href="/" className="flex items-center gap-2.5 px-4 pt-5">
-          <LogoMark className="h-9 w-9 shrink-0" tone="light" />
-          <span>
-            <span className="block font-numeric text-sm font-semibold tracking-tight">SalesRescue.com</span>
-            <span className="mt-0.5 block font-numeric text-[10px] font-semibold tracking-[0.18em] text-[#34D399]">PANEL · PRO</span>
-          </span>
+        <Link href="/" className="px-4 pt-5">
+          <BrandLockup />
         </Link>
         <div className="mx-3 mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
           <div className="flex items-center gap-3">
@@ -135,19 +140,22 @@ export function DashboardApp({ store }: { store: SessionStore }) {
             {platformName(store.platform)}
           </span>
         </div>
-        <nav className="mt-2 px-3 pb-3" aria-label="ড্যাশবোর্ড">
+        <nav className="mt-2 px-3 pb-3" aria-label={t.nav}>
           {groups.map((group) => (
             <div key={group}>
-              <p className="px-3 pt-4 pb-1 text-[11px] font-semibold text-white/35">{group}</p>
+              <p className="px-3 pt-4 pb-1 text-[11px] font-semibold text-white/35">{t.groups[group]}</p>
               <div className="grid gap-1">
-                {tabs
+                {tabMeta
                   .filter((item) => item.group === group)
                   .map((item) => (
                     <NavButton
                       key={item.id}
-                      item={item}
+                      label={t.tabs[item.id]}
+                      icon={item.icon}
                       selected={tab === item.id}
                       count={item.id === "leads" ? incomplete : item.id === "risk" ? highRisk : 0}
+                      countLabel={formatBadge(item.id === "leads" ? incomplete : item.id === "risk" ? highRisk : 0)}
+                      alert={item.id === "risk"}
                       armed={Boolean(overview)}
                       onSelect={() => openTab(item.id)}
                     />
@@ -156,14 +164,23 @@ export function DashboardApp({ store }: { store: SessionStore }) {
             </div>
           ))}
         </nav>
-        <div className="mt-auto grid gap-1 border-t border-white/10 p-3">
+        <div className="mt-auto grid gap-2 border-t border-white/10 p-3">
+          <DashboardPreferences stacked />
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-white/70 hover:bg-white/5"
+            onClick={() => setSupportOpen(true)}
+          >
+            <LifeBuoy className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
+            {t.support.menu}
+          </button>
           <a href={orderHref} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-white/70 hover:bg-white/5">
             <ExternalLink className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
-            ফেসবুক অর্ডার পেজ
+            {t.facebookOrder}
           </a>
           <Link href="/" className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-white/70 hover:bg-white/5">
             <House className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
-            হোমপেজ
+            {t.homepage}
           </Link>
           <button
             type="button"
@@ -172,7 +189,7 @@ export function DashboardApp({ store }: { store: SessionStore }) {
             disabled={loggingOut}
           >
             <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {loggingOut ? "বের হচ্ছি…" : "লগআউট"}
+            {loggingOut ? t.loggingOut : t.logout}
           </button>
         </div>
       </aside>
@@ -180,26 +197,33 @@ export function DashboardApp({ store }: { store: SessionStore }) {
       <div className="min-w-0 flex-1">
         <div className="sticky top-0 z-40 border-b border-white/10 bg-[#080C0B]/95 backdrop-blur">
           <div className="border-b border-white/10 lg:hidden">
-            <div className="flex h-14 items-center gap-2 px-4">
-              <Link href="/" className="flex min-w-0 items-center gap-2">
-                <LogoMark className="h-8 w-8 shrink-0" tone="light" />
-                <span className="min-w-0">
-                  <span className="block truncate font-numeric text-sm font-semibold">SalesRescue.com</span>
-                  <span className="block font-numeric text-[10px] tracking-[0.16em] text-[#34D399]">PANEL · PRO</span>
-                </span>
+            <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+              <Link href="/" className="min-w-0">
+                <BrandLockup compact />
               </Link>
-              <button
-                type="button"
-                className="ml-auto inline-flex min-h-10 shrink-0 items-center gap-1.5 text-sm font-semibold text-white/70 disabled:opacity-60"
-                onClick={() => void logout()}
-                disabled={loggingOut}
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                {loggingOut ? "বের হচ্ছি…" : "লগআউট"}
-              </button>
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                <DashboardPreferences />
+                <button
+                  type="button"
+                  className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-white/70"
+                  onClick={() => setSupportOpen(true)}
+                >
+                  <LifeBuoy className="h-4 w-4 text-[#34D399]" aria-hidden="true" />
+                  {t.support.menu}
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 text-sm font-semibold text-white/70 disabled:opacity-60"
+                  onClick={() => void logout()}
+                  disabled={loggingOut}
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  {loggingOut ? t.loggingOut : t.logout}
+                </button>
+              </div>
             </div>
-            <div className="flex gap-2 overflow-x-auto px-4 pb-3" role="tablist" aria-label="ড্যাশবোর্ড">
-              {tabs.map((item) => {
+            <div className="flex gap-2 overflow-x-auto px-4 pb-3" role="tablist" aria-label={t.nav}>
+              {tabMeta.map((item) => {
                 const selected = tab === item.id;
                 const Icon = item.icon;
                 const count = item.id === "leads" ? incomplete : item.id === "risk" ? highRisk : 0;
@@ -215,10 +239,10 @@ export function DashboardApp({ store }: { store: SessionStore }) {
                     onClick={() => openTab(item.id)}
                   >
                     <Icon className="h-4 w-4" aria-hidden="true" />
-                    {item.label}
+                    {t.tabs[item.id]}
                     {overview && count > 0 ? (
-                      <span className={`rounded-full px-1.5 font-numeric text-[11px] ${item.id === "risk" ? "bg-[#EF4444] text-white" : "bg-[#F97316] text-white"}`}>
-                        {count}
+                      <span className={`sr-on-fill rounded-full px-1.5 font-numeric text-[11px] text-white ${item.id === "risk" ? "bg-[#EF4444]" : "bg-[#F97316]"}`}>
+                        {formatBadge(count)}
                       </span>
                     ) : null}
                   </button>
@@ -230,7 +254,7 @@ export function DashboardApp({ store }: { store: SessionStore }) {
             <div className="min-w-0">
               <p className="text-xs text-[#94A3B8]">
                 <button type="button" className="hover:text-white" onClick={() => openTab("overview")}>
-                  হোম
+                  {t.crumbHome}
                 </button>
                 <span className="px-1.5 text-white/25">/</span>
                 <span className="text-white/80">{copy.title}</span>
@@ -238,7 +262,12 @@ export function DashboardApp({ store }: { store: SessionStore }) {
               <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">{copy.title}</h1>
               <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{copy.subtitle}</p>
             </div>
-            <HeaderAction tab={tab} orderHref={orderHref} onConnections={() => openTab("connections")} onNewLead={openNewLead} />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="hidden lg:block">
+                <DashboardPreferences />
+              </div>
+              <HeaderAction tab={tab} orderHref={orderHref} onConnections={() => openTab("connections")} onNewLead={openNewLead} />
+            </div>
           </div>
         </div>
 
@@ -247,7 +276,7 @@ export function DashboardApp({ store }: { store: SessionStore }) {
             <OverviewTab
               store={store}
               data={overview}
-              error={overviewError}
+              error={overviewError ? message(overviewError) : ""}
               onNavigate={(next, focus) => {
                 if (next === "settings") openSettings(focus);
                 else openTab(next);
@@ -266,25 +295,30 @@ export function DashboardApp({ store }: { store: SessionStore }) {
           {tab === "settings" ? <SettingsTab focus={settingsFocus} jump={settingsJump} /> : null}
         </div>
       </div>
+      <SupportDialog open={supportOpen} onClose={closeSupport} />
     </div>
   );
 }
 
 function NavButton({
-  item,
+  label,
+  icon: Icon,
   selected,
   count,
+  countLabel,
+  alert,
   armed,
   onSelect,
 }: {
-  item: (typeof tabs)[number];
+  label: string;
+  icon: (typeof tabMeta)[number]["icon"];
   selected: boolean;
   count: number;
+  countLabel: string;
+  alert: boolean;
   armed: boolean;
   onSelect: () => void;
 }) {
-  const Icon = item.icon;
-  const alert = item.id === "risk";
   return (
     <button
       type="button"
@@ -295,10 +329,14 @@ function NavButton({
       onClick={onSelect}
     >
       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1">{item.label}</span>
+      <span className="min-w-0 flex-1">{label}</span>
       {armed && count > 0 ? (
-        <span className={`rounded-full px-1.5 py-0.5 font-numeric text-[11px] font-bold ${alert ? "bg-[#EF4444] text-white" : selected ? "bg-[#041510] text-[#FDBA74]" : "bg-[#F97316] text-white"}`}>
-          {count}
+        <span
+          className={`rounded-full px-1.5 py-0.5 font-numeric text-[11px] font-bold ${
+            alert ? "sr-on-fill bg-[#EF4444] text-white" : selected ? "sr-ink bg-[#041510] text-[#FDBA74]" : "sr-on-fill bg-[#F97316] text-white"
+          }`}
+        >
+          {countLabel}
         </span>
       ) : null}
     </button>
@@ -316,11 +354,12 @@ function HeaderAction({
   onConnections: () => void;
   onNewLead: () => void;
 }) {
+  const { t } = useI18n();
   if (tab === "leads" || tab === "risk") {
     return (
       <button type="button" className="glow-btn shrink-0 gap-1.5 whitespace-nowrap" onClick={onNewLead}>
         <Plus className="h-4 w-4" aria-hidden="true" />
-        নতুন লিড যোগ করুন
+        {t.newLead}
       </button>
     );
   }
@@ -328,13 +367,13 @@ function HeaderAction({
     return (
       <a className="glow-btn shrink-0 gap-1.5 whitespace-nowrap" href={orderHref} target="_blank" rel="noreferrer">
         <ExternalLink className="h-4 w-4" aria-hidden="true" />
-        প্রিভিউ খুলুন
+        {t.openPreview}
       </a>
     );
   }
   return (
     <button type="button" className="glow-btn shrink-0 whitespace-nowrap" onClick={onConnections}>
-      কানেকশন হাব
+      {t.connectionHub}
     </button>
   );
 }

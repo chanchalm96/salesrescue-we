@@ -32,7 +32,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="bn" className={`${hind.variable} ${jakarta.variable} h-full antialiased`}>
+    <html lang="bn" className={`${hind.variable} ${jakarta.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full bg-ivory font-sans text-ink">
         <a className="skip-link" href="#main">
           মূল অংশে যান

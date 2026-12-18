@@ -15,6 +15,7 @@ import { PlatformHub } from "@/components/platform-hub";
 import { Navbar } from "@/components/navbar";
 import { Pricing } from "@/components/pricing";
 import { Reveal } from "@/components/reveal";
+import { SupportSection } from "@/components/support-section";
 
 export default function HomePage() {
   return (
@@ -55,6 +56,7 @@ export default function HomePage() {
         <Reveal>
           <FinalCta />
         </Reveal>
+        <SupportSection />
       </main>
       <Footer />
       <MobileCtaBar />

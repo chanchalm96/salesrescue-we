@@ -359,6 +359,312 @@ input.range-emerald[type="range"]::-moz-range-thumb {
   padding-bottom: calc(0.55rem + env(safe-area-inset-bottom));
 }
 
+/* Dashboard theme. Dark mode keeps the utility classes from the Pro Panel.
+   Light mode remaps those same classes only under html[data-sr-theme="light"]. */
+.sr-dashboard {
+  --sr-gauge-track: rgba(255, 255, 255, 0.14);
+  --sr-gauge-idle: rgba(255, 255, 255, 0.38);
+  --sr-gauge-text: #faf9f6;
+  --sr-gauge-dim: rgba(250, 249, 246, 0.72);
+}
+
+.sr-logo-for-light {
+  display: none;
+}
+
+.sr-seg {
+  display: inline-flex;
+  width: max-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 3px;
+}
+
+.sr-seg-btn {
+  display: inline-flex;
+  min-height: 2.25rem;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  padding: 0 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.sr-seg-btn:focus-visible {
+  outline: 2px solid #34d399;
+  outline-offset: 2px;
+}
+
+html:not([data-sr-theme="light"]) .sr-dashboard .sr-theme-dark,
+html[data-sr-theme="light"] .sr-dashboard .sr-theme-light,
+html:not([data-sr-locale="en"]) .sr-dashboard .sr-lang-bn,
+html[data-sr-locale="en"] .sr-dashboard .sr-lang-en {
+  background: #10b981;
+  color: #041510;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
+}
+
+html[data-sr-theme="light"] .sr-dashboard {
+  --sr-gauge-track: #d7dee6;
+  --sr-gauge-idle: #64748b;
+  --sr-gauge-text: #111827;
+  --sr-gauge-dim: #64748b;
+  color-scheme: light;
+  background-color: #f6f8fa;
+  color: #111827;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .sr-logo-for-dark {
+  display: none;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .sr-logo-for-light {
+  display: block;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .sr-seg {
+  border-color: #d7dee6;
+  background: #f8fafc;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .sr-seg-btn {
+  color: #334155;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#080C0B\]:not(.sr-code) {
+  background-color: #f6f8fa;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#080C0B\]\/95 {
+  background-color: rgba(246, 248, 250, 0.92);
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#0B100E\] {
+  background-color: #ffffff;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#101614\]:not(.sr-skeleton) {
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px rgba(15, 23, 42, 0.05);
+}
+
+html[data-sr-theme="light"] .sr-dashboard .sr-skeleton {
+  background-color: #e2e8f0;
+  box-shadow: none;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .sr-code {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#041510\]:not(.sr-ink) {
+  background-color: #f1f5f9;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-white\/5,
+html[data-sr-theme="light"] .sr-dashboard .hover\:bg-white\/5:hover {
+  background-color: #f4f7f8;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-white\/6 {
+  background-color: #f1f5f9;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-white\/10,
+html[data-sr-theme="light"] .sr-dashboard .hover\:bg-white\/10:hover {
+  background-color: #e8eef3;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-white\/\[0\.03\] {
+  background-color: #f4f7f8;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-white\/\[0\.04\] {
+  background-color: #e8eef3;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .focus\:bg-white\/\[0\.07\]:focus {
+  background-color: #ffffff;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .border-white\/10,
+html[data-sr-theme="light"] .sr-dashboard .border-white\/\[0\.08\],
+html[data-sr-theme="light"] .sr-dashboard .border-white\/\[0\.06\],
+html[data-sr-theme="light"] .sr-dashboard .border-l-white\/20 {
+  border-color: #d7dee6;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .border-l-\[\#D97706\] {
+  border-left-color: #d97706;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .border-l-\[\#10B981\] {
+  border-left-color: #10b981;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .border-l-\[\#0E7490\] {
+  border-left-color: #0e7490;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .border-l-\[\#DC2626\] {
+  border-left-color: #dc2626;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-white:not(.sr-on-fill) {
+  color: #111827;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .hover\:text-white:hover {
+  color: #0f172a;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-white\/80 {
+  color: #1e293b;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-white\/75,
+html[data-sr-theme="light"] .sr-dashboard .text-white\/70 {
+  color: #334155;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-white\/35,
+html[data-sr-theme="light"] .sr-dashboard .placeholder\:text-white\/35::placeholder {
+  color: #64748b;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-white\/25 {
+  color: #94a3b8;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#94A3B8\] {
+  color: #475569;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#34D399\] {
+  color: #047857;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#FCA5A5\],
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#EF4444\] {
+  color: #b91c1c;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#FBBF24\],
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#FCD34D\] {
+  color: #b45309;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#F97316\],
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#FDBA74\]:not(.sr-ink) {
+  color: #c2410c;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#67E8F9\] {
+  color: #0e7490;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#D1FAE5\] {
+  color: #065f46;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-ivory {
+  color: #0f172a;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-ivory\/90,
+html[data-sr-theme="light"] .sr-dashboard .text-ivory\/80 {
+  color: #1e293b;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-ivory\/75,
+html[data-sr-theme="light"] .sr-dashboard .text-ivory\/70 {
+  color: #334155;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-ivory\/60,
+html[data-sr-theme="light"] .sr-dashboard .text-ivory\/50 {
+  color: #475569;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#10B981\]\/25 {
+  background-color: #d1fae5;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#10B981\]\/35 {
+  background-color: rgba(5, 150, 105, 0.55);
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#10B981\]\/70 {
+  background-color: #34d399;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#F59E0B\]\/80 {
+  background-color: #f59e0b;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#10B981\]\/15 {
+  background-color: #ecfdf5;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#10B981\]\/10 {
+  background-color: #ecfdf5;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#F97316\]\/15 {
+  background-color: #ffedd5;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#22D3EE\]\/15 {
+  background-color: #cffafe;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#EF4444\]\/15,
+html[data-sr-theme="light"] .sr-dashboard .hover\:bg-\[\#EF4444\]\/15:hover {
+  background-color: #fee2e2;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#EF4444\]\/10 {
+  background-color: #fef2f2;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#F59E0B\]\/15,
+html[data-sr-theme="light"] .sr-dashboard .bg-\[\#F59E0B\]\/10 {
+  background-color: #fef3c7;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .border-\[\#10B981\]\/30,
+html[data-sr-theme="light"] .sr-dashboard .border-\[\#10B981\]\/40 {
+  border-color: #a7f3d0;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .border-\[\#EF4444\]\/30,
+html[data-sr-theme="light"] .sr-dashboard .border-\[\#EF4444\]\/40 {
+  border-color: #fecaca;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .border-\[\#F59E0B\]\/40 {
+  border-color: #fcd34d;
+}
+
+html:not([data-sr-theme="light"]) .sr-dashboard .sr-theme-dark,
+html[data-sr-theme="light"] .sr-dashboard .sr-theme-light,
+html:not([data-sr-locale="en"]) .sr-dashboard .sr-lang-bn,
+html[data-sr-locale="en"] .sr-dashboard .sr-lang-en {
+  background: #10b981;
+  color: #041510;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/dashboard/prefs";
 import { scoreColor } from "@/lib/brands";
 
 export type GaugeMode =
@@ -9,25 +10,27 @@ export type GaugeMode =
   | { kind: "score"; ratio: number; caption: string };
 
 export function TrustGauge({ mode, size = 168 }: { mode: GaugeMode; size?: number }) {
+  const { t, percent } = useI18n();
   const ratio = mode.kind === "score" ? mode.ratio : 0;
   const stroke = Math.max(8, Math.round(size * 0.075));
   const radius = (size - stroke) / 2;
   const center = size / 2;
   const circumference = 2 * Math.PI * radius;
-  const color = mode.kind === "blocked" ? "#DC2626" : mode.kind === "score" ? scoreColor(ratio) : "rgba(255,255,255,0.38)";
-  const track = mode.kind === "blocked" ? "rgba(220,38,38,0.45)" : "rgba(255,255,255,0.14)";
+  const color = mode.kind === "blocked" ? "#DC2626" : mode.kind === "score" ? scoreColor(ratio) : "var(--sr-gauge-idle)";
+  const track = mode.kind === "blocked" ? "rgba(220,38,38,0.45)" : "var(--sr-gauge-track)";
   const target = circumference - (Math.min(100, Math.max(0, ratio)) / 100) * circumference;
   const anim = `gauge-fill-${Math.round(ratio)}`;
   const caption =
-    mode.kind === "score" ? mode.caption : mode.kind === "blocked" ? "ব্লকড" : mode.kind === "unverified" ? "আনভেরিফায়েড" : "চেক বাকি";
+    mode.kind === "score" ? mode.caption : mode.kind === "blocked" ? t.risk.gaugeBlocked : mode.kind === "unverified" ? t.risk.gaugeUnverified : t.risk.gaugeIdle;
+  const shown = mode.kind === "blocked" ? percent(0) : percent(ratio);
   const aria =
     mode.kind === "score"
-      ? `ট্রাস্ট স্কোর ${ratio} শতাংশ`
+      ? t.risk.gaugeAriaScore(shown.replace("%", ""))
       : mode.kind === "blocked"
-        ? "ট্রাস্ট স্কোর ০ শতাংশ, ব্লকড"
+        ? t.risk.gaugeAriaBlocked
         : mode.kind === "unverified"
-          ? "ট্রাস্ট স্কোর আনভেরিফায়েড"
-          : "ট্রাস্ট স্কোর এখনো চেক হয়নি";
+          ? t.risk.gaugeAriaUnverified
+          : t.risk.gaugeAriaIdle;
 
   return (
     <figure className="flex flex-col items-center">
@@ -66,15 +69,15 @@ export function TrustGauge({ mode, size = 168 }: { mode: GaugeMode; size?: numbe
             x={center}
             y={center + size * 0.02}
             textAnchor="middle"
-            fill="#FAF9F6"
+            fill="var(--sr-gauge-text)"
             fontSize={size * 0.22}
             fontWeight="700"
             className="font-numeric"
           >
-            {mode.kind === "blocked" ? "0%" : `${Math.round(ratio)}%`}
+            {shown}
           </text>
         ) : (
-          <text x={center} y={center + size * 0.02} textAnchor="middle" fill="rgba(250,249,246,0.72)" fontSize={size * 0.16} fontWeight="700">
+          <text x={center} y={center + size * 0.02} textAnchor="middle" fill="var(--sr-gauge-dim)" fontSize={size * 0.16} fontWeight="700">
             —
           </text>
         )}

@@ -37,7 +37,7 @@ export function Navbar() {
           </span>
         </a>
 
-        <nav className="ml-auto hidden items-center gap-6 md:flex" aria-label="প্রধান">
+        <nav className="ml-auto hidden items-center gap-4 lg:flex" aria-label="প্রধান">
           {navLinks.map((link) => (
             <a
               key={link.href}
@@ -53,7 +53,7 @@ export function Navbar() {
           </a>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 md:hidden">
+        <div className="ml-auto flex items-center gap-2 lg:hidden">
           <a href="#demo" className="glow-btn hidden min-h-10 px-3 text-sm min-[420px]:inline-flex">
             ফ্রি ডেমো দেখুন
           </a>
@@ -73,7 +73,7 @@ export function Navbar() {
       </div>
 
       {menuOpen ? (
-        <nav id="mobile-nav" className="border-t border-line bg-ivory px-4 py-3 text-ink md:hidden" aria-label="মোবাইল">
+        <nav id="mobile-nav" className="border-t border-line bg-ivory px-4 py-3 text-ink lg:hidden" aria-label="মোবাইল">
           <ul className="flex flex-col">
             {navLinks.map((link) => (
               <li key={link.href}>

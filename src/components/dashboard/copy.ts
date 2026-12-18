@@ -1,0 +1,845 @@
+import type { DashboardLocale } from "@/lib/locale-format";
+import { toBanglaDigits } from "@/lib/locale-format";
+
+export type DashboardCopy = {
+  themeGroup: string;
+  languageGroup: string;
+  dark: string;
+  light: string;
+  nav: string;
+  groups: { home: string; recovery: string; system: string };
+  tabs: { overview: string; leads: string; risk: string; connections: string; settings: string };
+  pages: {
+    overview: { title: string; subtitle: string };
+    leads: { title: string; subtitle: string };
+    risk: { title: string; subtitle: string };
+    connections: { title: string; subtitle: string };
+    settings: { title: string; subtitle: string };
+  };
+  logout: string;
+  loggingOut: string;
+  facebookOrder: string;
+  homepage: string;
+  crumbHome: string;
+  newLead: string;
+  openPreview: string;
+  connectionHub: string;
+  platforms: { woocommerce: string; shopify: string; custom: string; facebook: string };
+  weekdays: [string, string, string, string, string, string, string];
+  support: {
+    menu: string;
+    title: string;
+    body: string;
+    whatsapp: string;
+    whatsappHint: string;
+    message: string;
+    phone: string;
+    phoneHint: string;
+    call: string;
+    email: string;
+    hours: string;
+    close: string;
+  };
+  overview: {
+    loading: string;
+    loadFail: string;
+    incomplete: string;
+    incompleteNote: string;
+    recovered: string;
+    recoveredNote: string;
+    risk: string;
+    riskNote: string;
+    savings: string;
+    savingsNote: (count: string, cost: string) => string;
+    totals: (leads: string, value: string) => string;
+    health: string;
+    cod: string;
+    facebook: string;
+    courier: string;
+    sms: string;
+    telegram: string;
+    payment: string;
+    activity: string;
+    activityHint: string;
+    activityAria: string;
+    barTip: (day: string, date: string, count: string) => string;
+    activityEmpty: string;
+    guard: string;
+    guardCod: string;
+    on: string;
+    off: string;
+    guardCourier: string;
+    live: string;
+    unverified: string;
+    guardSms: string;
+    set: string;
+    notSet: string;
+    guardTelegram: string;
+    guardNote: string;
+    guardCta: string;
+    funnel: string;
+    last30: string;
+    funnelTotal: string;
+    funnelContact: string;
+    funnelRecovered: string;
+    funnelOrdered: string;
+    blocked: string;
+    heat: string;
+    heatHint: string;
+    heatEmpty: string;
+    heatNone: string;
+    heatLow: string;
+    heatMid: string;
+    heatHigh: string;
+    heatTip: (day: string, slot: string, count: string) => string;
+    setupTitle: string;
+    setupBody: string;
+    setup1: string;
+    setup2: string;
+    setup3: string;
+  };
+  leads: {
+    all: string;
+    incomplete: string;
+    recovered: string;
+    ordered: string;
+    blocked: string;
+    filterAria: string;
+    sendSms: string;
+    sending: string;
+    smsResult: (sent: string, failed: string, skipped: string) => string;
+    searchLabel: string;
+    search: string;
+    loading: string;
+    loadFail: string;
+    updateFail: string;
+    smsFail: string;
+    emptyTitle: string;
+    emptyBody: string;
+    noName: string;
+    noPhone: string;
+    noProduct: string;
+    inside: string;
+    outside: string;
+    unknownSource: string;
+    advance: string;
+    smsSent: string;
+    call: string;
+    whatsapp: string;
+    markRecovered: string;
+    markOrdered: string;
+    blacklist: string;
+    unverified: string;
+    ratio: (value: string) => string;
+    history: (value: string) => string;
+    sources: { manual: string; snippet: string; facebook: string; order: string; webhook: string };
+    manualTitle: string;
+    manualBody: string;
+    close: string;
+    name: string;
+    phone: string;
+    phonePh: string;
+    product: string;
+    price: string;
+    add: string;
+    saving: string;
+    saveFail: string;
+  };
+  risk: {
+    title: string;
+    body: string;
+    phone: string;
+    phonePh: string;
+    area: string;
+    inside: string;
+    outside: string;
+    check: string;
+    checking: string;
+    checkFail: string;
+    cod: string;
+    blockedTitle: string;
+    blockedDetail: string;
+    partialTitle: (amount: string) => string;
+    partialDetail: string;
+    fullTitle: string;
+    fullDetail: string;
+    ratio: string;
+    none: string;
+    advance: string;
+    total: string;
+    delivered: string;
+    cancelled: string;
+    duplicate: string;
+    store: string;
+    listTitle: string;
+    listBody: string;
+    reason: string;
+    reasonPh: string;
+    add: string;
+    willAdd: string;
+    needPhone: string;
+    empty: string;
+    noReason: string;
+    remove: string;
+    listFail: string;
+    addFail: string;
+    removeFail: string;
+    gaugeIdle: string;
+    gaugeUnverified: string;
+    gaugeBlocked: string;
+    gaugeTrust: string;
+    gaugeHistory: string;
+    gaugeAriaScore: (value: string) => string;
+    gaugeAriaBlocked: string;
+    gaugeAriaUnverified: string;
+    gaugeAriaIdle: string;
+  };
+  connections: {
+    step: (index: string) => string;
+    snippetTitle: string;
+    snippetBody: string;
+    orderTitle: string;
+    orderBody: string;
+    hookTitle: string;
+    hookBody: string;
+    preview: string;
+    copy: string;
+    copied: string;
+    copyFail: string;
+    loading: string;
+  };
+  settings: {
+    loading: string;
+    loadFail: string;
+    saved: string;
+    saveFail: string;
+    testSent: string;
+    testFail: string;
+    sending: string;
+    test: string;
+    save: string;
+    saving: string;
+    profileTitle: string;
+    profileSub: string;
+    storeName: string;
+    ownerName: string;
+    phone: string;
+    email: string;
+    platform: string;
+    returnCost: string;
+    codTitle: string;
+    codSub: string;
+    codOn: string;
+    threshold: string;
+    dhakaAdvance: string;
+    outsideAdvance: string;
+    bkash: string;
+    nagad: string;
+    courierTitle: string;
+    courierSub: string;
+    provider: string;
+    manual: string;
+    apiKey: string;
+    smsTitle: string;
+    smsSub: string;
+    smsNone: string;
+    smsCustom: string;
+    smsDelay: string;
+    smsKey: string;
+    smsSender: string;
+    smsTemplate: string;
+    smsTokens: string;
+    tgTitle: string;
+    tgSub: string;
+    tgToken: string;
+    tgChat: string;
+  };
+};
+
+const errorEn: Record<string, string> = {
+  "অনুরোধটি সম্পন্ন হয়নি।": "The request could not be completed.",
+  "অনুরোধের ডেটা পড়া যায়নি।": "The request data could not be read.",
+  "ডেটা লোড করা যায়নি।": "Couldn't load data.",
+  "লিড লোড করা যায়নি।": "Couldn't load leads.",
+  "আপডেট করা যায়নি।": "Couldn't update.",
+  "SMS পাঠানো যায়নি।": "Couldn't send SMS.",
+  "লিড সেভ করা যায়নি।": "Couldn't save the lead.",
+  "লিড পাওয়া যায়নি।": "Lead not found.",
+  "এই লিডে সঠিক ফোন নম্বর নেই।": "This lead does not have a valid phone number.",
+  "স্ট্যাটাস সঠিক নয়।": "That status is not valid.",
+  "সঠিক বাংলাদেশি মোবাইল নম্বর দিন।": "Enter a valid Bangladeshi mobile number.",
+  "এই নম্বর আগেই ব্ল্যাকলিস্টে আছে।": "This number is already on the blacklist.",
+  "নম্বরটি পাওয়া যায়নি।": "That number was not found.",
+  "ব্ল্যাকলিস্ট লোড করা যায়নি।": "Couldn't load the blacklist.",
+  "চেক করা যায়নি।": "Couldn't run the check.",
+  "যোগ করা যায়নি।": "Couldn't add it.",
+  "মুছে ফেলা যায়নি।": "Couldn't remove it.",
+  "সেটিংস লোড করা যায়নি।": "Couldn't load settings.",
+  "সেভ করা যায়নি।": "Couldn't save.",
+  "রিপোর্ট পাঠানো যায়নি।": "Couldn't send the report.",
+  "স্টোরের নাম দিন।": "Enter the store name.",
+  "আপনার নাম দিন।": "Enter your name.",
+  "প্ল্যাটফর্ম সঠিক নয়।": "That platform is not valid.",
+  "SMS প্রোভাইডার সঠিক নয়।": "That SMS provider is not valid.",
+  "কুরিয়ার প্রোভাইডার সঠিক নয়।": "That courier provider is not valid.",
+  "স্টোর পাওয়া যায়নি।": "Store not found.",
+  "কোনো স্টোরে টেলিগ্রাম সেট করা নেই।": "Telegram is not set up on any store.",
+  "সেশন কনফিগার করা হয়নি। SESSION_SECRET সেট করুন।": "Session is not configured. Set SESSION_SECRET.",
+  "ডাটাবেস এখনো সংযুক্ত নয়। DATABASE_URL সেট করুন।": "The database is not connected yet. Set DATABASE_URL.",
+  "সার্ভারে সমস্যা হয়েছে। একটু পরে আবার চেষ্টা করুন।": "Something went wrong on the server. Try again in a moment.",
+  "সেটিংস সেভ হয়েছে।": "Settings saved.",
+  "টেস্ট রিপোর্ট পাঠানো হয়েছে।": "Test report sent.",
+  "লগইন করা নেই।": "You are not signed in.",
+  "কুরিয়ার API সাড়া দেয়নি।": "The courier API did not respond.",
+  "কুরিয়ার API কী গ্রহণ করেনি।": "The courier API rejected the key.",
+  "কুরিয়ার API-এর উত্তর পড়া যায়নি।": "The courier API response could not be read.",
+};
+
+export function translateMessage(message: string, locale: DashboardLocale): string {
+  if (locale === "bn") return message;
+  return errorEn[message] ?? message;
+}
+
+export function localizeCourierLabel(label: string, locale: DashboardLocale): string {
+  if (locale === "bn") return toBanglaDigits(label);
+  if (label === "স্টোর হিস্ট্রি / আনভেরিফায়েড") return "Store History / Unverified";
+  if (label === "ব্ল্যাকলিস্ট") return "Blacklist";
+  if (label === "কুরিয়ার API — কোনো রেশিও পাওয়া যায়নি") return "Courier API — no ratio returned";
+  const live = /^লাইভ কুরিয়ার রেশিও (\d+)%$/.exec(label);
+  if (live) return `Live courier ratio ${live[1]}%`;
+  return label;
+}
+
+const bn: DashboardCopy = {
+  themeGroup: "থিম",
+  languageGroup: "ভাষা",
+  dark: "ডার্ক",
+  light: "লাইট",
+  nav: "ড্যাশবোর্ড",
+  groups: { home: "হোম", recovery: "রিকভারি", system: "সিস্টেম" },
+  tabs: {
+    overview: "ওভারভিউ",
+    leads: "লিড ও অর্ডার",
+    risk: "রিস্ক গার্ড ও ব্ল্যাকলিস্ট",
+    connections: "কানেকশন হাব",
+    settings: "সেটিংস",
+  },
+  pages: {
+    overview: { title: "ওভারভিউ", subtitle: "আসল স্টোর হিসাব — খালি থাকলে সংখ্যা ০" },
+    leads: { title: "লিড ও অর্ডার", subtitle: "অসম্পূর্ণ লিড, উদ্ধার ও কনফার্ম করা অর্ডার" },
+    risk: { title: "রিস্ক গার্ড ও ব্ল্যাকলিস্ট", subtitle: "রেশিও না থাকলে আনভেরিফায়েড। নকল স্কোর নেই" },
+    connections: { title: "কানেকশন হাব", subtitle: "স্নিপেট, ফেসবুক অর্ডার লিংক ও ওয়েবহুক" },
+    settings: { title: "সেটিংস", subtitle: "স্টোর, আংশিক COD, কুরিয়ার, SMS ও টেলিগ্রাম" },
+  },
+  logout: "লগআউট",
+  loggingOut: "বের হচ্ছি…",
+  facebookOrder: "ফেসবুক অর্ডার পেজ",
+  homepage: "হোমপেজ",
+  crumbHome: "হোম",
+  newLead: "নতুন লিড যোগ করুন",
+  openPreview: "প্রিভিউ খুলুন",
+  connectionHub: "কানেকশন হাব",
+  platforms: {
+    woocommerce: "WooCommerce",
+    shopify: "Shopify",
+    custom: "কাস্টম ওয়েবসাইট",
+    facebook: "Facebook পেজ",
+  },
+  weekdays: ["রবি", "সোম", "মঙ্গল", "বুধ", "বৃহ", "শুক্র", "শনি"],
+  support: {
+    menu: "সাপোর্ট",
+    title: "যোগাযোগ করুন",
+    body: "সেটআপ বা রিকভারি নিয়ে আটকে গেলে এই নম্বরেই যোগাযোগ করুন।",
+    whatsapp: "WhatsApp",
+    whatsappHint: "সবচেয়ে দ্রুত রেসপন্স",
+    message: "মেসেজ করুন",
+    phone: "ফোন",
+    phoneHint: "সরাসরি কথা বলুন",
+    call: "কল করুন",
+    email: "ইমেইল",
+    hours: "সাপোর্ট সময়",
+    close: "বন্ধ করুন",
+  },
+  overview: {
+    loading: "আসল হিসাব লোড হচ্ছে…",
+    loadFail: "ডেটা লোড করা যায়নি।",
+    incomplete: "অসম্পূর্ণ লিড",
+    incompleteNote: "এখনো খোলা লিড",
+    recovered: "উদ্ধারকৃত সেলস",
+    recoveredNote: "গত ৭ দিনের আসল যোগফল",
+    risk: "উচ্চ ঝুঁকি / ব্লক",
+    riskNote: "গত ৭ দিন",
+    savings: "আনুমানিক রিটার্ন সাশ্রয়",
+    savingsNote: (count, cost) => `${count}টি × ${cost} গড় খরচ। আনুমানিক হিসাব, মাপা সাশ্রয় নয়।`,
+    totals: (leads, value) => `সব মিলিয়ে ${leads}টি লিড · উদ্ধার ${value}`,
+    health: "সিস্টেম হেলথ",
+    cod: "স্মার্ট আংশিক COD",
+    facebook: "Facebook অর্ডার পেজ",
+    courier: "কুরিয়ার API",
+    sms: "বাংলা SMS গেটওয়ে",
+    telegram: "Telegram রিপোর্ট",
+    payment: "bKash/Nagad নম্বর",
+    activity: "গত ৭ দিনের অ্যাক্টিভিটি",
+    activityHint: "ঢাকার তারিখ · নতুন লিড",
+    activityAria: "সাত দিনের লিড",
+    barTip: (day, date, count) => `${day} ${date} · ${count}টি লিড`,
+    activityEmpty: "এই সাত দিনে নতুন লিড নেই। কানেকশন সেট করলে এখানে আসল বার আসবে।",
+    guard: "গার্ড স্ট্যাটাস",
+    guardCod: "স্মার্ট COD",
+    on: "চালু",
+    off: "বন্ধ",
+    guardCourier: "কুরিয়ার চেক",
+    live: "লাইভ",
+    unverified: "আনভেরিফায়েড",
+    guardSms: "SMS অটোমেশন",
+    set: "সেট করা",
+    notSet: "সেট হয়নি",
+    guardTelegram: "Telegram রিপোর্ট",
+    guardNote: "লাইভ কী না থাকলে চেক স্টোর হিস্ট্রি / আনভেরিফায়েড থাকে। নকল রেশিও দেখানো হয় না।",
+    guardCta: "সেটিংস কনফিগার করুন",
+    funnel: "রিকভারি ফানেল",
+    last30: "গত ৩০ দিন",
+    funnelTotal: "মোট লিড",
+    funnelContact: "SMS / যোগাযোগ",
+    funnelRecovered: "উদ্ধারকৃত",
+    funnelOrdered: "কনফার্ম অর্ডার",
+    blocked: "ব্লকড",
+    heat: "পিক আওয়ার হিটম্যাপ",
+    heatHint: "গত ৩০ দিন · ঢাকার সময়",
+    heatEmpty: "এই ৩০ দিনে কোনো লিড নেই, তাই ঘরগুলো খালি।",
+    heatNone: "খালি",
+    heatLow: "কম",
+    heatMid: "মাঝারি",
+    heatHigh: "বেশি",
+    heatTip: (day, slot, count) => `${day} · ${slot} · ${count}টি লিড`,
+    setupTitle: "৩-ধাপের কুইক সেটআপ",
+    setupBody: "নতুন স্টোর ০ থেকে শুরু হয়। নমুনা অর্ডার যোগ করা হয় না।",
+    setup1: "১. স্নিপেট বা অর্ডার লিংক",
+    setup2: "২. bKash/Nagad ও স্মার্ট COD",
+    setup3: "৩. Telegram রিপোর্ট",
+  },
+  leads: {
+    all: "সব",
+    incomplete: "অসম্পূর্ণ",
+    recovered: "উদ্ধার হয়েছে",
+    ordered: "অর্ডার",
+    blocked: "ব্লকড",
+    filterAria: "লিড ফিল্টার",
+    sendSms: "পেন্ডিং SMS পাঠান",
+    sending: "পাঠানো হচ্ছে…",
+    smsResult: (sent, failed, skipped) => `পাঠানো ${sent}টি, ব্যর্থ ${failed}টি, এড়ানো ${skipped}টি।`,
+    searchLabel: "নাম বা ফোন",
+    search: "খুঁজুন",
+    loading: "লিড লোড হচ্ছে…",
+    loadFail: "লিড লোড করা যায়নি।",
+    updateFail: "আপডেট করা যায়নি।",
+    smsFail: "SMS পাঠানো যায়নি।",
+    emptyTitle: "কোনো লিড নেই",
+    emptyBody: "এই ফিল্টারে এখনো কিছু আসেনি। নতুন স্টোরে সংখ্যা ০ থাকে — নমুনা লিড যোগ করা হয় না।",
+    noName: "নাম নেই",
+    noPhone: "ফোন নেই",
+    noProduct: "পণ্য লেখা নেই",
+    inside: "ঢাকার ভেতরে",
+    outside: "ঢাকার বাইরে",
+    unknownSource: "অজানা সোর্স",
+    advance: "অগ্রিম",
+    smsSent: "SMS পাঠানো হয়েছে",
+    call: "কল",
+    whatsapp: "WhatsApp",
+    markRecovered: "উদ্ধার হয়েছে",
+    markOrdered: "অর্ডার কনফার্ম",
+    blacklist: "ব্ল্যাকলিস্ট",
+    unverified: "আনভেরিফায়েড",
+    ratio: (value) => `রেশিও ${value}%`,
+    history: (value) => `স্টোর হিস্ট্রি ${value}%`,
+    sources: { manual: "ম্যানুয়াল", snippet: "ওয়েবসাইট", facebook: "ফেসবুক", order: "ফেসবুক", webhook: "ওয়েবহুক" },
+    manualTitle: "নতুন লিড যোগ করুন",
+    manualBody: "ঢাকার ভেতরে, অসম্পূর্ণ লিড হিসেবে সেভ হবে।",
+    close: "বন্ধ করুন",
+    name: "নাম",
+    phone: "ফোন",
+    phonePh: "০১৭… বা 017…",
+    product: "পণ্য",
+    price: "দাম",
+    add: "লিড যোগ করুন",
+    saving: "সেভ হচ্ছে…",
+    saveFail: "লিড সেভ করা যায়নি।",
+  },
+  risk: {
+    title: "ইনস্ট্যান্ট রিস্ক চেক",
+    body: "লাইভ API না থাকলে ফলাফল স্টোর হিস্ট্রি / আনভেরিফায়েড। নকল কুরিয়ার রেশিও দেখানো হয় না।",
+    phone: "ফোন",
+    phonePh: "০১৭… বা 017…",
+    area: "ডেলিভারি এলাকা",
+    inside: "ঢাকার ভেতরে",
+    outside: "ঢাকার বাইরে",
+    check: "রিস্ক চেক করুন",
+    checking: "চেক হচ্ছে…",
+    checkFail: "চেক করা যায়নি।",
+    cod: "স্মার্ট আংশিক COD",
+    blockedTitle: "অর্ডার ব্লকড",
+    blockedDetail: "এই নম্বর ব্ল্যাকলিস্টে আছে। নতুন অর্ডার নেওয়া হবে না।",
+    partialTitle: (amount) => `আংশিক COD: ${amount} অগ্রিম`,
+    partialDetail: "bKash বা Nagad-এ এই অগ্রিম না দিলে ফুল COD যাবে না।",
+    fullTitle: "ফুল COD অনুমোদিত",
+    fullDetail: "এই চেক অনুযায়ী সম্পূর্ণ ক্যাশ অন ডেলিভারি প্রযোজ্য।",
+    ratio: "রেশিও",
+    none: "নেই",
+    advance: "অগ্রিম",
+    total: "মোট",
+    delivered: "ডেলিভার্ড",
+    cancelled: "বাতিল",
+    duplicate: "গত ৩০ মিনিটে একই নম্বরে আরেকটি লিড আছে।",
+    store: "স্টোর হিস্ট্রি",
+    listTitle: "ব্ল্যাকলিস্ট",
+    listBody: "এই নম্বরগুলোতে নতুন অর্ডার ব্লক হবে। যোগ করতে ওপরের ফোন নম্বর ব্যবহার হয়।",
+    reason: "কারণ (ঐচ্ছিক)",
+    reasonPh: "যেমন: বারবার রিটার্ন",
+    add: "নম্বর যোগ করুন",
+    willAdd: "যোগ হবে",
+    needPhone: "আগে ফোন নম্বর লিখুন",
+    empty: "ব্ল্যাকলিস্ট খালি। এখনো কোনো নম্বর যোগ হয়নি।",
+    noReason: "কারণ লেখা নেই",
+    remove: "সরান",
+    listFail: "ব্ল্যাকলিস্ট লোড করা যায়নি।",
+    addFail: "যোগ করা যায়নি।",
+    removeFail: "মুছে ফেলা যায়নি।",
+    gaugeIdle: "চেক বাকি",
+    gaugeUnverified: "আনভেরিফায়েড",
+    gaugeBlocked: "ব্লকড",
+    gaugeTrust: "ট্রাস্ট স্কোর",
+    gaugeHistory: "স্টোর হিস্ট্রি",
+    gaugeAriaScore: (value) => `ট্রাস্ট স্কোর ${value} শতাংশ`,
+    gaugeAriaBlocked: "ট্রাস্ট স্কোর ০ শতাংশ, ব্লকড",
+    gaugeAriaUnverified: "ট্রাস্ট স্কোর আনভেরিফায়েড",
+    gaugeAriaIdle: "ট্রাস্ট স্কোর এখনো চেক হয়নি",
+  },
+  connections: {
+    step: (index) => `ধাপ ${index}`,
+    snippetTitle: "ওয়েবসাইট ১-লাইন JS স্নিপেট",
+    snippetBody: "WooCommerce, Shopify বা কাস্টম সাইটের এক লাইনে এই স্ক্রিপ্ট বসান। ফোন নম্বর পেলে অসম্পূর্ণ লিড সেভ হবে।",
+    orderTitle: "Facebook ১-পেজ অর্ডার লিংক",
+    orderBody: "পেজ বা ইনবক্সে এই এক পাতার অর্ডার লিংক দিন। আলাদা ওয়েবসাইট লাগে না।",
+    hookTitle: "অর্ডার কমপ্লিট Webhook URL ও API কী",
+    hookBody: "অর্ডার সম্পন্ন হলে এই ঠিকানায় POST করুন। বডিতে apiKey, phone এবং চাইলে externalOrderId পাঠান। এই কী স্নিপেট ও ওয়েবহুকের জন্য — ড্যাশবোর্ড লগইন নয়।",
+    preview: "প্রিভিউ খুলুন",
+    copy: "কপি করুন",
+    copied: "কপি হয়েছে ✓",
+    copyFail: "কপি করা যায়নি। টেক্সটটি নিজে সিলেক্ট করুন।",
+    loading: "ঠিকানা লোড হচ্ছে…",
+  },
+  settings: {
+    loading: "সেটিংস লোড হচ্ছে…",
+    loadFail: "সেটিংস লোড করা যায়নি।",
+    saved: "সেটিংস সেভ হয়েছে।",
+    saveFail: "সেভ করা যায়নি।",
+    testSent: "টেস্ট রিপোর্ট পাঠানো হয়েছে।",
+    testFail: "রিপোর্ট পাঠানো যায়নি।",
+    sending: "পাঠানো হচ্ছে…",
+    test: "টেস্ট রিপোর্ট পাঠান",
+    save: "সেটিংস সেভ করুন",
+    saving: "সেভ হচ্ছে…",
+    profileTitle: "স্টোর প্রোফাইল",
+    profileSub: "নাম, মালিক ও যে প্ল্যাটফর্মে বিক্রি করেন",
+    storeName: "স্টোরের নাম",
+    ownerName: "আপনার নাম",
+    phone: "ফোন",
+    email: "ইমেইল",
+    platform: "প্ল্যাটফর্ম",
+    returnCost: "গড় রিটার্ন খরচ (৳)",
+    codTitle: "স্মার্ট আংশিক COD ও bKash/Nagad",
+    codSub: "ঝুঁকিপূর্ণ অর্ডারে কত অগ্রিম লাগবে",
+    codOn: "আংশিক COD চালু",
+    threshold: "রিস্ক থ্রেশহোল্ড (%)",
+    dhakaAdvance: "ঢাকার অগ্রিম (৳)",
+    outsideAdvance: "ঢাকার বাইরের অগ্রিম (৳)",
+    bkash: "bKash নম্বর",
+    nagad: "Nagad নম্বর",
+    courierTitle: "কুরিয়ার রেশিও API",
+    courierSub: "কী না থাকলে চেক স্টোর হিস্ট্রি / আনভেরিফায়েড থাকবে",
+    provider: "প্রোভাইডার",
+    manual: "ম্যানুয়াল / স্টোর হিস্ট্রি",
+    apiKey: "API কী",
+    smsTitle: "৩০-মিনিট বাংলা SMS গেটওয়ে",
+    smsSub: "অসম্পূর্ণ লিডে বাংলা বার্তা",
+    smsNone: "কোনোটি নয়",
+    smsCustom: "কাস্টম HTTP",
+    smsDelay: "কত মিনিট পর SMS",
+    smsKey: "API কী বা কাস্টম URL",
+    smsSender: "সেন্ডার আইডি",
+    smsTemplate: "বাংলা টেমপ্লেট",
+    smsTokens: "{name}, {store} ও {amount} বসবে।",
+    tgTitle: "সাপ্তাহিক Telegram ROI রিপোর্ট",
+    tgSub: "আসল সংখ্যা পাঠায়, নমুনা নয়",
+    tgToken: "বট টোকেন",
+    tgChat: "চ্যাট আইডি",
+  },
+};
+
+const en: DashboardCopy = {
+  themeGroup: "Theme",
+  languageGroup: "Language",
+  dark: "Dark",
+  light: "Light",
+  nav: "Dashboard",
+  groups: { home: "Home", recovery: "Recovery", system: "System" },
+  tabs: {
+    overview: "Overview",
+    leads: "Leads & orders",
+    risk: "Risk Guard & blacklist",
+    connections: "Connection hub",
+    settings: "Settings",
+  },
+  pages: {
+    overview: { title: "Overview", subtitle: "Real store totals — empty stores stay at 0" },
+    leads: { title: "Leads & orders", subtitle: "Incomplete leads, recoveries, and confirmed orders" },
+    risk: { title: "Risk Guard & blacklist", subtitle: "No ratio means Unverified. No fake scores" },
+    connections: { title: "Connection hub", subtitle: "Snippet, Facebook order link, and webhook" },
+    settings: { title: "Settings", subtitle: "Store, partial COD, courier, SMS, and Telegram" },
+  },
+  logout: "Log out",
+  loggingOut: "Signing out…",
+  facebookOrder: "Facebook order page",
+  homepage: "Homepage",
+  crumbHome: "Home",
+  newLead: "Add a lead",
+  openPreview: "Open preview",
+  connectionHub: "Connection hub",
+  platforms: {
+    woocommerce: "WooCommerce",
+    shopify: "Shopify",
+    custom: "Custom website",
+    facebook: "Facebook page",
+  },
+  weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  support: {
+    menu: "Support",
+    title: "Contact support",
+    body: "Stuck on setup or recovery? These are the real lines to reach us.",
+    whatsapp: "WhatsApp",
+    whatsappHint: "Fastest response",
+    message: "Message us",
+    phone: "Phone",
+    phoneHint: "Talk to us directly",
+    call: "Call",
+    email: "Email",
+    hours: "Support hours",
+    close: "Close",
+  },
+  overview: {
+    loading: "Loading real totals…",
+    loadFail: "Couldn't load data.",
+    incomplete: "Incomplete leads",
+    incompleteNote: "Still open",
+    recovered: "Recovered sales",
+    recoveredNote: "Real total from the last 7 days",
+    risk: "High risk / blocked",
+    riskNote: "Last 7 days",
+    savings: "Estimated return savings",
+    savingsNote: (count, cost) => `${count} × ${cost} average return cost. An estimate, not measured savings.`,
+    totals: (leads, value) => `${leads} leads in total · ${value} recovered`,
+    health: "System health",
+    cod: "Smart partial COD",
+    facebook: "Facebook order page",
+    courier: "Courier API",
+    sms: "Bangla SMS gateway",
+    telegram: "Telegram report",
+    payment: "bKash/Nagad number",
+    activity: "Last 7 days of activity",
+    activityHint: "Dhaka dates · new leads",
+    activityAria: "Leads over seven days",
+    barTip: (day, date, count) => `${day} ${date} · ${count} leads`,
+    activityEmpty: "No new leads in these seven days. Connect the store and real bars will show up here.",
+    guard: "Guard status",
+    guardCod: "Smart COD",
+    on: "On",
+    off: "Off",
+    guardCourier: "Courier check",
+    live: "Live",
+    unverified: "Unverified",
+    guardSms: "SMS automation",
+    set: "Set up",
+    notSet: "Not set",
+    guardTelegram: "Telegram report",
+    guardNote: "Without a live key, checks stay on Store History / Unverified. Fake ratios are never shown.",
+    guardCta: "Configure settings",
+    funnel: "Recovery funnel",
+    last30: "Last 30 days",
+    funnelTotal: "Total leads",
+    funnelContact: "SMS / contact",
+    funnelRecovered: "Recovered",
+    funnelOrdered: "Confirmed orders",
+    blocked: "Blocked",
+    heat: "Peak-hour heatmap",
+    heatHint: "Last 30 days · Dhaka time",
+    heatEmpty: "No leads in these 30 days, so the cells are empty.",
+    heatNone: "None",
+    heatLow: "Low",
+    heatMid: "Medium",
+    heatHigh: "High",
+    heatTip: (day, slot, count) => `${day} · ${slot} · ${count} leads`,
+    setupTitle: "3-step quick setup",
+    setupBody: "A new store starts at 0. Sample orders are not added.",
+    setup1: "1. Snippet or order link",
+    setup2: "2. bKash/Nagad and smart COD",
+    setup3: "3. Telegram report",
+  },
+  leads: {
+    all: "All",
+    incomplete: "Incomplete",
+    recovered: "Recovered",
+    ordered: "Ordered",
+    blocked: "Blocked",
+    filterAria: "Lead filters",
+    sendSms: "Send pending SMS",
+    sending: "Sending…",
+    smsResult: (sent, failed, skipped) => `Sent ${sent}, failed ${failed}, skipped ${skipped}.`,
+    searchLabel: "Name or phone",
+    search: "Search",
+    loading: "Loading leads…",
+    loadFail: "Couldn't load leads.",
+    updateFail: "Couldn't update.",
+    smsFail: "Couldn't send SMS.",
+    emptyTitle: "No leads",
+    emptyBody: "Nothing in this filter yet. A new store stays at 0 — sample leads are not added.",
+    noName: "No name",
+    noPhone: "No phone",
+    noProduct: "No product written",
+    inside: "Inside Dhaka",
+    outside: "Outside Dhaka",
+    unknownSource: "Unknown source",
+    advance: "Advance",
+    smsSent: "SMS sent",
+    call: "Call",
+    whatsapp: "WhatsApp",
+    markRecovered: "Mark recovered",
+    markOrdered: "Confirm order",
+    blacklist: "Blacklist",
+    unverified: "Unverified",
+    ratio: (value) => `Ratio ${value}%`,
+    history: (value) => `Store history ${value}%`,
+    sources: { manual: "Manual", snippet: "Website", facebook: "Facebook", order: "Facebook", webhook: "Webhook" },
+    manualTitle: "Add a lead",
+    manualBody: "Saved as an incomplete lead inside Dhaka.",
+    close: "Close",
+    name: "Name",
+    phone: "Phone",
+    phonePh: "017… or ০১৭…",
+    product: "Product",
+    price: "Price",
+    add: "Add lead",
+    saving: "Saving…",
+    saveFail: "Couldn't save the lead.",
+  },
+  risk: {
+    title: "Instant risk check",
+    body: "Without a live API, the result is Store History / Unverified. Fake courier ratios are not shown.",
+    phone: "Phone",
+    phonePh: "017… or ০১৭…",
+    area: "Delivery area",
+    inside: "Inside Dhaka",
+    outside: "Outside Dhaka",
+    check: "Check risk",
+    checking: "Checking…",
+    checkFail: "Couldn't run the check.",
+    cod: "Smart partial COD",
+    blockedTitle: "Order blocked",
+    blockedDetail: "This number is blacklisted. New orders will not be accepted.",
+    partialTitle: (amount) => `Partial COD: ${amount} advance`,
+    partialDetail: "Full COD is not offered unless this advance is paid by bKash or Nagad.",
+    fullTitle: "Full COD approved",
+    fullDetail: "This check allows full cash on delivery.",
+    ratio: "Ratio",
+    none: "None",
+    advance: "Advance",
+    total: "Total",
+    delivered: "Delivered",
+    cancelled: "Cancelled",
+    duplicate: "Another lead from this number arrived in the last 30 minutes.",
+    store: "Store history",
+    listTitle: "Blacklist",
+    listBody: "New orders from these numbers are blocked. Adding uses the phone number above.",
+    reason: "Reason (optional)",
+    reasonPh: "Example: repeated returns",
+    add: "Add number",
+    willAdd: "Will add",
+    needPhone: "Enter a phone number first",
+    empty: "The blacklist is empty. No numbers have been added.",
+    noReason: "No reason written",
+    remove: "Remove",
+    listFail: "Couldn't load the blacklist.",
+    addFail: "Couldn't add it.",
+    removeFail: "Couldn't remove it.",
+    gaugeIdle: "Not checked yet",
+    gaugeUnverified: "Unverified",
+    gaugeBlocked: "Blocked",
+    gaugeTrust: "Trust score",
+    gaugeHistory: "Store history",
+    gaugeAriaScore: (value) => `Trust score ${value} percent`,
+    gaugeAriaBlocked: "Trust score 0 percent, blocked",
+    gaugeAriaUnverified: "Trust score unverified",
+    gaugeAriaIdle: "Trust score has not been checked yet",
+  },
+  connections: {
+    step: (index) => `Step ${index}`,
+    snippetTitle: "Website 1-line JS snippet",
+    snippetBody: "Paste this script on one line of a WooCommerce, Shopify, or custom site. A phone number saves an incomplete lead.",
+    orderTitle: "Facebook 1-page order link",
+    orderBody: "Share this single-page order link on your page or in inbox. No separate website required.",
+    hookTitle: "Order-complete webhook URL and API key",
+    hookBody: "POST here when an order is completed. Send apiKey, phone, and optionally externalOrderId. This key is for the snippet and webhook — not dashboard login.",
+    preview: "Open preview",
+    copy: "Copy",
+    copied: "Copied ✓",
+    copyFail: "Couldn't copy. Select the text yourself.",
+    loading: "Loading address…",
+  },
+  settings: {
+    loading: "Loading settings…",
+    loadFail: "Couldn't load settings.",
+    saved: "Settings saved.",
+    saveFail: "Couldn't save.",
+    testSent: "Test report sent.",
+    testFail: "Couldn't send the report.",
+    sending: "Sending…",
+    test: "Send test report",
+    save: "Save settings",
+    saving: "Saving…",
+    profileTitle: "Store profile",
+    profileSub: "Name, owner, and where you sell",
+    storeName: "Store name",
+    ownerName: "Your name",
+    phone: "Phone",
+    email: "Email",
+    platform: "Platform",
+    returnCost: "Average return cost (৳)",
+    codTitle: "Smart partial COD and bKash/Nagad",
+    codSub: "How much advance a risky order needs",
+    codOn: "Partial COD on",
+    threshold: "Risk threshold (%)",
+    dhakaAdvance: "Dhaka advance (৳)",
+    outsideAdvance: "Outside Dhaka advance (৳)",
+    bkash: "bKash number",
+    nagad: "Nagad number",
+    courierTitle: "Courier ratio API",
+    courierSub: "Without a key, checks stay Store History / Unverified",
+    provider: "Provider",
+    manual: "Manual / store history",
+    apiKey: "API key",
+    smsTitle: "30-minute Bangla SMS gateway",
+    smsSub: "Bangla message for incomplete leads",
+    smsNone: "None",
+    smsCustom: "Custom HTTP",
+    smsDelay: "Minutes before SMS",
+    smsKey: "API key or custom URL",
+    smsSender: "Sender ID",
+    smsTemplate: "Bangla template",
+    smsTokens: "{name}, {store}, and {amount} are filled in.",
+    tgTitle: "Weekly Telegram ROI report",
+    tgSub: "Sends real numbers, not samples",
+    tgToken: "Bot token",
+    tgChat: "Chat ID",
+  },
+};
+
+export const copy: Record<DashboardLocale, DashboardCopy> = { bn, en };
