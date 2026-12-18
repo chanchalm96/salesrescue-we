@@ -1094,3 +1094,43 @@ html:not([data-site-theme="dark"]) .hero-shell svg path[fill="#FFFFFF"] {
   fill: #0a1f17;
   stroke: #0a1f17;
 }
+
+/* Homepage "works on every platform" card. */
+.sr-hub-ping {
+  opacity: 0.35;
+  animation: sr-hub-ping 2.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes sr-hub-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.4;
+  }
+  80%,
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+.sr-hub-step {
+  animation: sr-hub-step 0.35s ease-out both;
+}
+
+@keyframes sr-hub-step {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sr-hub-ping,
+  .sr-hub-step {
+    animation: none;
+  }
+}

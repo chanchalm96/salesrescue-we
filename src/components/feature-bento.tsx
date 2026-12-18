@@ -1,9 +1,9 @@
 "use client";
 
+import { PlatformHub } from "@/components/platform-hub";
 import { SampleBadge } from "@/components/sample-badge";
 import { SectionHeading } from "@/components/section-heading";
 import { courierColor } from "@/lib/brands";
-import { platforms } from "@/lib/content";
 import { formatTaka } from "@/lib/format";
 import { courierPercent, profileForPhone } from "@/lib/risk";
 import { useT } from "@/lib/site-prefs";
@@ -11,13 +11,6 @@ import { card } from "@/lib/ui";
 
 const sampleProfile = profileForPhone("01711-000111");
 const sampleCouriers = sampleProfile.ok ? sampleProfile.profile.couriers : [];
-
-const platformColor: Record<(typeof platforms)[number], string> = {
-  WooCommerce: "#7F54B3",
-  Shopify: "#95BF47",
-  "Custom Website": "#10B981",
-  "Facebook Page": "#1877F2",
-};
 
 export function FeatureBento() {
   const t = useT();
@@ -144,22 +137,7 @@ export function FeatureBento() {
             <p className="mt-3 text-sm leading-7 text-muted">
               {t("WooCommerce, Shopify, কাস্টম সাইট ও Facebook পেজ", "WooCommerce, Shopify, custom sites and Facebook pages")}
             </p>
-            <div className="relative mt-5 rounded-xl border border-line bg-ivory p-4">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ink font-numeric text-[13px] font-bold text-ivory">
-                SR
-              </div>
-              <ul className="mt-3 grid grid-cols-2 gap-2">
-                {platforms.map((platform) => (
-                  <li
-                    key={platform}
-                    className="flex items-center gap-2 rounded-lg border border-line bg-white px-2 py-2 text-[13px] font-semibold"
-                  >
-                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: platformColor[platform] }} aria-hidden="true" />
-                    <span className="font-numeric">{platform}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <PlatformHub />
           </article>
         </div>
       </div>

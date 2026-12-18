@@ -1,5 +1,6 @@
 "use client";
 
+import { LogoMark } from "@/components/logo";
 import { SampleBadge } from "@/components/sample-badge";
 import { roiReports, type ReportId } from "@/lib/content";
 import { formatCount, formatTaka } from "@/lib/format";
@@ -28,8 +29,9 @@ export function TelegramPanel() {
     <div className="bg-[#0E1621] p-3 sm:p-5">
       <article className="overflow-hidden rounded-2xl border border-[#223246]" aria-live="polite">
         <header className="flex items-center gap-3 bg-[#17212B] px-3 py-3 sm:px-4">
-          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#229ED9] font-numeric text-[13px] font-bold text-white">
-            SR
+          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0A1F17]">
+            <LogoMark tone="light" className="h-6 w-6" />
+            <span className="sr-only">SalesRescue</span>
             <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white ring-2 ring-[#17212B]">
               <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden="true">
                 <circle cx="6" cy="6" r="6" fill="#229ED9" />
