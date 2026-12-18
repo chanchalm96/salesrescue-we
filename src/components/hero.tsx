@@ -91,12 +91,15 @@ export function Hero() {
                   {INTEGRATIONS.map((item) => (
                     <li key={item.name} className="inline-flex items-center gap-2 whitespace-nowrap">
                       <span
-                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md shadow-[0_2px_8px_rgba(0,0,0,0.12)]"
-                        style={{ backgroundColor: item.color, color: "#ffffff" }}
+                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg shadow-[0_2px_8px_rgba(0,0,0,0.12)]"
+                        style={{ backgroundColor: item.logo && !item.tile ? "#ffffff" : item.color, color: "#ffffff" }}
                         aria-hidden="true"
                       >
-                        {item.path ? (
-                          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor">
+                        {item.logo ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={item.logo} alt="" width={28} height={28} loading="lazy" className={item.tile ? "h-full w-full object-cover" : "h-[22px] w-[22px] object-contain"} />
+                        ) : item.path ? (
+                          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
                             <path d={item.path} />
                           </svg>
                         ) : (
