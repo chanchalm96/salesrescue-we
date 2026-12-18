@@ -739,6 +739,10 @@ html[data-sr-locale="en"] .sr-dashboard .sr-lang-en {
   }
 
   .sr-pill.is-open {
+    background: #ffffff;
+  }
+
+  .sr-pill.is-dark.is-open {
     background: #0a0e0d;
   }
 
@@ -868,10 +872,19 @@ html[data-sr-locale="en"] .sr-dashboard .sr-lang-en {
     padding: 0 0.75rem;
     font-size: 1rem;
     font-weight: 500;
-    color: rgba(244, 246, 245, 0.85);
+    color: #1f322b;
   }
 
   .sr-menu-link:hover {
+    background: rgba(7, 30, 23, 0.05);
+    color: #071e17;
+  }
+
+  .sr-pill.is-dark .sr-menu-link {
+    color: rgba(244, 246, 245, 0.85);
+  }
+
+  .sr-pill.is-dark .sr-menu-link:hover {
     background: rgba(255, 255, 255, 0.06);
     color: #fff;
   }
@@ -1068,4 +1081,10 @@ html:not([data-site-theme="dark"]) .hero-shell svg[role="img"] > circle:first-of
 }
 html:not([data-site-theme="dark"]) .hero-shell svg[role="img"] text {
   fill: #0a1f17;
+}
+
+/* Green menu links (Sign up, Dashboard) need a deeper green on the white menu.
+   Unlayered so it beats the text-[#10B981] utility. */
+.sr-pill:not(.is-dark) .sr-menu-link.text-\[\#10B981\] {
+  color: #047857;
 }

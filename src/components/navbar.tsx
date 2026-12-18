@@ -14,7 +14,7 @@ export function Navbar() {
   const t = useT();
   const theme = useSiteTheme();
   const [menuOpen, setMenuOpen] = useState(false);
-  const dark = theme === "dark" || menuOpen;
+  const dark = theme === "dark";
 
   function go(href: string) {
     if (href.startsWith("#")) return onHome ? href : `/${href}`;
@@ -72,8 +72,8 @@ export function Navbar() {
         </div>
 
         {menuOpen ? (
-          <nav id="mobile-nav" className="border-t border-white/10 px-3 pb-4 pt-2 xl:hidden" aria-label={t("মোবাইল", "Mobile")}>
-            <MenuPrefs />
+          <nav id="mobile-nav" className={`border-t px-3 pb-4 pt-2 xl:hidden ${dark ? "border-white/10" : "border-[#071E17]/10"}`} aria-label={t("মোবাইল", "Mobile")}>
+            <MenuPrefs dark={dark} />
             <ul className="flex flex-col">
               {navLinks.map((link) => (
                 <li key={link.href}>
@@ -125,16 +125,16 @@ function QuickToggles({ dark }: { dark: boolean }) {
 }
 
 /** Labelled theme and language choices at the top of the open menu. */
-function MenuPrefs() {
+function MenuPrefs({ dark }: { dark: boolean }) {
   const t = useT();
   const theme = useSiteTheme();
   const locale = useSiteLocale();
 
   return (
-    <div className="grid gap-2 border-b border-white/10 px-2 pb-3 pt-1">
+    <div className={`grid gap-2 border-b px-2 pb-3 pt-1 ${dark ? "border-white/10" : "border-[#071E17]/10"}`}>
       <div className="flex items-center justify-between gap-3">
-        <span className="text-sm text-white/60">{t("থিম", "Theme")}</span>
-        <div role="group" aria-label={t("থিম", "Theme")} className="sr-toggle is-dark">
+        <span className={`text-sm ${dark ? "text-white/60" : "text-[#4B5B55]"}`}>{t("থিম", "Theme")}</span>
+        <div role="group" aria-label={t("থিম", "Theme")} className={`sr-toggle ${dark ? "is-dark" : ""}`}>
           <button type="button" aria-pressed={theme === "light"} onClick={() => setSiteTheme("light")}>
             <Sun className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
             {t("লাইট", "Light")}
@@ -146,8 +146,8 @@ function MenuPrefs() {
         </div>
       </div>
       <div className="flex items-center justify-between gap-3">
-        <span className="text-sm text-white/60">{t("ভাষা", "Language")}</span>
-        <div role="group" aria-label={t("ভাষা", "Language")} className="sr-toggle is-dark">
+        <span className={`text-sm ${dark ? "text-white/60" : "text-[#4B5B55]"}`}>{t("ভাষা", "Language")}</span>
+        <div role="group" aria-label={t("ভাষা", "Language")} className={`sr-toggle ${dark ? "is-dark" : ""}`}>
           <button type="button" aria-pressed={locale === "bn"} onClick={() => setSiteLocale("bn")} lang="bn">
             বাংলা
           </button>
