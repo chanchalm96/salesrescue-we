@@ -1,0 +1,215 @@
+import type { LeadStatus } from "@/lib/content-types";
+
+export type { Lead, LeadFilter, LeadSource, LeadStatus } from "@/lib/content-types";
+
+export const platforms = [
+  "WooCommerce",
+  "Shopify",
+  "Custom Website",
+  "Facebook Page",
+] as const;
+
+export const navLinks = [
+  { href: "#how", label: "কীভাবে কাজ করে" },
+  { href: "#demo", label: "লাইভ ডেমো" },
+  { href: "#calculator", label: "লস ক্যালকুলেটর" },
+  { href: "#pricing", label: "প্রাইসিং" },
+] as const;
+
+/**
+ * Fictional sample leads. Phone numbers use an obvious 000 block.
+ * Nothing here is a customer record.
+ */
+export const initialLeads = [
+  {
+    id: "lead-rafi",
+    name: "রাফি আহমেদ",
+    phone: "01711-000412",
+    source: "Facebook Form" as const,
+    cart: 2450,
+    minutesAgo: 12,
+    status: "পেন্ডিং" as const,
+  },
+  {
+    id: "lead-nusrat",
+    name: "Nusrat Jahan",
+    phone: "01819-000390",
+    source: "WooCommerce" as const,
+    cart: 1890,
+    minutesAgo: 28,
+    status: "পেন্ডিং" as const,
+  },
+  {
+    id: "lead-kamrul",
+    name: "কামরুল হাসান",
+    phone: "০১৯১২-০০০৬৭৮",
+    source: "Shopify" as const,
+    cart: 3200,
+    minutesAgo: 41,
+    status: "SMS পাঠানো হয়েছে" as const,
+  },
+  {
+    id: "lead-mitu",
+    name: "Mitu Akter",
+    phone: "01611-000209",
+    source: "Facebook Form" as const,
+    cart: 980,
+    minutesAgo: 55,
+    status: "উদ্ধার হয়েছে" as const,
+  },
+  {
+    id: "lead-shahriar",
+    name: "শাহরিয়ার রহমান",
+    phone: "01311-000812",
+    source: "WooCommerce" as const,
+    cart: 4150,
+    minutesAgo: 73,
+    status: "পেন্ডিং" as const,
+  },
+];
+
+export const leadFilters = ["সবগুলো", "পেন্ডিং", "উদ্ধার হয়েছে"] as const;
+
+export const heroEvents = [
+  {
+    phone: "017XX-XXX412",
+    tone: "safe" as const,
+    detailLead: "Steadfast",
+    detailFigure: "94%",
+    detailTail: "Full COD অনুমোদিত",
+  },
+  {
+    phone: "019XX-XXX889",
+    tone: "risk" as const,
+    detailLead: "রেশিও",
+    detailFigure: "৩১%",
+    detailTail: "৳১৩০ অগ্রিম চাওয়া হয়েছে",
+  },
+];
+
+export const flows = {
+  website: {
+    id: "website",
+    label: "ওয়েবসাইট আছে",
+    steps: [
+      {
+        title: "১-লাইন স্ক্রিপ্ট বা প্লাগইন যুক্ত করুন",
+        body: "WooCommerce, Shopify বা কাস্টম সাইট — একবার যুক্ত করলেই অসম্পূর্ণ চেকআউট ড্যাশবোর্ডে আসে।",
+      },
+      {
+        title: "অসম্পূর্ণ চেকআউট ও কুরিয়ার রেশিও অটো-চেক",
+        body: "নম্বর পড়লে Steadfast, Pathao, RedX, Paperfly ও Carrybee-এর ডেলিভারি রেশিও এক জায়গায় দেখা যায়।",
+      },
+      {
+        title: "স্মার্ট আংশিক COD ও SMS ফলো-আপ",
+        body: "ভালো কাস্টমার পায় সম্পূর্ণ COD। ঝুঁকিপূর্ণ অর্ডারে অগ্রিম, সাথে ৩০ মিনিটের বাংলা SMS।",
+      },
+      {
+        title: "প্রতি সপ্তাহে Telegram-এ টাকার হিসাব",
+        body: "উদ্ধারকৃত সেলস, ব্লক করা অর্ডার ও বাঁচানো রিটার্ন খরচ — এক বার্তায়।",
+      },
+    ],
+  },
+  facebook: {
+    id: "facebook",
+    label: "শুধু Facebook পেজ",
+    steps: [
+      {
+        title: "রেডি ১-পেজ অর্ডার লিংক শেয়ার করুন",
+        body: "লিংকটি নিজের Facebook পেজে দিলেই অর্ডার আসে। আলাদা ওয়েবসাইট লাগে না।",
+      },
+      {
+        title: "কাস্টমারের নম্বর দিলেই ৫ কুরিয়ারের রেশিও দেখুন",
+        body: "একই পাঁচ কুরিয়ার: Steadfast, Pathao, RedX, Paperfly, Carrybee।",
+      },
+      {
+        title: "ঝুঁকিপূর্ণ নম্বরে bKash/Nagad অগ্রিম লিংক ও ১-ট্যাপ ফলো-আপ",
+        body: "ভালো কাস্টমারকে অগ্রিম দিয়ে বিরক্ত করা হয় না। ঝুঁকিতে ৳৭০ (ঢাকা) বা ৳১৩০ (ঢাকার বাইরে)।",
+      },
+      {
+        title: "সাপ্তাহিক Telegram রিপোর্ট",
+        body: "পেজের উদ্ধার, ব্লক ও বাঁচানো খরচের হিসাব সপ্তাহে একবার Telegram-এ।",
+      },
+    ],
+  },
+} as const;
+
+export type FlowId = keyof typeof flows;
+
+export const stepMarks = ["১", "২", "৩", "৪"] as const;
+
+export const roiReports = {
+  week: {
+    id: "week" as const,
+    toggle: "গত সপ্তাহ (স্যাম্পল)",
+    heading: "গত সপ্তাহের সারাংশ",
+    incomplete: 86,
+    rescuedCount: 21,
+    rescuedAmount: 48600,
+    blocked: 14,
+    shippingSaved: 3080,
+    net: 51680,
+  },
+  month: {
+    id: "month" as const,
+    toggle: "এই মাস (স্যাম্পল)",
+    heading: "এই মাসের সারাংশ",
+    incomplete: 348,
+    rescuedCount: 74,
+    rescuedAmount: 178400,
+    blocked: 46,
+    shippingSaved: 10120,
+    net: 188520,
+  },
+};
+
+export type ReportId = keyof typeof roiReports;
+
+export const faqs = [
+  {
+    q: "আমার ওয়েবসাইট নেই, শুধু Facebook পেজ আছে—আমি কি ব্যবহার করতে পারব?",
+    a: "হ্যাঁ। শুধু Facebook পেজ থাকলে একটি রেডি ১-পেজ অর্ডার লিংক পেজে শেয়ার করলেই চলে। কাস্টমার নম্বর দিলে Steadfast, Pathao, RedX, Paperfly ও Carrybee-এর ডেলিভারি রেশিও দেখা যায়, ঝুঁকিপূর্ণ নম্বরে bKash/Nagad অগ্রিম লিংক যায়, এবং ১-ট্যাপে ফলো-আপ করা যায়।",
+  },
+  {
+    q: "SMS পাঠানোর খরচ কে দেবে?",
+    a: "SMS-এর খরচ আপনার নিজস্ব গেটওয়ে থেকে যাবে। SalesRescue-এর সেটআপ বা মাসিক ফিতে SMS ক্রেডিট ধরা নেই। হট-লিডের ফোন কলও আপনার নিজের টিম থেকেই করতে হবে।",
+  },
+  {
+    q: "ভালো কাস্টমার কি অগ্রিম পেমেন্টের কারণে অর্ডার বাতিল করবে?",
+    a: "স্মার্ট আংশিক COD ভালো কাস্টমারকে অগ্রিম পেমেন্টে বিরক্ত করে না। ডেলিভারি রেশিও ভালো এবং ঢাকার ভেতরের অর্ডারে সম্পূর্ণ COD-ই থাকে। অগ্রিম ৳৭০ (ঢাকা) বা ৳১৩০ (ঢাকার বাইরে) শুধু মাঝারি বা উচ্চ ঝুঁকির নম্বরে, অথবা ঢাকার বাইরের অর্ডারে চাওয়া হয়।",
+  },
+  {
+    q: "সেটআপ করতে কত সময় লাগে?",
+    a: "পাইলট প্যাকেজে ৩০ দিনের পূর্ণ সেটআপ ও ট্রায়াল থাকে। ওয়েবসাইট হলে প্লাগইন বা ১-লাইন স্ক্রিপ্ট, শুধু Facebook পেজ হলে অর্ডার লিংক — অ্যাক্সেস পাওয়ার পর সাধারণত কয়েক কর্মদিবসের মধ্যে চালু করা যায়। কুরিয়ার অ্যাকাউন্ট ও প্ল্যাটফর্ম ভেদে সময় কমবেশি হতে পারে।",
+  },
+  {
+    q: "কোন কোন কুরিয়ারের ডেটা চেক করা যাবে?",
+    a: "পাঁচটি কুরিয়ার: Steadfast, Pathao, RedX, Paperfly এবং Carrybee। এই পেজের লাইভ ডেমো একটি সিমুলেশন — এখানে আসল কুরিয়ার API কল হয় না।",
+  },
+] as const;
+
+export const pilotBullets = [
+  "সম্পূর্ণ সেটআপ (ওয়েবসাইট বা Facebook অর্ডার পেজ)",
+  "৫-কুরিয়ার রেশিও ও স্মার্ট COD রুল",
+  "অসম্পূর্ণ অর্ডার ফলো-আপ ড্যাশবোর্ড",
+  "সাপ্তাহিক Telegram ROI রিপোর্ট",
+] as const;
+
+export const standardBullets = [
+  "পাইলটের সব সুবিধা",
+  "আনলিমিটেড অর্ডার ও লিড ট্র্যাকিং",
+  "প্রায়োরিটি সাপোর্ট ও কাস্টম রুল টিউনিং",
+  "ক্লায়েন্টের নিজস্ব SMS গেটওয়ে ইন্টিগ্রেশন",
+] as const;
+
+export const pricingNote =
+  "SMS খরচ ক্লায়েন্টের নিজস্ব গেটওয়ে থেকে এবং হট-লিড ফোন কল আপনার নিজের টিম থেকেই করবেন।";
+
+export const calculatorDisclaimer =
+  "এটি একটি আনুমানিক হিসাব — আপনার স্টোরের আসল রিটার্ন হার অনুযায়ী ফল ভিন্ন হতে পারে।";
+
+export function statusTone(status: LeadStatus): "pending" | "sent" | "rescued" {
+  if (status === "উদ্ধার হয়েছে") return "rescued";
+  if (status === "SMS পাঠানো হয়েছে") return "sent";
+  return "pending";
+}

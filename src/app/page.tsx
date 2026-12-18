@@ -1,0 +1,63 @@
+import { BeforeAfter } from "@/components/before-after";
+import { ComparisonMatrix } from "@/components/comparison-matrix";
+import { Calculator } from "@/components/calculator";
+import { DemoConsole } from "@/components/demo-console";
+import { DemoRequestProvider } from "@/components/demo-request";
+import { Faq } from "@/components/faq";
+import { FeatureBento } from "@/components/feature-bento";
+import { FinalCta } from "@/components/final-cta";
+import { Footer } from "@/components/footer";
+import { Hero } from "@/components/hero";
+import { HowItWorks } from "@/components/how-it-works";
+import { MobileCtaBar } from "@/components/mobile-cta";
+import { PipelineSim } from "@/components/pipeline-sim";
+import { PlatformHub } from "@/components/platform-hub";
+import { Navbar } from "@/components/navbar";
+import { Pricing } from "@/components/pricing";
+import { Reveal } from "@/components/reveal";
+
+export default function HomePage() {
+  return (
+    <DemoRequestProvider>
+      <Navbar />
+      <main id="main">
+        <Hero />
+        <Reveal>
+          <BeforeAfter />
+        </Reveal>
+        <Reveal>
+          <DemoConsole />
+        </Reveal>
+        <Reveal>
+          <PipelineSim />
+        </Reveal>
+        <Reveal>
+          <HowItWorks />
+        </Reveal>
+        <Reveal>
+          <PlatformHub />
+        </Reveal>
+        <Reveal>
+          <FeatureBento />
+        </Reveal>
+        <Reveal>
+          <Calculator />
+        </Reveal>
+        <Reveal>
+          <ComparisonMatrix />
+        </Reveal>
+        <Reveal>
+          <Pricing />
+        </Reveal>
+        <Reveal>
+          <Faq />
+        </Reveal>
+        <Reveal>
+          <FinalCta />
+        </Reveal>
+      </main>
+      <Footer />
+      <MobileCtaBar />
+    </DemoRequestProvider>
+  );
+}

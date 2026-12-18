@@ -1,0 +1,121 @@
+"use client";
+
+import { RecoveryPanel } from "@/components/recovery-panel";
+import { RiskPanel } from "@/components/risk-panel";
+import { SampleBadge } from "@/components/sample-badge";
+import { SampleChart } from "@/components/sample-chart";
+import { SectionHeading } from "@/components/section-heading";
+import { TelegramPanel } from "@/components/telegram-panel";
+import { useState } from "react";
+
+const tabs = [
+  { id: "overview", label: "ওভারভিউ ও চার্ট" },
+  { id: "recovery", label: "অসম্পূর্ণ অর্ডার" },
+  { id: "risk", label: "৫-কুরিয়ার রিস্ক চেকার" },
+  { id: "telegram", label: "Telegram রিপোর্ট" },
+] as const;
+
+type TabId = (typeof tabs)[number]["id"];
+
+const strip = [
+  { value: "৳18,450", label: "উদ্ধারকৃত সেলস", delta: "+12%" },
+  { value: "7", label: "ব্লক", delta: "+9%" },
+  { value: "৳1,540", label: "সাশ্রয়", delta: "+8%" },
+];
+
+export function DemoConsole() {
+  const [tab, setTab] = useState<TabId>("overview");
+
+  return (
+    <section id="demo" className="scroll-mt-24 bg-[#F6F4EE]">
+      <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+        <SectionHeading
+          kicker="লাইভ ডেমো"
+          title={
+            <>
+              নিজেই চালিয়ে দেখুন — <span className="font-numeric">SalesRescue</span> লাইভ ডেমো
+            </>
+          }
+        >
+          <p>এগুলো ডেমো ডেটা, আপনার স্টোরের আসল হিসাব নয়।</p>
+        </SectionHeading>
+
+        <div className="mt-8 overflow-hidden rounded-[1.4rem] border border-[#0B2A20] bg-[#041510] shadow-[0_28px_70px_rgba(4,21,16,0.28)]">
+          <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
+            <span className="flex shrink-0 gap-1.5" aria-hidden="true">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" />
+            </span>
+            <p className="min-w-0 flex-1 truncate rounded-md bg-white/8 px-3 py-1 text-center font-numeric text-[11px] text-ivory/70 sm:text-xs">
+              app.salesrescue.com/dashboard
+            </p>
+            <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 font-numeric text-[11px] font-semibold text-[#34D399] sm:inline-flex">
+              <span className="live-dot h-1.5 w-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
+              LIVE
+            </span>
+            <SampleBadge tone="dark" />
+          </div>
+          <div className="grid grid-cols-3 divide-x divide-white/10 border-t border-white/10 bg-[#07231A] text-ivory">
+            {strip.map((item) => (
+              <div key={item.label} className="min-w-0 px-2 py-3 text-center sm:px-4">
+                <p className="font-numeric text-base font-semibold tabular-nums sm:text-xl">{item.value}</p>
+                <p className="font-numeric text-[11px] font-semibold text-[#34D399]">{item.delta}</p>
+                <p className="text-[11px] leading-4 text-ivory/60 sm:text-xs">{item.label}</p>
+              </div>
+            ))}
+          </div>
+          <p className="border-t border-white/10 bg-[#07231A] px-3 py-1.5 text-center text-[11px] text-ivory/50">
+            স্যাম্পল ট্রেন্ড — আসল গ্রোথ নয়
+          </p>
+
+          <div className="flex min-w-0 flex-col bg-[#F7F4EE] lg:flex-row">
+            <div className="flex gap-2 overflow-x-auto border-b border-line bg-[#07231A] p-2 lg:w-56 lg:shrink-0 lg:flex-col lg:overflow-visible lg:border-r lg:border-b-0 lg:border-white/10 lg:p-3" role="tablist" aria-label="SalesRescue ডেমো">
+              {tabs.map((item) => {
+                const selected = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    id={`tab-${item.id}`}
+                    aria-selected={selected}
+                    aria-controls={`panel-${item.id}`}
+                    className={`shrink-0 rounded-xl px-3 py-2.5 text-left text-sm font-semibold leading-5 whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#34D399] lg:w-full lg:whitespace-normal ${selected ? "bg-white text-ink" : "text-ivory/80 hover:bg-white/10"}`}
+                    onClick={() => setTab(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" hidden={tab !== "overview"} className="p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-semibold">৩০ দিনের স্যাম্পল</h3>
+                  <SampleBadge />
+                </div>
+                <p className="mt-2 text-sm leading-6 text-muted">
+                  উদ্ধারকৃত সেলস বনাম ব্লক করা ঝুঁকিপূর্ণ COD। বার বা দিনের স্লাইডারে চাপলে সেই দিনের অঙ্ক বদলায়। কোনো স্টোরের আসল সেলস নয়।
+                </p>
+                <div className="mt-4 rounded-2xl border border-line bg-white p-3 sm:p-4">
+                  <SampleChart />
+                </div>
+              </div>
+              <div role="tabpanel" id="panel-recovery" aria-labelledby="tab-recovery" hidden={tab !== "recovery"}>
+                <RecoveryPanel />
+              </div>
+              <div role="tabpanel" id="panel-risk" aria-labelledby="tab-risk" hidden={tab !== "risk"}>
+                <RiskPanel />
+              </div>
+              <div role="tabpanel" id="panel-telegram" aria-labelledby="tab-telegram" hidden={tab !== "telegram"}>
+                <TelegramPanel />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
