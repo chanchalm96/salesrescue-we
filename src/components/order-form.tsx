@@ -1,6 +1,8 @@
 "use client";
 
+import { localizeCourierLabel, translateMessage } from "@/components/dashboard/copy";
 import { api } from "@/lib/api-client";
+import { useSiteLocale } from "@/lib/site-prefs";
 import { formatTaka } from "@/lib/format";
 import { normalizeBdPhone } from "@/lib/phone";
 import { card, textField } from "@/lib/ui";
@@ -10,20 +12,22 @@ import { useState, type FormEvent } from "react";
 
 type Phase = "form" | "success";
 
-function trustPill(risk: CustomerRisk | null, checking: boolean): { label: string; className: string } | null {
-  if (checking) return { label: "যাচাই হচ্ছে…", className: "bg-[#F3F1EA] text-muted" };
+type T = (bn: string, en: string) => string;
+
+function trustPill(risk: CustomerRisk | null, checking: boolean, t: T): { label: string; className: string } | null {
+  if (checking) return { label: t("যাচাই হচ্ছে…", "Checking…"), className: "bg-[#F3F1EA] text-muted" };
   if (!risk) return null;
-  if (risk.code === "blocked") return { label: "ব্লকড", className: "bg-[#FDECEC] text-danger" };
+  if (risk.code === "blocked") return { label: t("ব্লকড", "Blocked"), className: "bg-[#FDECEC] text-danger" };
   const source = risk.courier?.source;
   const ratio = risk.courier?.successRatio;
   if (source === "bdcourier" && typeof ratio === "number") {
     const tone = ratio >= 80 ? "bg-[#E7F6EF] text-[#065F46]" : ratio >= 50 ? "bg-[#FBF3E4] text-[#92400E]" : "bg-[#FDECEC] text-danger";
-    return { label: `ট্রাস্ট ${ratio}%`, className: tone };
+    return { label: t(`ট্রাস্ট ${ratio}%`, `Trust ${ratio}%`), className: tone };
   }
   if (source === "store_history" && typeof ratio === "number") {
-    return { label: `স্টোর হিস্ট্রি ${ratio}%`, className: "bg-[#F3F1EA] text-ink" };
+    return { label: t(`স্টোর হিস্ট্রি ${ratio}%`, `Store history ${ratio}%`), className: "bg-[#F3F1EA] text-ink" };
   }
-  return { label: "আনভেরিফায়েড", className: "bg-[#F3F1EA] text-muted" };
+  return { label: t("আনভেরিফায়েড", "Unverified"), className: "bg-[#F3F1EA] text-muted" };
 }
 
 export function OrderForm({ store }: { store: PublicStore }) {
@@ -39,10 +43,12 @@ export function OrderForm({ store }: { store: PublicStore }) {
   const [checking, setChecking] = useState(false);
   const [pending, setPending] = useState(false);
   const [phase, setPhase] = useState<Phase>("form");
+  const locale = useSiteLocale();
+  const t: T = (bn, en) => (locale === "en" ? en : bn);
 
   const advance = isDhaka ? store.dhakaAdvance : store.outsideDhakaAdvance;
   const showAdvance = risk?.codDecision === "partial_cod" || risk?.code === "advance_required";
-  const pill = trustPill(risk, checking);
+  const pill = trustPill(risk, checking, t);
 
   async function checkRisk(nextPhone = phone) {
     const normalized = normalizeBdPhone(nextPhone);
@@ -121,8 +127,8 @@ export function OrderForm({ store }: { store: PublicStore }) {
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E7F6EF] text-[#047857]">
           <Check className="h-6 w-6" aria-hidden="true" />
         </span>
-        <h2 className="mt-4 text-2xl font-semibold text-ink">অর্ডার সেভ হয়েছে</h2>
-        <p className="mt-3 text-base leading-7 text-muted">{store.name} শীঘ্রই আপনার সাথে যোগাযোগ করবে। এই পেজে কোনো নমুনা ডেটা দেখানো হয় না।</p>
+        <h2 className="mt-4 text-2xl font-semibold text-ink">{t("অর্ডার সেভ হয়েছে", "Order saved")}</h2>
+        <p className="mt-3 text-base leading-7 text-muted">{store.name} {t("শীঘ্রই আপনার সাথে যোগাযোগ করবে। এই পেজে কোনো নমুনা ডেটা দেখানো হয় না।", "will contact you soon. This page never shows sample data.")}</p>
       </section>
     );
   }
@@ -130,19 +136,19 @@ export function OrderForm({ store }: { store: PublicStore }) {
   return (
     <form className={`${card} grid gap-4 p-5 sm:p-6`} onSubmit={onSubmit}>
       <label className="grid gap-1.5 text-sm font-medium text-ink">
-        নাম
+        {t("নাম", "Name")}
         <input className={textField} required value={name} onChange={(event) => setName(event.target.value)} />
       </label>
       <div>
         <label className="grid gap-1.5 text-sm font-medium text-ink" htmlFor="order-phone">
-          ফোন
+          {t("ফোন", "Phone")}
         </label>
         <input
           id="order-phone"
           className={`${textField} mt-1.5`}
           required
           inputMode="tel"
-          placeholder="০১৭… বা 017…"
+          placeholder={t("০১৭… বা 017…", "017…")}
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
           onBlur={() => void checkRisk()}
@@ -152,22 +158,22 @@ export function OrderForm({ store }: { store: PublicStore }) {
             <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${pill.className}`}>{pill.label}</span>
           </p>
         ) : (
-          <p className="mt-2 text-xs leading-5 text-muted">ফোন লিখে বাইরে চাপুন — যাচাই স্ট্যাটাস এখানে আসবে।</p>
+          <p className="mt-2 text-xs leading-5 text-muted">{t("ফোন লিখে বাইরে চাপুন — যাচাই স্ট্যাটাস এখানে আসবে।", "Enter the phone and tap outside — the check status appears here.")}</p>
         )}
       </div>
       <div>
-        <p className="text-sm font-medium text-ink">এলাকা</p>
-        <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-2xl bg-[#F3F1EA] p-1" role="group" aria-label="এলাকা">
+        <p className="text-sm font-medium text-ink">{t("এলাকা", "Area")}</p>
+        <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-2xl bg-[#F3F1EA] p-1" role="group" aria-label={t("এলাকা", "Area")}>
           {(
             [
-              [true, "ঢাকার ভেতরে"],
-              [false, "ঢাকার বাইরে"],
-            ] as const
+              [true, t("ঢাকার ভেতরে", "Inside Dhaka")],
+              [false, t("ঢাকার বাইরে", "Outside Dhaka")],
+            ] as [boolean, string][]
           ).map(([value, label]) => {
             const selected = isDhaka === value;
             return (
               <button
-                key={label}
+                key={String(value)}
                 type="button"
                 aria-pressed={selected}
                 className={`min-h-12 rounded-xl text-sm font-semibold ${selected ? "bg-white text-ink shadow-[0_1px_2px_rgba(7,30,23,0.08)]" : "text-muted"}`}
@@ -180,32 +186,32 @@ export function OrderForm({ store }: { store: PublicStore }) {
         </div>
       </div>
       <label className="grid gap-1.5 text-sm font-medium text-ink">
-        ঠিকানা
+        {t("ঠিকানা", "Address")}
         <textarea className={`${textField} min-h-24 py-3`} required value={address} onChange={(event) => setAddress(event.target.value)} />
       </label>
       <label className="grid gap-1.5 text-sm font-medium text-ink">
-        পণ্য
+        {t("পণ্য", "Product")}
         <input className={textField} required value={product} onChange={(event) => setProduct(event.target.value)} />
       </label>
       <label className="grid gap-1.5 text-sm font-medium text-ink">
-        দাম (৳)
+        {t("দাম (৳)", "Price (৳)")}
         <input className={textField} required inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} />
       </label>
 
-      {risk?.code === "blocked" ? <p className="rounded-2xl border border-[#F0C9C9] bg-[#FDECEC] px-3 py-2 text-sm leading-6 text-danger">{risk.message}</p> : null}
+      {risk?.code === "blocked" ? <p className="rounded-2xl border border-[#F0C9C9] bg-[#FDECEC] px-3 py-2 text-sm leading-6 text-danger">{translateMessage(risk.message ?? "", locale)}</p> : null}
       {risk && risk.code !== "blocked" && risk.courier ? (
         <p className="rounded-xl bg-ivory px-3 py-2 text-sm leading-6 text-ink">
-          {risk.courier.label}
-          {risk.courier.successRatio === null ? " — এখনো যাচাই করা রেশিও নেই।" : ` — ${risk.courier.successRatio}%`}
+          {localizeCourierLabel(risk.courier.label, locale)}
+          {risk.courier.successRatio === null ? t(" — এখনো যাচাই করা রেশিও নেই।", " — no verified ratio yet.") : ` — ${risk.courier.successRatio}%`}
         </p>
       ) : null}
-      {risk?.duplicateWarning ? <p className="text-sm leading-6 text-amber">এই নম্বর থেকে গত ৩০ মিনিটে আরেকটি লিড এসেছে।</p> : null}
+      {risk?.duplicateWarning ? <p className="text-sm leading-6 text-amber">{t("এই নম্বর থেকে গত ৩০ মিনিটে আরেকটি লিড এসেছে।", "Another lead came from this number in the last 30 minutes.")}</p> : null}
       {showAdvance ? (
         <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#E2136E] to-[#F6921E] p-4 text-white shadow-[0_16px_40px_rgba(226,19,110,0.28)]">
-          <p className="text-xs font-semibold tracking-wide text-white/80">আংশিক COD</p>
-          <p className="mt-1 text-sm font-medium">ডেলিভারি অগ্রিম</p>
+          <p className="text-xs font-semibold tracking-wide text-white/80">{t("আংশিক COD", "Partial COD")}</p>
+          <p className="mt-1 text-sm font-medium">{t("ডেলিভারি অগ্রিম", "Delivery advance")}</p>
           <p className="mt-1 font-numeric text-4xl font-semibold tabular-nums">{formatTaka(risk?.advanceRequired || advance)}</p>
-          <p className="mt-2 text-sm leading-6 text-white/90">bKash বা Nagad-এ পাঠিয়ে TrxID দিন।</p>
+          <p className="mt-2 text-sm leading-6 text-white/90">{t("bKash বা Nagad-এ পাঠিয়ে TrxID দিন।", "Send via bKash or Nagad, then enter the TrxID.")}</p>
           <div className="mt-3 grid gap-2">
             {store.bkashNumber ? (
               <div className="rounded-xl bg-white px-3 py-2 text-[#9D0C4A]">
@@ -221,7 +227,7 @@ export function OrderForm({ store }: { store: PublicStore }) {
             ) : null}
           </div>
           {!store.bkashNumber && !store.nagadNumber ? (
-            <p className="mt-3 rounded-xl bg-black/15 px-3 py-2 text-sm leading-6">স্টোর এখনো bKash/Nagad নম্বর যোগ করেনি।</p>
+            <p className="mt-3 rounded-xl bg-black/15 px-3 py-2 text-sm leading-6">{t("স্টোর এখনো bKash/Nagad নম্বর যোগ করেনি।", "The store hasn't added a bKash/Nagad number yet.")}</p>
           ) : (
             <label className="mt-3 grid gap-1.5 text-sm font-medium">
               TrxID
@@ -232,12 +238,12 @@ export function OrderForm({ store }: { store: PublicStore }) {
       ) : null}
       {risk?.codDecision === "full_cod" ? (
         <p className="rounded-xl border border-safe/30 bg-[#E7F6EF] px-3 py-2 text-sm leading-6 text-[#065F46]">
-          এই নম্বরে সম্পূর্ণ ক্যাশ অন ডেলিভারি (COD) প্রযোজ্য।
+          {t("এই নম্বরে সম্পূর্ণ ক্যাশ অন ডেলিভারি (COD) প্রযোজ্য।", "Full cash on delivery (COD) applies to this number.")}
         </p>
       ) : null}
-      {error ? <p className="text-sm leading-6 text-danger">{error}</p> : null}
+      {error ? <p className="text-sm leading-6 text-danger">{translateMessage(error, locale)}</p> : null}
       <button className="glow-btn w-full disabled:opacity-50" type="submit" disabled={pending || risk?.code === "blocked"}>
-        {pending ? "সেভ হচ্ছে…" : "অর্ডার নিশ্চিত করুন"}
+        {pending ? t("সেভ হচ্ছে…", "Saving…") : t("অর্ডার নিশ্চিত করুন", "Confirm order")}
       </button>
     </form>
   );

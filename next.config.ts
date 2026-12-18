@@ -9,6 +9,17 @@ const nextConfig: NextConfig = {
     // setting ("Turbopack workerThreads fix for Hostinger build").
     turbopackPluginRuntimeStrategy: "workerThreads",
   },
+  async redirects() {
+    // One address for search engines: www.salesrescue.com -> salesrescue.com.
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.salesrescue.com" }],
+        destination: "https://salesrescue.com/:path*",
+        permanent: true,
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -1,7 +1,10 @@
 "use client";
 
 import { AuthShell } from "@/components/auth-shell";
+import { translateMessage } from "@/components/dashboard/copy";
+import { DocTitle } from "@/components/page-prefs";
 import { api } from "@/lib/api-client";
+import { useSiteLocale } from "@/lib/site-prefs";
 import { textField } from "@/lib/ui";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -12,6 +15,8 @@ export function LoginForm() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const router = useRouter();
+  const locale = useSiteLocale();
+  const t = (bn: string, en: string) => (locale === "en" ? en : bn);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,16 +30,20 @@ export function LoginForm() {
       router.push("/dashboard");
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "লগইন করা যায়নি।");
+      setError(translateMessage(caught instanceof Error ? caught.message : "লগইন করা যায়নি।", locale));
       setPending(false);
     }
   }
 
   return (
-    <AuthShell title="লগইন" subtitle="আপনার স্টোর ড্যাশবোর্ডে ঢুকতে ইমেইল ও পাসওয়ার্ড দিন।">
+    <AuthShell
+      title={t("লগইন", "Log in")}
+      subtitle={t("আপনার স্টোর ড্যাশবোর্ডে ঢুকতে ইমেইল ও পাসওয়ার্ড দিন।", "Enter your email and password to open your store dashboard.")}
+    >
+      <DocTitle bn="লগইন — SalesRescue.com" en="Log in — SalesRescue.com" />
       <form className="grid gap-4" onSubmit={onSubmit}>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
-          ইমেইল
+          {t("ইমেইল", "Email")}
           <input
             className={textField}
             type="email"
@@ -45,7 +54,7 @@ export function LoginForm() {
           />
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
-          পাসওয়ার্ড
+          {t("পাসওয়ার্ড", "Password")}
           <input
             className={textField}
             type="password"
@@ -58,12 +67,12 @@ export function LoginForm() {
         </label>
         {error ? <p className="text-sm leading-6 text-danger">{error}</p> : null}
         <button className="glow-btn w-full disabled:opacity-60" type="submit" disabled={pending}>
-          {pending ? "ঢুকছি…" : "লগইন করুন"}
+          {pending ? t("ঢুকছি…", "Logging in…") : t("লগইন করুন", "Log in")}
         </button>
         <p className="text-sm text-muted">
-          অ্যাকাউন্ট নেই?{" "}
+          {t("অ্যাকাউন্ট নেই?", "No account yet?")}{" "}
           <a className="font-semibold text-emerald" href="/signup">
-            অ্যাকাউন্ট খুলুন
+            {t("অ্যাকাউন্ট খুলুন", "Create one")}
           </a>
         </p>
       </form>

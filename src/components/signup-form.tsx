@@ -1,16 +1,19 @@
 "use client";
 
 import { AuthShell } from "@/components/auth-shell";
+import { translateMessage } from "@/components/dashboard/copy";
+import { DocTitle } from "@/components/page-prefs";
 import { api } from "@/lib/api-client";
+import { useSiteLocale } from "@/lib/site-prefs";
 import { textField } from "@/lib/ui";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-const platforms = [
+const platforms: { value: string; label: string; en?: string }[] = [
   { value: "woocommerce", label: "WooCommerce" },
   { value: "shopify", label: "Shopify" },
-  { value: "custom", label: "কাস্টম ওয়েবসাইট" },
-  { value: "facebook", label: "Facebook পেজ" },
+  { value: "custom", label: "কাস্টম ওয়েবসাইট", en: "Custom website" },
+  { value: "facebook", label: "Facebook পেজ", en: "Facebook page" },
 ];
 
 export function SignupForm() {
@@ -23,6 +26,8 @@ export function SignupForm() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const router = useRouter();
+  const locale = useSiteLocale();
+  const t = (bn: string, en: string) => (locale === "en" ? en : bn);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,45 +41,46 @@ export function SignupForm() {
       router.push("/dashboard");
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "অ্যাকাউন্ট তৈরি করা যায়নি।");
+      setError(translateMessage(caught instanceof Error ? caught.message : "অ্যাকাউন্ট তৈরি করা যায়নি।", locale));
       setPending(false);
     }
   }
 
   return (
     <AuthShell
-      title="অ্যাকাউন্ট খুলুন"
-      subtitle="নতুন স্টোর শূন্য লিড নিয়ে শুরু হয়। কোনো নমুনা অর্ডার বা কুরিয়ার রেশিও যোগ করা হয় না।"
+      title={t("অ্যাকাউন্ট খুলুন", "Create your account")}
+      subtitle={t("নতুন স্টোর শূন্য লিড নিয়ে শুরু হয়। কোনো নমুনা অর্ডার বা কুরিয়ার রেশিও যোগ করা হয় না।", "New stores start with zero leads. We never add sample orders or courier ratios.")}
     >
+      <DocTitle bn="অ্যাকাউন্ট খুলুন — SalesRescue.com" en="Create account — SalesRescue.com" />
       <form className="grid gap-4" onSubmit={onSubmit}>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
-          স্টোরের নাম
+          {t("স্টোরের নাম", "Store name")}
           <input className={textField} required minLength={2} value={storeName} onChange={(event) => setStoreName(event.target.value)} />
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
-          আপনার নাম
+          {t("আপনার নাম", "Your name")}
           <input className={textField} required minLength={2} value={ownerName} onChange={(event) => setOwnerName(event.target.value)} />
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
-          ইমেইল
+          {t("ইমেইল", "Email")}
           <input className={textField} type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
-          মোবাইল (ঐচ্ছিক)
-          <input className={textField} inputMode="tel" placeholder="০১৭… বা 017…" value={phone} onChange={(event) => setPhone(event.target.value)} />
+          {t("মোবাইল (ঐচ্ছিক)", "Mobile (optional)")}
+          <input className={textField} inputMode="tel" placeholder={t("০১৭… বা 017…", "017…")} value={phone} onChange={(event) => setPhone(event.target.value)} />
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
-          প্ল্যাটফর্ম
+          {t("প্ল্যাটফর্ম", "Platform")}
           <select className={textField} value={platform} onChange={(event) => setPlatform(event.target.value)}>
             {platforms.map((item) => (
               <option key={item.value} value={item.value}>
-                {item.label}
+                {item.en ? t(item.label, item.en) : item.label}
               </option>
             ))}
           </select>
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
-          পাসওয়ার্ড
+          {t("পাসওয়ার্ড", "Password")}
           <input
             className={textField}
             type="password"
@@ -87,12 +93,12 @@ export function SignupForm() {
         </label>
         {error ? <p className="text-sm leading-6 text-danger">{error}</p> : null}
         <button className="glow-btn w-full disabled:opacity-60" type="submit" disabled={pending}>
-          {pending ? "তৈরি হচ্ছে…" : "অ্যাকাউন্ট তৈরি করুন"}
+          {pending ? t("তৈরি হচ্ছে…", "Creating…") : t("অ্যাকাউন্ট তৈরি করুন", "Create account")}
         </button>
         <p className="text-sm text-muted">
-          আগেই অ্যাকাউন্ট আছে?{" "}
+          {t("আগেই অ্যাকাউন্ট আছে?", "Already have an account?")}{" "}
           <a className="font-semibold text-emerald" href="/login">
-            লগইন
+            {t("লগইন", "Log in")}
           </a>
         </p>
       </form>

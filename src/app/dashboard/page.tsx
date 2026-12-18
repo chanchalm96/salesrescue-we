@@ -11,6 +11,7 @@ export const instant = false;
 
 export const metadata: Metadata = {
   title: "ড্যাশবোর্ড — SalesRescue.com",
+  robots: { index: false, follow: false },
 };
 
 export default function DashboardPage() {

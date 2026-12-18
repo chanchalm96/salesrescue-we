@@ -18,10 +18,14 @@ import { Pricing } from "@/components/pricing";
 import { Reveal } from "@/components/reveal";
 import { SiteShell } from "@/components/site-shell";
 import { SupportSection } from "@/components/support-section";
+import { DocTitle } from "@/components/page-prefs";
+import { homeJsonLd, jsonLdScript, SITE_TITLE, SITE_TITLE_EN } from "@/lib/seo";
 
 export default function HomePage() {
   return (
     <SiteShell>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(homeJsonLd()) }} />
+    <DocTitle bn={SITE_TITLE} en={SITE_TITLE_EN} />
     <DemoRequestProvider>
       <Navbar />
       <main id="main">

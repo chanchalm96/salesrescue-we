@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Hind_Siliguri, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { SkipLink } from "@/components/skip-link";
+import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/seo";
 import { siteBootScript } from "@/lib/site-pref-keys";
 import "./globals.css";
 
@@ -20,10 +21,36 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "SalesRescue.com — অসম্পূর্ণ অর্ডার রিকভারি ও COD রিটার্ন সুরক্ষা",
-  description:
-    "বাংলাদেশের অনলাইন স্টোর ও F-Commerce-এর জন্য অসম্পূর্ণ চেকআউট রিকভারি, ৫ কুরিয়ারের ডেলিভারি রেশিও চেক এবং স্মার্ট আংশিক COD। WooCommerce, Shopify, কাস্টম ওয়েবসাইট ও Facebook পেজ।",
-  applicationName: "SalesRescue.com",
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: SITE_KEYWORDS,
+  authors: [{ name: SITE_NAME, url: SITE_URL }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  category: "business",
+  alternates: { canonical: "/" },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
+  },
+  openGraph: {
+    type: "website",
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    locale: "bn_BD",
+    alternateLocale: ["en_US"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
