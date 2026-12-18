@@ -297,6 +297,12 @@ export type DashboardCopy = {
 };
 
 const errorEn: Record<string, string> = {
+  "অনুরোধ পাঠানো যায়নি।": "Couldn't send the request.",
+  "অনুরোধ এখন সেভ করা যাচ্ছে না।": "The request can't be saved right now.",
+  "আজ অনেকবার অনুরোধ পাঠানো হয়েছে। সরাসরি WhatsApp-এ লিখুন।": "Too many requests today. Please message us on WhatsApp.",
+  "নাম লিখুন।": "Enter your name.",
+  "স্টোর বা পেজের লিংক দিন।": "Enter your store or page link.",
+  "দৈনিক অর্ডার সংখ্যা দিন।": "Enter your daily order count.",
   "bKash/Nagad এর সঠিক TrxID দিন।": "Enter a valid bKash/Nagad TrxID.",
   "দুঃখিত, এই নম্বরে এই মুহূর্তে অর্ডার নেওয়া যাচ্ছে না। অন্য নম্বর দিয়ে চেষ্টা করুন।": "Sorry, orders can't be taken from this number right now. Please try another number.",
   "ঝুঁকিপূর্ণ অর্ডার: কনফার্ম করতে ৳৭০ (ঢাকা) বা ৳১৩০ (ঢাকার বাইরে) bKash/Nagad ডেলিভারি চার্জ অগ্রিম প্রয়োজন": "Risky order: a ৳70 (Dhaka) or ৳130 (outside Dhaka) bKash/Nagad delivery advance is needed to confirm",

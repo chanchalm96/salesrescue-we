@@ -32,14 +32,9 @@ export function DemoConsole() {
     <section id="demo" className="scroll-mt-24 bg-[#F6F4EE]">
       <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
         <SectionHeading
-          kicker={t("লাইভ ডেমো", "Live demo")}
-          title={
-            <>
-              {t("নিজেই চালিয়ে দেখুন —", "Try it yourself:")} <span className="font-numeric">SalesRescue</span> {t("লাইভ ডেমো", "live demo")}
-            </>
-          }
+          title={t("ড্যাশবোর্ডটা নিজে চালিয়ে দেখুন", "Click through the dashboard yourself")}
         >
-          <p>{t("এগুলো ডেমো ডেটা, আপনার স্টোরের আসল হিসাব নয়।", "This is demo data, not your store's real numbers.")}</p>
+          <p>{t("প্রতিদিন যে স্ক্রিনে কাজ করবেন, সেটাই। এখানের সংখ্যাগুলো নমুনা, কোনো স্টোরের আসল হিসাব নয়।", "This is the screen you'll work from every day. The numbers here are samples, not any store's real data.")}</p>
         </SectionHeading>
 
         <div className="mt-8 overflow-hidden rounded-[1.4rem] border border-[#0B2A20] bg-[#041510] shadow-[0_28px_70px_rgba(4,21,16,0.28)]">
@@ -49,10 +44,10 @@ export function DemoConsole() {
               <span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" />
             </span>
-            <p className="min-w-0 flex-1 truncate rounded-md bg-white/8 px-3 py-1 text-center font-numeric text-[11px] text-ivory/70 sm:text-xs">
+            <p className="min-w-0 flex-1 truncate rounded-md bg-white/8 px-3 py-1 text-center font-numeric text-xs text-ivory/70 sm:text-[13px]">
               app.salesrescue.com/dashboard
             </p>
-            <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 font-numeric text-[11px] font-semibold text-[#34D399] sm:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 font-numeric text-xs font-semibold text-[#34D399] sm:inline-flex">
               <span className="live-dot h-1.5 w-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
               LIVE
             </span>
@@ -62,12 +57,12 @@ export function DemoConsole() {
             {strip.map((item) => (
               <div key={item.label} className="min-w-0 px-2 py-3 text-center sm:px-4">
                 <p className="font-numeric text-base font-semibold tabular-nums sm:text-xl">{item.value}</p>
-                <p className="font-numeric text-[11px] font-semibold text-[#34D399]">{item.delta}</p>
-                <p className="text-[11px] leading-4 text-ivory/60 sm:text-xs">{t(item.label, item.en)}</p>
+                <p className="font-numeric text-xs font-semibold text-[#34D399]">{item.delta}</p>
+                <p className="text-xs leading-4 text-ivory/60 sm:text-[13px]">{t(item.label, item.en)}</p>
               </div>
             ))}
           </div>
-          <p className="border-t border-white/10 bg-[#07231A] px-3 py-1.5 text-center text-[11px] text-ivory/50">
+          <p className="border-t border-white/10 bg-[#07231A] px-3 py-1.5 text-center text-xs text-ivory/50">
             {t("স্যাম্পল ট্রেন্ড — আসল গ্রোথ নয়", "Sample trend, not real growth")}
           </p>
 

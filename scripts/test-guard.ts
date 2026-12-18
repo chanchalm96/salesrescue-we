@@ -272,7 +272,7 @@ assert.equal(supportContacts.hoursEn, "10 AM – 10 PM");
 assert.equal(navLinks.some((link) => link.href === "#support" && link.label === "সাপোর্ট"), true);
 assert.equal(navLinks.some((link) => link.href === "/fraud-check" && link.label === "ফ্রড চেকার"), true);
 
-const homepage = readFileSync(new URL("../src/components/support-section.tsx", import.meta.url), "utf8");
+const homepage = readFileSync(new URL("../src/components/final-cta.tsx", import.meta.url), "utf8");
 const dashboardSupport = readFileSync(new URL("../src/components/dashboard/support-panel.tsx", import.meta.url), "utf8");
 assert.match(homepage, /supportContacts/);
 assert.match(dashboardSupport, /supportContacts/);

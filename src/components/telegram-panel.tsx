@@ -28,7 +28,7 @@ export function TelegramPanel() {
     <div className="bg-[#0E1621] p-3 sm:p-5">
       <article className="overflow-hidden rounded-2xl border border-[#223246]" aria-live="polite">
         <header className="flex items-center gap-3 bg-[#17212B] px-3 py-3 sm:px-4">
-          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#229ED9] font-numeric text-xs font-bold text-white">
+          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#229ED9] font-numeric text-[13px] font-bold text-white">
             SR
             <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white ring-2 ring-[#17212B]">
               <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden="true">
@@ -39,7 +39,7 @@ export function TelegramPanel() {
           </span>
           <div className="min-w-0">
             <p className="text-sm font-semibold text-white">SalesRescue Bot</p>
-            <p className="text-xs text-[#8BA0B5]">bot · {t("স্যাম্পল চ্যাট", "sample chat")}</p>
+            <p className="text-[13px] text-[#8BA0B5]">bot · {t("স্যাম্পল চ্যাট", "sample chat")}</p>
           </div>
           <SampleBadge tone="dark" className="ml-auto" />
         </header>
@@ -56,13 +56,13 @@ export function TelegramPanel() {
                 </div>
               ))}
             </dl>
-            <p className="mt-2 text-xs leading-5 text-[#8BA0B5]">
+            <p className="mt-2 text-[13px] leading-5 text-[#8BA0B5]">
               {t(
                 "নেট ROI = উদ্ধারকৃত সেলস + বাঁচানো রিটার্ন খরচ। এটি ডেমো অঙ্ক, আসল মার্জিন নয়।",
                 "Net ROI = recovered sales + return costs saved. Demo figures, not real margin.",
               )}
             </p>
-            <p className="mt-1 text-right font-numeric text-[11px] tabular-nums text-[#7D91A4]">09:41</p>
+            <p className="mt-1 text-right font-numeric text-xs tabular-nums text-[#7D91A4]">09:41</p>
           </div>
 
           <div className="mt-2 grid max-w-lg grid-cols-1 gap-1 sm:grid-cols-2" role="group" aria-label={t("রিপোর্টের সময়", "Report period")}>

@@ -24,7 +24,7 @@ export function Calculator() {
   return (
     <section id="calculator" className="scroll-mt-24 bg-[#041510] text-ivory">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:items-start">
-        <SectionHeading tone="dark" kicker={t("হিসাব", "The math")} title={t("COD রিটার্ন লস ক্যালকুলেটর", "COD return loss calculator")}>
+        <SectionHeading tone="dark" title={t("COD রিটার্ন লস ক্যালকুলেটর", "COD return loss calculator")}>
           <p>
             {t(
               "দৈনিক অর্ডার, রিটার্ন হার ও প্রতি পার্সেল ক্ষতি বসালে মাসিক ক্ষতি আর ৪০% রিটার্ন কমলে সম্ভাব্য সাশ্রয় সাথে সাথে বদলায়।",
@@ -34,7 +34,7 @@ export function Calculator() {
         </SectionHeading>
 
         <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-7">
-          <p className="text-xs font-semibold tracking-wide text-[#FBBF24]">{t("আনুমানিক হিসাব", "Estimate")}</p>
+          <p className="text-[13px] font-semibold tracking-wide text-[#FBBF24]">{t("আনুমানিক হিসাব", "Estimate")}</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2" aria-live="polite">
             <div className="rounded-xl border border-white/10 bg-black/20 p-4">
               <p className="text-sm leading-6 text-ivory/70">{t("মাসে আনুমানিক রিটার্ন ক্ষতি", "Estimated monthly return loss")}</p>
@@ -59,7 +59,7 @@ export function Calculator() {
                 <div className="rounded-t-lg bg-[#10B981]" style={{ height: `${savingsShare}%` }} />
               </div>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-4 text-xs leading-5">
+            <div className="mt-3 grid grid-cols-2 gap-4 text-[13px] leading-5">
               <p>
                 <span className="mb-1 block h-1.5 w-6 rounded-full bg-[#DC2626]" aria-hidden="true" />
                 {t("বর্তমান মাসিক রিটার্ন ক্ষতি", "Current monthly return loss")}
@@ -163,7 +163,7 @@ function Slider({
         style={{ "--fill": `${fill}%` } as CSSProperties}
         onChange={(event) => onChange(Number(event.target.value))}
       />
-      <div className="flex justify-between font-numeric text-xs tabular-nums text-ivory/50">
+      <div className="flex justify-between font-numeric text-[13px] tabular-nums text-ivory/50">
         <span>{min}</span>
         <span>{max}</span>
       </div>

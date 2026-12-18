@@ -64,7 +64,7 @@ export function SampleChart() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-muted">
+      <div className="flex flex-wrap items-center gap-4 text-[13px] font-semibold text-muted">
         <span className="inline-flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-sm bg-[#10B981]" aria-hidden="true" />
           {t("উদ্ধারকৃত সেলস (৳)", "Recovered sales (৳)")}

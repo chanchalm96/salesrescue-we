@@ -1,6 +1,7 @@
 "use client";
 
 import type { BlogPost } from "@/lib/blog";
+import { OpenDemoButton } from "@/components/demo-request";
 import { useT } from "@/lib/site-prefs";
 import { primaryBtn } from "@/lib/ui";
 import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
@@ -102,9 +103,9 @@ export function PostCta() {
         <Link href="/fraud-check" className={primaryBtn}>
           {t("ফ্রড চেকার খুলুন", "Open the fraud checker")}
         </Link>
-        <Link href="/#demo" className="inline-flex min-h-12 items-center px-2 font-semibold text-emerald">
-          {t("ফ্রি ডেমো দেখুন", "See the free demo")}
-        </Link>
+        <OpenDemoButton className="inline-flex min-h-12 items-center px-2 font-semibold text-emerald">
+          {t("ফ্রি ডেমো বুক করুন", "Book a free demo")}
+        </OpenDemoButton>
       </div>
     </aside>
   );

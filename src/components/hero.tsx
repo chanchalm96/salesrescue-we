@@ -1,119 +1,97 @@
 "use client";
 
-import { useT } from "@/lib/site-prefs";
-import { EcosystemBar } from "@/components/ecosystem-bar";
+import { OpenDemoButton } from "@/components/demo-request";
 import { LiveFeed } from "@/components/live-feed";
 import { SampleBadge } from "@/components/sample-badge";
 import { TrustRing } from "@/components/trust-ring";
+import { useT } from "@/lib/site-prefs";
+import { Check } from "lucide-react";
 
 const kpis = [
-  { value: "৳18,450", valueEn: "৳18,450", label: "উদ্ধারকৃত সেলস", labelEn: "Sales recovered", delta: "+12%" },
-  { value: "7টি", valueEn: "7", label: "ব্লক", labelEn: "Blocked", delta: "+9%" },
-  { value: "৳1,540", valueEn: "৳1,540", label: "সাশ্রয়", labelEn: "Saved", delta: "+8%" },
+  { value: "৳18,450", label: "উদ্ধারকৃত সেলস", labelEn: "Sales recovered" },
+  { value: "7", label: "ঝুঁকিপূর্ণ অর্ডার ব্লক", labelEn: "Risky orders blocked" },
+  { value: "৳1,540", label: "রিটার্ন খরচ বাঁচল", labelEn: "Return costs saved" },
 ];
+
+const works = ["WooCommerce", "Shopify", "Facebook Page", "Steadfast", "Pathao", "RedX", "Paperfly", "Carrybee", "bKash", "Nagad"];
 
 export function Hero() {
   const t = useT();
+  const promises = [
+    t("ডেমোর জন্য কোনো চার্জ নেই", "Free demo, no charge"),
+    t("কার্ড লাগবে না", "No card needed"),
+    t("বাংলায় সাপোর্ট", "Support in Bangla"),
+  ];
   return (
     <section id="top" aria-labelledby="hero-title" className="hero-shell relative overflow-hidden text-ivory">
       <div className="hero-grid pointer-events-none absolute inset-0" aria-hidden="true" />
       <div className="pointer-events-none absolute -left-16 top-10 h-72 w-72 rounded-full bg-[#10B981]/20 blur-3xl" aria-hidden="true" />
-      <div className="pointer-events-none absolute right-0 top-24 h-80 w-80 rounded-full bg-[#F59E0B]/12 blur-3xl" aria-hidden="true" />
 
-      <div className="relative mx-auto grid w-full max-w-6xl items-center gap-10 px-4 pb-14 pt-24 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-12 lg:pb-16 lg:pt-28">
+      <div className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-4 pb-14 pt-28 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:pb-20 lg:pt-36">
         <div className="min-w-0">
-          <p className="inline-flex max-w-full rounded-full border border-white/15 bg-white/10 px-3 py-1 text-sm font-medium leading-6 text-ivory">
+          <p className="text-sm font-semibold text-[#34D399]">
             {t("বাংলাদেশের অনলাইন স্টোর ও F-Commerce-এর জন্য", "For Bangladeshi online stores and F-Commerce")}
           </p>
-          <h1 id="hero-title" className="mt-5 text-[2.05rem] font-semibold leading-[1.28] tracking-tight text-balance text-white sm:text-5xl sm:leading-[1.18]">
-            {t("অসম্পূর্ণ অর্ডার ফিরিয়ে আনুন,", "Bring back abandoned orders,")}{" "}
-            {t("", "stop ")}
-            <span className="bg-gradient-to-r from-[#34D399] to-[#FBBF24] bg-clip-text text-transparent">
-              {t("ফেক COD রিটার্ন", "fake COD returns")}
-            </span>
-            {t(" থামান।", ".")}
+          <h1 id="hero-title" className="mt-4 text-[2.1rem] font-semibold leading-[1.25] tracking-tight text-balance text-white sm:text-[3.4rem] sm:leading-[1.15]">
+            {t("অসম্পূর্ণ অর্ডার ফিরিয়ে আনুন, ফেক COD রিটার্ন থামান।", "Win back abandoned orders. Stop fake COD returns.")}
           </h1>
-          <p className="mt-5 max-w-xl text-base leading-8 text-ivory/75 sm:text-lg">
+          <p className="mt-6 max-w-xl text-[17px] leading-8 text-ivory/75">
             {t(
-              "WooCommerce, Shopify, কাস্টম ওয়েবসাইট কিংবা শুধু Facebook পেজ—এক ড্যাশবোর্ডেই অসম্পূর্ণ চেকআউট রিকভারি, ৫ কুরিয়ারের ডেলিভারি রেশিও চেক এবং স্মার্ট আংশিক COD।",
-              "WooCommerce, Shopify, a custom website or just a Facebook page. One dashboard for abandoned checkout recovery, delivery ratio checks across 5 couriers, and smart partial COD.",
+              "অর্ডার নেওয়ার আগেই নম্বরের ৫ কুরিয়ারের হিস্ট্রি দেখুন, ঝুঁকিপূর্ণ অর্ডারে শুধু ডেলিভারি চার্জ অগ্রিম নিন, আর অসম্পূর্ণ চেকআউটে ৩০ মিনিটে বাংলা SMS পাঠান। সব এক ড্যাশবোর্ডে।",
+              "See a number's history across 5 couriers before you accept the order, ask for the delivery fee upfront only on risky orders, and send a Bangla SMS to abandoned checkouts within 30 minutes. All in one dashboard.",
             )}
           </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <a href="#demo" className="glow-btn">
-              {t("লাইভ ডেমো চালিয়ে দেখুন", "Try the live demo")}
-            </a>
-            <a href="#calculator" className="glass-btn">
-              {t("লস ক্যালকুলেটর", "Loss calculator")}
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <OpenDemoButton className="glow-btn">{t("ফ্রি ডেমো বুক করুন", "Book a free demo")}</OpenDemoButton>
+            <a href="#demo" className="glass-btn">
+              {t("ড্যাশবোর্ড ঘুরে দেখুন", "Explore the dashboard")}
             </a>
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
-            <a href="/signup" className="font-semibold text-[#34D399]">
-              {t("অ্যাকাউন্ট খুলুন", "Sign up")}
-            </a>
-            <a href="/login" className="font-medium text-ivory/80 hover:text-white">
-              {t("লগইন", "Log in")}
-            </a>
-          </div>
+          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ivory/70">
+            {promises.map((item) => (
+              <li key={item} className="inline-flex items-center gap-1.5">
+                <Check className="h-4 w-4 text-[#34D399]" aria-hidden="true" />
+                {item}
+              </li>
+            ))}
+          </ul>
         </div>
 
         <div className="relative min-w-0">
           <aside
-            aria-label={t("আজকের রিকভারি সারসংক্ষেপ", "Today's recovery summary")}
-            className="rounded-[1.4rem] border border-white/12 bg-[#07231A]/80 p-4 shadow-[0_24px_70px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-5"
+            aria-label={t("নমুনা ড্যাশবোর্ড", "Sample dashboard")}
+            className="rounded-[1.4rem] border border-white/12 bg-[#07231A]/80 p-5 shadow-[0_24px_70px_rgba(0,0,0,0.35)] backdrop-blur-xl"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="live-dot h-2 w-2 rounded-full bg-[#10B981]" aria-hidden="true" />
-                <p className="font-numeric text-xs font-semibold tracking-wide text-[#34D399]">LIVE</p>
-              </div>
+              <p className="text-sm font-semibold text-ivory">{t("আজকের সারসংক্ষেপ", "Today at a glance")}</p>
               <SampleBadge tone="dark" />
             </div>
-            <p className="mt-3 text-sm font-semibold text-ivory">{t("আজকের রিকভারি সারসংক্ষেপ", "Today's recovery summary")}</p>
-            <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:items-center">
-              <TrustRing ratio={92} size={132} animate={false} />
-              <ul className="grid w-full flex-1 grid-cols-1 gap-2">
+            <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row">
+              <TrustRing ratio={92} size={124} animate={false} />
+              <ul className="grid w-full flex-1 gap-2">
                 {kpis.map((item) => (
-                  <li key={item.label} className="rounded-xl border border-white/10 bg-white/6 px-3 py-2">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <p className="font-numeric text-xl font-semibold leading-none tabular-nums text-white">{t(item.value, item.valueEn)}</p>
-                      <p className="font-numeric text-[11px] font-semibold text-[#34D399]">{item.delta}</p>
-                    </div>
-                    <p className="mt-1 text-xs text-ivory/65">{t(item.label, item.labelEn)}</p>
+                  <li key={item.label} className="flex items-baseline justify-between gap-3 rounded-xl border border-white/10 bg-white/6 px-3.5 py-2.5">
+                    <span className="text-sm text-ivory/70">{t(item.label, item.labelEn)}</span>
+                    <span className="font-numeric text-lg font-semibold tabular-nums text-white">{item.value}</span>
                   </li>
                 ))}
               </ul>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <CourierPill />
-              <BkashPill />
             </div>
             <LiveFeed />
           </aside>
         </div>
       </div>
-      <EcosystemBar />
+
+      <div className="relative border-t border-white/10">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:gap-8">
+          <p className="shrink-0 text-sm text-ivory/60">{t("যেসবের সাথে কাজ করে", "Works with")}</p>
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 font-numeric text-[15px] font-semibold text-ivory/80">
+            {works.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </section>
-  );
-}
-
-function CourierPill() {
-  return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#041510] px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
-      <span className="h-2 w-2 rounded-full bg-[#00B795]" aria-hidden="true" />
-      <span className="font-numeric">Steadfast 94%</span>
-    </span>
-  );
-}
-
-function BkashPill() {
-  const t = useT();
-  return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#041510] px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
-      <span className="h-2 w-2 rounded-full bg-[#E2136E]" aria-hidden="true" />
-      <span>
-        bKash <span className="font-numeric">৳130</span> {t("অগ্রিম", "advance")}
-      </span>
-    </span>
   );
 }

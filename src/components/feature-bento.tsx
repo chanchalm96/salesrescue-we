@@ -22,20 +22,15 @@ const platformColor: Record<(typeof platforms)[number], string> = {
 export function FeatureBento() {
   const t = useT();
   return (
-    <section className="px-4 pb-16 sm:px-6 sm:pb-24">
+    <section id="features" className="scroll-mt-24 bg-[#F6F4EE] px-4 py-16 sm:px-6 sm:py-24">
       <div className="mx-auto w-full max-w-6xl">
         <SectionHeading
-          kicker={t("সুবিধা", "Features")}
-          title={
-            <>
-              {t("কেন", "Why")} <span className="font-numeric">SalesRescue.com</span>
-            </>
-          }
+          title={t("এক ড্যাশবোর্ডে পাঁচটা কাজ", "Five jobs, one dashboard")}
         >
           <p>
             {t(
-              "পাঁচটি কাজ এক ড্যাশবোর্ডে। কার্ডের ভেতরের অঙ্কগুলো স্যাম্পল — কোনো স্টোরের আসল হিসাব নয়।",
-              "Five jobs in one dashboard. The figures inside the cards are samples, not any store's real numbers.",
+              "রিকভারি, কুরিয়ার চেক, আংশিক COD, ডুপ্লিকেট ব্লক আর সব প্ল্যাটফর্ম। আলাদা টুল কিনতে হয় না। কার্ডের অঙ্কগুলো নমুনা।",
+              "Recovery, courier checks, partial COD, duplicate blocking and every platform. No separate tools. Figures in the cards are samples.",
             )}
           </p>
         </SectionHeading>
@@ -48,20 +43,20 @@ export function FeatureBento() {
             </p>
             <div className="mt-6 rounded-2xl border border-line bg-[#F4F7F6] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-ivory">
+                <span className="inline-flex items-center gap-2 rounded-full bg-ink px-3 py-1 text-[13px] font-semibold text-ivory">
                   <span className="font-numeric tabular-nums">30:00</span>
                   {t("টাইমার", "timer")}
                 </span>
                 <SampleBadge />
               </div>
               <div className="mt-4 max-w-md rounded-2xl rounded-bl-md bg-white px-4 py-3 shadow-[0_8px_20px_rgba(7,30,23,0.06)]">
-                <p className="text-[11px] font-semibold text-emerald">SalesRescue SMS</p>
+                <p className="text-xs font-semibold text-emerald">SalesRescue SMS</p>
                 <p className="mt-1 text-[15px] leading-7">
                   {t("আপনার কার্টে", "Your")} <span className="font-numeric font-semibold tabular-nums">{formatTaka(2450)}</span>{" "}
                   {t("এর অর্ডার অসম্পূর্ণ আছে। এক ট্যাপে শেষ করুন।", "order is still waiting in your cart. Finish it in one tap.")}
                 </p>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+              <div className="mt-3 flex flex-wrap gap-2 text-[13px] font-semibold">
                 <span className="rounded-full border border-line bg-white px-3 py-1.5">{t("কল", "Call")}</span>
                 <span className="rounded-full border border-[#25D366]/40 bg-[#E9F9EF] px-3 py-1.5 text-[#128C4A]">WhatsApp</span>
               </div>
@@ -79,14 +74,14 @@ export function FeatureBento() {
                   const color = courierColor[courier.name];
                   return (
                     <li key={courier.name} className="grid grid-cols-[5.5rem_minmax(0,1fr)_2.5rem] items-center gap-2">
-                      <span className="flex items-center gap-1.5 font-numeric text-xs font-semibold">
+                      <span className="flex items-center gap-1.5 font-numeric text-[13px] font-semibold">
                         <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
                         {courier.name}
                       </span>
                       <span className="h-1.5 overflow-hidden rounded-full bg-[#F3F1EA]">
                         <span className="block h-full rounded-full" style={{ width: `${percent}%`, backgroundColor: color }} />
                       </span>
-                      <span className="font-numeric text-xs font-semibold tabular-nums">{percent}%</span>
+                      <span className="font-numeric text-[13px] font-semibold tabular-nums">{percent}%</span>
                     </li>
                   );
                 })}
@@ -106,7 +101,7 @@ export function FeatureBento() {
               <SampleBadge />
               <div className="rounded-xl border border-line bg-ivory p-3">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-semibold text-muted">{t("আংশিক COD", "Partial COD")}</span>
+                  <span className="text-[13px] font-semibold text-muted">{t("আংশিক COD", "Partial COD")}</span>
                   <span className="relative h-6 w-11 rounded-full bg-emerald" aria-hidden="true">
                     <span className="absolute top-0.5 right-0.5 h-5 w-5 rounded-full bg-white" />
                   </span>
@@ -117,7 +112,7 @@ export function FeatureBento() {
                 </p>
                 <p className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-[#FDECEC] px-3 py-2">
                   <span>{t("ঝুঁকিপূর্ণ", "Risky")}</span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E2136E] px-2.5 py-1 text-xs font-semibold text-white">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E2136E] px-2.5 py-1 text-[13px] font-semibold text-white">
                     bKash <span className="font-numeric tabular-nums">৳130</span>
                   </span>
                 </p>
@@ -135,7 +130,7 @@ export function FeatureBento() {
                 <span aria-hidden="true">→</span>
                 <span className="text-danger">{t("ডুপ্লিকেট ব্লকড", "Duplicate blocked")}</span>
               </p>
-              <p className="mt-3 text-xs leading-5 text-muted">
+              <p className="mt-3 text-[13px] leading-5 text-muted">
                 {t(
                   "একই নম্বর বাংলা বা ইংরেজি অঙ্কে এলেও আলাদা অর্ডার হিসেবে গণনা হয় না।",
                   "The same number in Bangla or English digits is not counted as a separate order.",
@@ -150,14 +145,14 @@ export function FeatureBento() {
               {t("WooCommerce, Shopify, কাস্টম সাইট ও Facebook পেজ", "WooCommerce, Shopify, custom sites and Facebook pages")}
             </p>
             <div className="relative mt-5 rounded-xl border border-line bg-ivory p-4">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ink font-numeric text-xs font-bold text-ivory">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ink font-numeric text-[13px] font-bold text-ivory">
                 SR
               </div>
               <ul className="mt-3 grid grid-cols-2 gap-2">
                 {platforms.map((platform) => (
                   <li
                     key={platform}
-                    className="flex items-center gap-2 rounded-lg border border-line bg-white px-2 py-2 text-xs font-semibold"
+                    className="flex items-center gap-2 rounded-lg border border-line bg-white px-2 py-2 text-[13px] font-semibold"
                   >
                     <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: platformColor[platform] }} aria-hidden="true" />
                     <span className="font-numeric">{platform}</span>

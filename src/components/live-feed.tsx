@@ -79,7 +79,7 @@ export function LiveFeed() {
   const t = useT();
   return (
     <div className="mt-4">
-      <p className="mb-2 text-[11px] font-semibold tracking-wide text-ivory/55">{t("সিমুলেটেড অর্ডার ফিড", "Simulated order feed")}</p>
+      <p className="mb-2 text-xs font-semibold tracking-wide text-ivory/55">{t("সিমুলেটেড অর্ডার ফিড", "Simulated order feed")}</p>
       <div className="feed-window" aria-label={t("স্যাম্পল অর্ডার ফিড", "Sample order feed")}>
         <div className="feed-stream">
           <FeedCopy />

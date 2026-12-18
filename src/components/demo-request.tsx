@@ -1,7 +1,10 @@
 "use client";
 
 import { formatPhone, isBdMobile, normalizePhone } from "@/lib/format";
-import { useT } from "@/lib/site-prefs";
+import { translateMessage } from "@/components/dashboard/copy";
+import { api } from "@/lib/api-client";
+import { useSiteLocale, useT } from "@/lib/site-prefs";
+import { supportContacts } from "@/lib/support";
 import { primaryBtn, secondaryBtn, textField } from "@/lib/ui";
 import {
   createContext,
@@ -68,10 +71,18 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
   const titleId = useId();
   const returnFocus = useRef<HTMLElement | null>(null);
   const t = useT();
+  const locale = useSiteLocale();
+  const [pending, setPending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const [saved, setSaved] = useState(false);
 
   const close = useCallback(() => setIsOpen(false), []);
   const open = useCallback(() => {
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSubmitted((current) => {
+      if (current) setForm(emptyForm);
+      return null;
+    });
     setIsOpen(true);
   }, []);
 
@@ -126,7 +137,7 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextErrors: Record<string, string> = {};
     const name = form.name.trim();
@@ -151,6 +162,21 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    setPending(true);
+    setSendError("");
+    let ok = false;
+    try {
+      await api("/api/public/demo-request", {
+        method: "POST",
+        body: JSON.stringify({ name, storeLink, dailyOrders: daily, whatsapp: phone, locale }),
+      });
+      ok = true;
+    } catch (caught) {
+      setSendError(translateMessage(caught instanceof Error ? caught.message : "অনুরোধ পাঠানো যায়নি।", locale));
+    } finally {
+      setPending(false);
+    }
+    setSaved(ok);
     setSubmitted({
       name,
       storeLink,
@@ -158,6 +184,17 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
       whatsapp: formatPhone(phone),
     });
   }
+
+  const waText = submitted
+    ? [
+        "আসসালামু আলাইকুম, SalesRescue-এর ফ্রি ডেমো চাই।",
+        `নাম: ${submitted.name}`,
+        `স্টোর: ${submitted.storeLink}`,
+        `দৈনিক অর্ডার: ${submitted.dailyOrders}`,
+        `WhatsApp: ${submitted.whatsapp}`,
+      ].join("\n")
+    : "";
+  const waHref = `${supportContacts.whatsappHref}?text=${encodeURIComponent(waText)}`;
 
   return (
     <DemoRequestContext.Provider value={value}>
@@ -179,7 +216,7 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
           >
             <div className="flex items-start justify-between gap-4">
               <h2 id={titleId} className="text-xl font-semibold leading-snug">
-                {t("ডেমো রিকোয়েস্ট", "Demo request")}
+                {t("ফ্রি ডেমো বুক করুন", "Book a free demo")}
               </h2>
               <button type="button" className={`${secondaryBtn} min-h-10 px-3`} onClick={close}>
                 {t("বন্ধ", "Close")}
@@ -188,12 +225,19 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
 
             {submitted ? (
               <div className="mt-5">
-                <p className="rounded-xl bg-[#E8F6F1] px-4 py-3 text-sm font-semibold leading-6 text-ink">
-                  {t(
-                    "অনুরোধ এই ব্রাউজারে নোট হয়েছে। কোনো সার্ভার, ইমেইল বা ডাটাবেসে পাঠানো হয়নি।",
-                    "Your request was noted in this browser. Nothing was sent to a server, email or database.",
-                  )}
-                </p>
+                {saved ? (
+                  <p className="rounded-xl bg-[#E8F6F1] px-4 py-3 text-sm font-semibold leading-6 text-ink" role="status">
+                    {t(
+                      "অনুরোধ পেয়েছি। সাধারণত কয়েক ঘণ্টার মধ্যে আপনার WhatsApp-এ যোগাযোগ করা হয়। আরও দ্রুত চাইলে নিচের বোতামে চেপে সরাসরি লিখুন।",
+                      "Request received. We usually reach you on WhatsApp within a few hours. For a faster reply, message us directly below.",
+                    )}
+                  </p>
+                ) : (
+                  <p className="rounded-xl bg-[#FBF3E4] px-4 py-3 text-sm font-semibold leading-6 text-ink" role="alert">
+                    {sendError || t("অনুরোধ পাঠানো যায়নি।", "Couldn't send the request.")}{" "}
+                    {t("নিচের বোতামে চেপে WhatsApp-এ পাঠান।", "Send it on WhatsApp with the button below.")}
+                  </p>
+                )}
                 <dl className="mt-4 space-y-3 text-sm">
                   <div>
                     <dt className="text-muted">{t("নাম", "Name")}</dt>
@@ -212,24 +256,25 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
                     <dd className="font-numeric font-semibold tabular-nums">{submitted.whatsapp}</dd>
                   </div>
                 </dl>
-                <button
-                  type="button"
+                <a
+                  href={waHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   autoFocus
                   className={`${primaryBtn} mt-6 w-full`}
-                  onClick={() => {
-                    setSubmitted(null);
-                    setForm(emptyForm);
-                  }}
                 >
-                  {t("আরেকটি অনুরোধ", "Another request")}
+                  {t("WhatsApp-এ পাঠান", "Send on WhatsApp")}
+                </a>
+                <button type="button" className={`${secondaryBtn} mt-3 w-full`} onClick={close}>
+                  {t("ঠিক আছে", "Done")}
                 </button>
               </div>
             ) : (
               <form className="mt-5 space-y-4" onSubmit={onSubmit} noValidate>
                 <p className="text-sm leading-6 text-muted">
                   {t(
-                    "এই ফর্ম শুধু এই পেজে কনফার্মেশন দেখায়। পাঠানোর বাটনে চাপলেও ডেটা কোথাও যায় না।",
-                    "This form only shows a confirmation on this page. Submitting it sends your data nowhere.",
+                    "আপনার স্টোরে SalesRescue কীভাবে কাজ করবে, আমরা WhatsApp-এ যোগাযোগ করে দেখিয়ে দেব। ডেমোর জন্য কোনো চার্জ নেই।",
+                    "We'll reach you on WhatsApp and show how SalesRescue works on your store. The demo is free.",
                   )}
                 </p>
                 <Field
@@ -267,8 +312,8 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
                   placeholder={t("01XXXXXXXXX বা ০১XXXXXXXXX", "01XXXXXXXXX or ০১XXXXXXXXX")}
                   onChange={(next) => update("whatsapp", next)}
                 />
-                <button type="submit" className={`${primaryBtn} w-full`}>
-                  {t("রিকোয়েস্ট নোট করুন", "Note my request")}
+                <button type="submit" className={`${primaryBtn} w-full disabled:opacity-60`} disabled={pending}>
+                  {pending ? t("পাঠানো হচ্ছে…", "Sending…") : t("অনুরোধ পাঠান", "Send request")}
                 </button>
               </form>
             )}

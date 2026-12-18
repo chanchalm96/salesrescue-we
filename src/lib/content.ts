@@ -11,10 +11,9 @@ export const platforms = [
 
 export const navLinks = [
   { href: "#how", label: "কীভাবে কাজ করে", en: "How it works" },
-  { href: "/fraud-check", label: "ফ্রড চেকার", en: "Fraud checker" },
-  { href: "#demo", label: "লাইভ ডেমো", en: "Live demo" },
-  { href: "#calculator", label: "লস ক্যালকুলেটর", en: "Loss calculator" },
+  { href: "#features", label: "ফিচার", en: "Features" },
   { href: "#pricing", label: "প্রাইসিং", en: "Pricing" },
+  { href: "/fraud-check", label: "ফ্রড চেকার", en: "Fraud checker" },
   { href: "#support", label: "সাপোর্ট", en: "Support" },
   { href: "/blog", label: "ব্লগ", en: "Blog" },
 ] as const;
@@ -209,7 +208,7 @@ export const faqs = [
   },
   {
     q: "কোন কোন কুরিয়ারের ডেটা চেক করা যাবে?",
-    a: "পাঁচটি কুরিয়ার: Steadfast, Pathao, RedX, Paperfly এবং Carrybee। এই পেজের লাইভ ডেমো একটি সিমুলেশন — এখানে আসল কুরিয়ার API কল হয় না।",
+    a: "পাঁচটি কুরিয়ার: Steadfast, Pathao, RedX, Paperfly এবং Carrybee। এই পেজের নমুনা ড্যাশবোর্ড একটি সিমুলেশন — এখানে আসল কুরিয়ার API কল হয় না।",
   },
 ] as const;
 

@@ -12,13 +12,13 @@ export function Pricing() {
   return (
     <section id="pricing" className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24">
       <div className="mx-auto w-full max-w-6xl">
-        <SectionHeading kicker={t("মূল্য", "Price")} title={t("প্রাইসিং", "Pricing")}>
+        <SectionHeading title={t("প্রাইসিং", "Pricing")}>
           <p>{t("দুটি স্পষ্ট প্যাকেজ। লুকানো ইউজার-কাউন্ট বা ফি নেই।", "Two clear packages. No hidden user counts or fees.")}</p>
         </SectionHeading>
 
         <div className="mt-10 grid items-stretch gap-6 lg:grid-cols-2">
           <article className={`${card} relative flex flex-col border-2 border-emerald p-6 shadow-[0_0_0_1px_rgba(16,185,129,0.35),0_20px_50px_rgba(15,118,110,0.22)] sm:p-8`}>
-            <p className="absolute -top-3 left-6 inline-flex min-h-7 items-center rounded-full bg-emerald px-3 text-xs font-semibold text-white">
+            <p className="absolute -top-3 left-6 inline-flex min-h-7 items-center rounded-full bg-emerald px-3 text-[13px] font-semibold text-white">
               {t("সীমিত পাইলট অফার", "Limited pilot offer")}
             </p>
             <h3 className="text-xl font-semibold leading-8">{t("পাইলট প্যাকেজ (প্রথম ৩টি স্টোরের জন্য)", "Pilot package (first 3 stores)")}</h3>
@@ -52,7 +52,7 @@ export function Pricing() {
                 <Bullet key={item}>{t(item, standardBulletsEn[index] ?? item)}</Bullet>
               ))}
             </ul>
-            <OpenDemoButton className={`${secondaryBtn} mt-8 w-full`}>{t("ডেমো রিকোয়েস্ট করুন", "Request a demo")}</OpenDemoButton>
+            <OpenDemoButton className={`${secondaryBtn} mt-8 w-full`}>{t("ফ্রি ডেমো বুক করুন", "Book a free demo")}</OpenDemoButton>
           </article>
         </div>
 

@@ -100,71 +100,7 @@ function MarkIcon({ mark }: { mark: Mark }) {
   );
 }
 
-const fragmented: L[] = [["স্থানীয় ফ্রড চেকার (শুধু রেশিও)", "Local fraud checker (ratio only)"], ["বিদেশি কার্ট টুল (USD কার্ড বিল)", "Foreign cart tool (USD card billing)"], ["ম্যানুয়াল শিট ও কল লগ", "Manual sheets and call logs"]];
 
-const hubNodes: L[] = [["৫ কুরিয়ার রেশিও", "5-courier ratio"], ["bKash/Nagad আংশিক COD", "bKash/Nagad partial COD"], ["৩০-মি. বাংলা SMS + WhatsApp", "30-min Bangla SMS + WhatsApp"], ["সাপ্তাহিক Telegram ROI", "Weekly Telegram ROI"]];
-
-function ToolStack() {
-  const t = useT();
-  return (
-    <div className="mt-8 grid gap-4 lg:grid-cols-2">
-      <article className="rounded-2xl border border-[#E7C4C4] bg-[#F7F3F3] p-4 sm:p-5">
-        <h3 className="text-base font-semibold leading-7">{t("আগের ঝামেলা: ৩–৪টা আলাদা টুল", "The old mess: 3–4 separate tools")}</h3>
-        <div className="mt-4">
-          {fragmented.map((item, index) => (
-            <div key={item[0]}>
-              <p className="rounded-xl border border-[#E7C4C4] bg-white px-3 py-3 text-sm font-semibold leading-6">{t(...item)}</p>
-              {index < fragmented.length - 1 ? (
-                <div className="flex flex-col items-center py-1" aria-hidden="true">
-                  <span className="block h-2 w-px border-l border-dashed border-[#DC2626]" />
-                  <span className="text-[11px] leading-none font-semibold text-[#DC2626]">×</span>
-                  <span className="block h-2 w-px border-l border-dashed border-[#DC2626]" />
-                </div>
-              ) : null}
-            </div>
-          ))}
-        </div>
-        <p className="mt-4 rounded-full bg-[#FDECEC] px-3 py-2 text-center text-sm font-semibold text-danger">
-          {t("ডেটা বিচ্ছিন্ন • বাড়তি খরচ • সময় নষ্ট", "Scattered data • extra cost • wasted time")}
-        </p>
-      </article>
-
-      <article className="overflow-hidden rounded-2xl bg-[#071E17] p-4 text-ivory shadow-[0_0_0_1px_rgba(16,185,129,0.35),0_20px_50px_rgba(16,185,129,0.12)] sm:p-5">
-        <h3 className="text-base font-semibold leading-7">
-          {t("একটাই", "One")} <span className="font-numeric">SalesRescue.com</span> {t("হাব", "hub")}
-        </h3>
-        <div className="relative mt-4">
-          <svg viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" preserveAspectRatio="none">
-            <line className="hub-spoke" x1="50" y1="50" x2="22" y2="18" stroke="#10B981" strokeWidth="0.6" />
-            <line className="hub-spoke" x1="50" y1="50" x2="78" y2="18" stroke="#10B981" strokeWidth="0.6" />
-            <line className="hub-spoke" x1="50" y1="50" x2="22" y2="82" stroke="#10B981" strokeWidth="0.6" />
-            <line className="hub-spoke" x1="50" y1="50" x2="78" y2="82" stroke="#10B981" strokeWidth="0.6" />
-          </svg>
-          <div className="relative grid min-w-0 grid-cols-2 gap-3">
-            {hubNodes.slice(0, 2).map((node) => (
-              <p key={node[0]} className="relative z-10 min-w-0 rounded-2xl border border-[#10B981]/60 bg-[#0B2A20] px-2 py-2 text-center text-[11px] font-semibold leading-4 sm:text-xs">
-                {t(...node)}
-              </p>
-            ))}
-            <div className="relative z-10 col-span-2 flex justify-center py-2">
-              <p className="rounded-full bg-[#0F766E] px-4 py-2 text-center font-numeric text-sm font-semibold text-white shadow-[0_0_24px_rgba(16,185,129,0.55)]">
-                SalesRescue.com
-              </p>
-            </div>
-            {hubNodes.slice(2).map((node) => (
-              <p key={node[0]} className="relative z-10 min-w-0 rounded-2xl border border-[#10B981]/60 bg-[#0B2A20] px-2 py-2 text-center text-[11px] font-semibold leading-4 sm:text-xs">
-                {t(...node)}
-              </p>
-            ))}
-          </div>
-        </div>
-        <p className="relative z-10 mt-4 rounded-full bg-[#0B2A20] px-3 py-2 text-center text-sm font-semibold text-[#34D399]">
-          {t("সব এক ড্যাশবোর্ডে • বাংলাদেশি টাকায়", "All in one dashboard • in Bangladeshi taka")}
-        </p>
-      </article>
-    </div>
-  );
-}
 
 export function ComparisonMatrix() {
   const t = useT();
@@ -173,7 +109,6 @@ export function ComparisonMatrix() {
       <div className="mx-auto w-full max-w-6xl">
         <SectionHeading
           titleId="why-one-title"
-          kicker={t("তুলনা", "Comparison")}
           title={
             <>
               {t("আলাদা ৩–৪টা টুলের বদলে কেন একটাই", "Why one")} <span className="font-numeric">SalesRescue.com</span>
@@ -189,8 +124,6 @@ export function ComparisonMatrix() {
           </p>
         </SectionHeading>
 
-        <ToolStack />
-
         <div className="mt-8 hidden overflow-hidden rounded-[1.4rem] border border-[#0B2A20] bg-[#041510] text-ivory shadow-[0_24px_60px_rgba(4,21,16,0.18)] lg:block">
           <table className="w-full table-fixed border-collapse text-left text-sm">
             <caption className="sr-only">
@@ -198,7 +131,7 @@ export function ComparisonMatrix() {
             </caption>
             <thead>
               <tr>
-                <th scope="col" className="w-[18%] px-4 py-4 text-xs font-semibold text-ivory/55">
+                <th scope="col" className="w-[18%] px-4 py-4 text-[13px] font-semibold text-ivory/55">
                   {t("বিষয়", "Feature")}
                 </th>
                 {columns.map((column) => (
@@ -208,7 +141,7 @@ export function ComparisonMatrix() {
                     className={`px-4 py-4 align-bottom font-semibold leading-6 ${column.id === "sr" ? "w-[34%] bg-[#0B2A20] text-white" : "w-[24%] text-ivory/80"}`}
                   >
                     {column.id === "sr" ? (
-                      <span className="mb-2 inline-flex rounded-full bg-[#10B981]/15 px-2 py-0.5 text-[11px] font-semibold text-[#34D399]">
+                      <span className="mb-2 inline-flex rounded-full bg-[#10B981]/15 px-2 py-0.5 text-xs font-semibold text-[#34D399]">
                         {t("একটাই দরকার", "All you need")}
                       </span>
                     ) : null}
@@ -254,7 +187,7 @@ export function ComparisonMatrix() {
               }
             >
               {column.id === "sr" ? (
-                <p className="text-[11px] font-semibold text-emerald">{t("একটাই দরকার", "All you need")}</p>
+                <p className="text-xs font-semibold text-emerald">{t("একটাই দরকার", "All you need")}</p>
               ) : null}
               <h3 className={`text-base font-semibold leading-7 ${column.id === "sr" ? "font-numeric" : ""}`}>{t(column.title[0], column.title[1])}</h3>
               <p className="mt-2 text-sm leading-6 text-muted">{t(column.summary[0], column.summary[1])}</p>
@@ -265,7 +198,7 @@ export function ComparisonMatrix() {
                     <li key={row.feature[0]} className="flex items-start gap-2 text-sm leading-6">
                       <MarkIcon mark={cell.mark} />
                       <span>
-                        <span className="block text-xs text-muted">{t(...row.feature)}</span>
+                        <span className="block text-[13px] text-muted">{t(...row.feature)}</span>
                         {t(...cell.text)}
                       </span>
                     </li>

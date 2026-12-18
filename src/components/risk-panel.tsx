@@ -193,7 +193,7 @@ export function RiskPanel() {
                     </div>
                     <p className="font-numeric text-sm font-semibold tabular-nums sm:text-right">{percent}%</p>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
+                  <div className="mt-2 flex flex-wrap gap-2 text-[13px] font-semibold">
                     <span className="rounded-full bg-[#E7F6EF] px-2 py-0.5 text-[#065F46]">
                       {t("ডেলিভার্ড", "Delivered")} <span className="font-numeric tabular-nums">{courier.delivered}</span>
                     </span>
@@ -217,7 +217,7 @@ export function RiskPanel() {
           </dl>
 
           <div className={`rounded-2xl border p-4 sm:p-5 ${toneClass[decision.tone]}`} aria-live="polite">
-            <p className="text-xs font-semibold text-muted">{t("স্মার্ট আংশিক COD", "Smart partial COD")}</p>
+            <p className="text-[13px] font-semibold text-muted">{t("স্মার্ট আংশিক COD", "Smart partial COD")}</p>
             {decision.advance ? (
               <p className="mt-2 font-numeric text-4xl font-semibold tracking-tight tabular-nums">
                 {formatTaka(decision.amount)}
@@ -228,11 +228,11 @@ export function RiskPanel() {
             <p className="mt-3 text-base font-semibold leading-7">{decision.title}</p>
             {decision.advance ? (
               <div className="mt-3 flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E2136E] px-3 py-1 text-xs font-semibold text-white">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E2136E] px-3 py-1 text-[13px] font-semibold text-white">
                   <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden="true" />
                   bKash <span className="font-numeric tabular-nums">{formatTaka(decision.amount)}</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F6921E] px-3 py-1 text-xs font-semibold text-[#3B2208]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F6921E] px-3 py-1 text-[13px] font-semibold text-[#3B2208]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#3B2208]" aria-hidden="true" />
                   Nagad <span className="font-numeric tabular-nums">{formatTaka(decision.amount)}</span>
                 </span>
@@ -253,7 +253,7 @@ export function RiskPanel() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-ivory px-3 py-2">
-      <dt className="text-xs text-muted">{label}</dt>
+      <dt className="text-[13px] text-muted">{label}</dt>
       <dd className="mt-1 font-numeric text-lg font-semibold tabular-nums">{value}</dd>
     </div>
   );

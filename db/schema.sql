@@ -111,3 +111,16 @@ CREATE TABLE IF NOT EXISTS store_courier_quota (
   count INT NOT NULL DEFAULT 0,
   PRIMARY KEY (store_id, day_key)
 );
+
+CREATE TABLE IF NOT EXISTS demo_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  store_link TEXT NOT NULL,
+  daily_orders INT NOT NULL,
+  whatsapp TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'bn',
+  ip_hash TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS demo_requests_created_idx ON demo_requests (created_at DESC);

@@ -121,14 +121,14 @@ export function FraudChecker() {
 
       {result && tone ? (
         <div className="grid gap-3" aria-live="polite">
-          <p className="w-fit rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-ivory">
+          <p className="w-fit rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[13px] font-semibold text-ivory">
             {t(`আজ আরও ${toBanglaDigits(String(result.remainingChecks))}টি ফ্রি চেক বাকি`, `${result.remainingChecks} free checks left today`)}
           </p>
           <div className={`rounded-2xl border px-4 py-4 ${tone.className}`}>
             <p className="text-sm font-medium">{t("ডেলিভারি সাকসেস রেশিও", "Delivery success ratio")}</p>
             <p className="mt-1 font-numeric text-4xl font-semibold tabular-nums">{tone.value}</p>
             <p className="mt-1 text-sm">{tone.word}</p>
-            <p className="mt-2 text-xs text-current/80">{formatPhone(result.phone)}</p>
+            <p className="mt-2 text-[13px] text-current/80">{formatPhone(result.phone)}</p>
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
             {(
@@ -140,11 +140,11 @@ export function FraudChecker() {
             ).map(([label, value]) => (
               <div key={label} className="rounded-2xl border border-white/10 bg-white/6 px-2 py-3">
                 <p className="font-numeric text-xl font-semibold tabular-nums text-white">{value}</p>
-                <p className="mt-1 text-xs text-ivory/70">{label}</p>
+                <p className="mt-1 text-[13px] text-ivory/70">{label}</p>
               </div>
             ))}
           </div>
-          {result.cached ? <p className="text-xs leading-5 text-ivory/60">{t("এই ফল গত ২৪ ঘণ্টার সেভ করা চেক।", "This result is a saved check from the last 24 hours.")}</p> : null}
+          {result.cached ? <p className="text-[13px] leading-5 text-ivory/60">{t("এই ফল গত ২৪ ঘণ্টার সেভ করা চেক।", "This result is a saved check from the last 24 hours.")}</p> : null}
           {breakdown.length > 0 ? (
             <ul className="grid gap-2 sm:grid-cols-2">
               {breakdown.map(([key, stat]) => (
@@ -155,7 +155,7 @@ export function FraudChecker() {
                       {stat.ratio === null ? t("নেই", "None") : `${stat.ratio}%`}
                     </p>
                   </div>
-                  <p className="mt-1 text-xs leading-5 text-ivory/65">
+                  <p className="mt-1 text-[13px] leading-5 text-ivory/65">
                     {t("মোট", "Total")} {stat.total} · {t("ডেলিভার্ড", "Delivered")} {stat.delivered} · {t("বাতিল", "Cancelled")} {stat.cancelled}
                   </p>
                 </li>
@@ -171,7 +171,7 @@ export function FraudChecker() {
                     <span className="font-semibold text-white">{report.name || t("অজানা নাম", "Unknown name")}</span>
                     {report.courierName ? <span className="text-ivory/70"> · {report.courierName}</span> : null}
                     {report.details ? <span className="block text-ivory/75">{report.details}</span> : null}
-                    {report.createdAt ? <span className="block text-xs text-ivory/55">{formatWhen(report.createdAt, locale)}</span> : null}
+                    {report.createdAt ? <span className="block text-[13px] text-ivory/55">{formatWhen(report.createdAt, locale)}</span> : null}
                   </li>
                 ))}
               </ul>

@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoRequestProvider } from "@/components/demo-request";
 import { applySiteTheme, useSiteLocale } from "@/lib/site-prefs";
 import { useEffect, useLayoutEffect, type ReactNode } from "react";
 
@@ -18,5 +19,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
     document.documentElement.lang = locale;
   }, [locale]);
 
-  return <div className="sr-site min-h-screen">{children}</div>;
+  return (
+    <div className="sr-site min-h-screen">
+      <DemoRequestProvider>{children}</DemoRequestProvider>
+    </div>
+  );
 }

@@ -13,7 +13,7 @@ export function Faq() {
   return (
     <section id="faq" className="scroll-mt-24 px-4 pb-16 sm:px-6 sm:pb-8">
       <div className="mx-auto w-full max-w-3xl">
-        <SectionHeading kicker={t("প্রশ্ন", "Questions")} title={t("সাধারণ প্রশ্ন", "Frequently asked questions")} />
+        <SectionHeading title={t("সাধারণ প্রশ্ন", "Frequently asked questions")} />
         <div className="mt-8 divide-y divide-line border-y border-line">
           {faqs.map((item, index) => {
             const isOpen = open === index;

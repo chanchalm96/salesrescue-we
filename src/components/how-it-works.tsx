@@ -16,7 +16,7 @@ export function HowItWorks() {
     <section id="how" className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24">
       <div className="mx-auto w-full max-w-6xl">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <SectionHeading kicker={t("সেটআপ", "Setup")} title={t("কীভাবে কাজ করে", "How it works")}>
+          <SectionHeading title={t("কীভাবে কাজ করে", "How it works")}>
             <p>
               {t(
                 "ওয়েবসাইট থাকলে প্লাগইন, না থাকলে শুধু Facebook পেজের অর্ডার লিংক। একই চার ধাপ।",

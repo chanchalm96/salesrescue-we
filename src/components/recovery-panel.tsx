@@ -111,7 +111,7 @@ export function RecoveryPanel() {
           <p className="mt-1 font-numeric text-3xl font-semibold tracking-tight tabular-nums" aria-live="polite">
             {formatTaka(recovered)}
           </p>
-          <p className="mt-1 text-xs leading-5 text-muted">{t("পেন্ডিং লিডে SMS পাঠালে কার্টের টাকা এখানে যোগ হয়।", "Send an SMS to a pending lead and its cart value is added here.")}</p>
+          <p className="mt-1 text-[13px] leading-5 text-muted">{t("পেন্ডিং লিডে SMS পাঠালে কার্টের টাকা এখানে যোগ হয়।", "Send an SMS to a pending lead and its cart value is added here.")}</p>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("লিড ফিল্টার", "Lead filter")}>
           {leadFilters.map((item) => {
@@ -206,31 +206,31 @@ function LeadRow({
             <h3 className="text-base font-semibold">{name}</h3>
             <p className="mt-1 font-numeric text-sm font-medium tabular-nums">{lead.phone}</p>
             {showNormalized ? (
-              <p className="mt-1 text-xs text-muted">
+              <p className="mt-1 text-[13px] text-muted">
                 {t("নরমাল ফর্ম:", "Normalized:")} <span className="font-numeric tabular-nums text-ink">{formatted}</span>
               </p>
             ) : null}
           </div>
         </div>
-        <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${statusClass[tone]}`}>
+        <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-[13px] font-semibold ${statusClass[tone]}`}>
           {status}
         </span>
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
         <div>
-          <dt className="text-xs text-muted">{t("সোর্স", "Source")}</dt>
+          <dt className="text-[13px] text-muted">{t("সোর্স", "Source")}</dt>
           <dd className="mt-1">
-            <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${sourceClass[lead.source]}`}>
+            <span className={`inline-flex rounded-full px-2.5 py-1 text-[13px] font-semibold ${sourceClass[lead.source]}`}>
               {lead.source}
             </span>
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-muted">{t("কার্ট", "Cart")}</dt>
+          <dt className="text-[13px] text-muted">{t("কার্ট", "Cart")}</dt>
           <dd className="mt-0.5 font-numeric font-semibold tabular-nums">{formatTaka(lead.cart)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted">{t("সময়", "Time")}</dt>
+          <dt className="text-[13px] text-muted">{t("সময়", "Time")}</dt>
           <dd className="mt-0.5">
             <span className="font-numeric font-semibold tabular-nums">{lead.minutesAgo}</span> {t("মিনিট আগে", "min ago")}
           </dd>
