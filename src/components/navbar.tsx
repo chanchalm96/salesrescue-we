@@ -52,8 +52,9 @@ export function Navbar() {
             onClick={() => setMenuOpen(false)}
           >
             <LogoMark className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" tone={dark ? "light" : "ink"} />
-            <span className="truncate font-numeric text-[15px] font-bold tracking-tight">
-              SalesRescue<span className="text-[#10B981]">.com</span>
+            <span className="truncate font-numeric text-[17px] tracking-tight">
+              <span className="font-bold">sales</span>
+              <span className="font-normal">rescue</span>
             </span>
           </a>
 

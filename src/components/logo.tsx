@@ -1,3 +1,25 @@
+/**
+ * SalesRescue pinwheel mark: four folded blades turning around an open
+ * centre, set as a "+". Each blade has a light and a shaded half.
+ */
+const BLADES = [
+  { white: true, fold: false, d: "M16.00 9.74 23.30 17.04 30.60 9.74Z" },
+  { white: true, fold: true, d: "M23.30 17.04 30.60 24.34 30.60 9.74Z" },
+  { white: false, fold: false, d: "M22.26 16.00 14.96 23.30 22.26 30.60Z" },
+  { white: false, fold: true, d: "M14.96 23.30 7.66 30.60 22.26 30.60Z" },
+  { white: true, fold: false, d: "M16.00 22.26 8.70 14.96 1.40 22.26Z" },
+  { white: true, fold: true, d: "M8.70 14.96 1.40 7.66 1.40 22.26Z" },
+  { white: false, fold: false, d: "M9.74 16.00 17.04 8.70 9.74 1.40Z" },
+  { white: false, fold: true, d: "M17.04 8.70 24.34 1.40 9.74 1.40Z" },
+] as const;
+
+const PALETTES = {
+  // On dark backgrounds: white and green blades.
+  light: { white: ["#FFFFFF", "#CFE3DA"], green: ["#10B981", "#0B8F64"] },
+  // On light backgrounds: the white blades turn deep green-black.
+  ink: { white: ["#0A1F17", "#24463A"], green: ["#10B981", "#0B8F64"] },
+} as const;
+
 export function LogoMark({
   className = "h-8 w-8",
   tone = "ink",
@@ -5,24 +27,15 @@ export function LogoMark({
   className?: string;
   tone?: "ink" | "light";
 }) {
-  const shield = tone === "light" ? "#F4FBF8" : "#071E17";
-  const shaft = tone === "light" ? "#041510" : "#FAF9F6";
-  const arrow = tone === "light" ? "#0F766E" : "#10B981";
+  const palette = PALETTES[tone];
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <path
-        fill={shield}
-        d="M16 2.2 27.4 7.2v8.8c0 6.4-4.9 11.1-11.4 13.3C9.5 27.1 4.6 22.4 4.6 16V7.2L16 2.2Z"
-      />
-      <path d="M16 9.4v10.2" stroke={shaft} strokeWidth="1.8" strokeLinecap="round" />
-      <path
-        d="M11.3 13.8 16 9.4l4.7 4.4"
-        fill="none"
-        stroke={arrow}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      {BLADES.map((blade) => {
+        const fill = (blade.white ? palette.white : palette.green)[blade.fold ? 1 : 0];
+        return (
+          <path key={blade.d} d={blade.d} fill={fill} stroke={fill} strokeWidth="1" strokeLinejoin="round" />
+        );
+      })}
     </svg>
   );
 }
