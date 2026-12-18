@@ -91,6 +91,7 @@ export function Navbar() {
 
         {menuOpen ? (
           <nav id="mobile-nav" className="border-t border-white/10 px-3 pb-4 pt-2 xl:hidden" aria-label={t("মোবাইল", "Mobile")}>
+            <MenuPrefs />
             <ul className="flex flex-col">
               {navLinks.map((link) => (
                 <li key={link.href}>
@@ -137,6 +138,42 @@ function QuickToggles({ dark }: { dark: boolean }) {
       >
         {locale === "en" ? "বাং" : <span className="font-numeric">EN</span>}
       </button>
+    </div>
+  );
+}
+
+/** Labelled theme and language choices at the top of the open menu. */
+function MenuPrefs() {
+  const t = useT();
+  const theme = useSiteTheme();
+  const locale = useSiteLocale();
+
+  return (
+    <div className="grid gap-2 border-b border-white/10 px-2 pb-3 pt-1">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-white/60">{t("থিম", "Theme")}</span>
+        <div role="group" aria-label={t("থিম", "Theme")} className="sr-toggle is-dark">
+          <button type="button" aria-pressed={theme === "light"} onClick={() => setSiteTheme("light")}>
+            <Sun className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            {t("লাইট", "Light")}
+          </button>
+          <button type="button" aria-pressed={theme === "dark"} onClick={() => setSiteTheme("dark")}>
+            <Moon className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            {t("ডার্ক", "Dark")}
+          </button>
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-white/60">{t("ভাষা", "Language")}</span>
+        <div role="group" aria-label={t("ভাষা", "Language")} className="sr-toggle is-dark">
+          <button type="button" aria-pressed={locale === "bn"} onClick={() => setSiteLocale("bn")} lang="bn">
+            বাংলা
+          </button>
+          <button type="button" aria-pressed={locale === "en"} onClick={() => setSiteLocale("en")} lang="en">
+            English
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
