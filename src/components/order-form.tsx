@@ -1,12 +1,30 @@
 "use client";
 
 import { api } from "@/lib/api-client";
+import { formatTaka } from "@/lib/format";
 import { normalizeBdPhone } from "@/lib/phone";
+import { card, textField } from "@/lib/ui";
 import type { CustomerRisk, PublicStore } from "@/lib/view-types";
-import { card, primaryBtn, textField } from "@/lib/ui";
+import { Check } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 type Phase = "form" | "success";
+
+function trustPill(risk: CustomerRisk | null, checking: boolean): { label: string; className: string } | null {
+  if (checking) return { label: "যাচাই হচ্ছে…", className: "bg-[#F3F1EA] text-muted" };
+  if (!risk) return null;
+  if (risk.code === "blocked") return { label: "ব্লকড", className: "bg-[#FDECEC] text-danger" };
+  const source = risk.courier?.source;
+  const ratio = risk.courier?.successRatio;
+  if (source === "bdcourier" && typeof ratio === "number") {
+    const tone = ratio >= 80 ? "bg-[#E7F6EF] text-[#065F46]" : ratio >= 50 ? "bg-[#FBF3E4] text-[#92400E]" : "bg-[#FDECEC] text-danger";
+    return { label: `ট্রাস্ট ${ratio}%`, className: tone };
+  }
+  if (source === "store_history" && typeof ratio === "number") {
+    return { label: `স্টোর হিস্ট্রি ${ratio}%`, className: "bg-[#F3F1EA] text-ink" };
+  }
+  return { label: "আনভেরিফায়েড", className: "bg-[#F3F1EA] text-muted" };
+}
 
 export function OrderForm({ store }: { store: PublicStore }) {
   const [name, setName] = useState("");
@@ -24,6 +42,7 @@ export function OrderForm({ store }: { store: PublicStore }) {
 
   const advance = isDhaka ? store.dhakaAdvance : store.outsideDhakaAdvance;
   const showAdvance = risk?.codDecision === "partial_cod" || risk?.code === "advance_required";
+  const pill = trustPill(risk, checking);
 
   async function checkRisk(nextPhone = phone) {
     const normalized = normalizeBdPhone(nextPhone);
@@ -98,25 +117,29 @@ export function OrderForm({ store }: { store: PublicStore }) {
 
   if (phase === "success") {
     return (
-      <section className={`${card} p-5`}>
-        <h2 className="text-2xl font-semibold text-ink">অর্ডার সেভ হয়েছে</h2>
-        <p className="mt-3 text-base leading-7 text-muted">
-          {store.name} শীঘ্রই আপনার সাথে যোগাযোগ করবে। এই পেজে কোনো নমুনা ডেটা দেখানো হয় না।
-        </p>
+      <section className={`${card} p-6 text-center`}>
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E7F6EF] text-[#047857]">
+          <Check className="h-6 w-6" aria-hidden="true" />
+        </span>
+        <h2 className="mt-4 text-2xl font-semibold text-ink">অর্ডার সেভ হয়েছে</h2>
+        <p className="mt-3 text-base leading-7 text-muted">{store.name} শীঘ্রই আপনার সাথে যোগাযোগ করবে। এই পেজে কোনো নমুনা ডেটা দেখানো হয় না।</p>
       </section>
     );
   }
 
   return (
-    <form className={`${card} grid gap-4 p-5`} onSubmit={onSubmit}>
+    <form className={`${card} grid gap-4 p-5 sm:p-6`} onSubmit={onSubmit}>
       <label className="grid gap-1.5 text-sm font-medium text-ink">
         নাম
         <input className={textField} required value={name} onChange={(event) => setName(event.target.value)} />
       </label>
-      <label className="grid gap-1.5 text-sm font-medium text-ink">
-        ফোন
+      <div>
+        <label className="grid gap-1.5 text-sm font-medium text-ink" htmlFor="order-phone">
+          ফোন
+        </label>
         <input
-          className={textField}
+          id="order-phone"
+          className={`${textField} mt-1.5`}
           required
           inputMode="tel"
           placeholder="০১৭… বা 017…"
@@ -124,18 +147,38 @@ export function OrderForm({ store }: { store: PublicStore }) {
           onChange={(event) => setPhone(event.target.value)}
           onBlur={() => void checkRisk()}
         />
-      </label>
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium text-ink">এলাকা</legend>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="radio" name="area" checked={isDhaka} onChange={() => setIsDhaka(true)} />
-          ঢাকার ভেতরে
-        </label>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="radio" name="area" checked={!isDhaka} onChange={() => setIsDhaka(false)} />
-          ঢাকার বাইরে
-        </label>
-      </fieldset>
+        {pill ? (
+          <p className="mt-2" aria-live="polite">
+            <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${pill.className}`}>{pill.label}</span>
+          </p>
+        ) : (
+          <p className="mt-2 text-xs leading-5 text-muted">ফোন লিখে বাইরে চাপুন — যাচাই স্ট্যাটাস এখানে আসবে।</p>
+        )}
+      </div>
+      <div>
+        <p className="text-sm font-medium text-ink">এলাকা</p>
+        <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-2xl bg-[#F3F1EA] p-1" role="group" aria-label="এলাকা">
+          {(
+            [
+              [true, "ঢাকার ভেতরে"],
+              [false, "ঢাকার বাইরে"],
+            ] as const
+          ).map(([value, label]) => {
+            const selected = isDhaka === value;
+            return (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={selected}
+                className={`min-h-12 rounded-xl text-sm font-semibold ${selected ? "bg-white text-ink shadow-[0_1px_2px_rgba(7,30,23,0.08)]" : "text-muted"}`}
+                onClick={() => setIsDhaka(value)}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
       <label className="grid gap-1.5 text-sm font-medium text-ink">
         ঠিকানা
         <textarea className={`${textField} min-h-24 py-3`} required value={address} onChange={(event) => setAddress(event.target.value)} />
@@ -149,27 +192,38 @@ export function OrderForm({ store }: { store: PublicStore }) {
         <input className={textField} required inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} />
       </label>
 
-      {checking ? <p className="text-sm text-muted">নম্বর যাচাই হচ্ছে…</p> : null}
-      {risk?.code === "blocked" ? <p className="text-sm leading-6 text-danger">{risk.message}</p> : null}
+      {risk?.code === "blocked" ? <p className="rounded-2xl border border-[#F0C9C9] bg-[#FDECEC] px-3 py-2 text-sm leading-6 text-danger">{risk.message}</p> : null}
       {risk && risk.code !== "blocked" && risk.courier ? (
         <p className="rounded-xl bg-ivory px-3 py-2 text-sm leading-6 text-ink">
           {risk.courier.label}
           {risk.courier.successRatio === null ? " — এখনো যাচাই করা রেশিও নেই।" : ` — ${risk.courier.successRatio}%`}
         </p>
       ) : null}
-      {risk?.duplicateWarning ? (
-        <p className="text-sm leading-6 text-amber">এই নম্বর থেকে গত ৩০ মিনিটে আরেকটি লিড এসেছে।</p>
-      ) : null}
+      {risk?.duplicateWarning ? <p className="text-sm leading-6 text-amber">এই নম্বর থেকে গত ৩০ মিনিটে আরেকটি লিড এসেছে।</p> : null}
       {showAdvance ? (
-        <div className="rounded-2xl border border-amber/30 bg-amber/10 p-4">
-          <p className="text-sm font-semibold text-ink">ডেলিভারি অগ্রিম ৳{risk?.advanceRequired || advance}</p>
-          <p className="mt-1 text-sm leading-6 text-muted">bKash বা Nagad-এ পাঠিয়ে TrxID দিন।</p>
-          {store.bkashNumber ? <p className="mt-2 text-sm">bKash: <span className="font-numeric font-semibold">{store.bkashNumber}</span></p> : null}
-          {store.nagadNumber ? <p className="text-sm">Nagad: <span className="font-numeric font-semibold">{store.nagadNumber}</span></p> : null}
+        <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#E2136E] to-[#F6921E] p-4 text-white shadow-[0_16px_40px_rgba(226,19,110,0.28)]">
+          <p className="text-xs font-semibold tracking-wide text-white/80">আংশিক COD</p>
+          <p className="mt-1 text-sm font-medium">ডেলিভারি অগ্রিম</p>
+          <p className="mt-1 font-numeric text-4xl font-semibold tabular-nums">{formatTaka(risk?.advanceRequired || advance)}</p>
+          <p className="mt-2 text-sm leading-6 text-white/90">bKash বা Nagad-এ পাঠিয়ে TrxID দিন।</p>
+          <div className="mt-3 grid gap-2">
+            {store.bkashNumber ? (
+              <div className="rounded-xl bg-white px-3 py-2 text-[#9D0C4A]">
+                <p className="text-[11px] font-semibold">bKash</p>
+                <p className="font-numeric text-lg font-semibold tabular-nums">{store.bkashNumber}</p>
+              </div>
+            ) : null}
+            {store.nagadNumber ? (
+              <div className="rounded-xl bg-[#FFF6EB] px-3 py-2 text-[#8A4B08]">
+                <p className="text-[11px] font-semibold">Nagad</p>
+                <p className="font-numeric text-lg font-semibold tabular-nums">{store.nagadNumber}</p>
+              </div>
+            ) : null}
+          </div>
           {!store.bkashNumber && !store.nagadNumber ? (
-            <p className="mt-2 text-sm leading-6 text-muted">স্টোর এখনো bKash/Nagad নম্বর যোগ করেনি।</p>
+            <p className="mt-3 rounded-xl bg-black/15 px-3 py-2 text-sm leading-6">স্টোর এখনো bKash/Nagad নম্বর যোগ করেনি।</p>
           ) : (
-            <label className="mt-3 grid gap-1.5 text-sm font-medium text-ink">
+            <label className="mt-3 grid gap-1.5 text-sm font-medium">
               TrxID
               <input className={textField} value={trxId} onChange={(event) => setTrxId(event.target.value)} />
             </label>
@@ -177,12 +231,12 @@ export function OrderForm({ store }: { store: PublicStore }) {
         </div>
       ) : null}
       {risk?.codDecision === "full_cod" ? (
-        <p className="rounded-xl border border-safe/30 bg-safe/10 px-3 py-2 text-sm leading-6 text-ink">
+        <p className="rounded-xl border border-safe/30 bg-[#E7F6EF] px-3 py-2 text-sm leading-6 text-[#065F46]">
           এই নম্বরে সম্পূর্ণ ক্যাশ অন ডেলিভারি (COD) প্রযোজ্য।
         </p>
       ) : null}
       {error ? <p className="text-sm leading-6 text-danger">{error}</p> : null}
-      <button className={primaryBtn} type="submit" disabled={pending || risk?.code === "blocked"}>
+      <button className="glow-btn w-full disabled:opacity-50" type="submit" disabled={pending || risk?.code === "blocked"}>
         {pending ? "সেভ হচ্ছে…" : "অর্ডার নিশ্চিত করুন"}
       </button>
     </form>

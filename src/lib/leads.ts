@@ -1,8 +1,17 @@
 import "server-only";
 
 import { asNumber, asObject, asText, getSql } from "@/lib/db";
+import {
+  HOUR_BUCKETS,
+  WEEKDAYS,
+  activityDayKey,
+  buildDailyActivity,
+  dhakaTodayKey,
+  emptyPeakGrid,
+} from "@/lib/overview-series";
 import { evaluateOrderRisk, type RiskEvaluation } from "@/lib/risk-engine";
 import type { StoreRecord } from "@/lib/stores";
+import type { DailyActivityPoint, Funnel30d, PeakHours } from "@/lib/view-types";
 
 export const LEAD_STATUSES = ["incomplete", "recovered", "ordered", "blocked"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
@@ -315,6 +324,77 @@ export async function overviewStats(storeId: string, days: number | null): Promi
     highRisk: asNumber(row.high_risk, 0),
     smsSent: asNumber(row.sms_sent, 0),
   };
+}
+
+export async function dailyActivity(storeId: string, now = new Date()): Promise<DailyActivityPoint[]> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT
+       ((created_at AT TIME ZONE 'Asia/Dhaka')::date) AS activity_day,
+       COUNT(*)::int AS count
+     FROM leads
+     WHERE store_id = $1
+       AND (created_at AT TIME ZONE 'Asia/Dhaka')::date
+         >= ((now() AT TIME ZONE 'Asia/Dhaka')::date - 6)
+     GROUP BY 1`,
+    [storeId],
+  );
+  const counts = new Map<string, number>();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const record = row as Record<string, unknown>;
+    const key = activityDayKey(record.activity_day);
+    if (key) counts.set(key, asNumber(record.count, 0));
+  }
+  return buildDailyActivity(dhakaTodayKey(now), counts);
+}
+
+export async function funnel30d(storeId: string): Promise<Funnel30d> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT
+       COUNT(*)::int AS total_leads,
+       COUNT(*) FILTER (WHERE sms_status = 'sent' OR status IN ('recovered', 'ordered'))::int AS contacted_or_sms,
+       COUNT(*) FILTER (WHERE status = 'recovered')::int AS recovered,
+       COUNT(*) FILTER (WHERE status = 'ordered')::int AS ordered,
+       COUNT(*) FILTER (WHERE status = 'blocked')::int AS blocked
+     FROM leads
+     WHERE store_id = $1
+       AND created_at >= now() - interval '30 days'`,
+    [storeId],
+  );
+  const row = (Array.isArray(rows) ? rows[0] : {}) as Record<string, unknown>;
+  return {
+    totalLeads: asNumber(row.total_leads, 0),
+    contactedOrSms: asNumber(row.contacted_or_sms, 0),
+    recovered: asNumber(row.recovered, 0),
+    ordered: asNumber(row.ordered, 0),
+    blocked: asNumber(row.blocked, 0),
+  };
+}
+
+export async function peakHours(storeId: string): Promise<PeakHours> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT
+       EXTRACT(DOW FROM (created_at AT TIME ZONE 'Asia/Dhaka'))::int AS dow,
+       FLOOR(EXTRACT(HOUR FROM (created_at AT TIME ZONE 'Asia/Dhaka')) / 4)::int AS bucket,
+       COUNT(*)::int AS count
+     FROM leads
+     WHERE store_id = $1
+       AND created_at >= now() - interval '30 days'
+     GROUP BY 1, 2`,
+    [storeId],
+  );
+  const grid = emptyPeakGrid();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const record = row as Record<string, unknown>;
+    const dow = asNumber(record.dow, -1);
+    const bucket = asNumber(record.bucket, -1);
+    const count = Math.max(0, asNumber(record.count, 0));
+    const dayRow = grid[dow];
+    if (dayRow && bucket >= 0 && bucket < dayRow.length) dayRow[bucket] = count;
+  }
+  return { days: [...WEEKDAYS], buckets: [...HOUR_BUCKETS], grid };
 }
 
 export async function markRecoveredByPhone(store: StoreRecord, input: {

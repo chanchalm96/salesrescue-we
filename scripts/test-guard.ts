@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { decidePartialCod } from "../src/lib/cod-decision";
 import { parseBdCourierPayload, summaryFromStoreHistory, UNVERIFIED_LABEL } from "../src/lib/courier";
+import { buildDailyActivity, dhakaTodayKey, emptyPeakGrid, shiftDateKey, weekdayIndex } from "../src/lib/overview-series";
 import { normalizeBdPhone } from "../src/lib/phone";
 
 function phone(raw: string) {
@@ -113,5 +114,23 @@ assert.equal(live?.successRatio, 80);
 assert.deepEqual(Object.keys(live?.providerBreakdown ?? {}), ["pathao"]);
 assert.equal(live?.providerBreakdown.steadfast, undefined);
 assert.equal(parseBdCourierPayload({ status: "success" }), null);
+
+const today = "2026-12-18";
+assert.equal(weekdayIndex(today), 5);
+assert.equal(shiftDateKey(today, -6), "2026-12-12");
+const series = buildDailyActivity(today, new Map([["2026-12-18", 4], ["2026-12-16", 1]]));
+assert.equal(series.length, 7);
+assert.deepEqual(series.map((point) => point.count), [0, 0, 0, 0, 1, 0, 4]);
+assert.equal(series[6]?.isToday, true);
+assert.equal(series[0]?.isToday, false);
+assert.equal(series[6]?.label, "শুক্র");
+assert.equal(series.every((point) => point.count >= 0), true);
+const blank = buildDailyActivity(today, new Map());
+assert.deepEqual(blank.map((point) => point.count), [0, 0, 0, 0, 0, 0, 0]);
+const grid = emptyPeakGrid();
+assert.equal(grid.length, 7);
+assert.equal(grid[0]?.length, 6);
+assert.equal(grid.flat().every((count) => count === 0), true);
+assert.match(dhakaTodayKey(new Date("2026-12-18T18:30:00Z")), /^\d{4}-\d{2}-\d{2}$/);
 
 console.log("guard tests passed");

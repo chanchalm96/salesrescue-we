@@ -57,6 +57,35 @@ export type OverviewStats = {
   smsSent: number;
 };
 
+export type DailyActivityPoint = {
+  label: string;
+  date: string;
+  count: number;
+  isToday: boolean;
+};
+
+export type Funnel30d = {
+  totalLeads: number;
+  contactedOrSms: number;
+  recovered: number;
+  ordered: number;
+  blocked: number;
+};
+
+export type PeakHours = {
+  days: string[];
+  buckets: string[];
+  grid: number[][];
+};
+
+export type StoreHealth = {
+  partialCodEnabled: boolean;
+  courierLive: boolean;
+  smsConfigured: boolean;
+  telegramConfigured: boolean;
+  paymentNumberSet: boolean;
+};
+
 export type StoreSettings = {
   name: string;
   slug: string;

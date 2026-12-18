@@ -1,108 +1,294 @@
 "use client";
 
-import { api } from "@/lib/api-client";
-import { formatTaka } from "@/lib/format";
-import { card, secondaryBtn } from "@/lib/ui";
-import type { OverviewStats, SessionStore } from "@/lib/view-types";
-import { useEffect, useState } from "react";
+import { panel } from "@/components/dashboard/theme";
+import { formatCount, formatTaka } from "@/lib/format";
+import type { DailyActivityPoint, Funnel30d, OverviewStats, PeakHours, SessionStore, StoreHealth } from "@/lib/view-types";
 
-type Payload = {
+export type OverviewPayload = {
   courierLive: boolean;
   avgReturnCost: number;
   estimatedReturnCostSaved: number;
   week: OverviewStats;
   all: OverviewStats;
+  dailyActivity: DailyActivityPoint[];
+  funnel30d: Funnel30d;
+  peakHours: PeakHours;
+  health: StoreHealth;
 };
 
-const cards = [
-  { key: "incomplete", label: "অসম্পূর্ণ লিড" },
-  { key: "recovered", label: "উদ্ধার" },
-  { key: "ordered", label: "অর্ডার" },
-  { key: "highRisk", label: "উচ্চ ঝুঁকি / ব্লক" },
-  { key: "smsSent", label: "SMS পাঠানো" },
+const funnelRows = [
+  { key: "totalLeads", label: "মোট লিড" },
+  { key: "contactedOrSms", label: "SMS / যোগাযোগ" },
+  { key: "recovered", label: "উদ্ধারকৃত" },
+  { key: "ordered", label: "কনফার্ম অর্ডার" },
 ] as const;
 
 export function OverviewTab({
   store,
+  data,
+  error,
   onNavigate,
 }: {
   store: SessionStore;
-  onNavigate: (tab: "leads" | "connections" | "settings") => void;
+  data: OverviewPayload | null;
+  error: string;
+  onNavigate: (tab: "leads" | "connections" | "settings", focus?: "cod" | "telegram") => void;
 }) {
-  const [data, setData] = useState<Payload | null>(null);
-  const [error, setError] = useState("");
+  if (error) {
+    return (
+      <section className={`${panel} p-5`}>
+        <p className="text-sm leading-6 text-[#FCA5A5]">{error}</p>
+      </section>
+    );
+  }
+  if (!data) {
+    return (
+      <div className="grid gap-4" aria-busy="true">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {["01", "02", "03", "04"].map((index) => (
+            <div key={index} className="h-36 animate-pulse rounded-[1.25rem] bg-[#101614]" />
+          ))}
+        </div>
+        <p className="text-sm text-[#94A3B8]">আসল হিসাব লোড হচ্ছে…</p>
+      </div>
+    );
+  }
 
-  useEffect(() => {
-    const controller = new AbortController();
-    api<Payload>("/api/dashboard/overview", { signal: controller.signal })
-      .then(setData)
-      .catch((caught: unknown) => {
-        if (controller.signal.aborted) return;
-        setError(caught instanceof Error ? caught.message : "ডেটা লোড করা যায়নি।");
-      });
-    return () => controller.abort();
-  }, []);
-
-  if (error) return <p className="text-sm text-danger">{error}</p>;
-  if (!data) return <p className="text-sm text-muted">আসল হিসাব লোড হচ্ছে…</p>;
-
-  const empty = data.all.leads === 0;
+  const activityMax = Math.max(1, ...data.dailyActivity.map((point) => point.count));
+  const activityEmpty = data.dailyActivity.every((point) => point.count === 0);
+  const heatMax = Math.max(0, ...data.peakHours.grid.flat());
 
   return (
     <div className="grid gap-4">
-      {empty ? (
-        <section className={`${card} p-5`}>
-          <h2 className="text-lg font-semibold text-ink">এখনো কোনো লিড নেই</h2>
-          <p className="mt-2 text-sm leading-6 text-muted">
-            নতুন স্টোর ০ থেকে শুরু হয়। কানেকশন হাব থেকে স্নিপেট বা ফেসবুক অর্ডার লিংক যোগ করলে এখানে আসল সংখ্যা আসবে।
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi index="01" label="অসম্পূর্ণ লিড" value={formatCount(data.all.incomplete)} hot={data.all.incomplete > 0} tone="coral" note="এখনো খোলা লিড" />
+        <Kpi index="02" label="উদ্ধারকৃত সেলস" value={formatTaka(data.week.recoveredValue)} tone="emerald" note="গত ৭ দিনের আসল যোগফল" />
+        <Kpi index="03" label="উচ্চ ঝুঁকি / ব্লক" value={formatCount(data.week.highRisk)} hot={data.week.highRisk > 0} tone="alert" note="গত ৭ দিন" />
+        <Kpi
+          index="04"
+          label="আনুমানিক রিটার্ন সাশ্রয়"
+          value={formatTaka(data.estimatedReturnCostSaved)}
+          tone="amber"
+          note={`${formatCount(data.week.highRisk)}টি × ${formatTaka(data.avgReturnCost)} গড় খরচ। আনুমানিক হিসাব, মাপা সাশ্রয় নয়।`}
+        />
+      </section>
+
+      <p className="px-1 text-xs leading-5 text-[#94A3B8]">
+        সব মিলিয়ে <span className="font-numeric font-semibold text-white">{formatCount(data.all.leads)}</span>টি লিড · উদ্ধার{" "}
+        <span className="font-numeric font-semibold text-white">{formatTaka(data.all.recoveredValue)}</span>
+      </p>
+
+      <section className={`${panel} p-4 sm:p-5`}>
+        <h2 className="text-sm font-semibold text-white">সিস্টেম হেলথ</h2>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <HealthPill ok={data.health.partialCodEnabled} label="স্মার্ট আংশিক COD" />
+          <HealthPill ok label="Facebook অর্ডার পেজ" />
+          <HealthPill ok={data.health.courierLive} label="কুরিয়ার API" />
+          <HealthPill ok={data.health.smsConfigured} label="বাংলা SMS গেটওয়ে" />
+          <HealthPill ok={data.health.telegramConfigured} label="Telegram রিপোর্ট" />
+          <HealthPill ok={data.health.paymentNumberSet} label="bKash/Nagad নম্বর" />
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-12">
+        <div className={`${panel} p-4 sm:p-5 lg:col-span-8`}>
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 className="text-base font-semibold text-white">গত ৭ দিনের অ্যাক্টিভিটি</h2>
+            <p className="text-xs text-[#94A3B8]">ঢাকার তারিখ · নতুন লিড</p>
+          </div>
+          <div className="mt-5 grid grid-cols-7 items-end gap-2" aria-label="সাত দিনের লিড">
+            {data.dailyActivity.map((point) => {
+              const height = point.count === 0 ? 6 : Math.max(12, Math.round((point.count / activityMax) * 128));
+              return (
+                <div key={point.date} className="flex min-w-0 flex-col items-center gap-2">
+                  <span className={`font-numeric text-xs font-semibold tabular-nums ${point.isToday ? "text-[#34D399]" : "text-white/70"}`}>
+                    {formatCount(point.count)}
+                  </span>
+                  <div
+                    className={`w-full max-w-10 rounded-t-lg ${point.count === 0 ? "bg-white/10" : point.isToday ? "bg-[#10B981] shadow-[0_0_18px_rgba(16,185,129,0.55)]" : "bg-[#10B981]/35"}`}
+                    style={{ height }}
+                    role="img"
+                    aria-label={`${point.label} ${point.date} ${point.count}টি লিড`}
+                  />
+                  <span className={`text-[11px] font-medium ${point.isToday ? "text-[#34D399]" : "text-[#94A3B8]"}`}>{point.label}</span>
+                </div>
+              );
+            })}
+          </div>
+          {activityEmpty ? (
+            <p className="mt-4 text-sm leading-6 text-[#94A3B8]">
+              এই সাত দিনে নতুন লিড নেই। কানেকশন সেট করলে এখানে আসল বার আসবে।{" "}
+              <button type="button" className="font-semibold text-[#34D399]" onClick={() => onNavigate("connections")}>
+                কানেকশন হাব
+              </button>
+            </p>
+          ) : null}
+        </div>
+
+        <div className={`${panel} flex flex-col p-4 sm:p-5 lg:col-span-4`}>
+          <h2 className="text-base font-semibold text-white">গার্ড স্ট্যাটাস</h2>
+          <dl className="mt-4 grid gap-3 text-sm">
+            <GuardRow label="স্মার্ট COD" value={data.health.partialCodEnabled ? "চালু" : "বন্ধ"} ok={data.health.partialCodEnabled} />
+            <GuardRow label="কুরিয়ার চেক" value={data.health.courierLive ? "লাইভ" : "আনভেরিফায়েড"} ok={data.health.courierLive} />
+            <GuardRow label="SMS অটোমেশন" value={data.health.smsConfigured ? "সেট করা" : "সেট হয়নি"} ok={data.health.smsConfigured} />
+            <GuardRow label="Telegram রিপোর্ট" value={data.health.telegramConfigured ? "সেট করা" : "সেট হয়নি"} ok={data.health.telegramConfigured} />
+          </dl>
+          {!store.courierLive ? (
+            <p className="mt-3 text-xs leading-5 text-[#94A3B8]">লাইভ কী না থাকলে চেক স্টোর হিস্ট্রি / আনভেরিফায়েড থাকে। নকল রেশিও দেখানো হয় না।</p>
+          ) : null}
+          <button type="button" className="glow-btn mt-auto w-full" onClick={() => onNavigate("settings")}>
+            সেটিংস কনফিগার করুন
+          </button>
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-12">
+        <div className={`${panel} p-4 sm:p-5 lg:col-span-7`}>
+          <h2 className="text-base font-semibold text-white">রিকভারি ফানেল</h2>
+          <p className="mt-1 text-xs text-[#94A3B8]">গত ৩০ দিন</p>
+          <ul className="mt-4 grid gap-3">
+            {funnelRows.map((row) => {
+              const count = data.funnel30d[row.key];
+              const width = data.funnel30d.totalLeads > 0 ? Math.min(100, Math.round((count / data.funnel30d.totalLeads) * 100)) : 0;
+              return (
+                <li key={row.key}>
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="text-[#94A3B8]">{row.label}</span>
+                    <span className="font-numeric font-semibold tabular-nums text-white">
+                      {formatCount(count)} <span className="text-xs font-medium text-[#94A3B8]">{width}%</span>
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/5" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={width} aria-label={row.label}>
+                    <div className="h-full rounded-full bg-[#10B981]" style={{ width: `${width}%` }} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-3 text-xs text-[#94A3B8]">
+            ব্লকড <span className="font-numeric font-semibold text-white">{formatCount(data.funnel30d.blocked)}</span>
           </p>
+        </div>
+
+        <div className={`${panel} p-4 sm:p-5 lg:col-span-5`}>
+          <h2 className="text-base font-semibold text-white">পিক আওয়ার হিটম্যাপ</h2>
+          <p className="mt-1 text-xs text-[#94A3B8]">গত ৩০ দিন · ঢাকার সময়</p>
+          <div className="mt-4 overflow-x-auto">
+            <div className="min-w-[18rem]">
+              <div className="grid grid-cols-[2.4rem_repeat(6,minmax(0,1fr))] gap-1">
+                <span />
+                {data.peakHours.buckets.map((bucket) => (
+                  <span key={bucket} className="text-center font-numeric text-[10px] text-[#94A3B8]">
+                    {bucket}
+                  </span>
+                ))}
+                {data.peakHours.days.map((day, dayIndex) => (
+                  <HeatRow key={day} day={day} counts={data.peakHours.grid[dayIndex] ?? []} max={heatMax} />
+                ))}
+              </div>
+            </div>
+          </div>
+          {heatMax === 0 ? <p className="mt-3 text-xs leading-5 text-[#94A3B8]">এই ৩০ দিনে কোনো লিড নেই, তাই ঘরগুলো খালি।</p> : null}
+        </div>
+      </section>
+
+      {data.all.leads === 0 ? (
+        <section className={`${panel} p-4 sm:p-5`}>
+          <h2 className="text-sm font-semibold text-white">৩-ধাপের কুইক সেটআপ</h2>
+          <p className="mt-1 text-sm leading-6 text-[#94A3B8]">নতুন স্টোর ০ থেকে শুরু হয়। নমুনা অর্ডার যোগ করা হয় না।</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="rounded-full border border-white/10 px-3 py-2 text-sm font-semibold text-[#34D399]" onClick={() => onNavigate("connections")}>
+              ১. স্নিপেট বা অর্ডার লিংক
+            </button>
+            <button type="button" className="rounded-full border border-white/10 px-3 py-2 text-sm font-semibold text-[#34D399]" onClick={() => onNavigate("settings", "cod")}>
+              ২. bKash/Nagad ও স্মার্ট COD
+            </button>
+            <button type="button" className="rounded-full border border-white/10 px-3 py-2 text-sm font-semibold text-[#34D399]" onClick={() => onNavigate("settings", "telegram")}>
+              ৩. Telegram রিপোর্ট
+            </button>
+          </div>
         </section>
       ) : null}
-      {!store.courierLive ? (
-        <p className="rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-6 text-muted">
-          লাইভ কুরিয়ার API কী এখনো যোগ হয়নি। কুরিয়ার চেক <span className="font-semibold text-ink">স্টোর হিস্ট্রি / আনভেরিফায়েড</span> হিসেবে দেখাবে।
-        </p>
-      ) : null}
-      <StatBlock title="গত ৭ দিন" stats={data.week} recoveredValue={data.week.recoveredValue} />
-      <StatBlock title="সব সময়" stats={data.all} recoveredValue={data.all.recoveredValue} />
-      <section className={`${card} p-5`}>
-        <h2 className="text-lg font-semibold text-ink">আনুমানিক রিটার্ন খরচ সাশ্রয়</h2>
-        <p className="mt-2 font-numeric text-3xl font-semibold text-ink">{formatTaka(data.estimatedReturnCostSaved)}</p>
-        <p className="mt-2 text-sm leading-6 text-muted">
-          গত ৭ দিনের উচ্চ ঝুঁকি/ব্লক সংখ্যা × স্টোরের গড় রিটার্ন খরচ {formatTaka(data.avgReturnCost)}। এটি আনুমানিক হিসাব, মাপা সাশ্রয় নয়।
-        </p>
-      </section>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={secondaryBtn} onClick={() => onNavigate("leads")}>
-          লিড দেখুন
-        </button>
-        <button type="button" className={secondaryBtn} onClick={() => onNavigate("connections")}>
-          কানেকশন হাব
-        </button>
-        <button type="button" className={secondaryBtn} onClick={() => onNavigate("settings")}>
-          সেটিংস
-        </button>
-      </div>
     </div>
   );
 }
 
-function StatBlock({ title, stats, recoveredValue }: { title: string; stats: OverviewStats; recoveredValue: number }) {
+function Kpi({
+  index,
+  label,
+  value,
+  note,
+  tone,
+  hot = false,
+}: {
+  index: string;
+  label: string;
+  value: string;
+  note: string;
+  tone: "coral" | "emerald" | "alert" | "amber";
+  hot?: boolean;
+}) {
+  const valueColor =
+    tone === "coral" && hot ? "text-[#F97316]" : tone === "alert" && hot ? "text-[#EF4444]" : tone === "amber" ? "text-[#FBBF24]" : "text-white";
+  const noteColor =
+    tone === "coral" && hot ? "text-[#F97316]" : tone === "alert" && hot ? "text-[#FCA5A5]" : tone === "emerald" ? "text-[#34D399]" : tone === "amber" ? "text-[#FBBF24]" : "text-[#94A3B8]";
   return (
-    <section className={`${card} p-5`}>
-      <h2 className="text-lg font-semibold text-ink">{title}</h2>
-      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {cards.map((item) => (
-          <div key={item.key} className="rounded-xl bg-ivory px-3 py-3">
-            <dt className="text-xs text-muted">{item.label}</dt>
-            <dd className="mt-1 font-numeric text-2xl font-semibold text-ink">{stats[item.key]}</dd>
-          </div>
-        ))}
-        <div className="rounded-xl bg-ivory px-3 py-3">
-          <dt className="text-xs text-muted">উদ্ধারকৃত মূল্য</dt>
-          <dd className="mt-1 font-numeric text-2xl font-semibold text-ink">{formatTaka(recoveredValue)}</dd>
-        </div>
-      </dl>
-    </section>
+    <article className={`${panel} relative p-4 sm:p-5`}>
+      <span className="absolute top-4 right-4 font-numeric text-xs font-semibold text-white/25">{index}</span>
+      <h2 className="pr-8 text-sm font-medium text-[#94A3B8]">{label}</h2>
+      <p className={`mt-3 font-numeric text-4xl font-bold tracking-tight tabular-nums sm:text-5xl ${valueColor}`}>{value}</p>
+      <p className={`mt-2 text-xs leading-5 ${noteColor}`}>{note}</p>
+    </article>
   );
+}
+
+function HealthPill({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <span
+      className={`inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-semibold ${
+        ok ? "border-[#10B981]/40 bg-[#10B981]/10 text-[#34D399]" : "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#FBBF24]"
+      }`}
+    >
+      {ok ? "✓ " : ""}
+      {label}
+    </span>
+  );
+}
+
+function GuardRow({ label, value, ok }: { label: string; value: string; ok: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] pb-2">
+      <dt className="text-[#94A3B8]">{label}</dt>
+      <dd className={`font-semibold ${ok ? "text-[#34D399]" : "text-[#FBBF24]"}`}>{value}</dd>
+    </div>
+  );
+}
+
+function HeatRow({ day, counts, max }: { day: string; counts: number[]; max: number }) {
+  return (
+    <>
+      <span className="self-center text-[11px] text-[#94A3B8]">{day}</span>
+      {Array.from({ length: 6 }, (_, index) => {
+        const count = counts[index] ?? 0;
+        return (
+          <span
+            key={`${day}-${index}`}
+            title={`${day} ${count}`}
+            className={`flex h-7 items-center justify-center rounded-md font-numeric text-[10px] tabular-nums ${heatClass(count, max)}`}
+          >
+            {count > 0 ? count : ""}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+function heatClass(count: number, max: number): string {
+  if (count <= 0 || max <= 0) return "bg-white/[0.04] text-transparent";
+  const ratio = count / max;
+  if (ratio > 0.75) return "bg-[#10B981] text-[#041510]";
+  if (ratio > 0.45) return "bg-[#10B981]/70 text-white";
+  if (ratio > 0.2) return "bg-[#F59E0B]/80 text-[#1C1406]";
+  return "bg-[#10B981]/25 text-[#D1FAE5]";
 }

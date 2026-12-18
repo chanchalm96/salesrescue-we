@@ -2,7 +2,7 @@
 
 import { AuthShell } from "@/components/auth-shell";
 import { api } from "@/lib/api-client";
-import { primaryBtn, textField } from "@/lib/ui";
+import { textField } from "@/lib/ui";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -57,7 +57,7 @@ export function LoginForm() {
           />
         </label>
         {error ? <p className="text-sm leading-6 text-danger">{error}</p> : null}
-        <button className={primaryBtn} type="submit" disabled={pending}>
+        <button className="glow-btn w-full disabled:opacity-60" type="submit" disabled={pending}>
           {pending ? "ঢুকছি…" : "লগইন করুন"}
         </button>
         <p className="text-sm text-muted">

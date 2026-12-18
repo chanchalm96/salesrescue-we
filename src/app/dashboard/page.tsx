@@ -45,8 +45,8 @@ async function DashboardGate() {
 
 function DashboardFallback({ title, body }: { title: string; body?: string }) {
   return (
-    <main id="main" className="min-h-screen bg-ivory px-4 py-16">
-      <div className="mx-auto max-w-lg">
+    <main id="main" className="min-h-screen bg-[#F6F4EE] px-4 py-16">
+      <div className="mx-auto max-w-lg rounded-[1.4rem] border border-line bg-white p-6 shadow-[0_12px_32px_rgba(7,30,23,0.05)]">
         <h1 className="text-2xl font-semibold text-ink">{title}</h1>
         {body ? <p className="mt-3 text-base leading-7 text-muted">{body}</p> : null}
         <a className="mt-6 inline-flex font-semibold text-emerald" href="/login">
