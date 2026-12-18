@@ -1088,3 +1088,9 @@ html:not([data-site-theme="dark"]) .hero-shell svg[role="img"] text {
 .sr-pill:not(.is-dark) .sr-menu-link.text-\[\#10B981\] {
   color: #047857;
 }
+/* Logos drawn for a dark ground (tone="light") inside a light-themed hero
+   area: turn the white crossbar deep green-black so it stays visible. */
+html:not([data-site-theme="dark"]) .hero-shell svg path[fill="#FFFFFF"] {
+  fill: #0a1f17;
+  stroke: #0a1f17;
+}
