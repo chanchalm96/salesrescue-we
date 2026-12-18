@@ -220,6 +220,35 @@ export function codDecision(level: RiskLevel, zone: Zone): CodDecision {
   };
 }
 
+/** English copy for the public site's language toggle. Same rules as codDecision. */
+export function codDecisionEn(level: RiskLevel, zone: Zone): Pick<CodDecision, "title" | "detail"> {
+  if (level === "low" && zone === "dhaka") {
+    return {
+      title: "Full COD approved (no extra hassle)",
+      detail: "Good delivery ratio and a Dhaka address. No advance delivery charge is asked for this number.",
+    };
+  }
+  const where = zone === "outside" ? "Outside Dhaka" : "Inside Dhaka";
+  return {
+    title: "Risky order: a ৳70 (Dhaka) or ৳130 (outside Dhaka) bKash/Nagad delivery charge is needed in advance to confirm",
+    detail: `${where}: the advance for this order is ${zone === "outside" ? "৳130" : "৳70"}. Dhaka orders with a good ratio skip this rule.`,
+  };
+}
+
+export function levelLabelEn(level: RiskLevel): string {
+  if (level === "low") return "Good customer";
+  if (level === "medium") return "Medium risk";
+  return "High risk";
+}
+
+export const INVALID_PHONE_EN = "Enter an 11-digit Bangladeshi mobile number. Bangla (০-৯) or English digits both work.";
+
+export const RISK_PRESET_LABEL_EN: Record<PresetId, string> = {
+  good: "01711-000111 (good customer — 92%)",
+  mid: "01819-000222 (medium risk — 68%)",
+  high: "01912-000333 (high risk — 31%)",
+};
+
 export function levelLabel(level: RiskLevel): string {
   if (level === "low") return "ভালো কাস্টমার";
   if (level === "medium") return "মাঝারি ঝুঁকি";

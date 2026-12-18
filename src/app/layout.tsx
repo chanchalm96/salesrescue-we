@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Hind_Siliguri, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
+import { SkipLink } from "@/components/skip-link";
+import { siteBootScript } from "@/lib/site-pref-keys";
 import "./globals.css";
 
 const hind = Hind_Siliguri({
@@ -34,9 +36,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="bn" className={`${hind.variable} ${jakarta.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full bg-ivory font-sans text-ink">
-        <a className="skip-link" href="#main">
-          মূল অংশে যান
-        </a>
+        <script dangerouslySetInnerHTML={{ __html: siteBootScript }} />
+        <SkipLink />
         {children}
       </body>
     </html>

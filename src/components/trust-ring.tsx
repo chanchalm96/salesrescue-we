@@ -1,6 +1,7 @@
 "use client";
 
 import { scoreColor } from "@/lib/brands";
+import { useT } from "@/lib/site-prefs";
 import { useReducedMotion } from "framer-motion";
 import { useEffect, useState } from "react";
 
@@ -16,6 +17,7 @@ export function TrustRing({
   animate?: boolean;
 }) {
   const reduce = useReducedMotion();
+  const t = useT();
   const [animated, setAnimated] = useState(animate ? 0 : ratio);
   const shown = !animate || reduce ? ratio : animated;
   const stroke = Math.max(8, Math.round(size * 0.075));
@@ -39,7 +41,7 @@ export function TrustRing({
       height={size}
       viewBox={`0 0 ${size} ${size}`}
       role="img"
-      aria-label={`ট্রাস্ট স্কোর ${ratio}%`}
+      aria-label={`${t("ট্রাস্ট স্কোর", "Trust score")} ${ratio}%`}
       className="shrink-0"
       style={{ filter: `drop-shadow(0 0 10px ${color}55)` }}
     >
@@ -75,7 +77,7 @@ export function TrustRing({
         fill={surface === "dark" ? "rgba(250,249,246,0.62)" : "#4B5B55"}
         fontSize={size * 0.09}
       >
-        ট্রাস্ট স্কোর
+        {t("ট্রাস্ট স্কোর", "Trust score")}
       </text>
     </svg>
   );

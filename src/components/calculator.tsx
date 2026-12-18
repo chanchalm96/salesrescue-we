@@ -2,7 +2,8 @@
 
 import { SectionHeading } from "@/components/section-heading";
 import { estimateReturnLoss } from "@/lib/calculator";
-import { calculatorDisclaimer } from "@/lib/content";
+import { calculatorDisclaimer, calculatorDisclaimerEn } from "@/lib/content";
+import { useT } from "@/lib/site-prefs";
 import { formatTaka } from "@/lib/format";
 import { useId, useMemo, useState, type CSSProperties } from "react";
 
@@ -10,6 +11,7 @@ export function Calculator() {
   const [daily, setDaily] = useState(50);
   const [rate, setRate] = useState(18);
   const [loss, setLoss] = useState(220);
+  const t = useT();
   const estimate = useMemo(
     () => estimateReturnLoss({ dailyOrders: daily, returnRatePercent: rate, lossPerReturn: loss }),
     [daily, loss, rate],
@@ -22,23 +24,26 @@ export function Calculator() {
   return (
     <section id="calculator" className="scroll-mt-24 bg-[#041510] text-ivory">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:items-start">
-        <SectionHeading tone="dark" kicker="হিসাব" title="COD রিটার্ন লস ক্যালকুলেটর">
+        <SectionHeading tone="dark" kicker={t("হিসাব", "The math")} title={t("COD রিটার্ন লস ক্যালকুলেটর", "COD return loss calculator")}>
           <p>
-            দৈনিক অর্ডার, রিটার্ন হার ও প্রতি পার্সেল ক্ষতি বসালে মাসিক ক্ষতি আর ৪০% রিটার্ন কমলে সম্ভাব্য সাশ্রয় সাথে সাথে বদলায়।
+            {t(
+              "দৈনিক অর্ডার, রিটার্ন হার ও প্রতি পার্সেল ক্ষতি বসালে মাসিক ক্ষতি আর ৪০% রিটার্ন কমলে সম্ভাব্য সাশ্রয় সাথে সাথে বদলায়।",
+              "Set daily orders, return rate and loss per parcel to see your monthly loss, and what you could save if returns drop 40%.",
+            )}
           </p>
         </SectionHeading>
 
         <div className="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-7">
-          <p className="text-xs font-semibold tracking-wide text-[#FBBF24]">আনুমানিক হিসাব</p>
+          <p className="text-xs font-semibold tracking-wide text-[#FBBF24]">{t("আনুমানিক হিসাব", "Estimate")}</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2" aria-live="polite">
             <div className="rounded-xl border border-white/10 bg-black/20 p-4">
-              <p className="text-sm leading-6 text-ivory/70">মাসে আনুমানিক রিটার্ন ক্ষতি</p>
+              <p className="text-sm leading-6 text-ivory/70">{t("মাসে আনুমানিক রিটার্ন ক্ষতি", "Estimated monthly return loss")}</p>
               <p className="mt-2 font-numeric text-3xl font-semibold tracking-tight tabular-nums text-white">
                 {formatTaka(estimate.monthlyLoss)}
               </p>
             </div>
             <div className="rounded-xl border border-[#10B981]/50 bg-[#0B2A20] p-4 shadow-[0_0_32px_rgba(16,185,129,0.22)]">
-              <p className="text-sm leading-6 text-ivory/70">রিটার্ন ৪০% কমলে মাসে সম্ভাব্য সাশ্রয়</p>
+              <p className="text-sm leading-6 text-ivory/70">{t("রিটার্ন ৪০% কমলে মাসে সম্ভাব্য সাশ্রয়", "Possible monthly saving if returns drop 40%")}</p>
               <p className="mt-2 font-numeric text-3xl font-semibold tracking-tight tabular-nums text-[#34D399]">
                 {formatTaka(estimate.savingsIfReturnsDrop40)}
               </p>
@@ -57,14 +62,14 @@ export function Calculator() {
             <div className="mt-3 grid grid-cols-2 gap-4 text-xs leading-5">
               <p>
                 <span className="mb-1 block h-1.5 w-6 rounded-full bg-[#DC2626]" aria-hidden="true" />
-                বর্তমান মাসিক রিটার্ন ক্ষতি
+                {t("বর্তমান মাসিক রিটার্ন ক্ষতি", "Current monthly return loss")}
                 <span className="mt-1 block font-numeric text-sm font-semibold tabular-nums text-white">
                   {formatTaka(estimate.monthlyLoss)}
                 </span>
               </p>
               <p>
                 <span className="mb-1 block h-1.5 w-6 rounded-full bg-[#10B981]" aria-hidden="true" />
-                সম্ভাব্য সাশ্রয়
+                {t("সম্ভাব্য সাশ্রয়", "Possible saving")}
                 <span className="mt-1 block font-numeric text-sm font-semibold tabular-nums text-[#34D399]">
                   {formatTaka(estimate.savingsIfReturnsDrop40)}
                 </span>
@@ -78,7 +83,7 @@ export function Calculator() {
 
           <div className="mt-6 space-y-6">
             <Slider
-              label="দৈনিক গড় অর্ডার সংখ্যা"
+              label={t("দৈনিক গড় অর্ডার সংখ্যা", "Average orders per day")}
               min={10}
               max={300}
               step={1}
@@ -87,7 +92,7 @@ export function Calculator() {
               onChange={setDaily}
             />
             <Slider
-              label="গড় COD রিটার্ন হার (%)"
+              label={t("গড় COD রিটার্ন হার (%)", "Average COD return rate (%)")}
               min={5}
               max={40}
               step={1}
@@ -96,8 +101,8 @@ export function Calculator() {
               onChange={setRate}
             />
             <Slider
-              label="প্রতি রিটার্ন পার্সেলে মোট ক্ষতি"
-              hint="ডেলিভারি + প্যাকেজিং + অপারেশন"
+              label={t("প্রতি রিটার্ন পার্সেলে মোট ক্ষতি", "Total loss per returned parcel")}
+              hint={t("ডেলিভারি + প্যাকেজিং + অপারেশন", "Delivery + packaging + operations")}
               min={180}
               max={320}
               step={5}
@@ -106,7 +111,7 @@ export function Calculator() {
               onChange={setLoss}
             />
           </div>
-          <p className="mt-6 text-sm leading-6 text-ivory/70">{calculatorDisclaimer}</p>
+          <p className="mt-6 text-sm leading-6 text-ivory/70">{t(calculatorDisclaimer, calculatorDisclaimerEn)}</p>
         </div>
       </div>
     </section>

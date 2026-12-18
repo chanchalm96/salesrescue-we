@@ -1,47 +1,67 @@
 "use client";
 
 import { LogoMark } from "@/components/logo";
+import { useSiteLocale, useT } from "@/lib/site-prefs";
 import { useState } from "react";
 
 const nodes = [
   {
     id: "woo",
     name: "WooCommerce",
+    nameEn: "WooCommerce",
     kind: "স্টোর",
+    kindEn: "Store",
     color: "#A78BFA",
     caption: "চেকআউটে ১-লাইন JS স্নিপেট বসালে অসম্পূর্ণ অর্ডার সরাসরি রিকভারি কিউতে আসে।",
+    captionEn: "Add a 1-line JS snippet to checkout and abandoned orders go straight to the recovery queue.",
   },
   {
     id: "shopify",
     name: "Shopify",
+    nameEn: "Shopify",
     kind: "স্টোর",
+    kindEn: "Store",
     color: "#95BF47",
     caption: "Shopify চেকআউটে একই ১-লাইন JS স্নিপেট ধরলে ৩০ মিনিটের বাংলা SMS চলে।",
+    captionEn: "Put the same 1-line JS snippet on Shopify checkout and the 30-minute Bangla SMS runs.",
   },
   {
     id: "custom",
     name: "কাস্টম ওয়েবসাইট",
+    nameEn: "Custom website",
     kind: "যেকোনো সাইট",
+    kindEn: "Any site",
     color: "#34D399",
     caption: "যেকোনো সাইটের অর্ডার ফর্মে ১-লাইন JS স্নিপেট যোগ করলেই লিড সেভ হয়।",
+    captionEn: "Add the 1-line JS snippet to any site's order form and leads are saved.",
   },
   {
     id: "facebook",
     name: "Facebook পেজ",
+    nameEn: "Facebook page",
     kind: "১-পেজ অর্ডার লিংক",
+    kindEn: "1-page order link",
     color: "#60A5FA",
     caption: (
       <>
         পেজে <span className="font-numeric">/order/your-store</span> লিংক দিলেই অর্ডার, রিস্ক চেক ও আংশিক COD চলে।
       </>
     ),
+    captionEn: (
+      <>
+        Post the <span className="font-numeric">/order/your-store</span> link on your page for orders, risk checks and partial COD.
+      </>
+    ),
   },
   {
     id: "webhook",
     name: "Webhook ও API",
+    nameEn: "Webhook & API",
     kind: "যেকোনো প্ল্যাটফর্ম",
+    kindEn: "Any platform",
     color: "#FBBF24",
     caption: "অর্ডার কমপ্লিট হলে Webhook URL-এ POST করলে রিকভারি বন্ধ হয়ে স্ট্যাটাস আপডেট হয়।",
+    captionEn: "POST to the Webhook URL when an order completes; recovery stops and the status updates.",
   },
 ] as const;
 
@@ -58,18 +78,23 @@ const slots = [
 export function PlatformHub() {
   const [activeId, setActiveId] = useState<NodeId>("woo");
   const active = nodes.find((item) => item.id === activeId) ?? nodes[0];
+  const t = useT();
+  const en = useSiteLocale() === "en";
 
   return (
     <section id="connect" className="scroll-mt-24 bg-[#08110E] px-4 py-16 text-ivory sm:px-6 sm:py-24" aria-labelledby="connect-title">
       <div className="relative mx-auto w-full max-w-6xl overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#0E1716] px-4 py-10 sm:px-8 sm:py-14">
         <div className="pointer-events-none absolute top-0 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-[#10B981]/15 blur-3xl" aria-hidden="true" />
         <div className="relative mx-auto max-w-3xl text-center">
-          <p className="text-sm font-semibold text-[#34D399]">কানেকশন</p>
+          <p className="text-sm font-semibold text-[#34D399]">{t("কানেকশন", "Connections")}</p>
           <h2 id="connect-title" className="mt-2 text-[1.7rem] font-semibold leading-snug tracking-tight text-balance text-white sm:text-4xl">
-            বাংলাদেশের যেকোনো স্টোর স্ট্যাকের সাথেই ফিট হয়
+            {t("বাংলাদেশের যেকোনো স্টোর স্ট্যাকের সাথেই ফিট হয়", "Fits any Bangladeshi store stack")}
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-base leading-8 text-white/60">
-            WooCommerce, Shopify, কাস্টম সাইট, Facebook পেজ বা Webhook — এক ড্যাশবোর্ডে রিকভারি ও রিস্ক গার্ড।
+            {t(
+              "WooCommerce, Shopify, কাস্টম সাইট, Facebook পেজ বা Webhook — এক ড্যাশবোর্ডে রিকভারি ও রিস্ক গার্ড।",
+              "WooCommerce, Shopify, a custom site, a Facebook page or a webhook. Recovery and risk guard in one dashboard.",
+            )}
           </p>
         </div>
 
@@ -124,7 +149,7 @@ export function PlatformHub() {
         </div>
 
         <p className="relative mx-auto mt-6 max-w-3xl text-center text-sm leading-7 text-white/75 sm:text-base" aria-live="polite">
-          {active.caption}
+          {en ? active.captionEn : active.caption}
         </p>
       </div>
     </section>
@@ -158,6 +183,7 @@ function NodeButton({
   className?: string;
   style?: { left: string; top: string };
 }) {
+  const t = useT();
   return (
     <button
       type="button"
@@ -172,9 +198,9 @@ function NodeButton({
     >
       <span className="flex items-center gap-2">
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} aria-hidden="true" />
-        <span className="text-sm font-semibold text-white">{item.name}</span>
+        <span className="text-sm font-semibold text-white">{t(item.name, item.nameEn)}</span>
       </span>
-      <span className="mt-1 block text-xs text-white/55">{item.kind}</span>
+      <span className="mt-1 block text-xs text-white/55">{t(item.kind, item.kindEn)}</span>
     </button>
   );
 }

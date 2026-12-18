@@ -5,15 +5,20 @@ import { TrustRing } from "@/components/trust-ring";
 import { courierColor } from "@/lib/brands";
 import { formatTaka, normalizePhone } from "@/lib/format";
 import {
+  INVALID_PHONE_EN,
   RISK_PRESETS,
+  RISK_PRESET_LABEL_EN,
   codDecision,
+  codDecisionEn,
   courierPercent,
   levelLabel,
+  levelLabelEn,
   profileForPhone,
   summarizeCouriers,
   type CourierProfile,
   type Zone,
 } from "@/lib/risk";
+import { useSiteLocale, useT } from "@/lib/site-prefs";
 import { primaryBtn, textField } from "@/lib/ui";
 import { useMemo, useState } from "react";
 
@@ -31,6 +36,8 @@ export function RiskPanel() {
   const [zone, setZone] = useState<Zone>("dhaka");
   const [profile, setProfile] = useState<CourierProfile | null>(initialProfile);
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
+  const en = useSiteLocale() === "en";
 
   function apply(raw: string) {
     const result = profileForPhone(raw);
@@ -55,21 +62,22 @@ export function RiskPanel() {
   }
 
   const summary = useMemo(() => (profile ? summarizeCouriers(profile.couriers) : null), [profile]);
-  const decision = profile ? codDecision(profile.level, zone) : null;
+  const decisionBn = profile ? codDecision(profile.level, zone) : null;
+  const decision = decisionBn && profile && en ? { ...decisionBn, ...codDecisionEn(profile.level, zone) } : decisionBn;
   const hasBangla = /[০-৯]/.test(phone);
 
   return (
     <div className="space-y-5 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm leading-6 text-muted">
-          এই রেশিও ডেমো সিমুলেশন। আসল কুরিয়ার API কল হচ্ছে না।
+          {t("এই রেশিও ডেমো সিমুলেশন। আসল কুরিয়ার API কল হচ্ছে না।", "These ratios are a demo simulation. No real courier API is called.")}
         </p>
         <SampleBadge />
       </div>
 
       <div>
         <label htmlFor="risk-phone" className="mb-1.5 block text-sm font-medium">
-          কাস্টমারের মোবাইল নম্বর
+          {t("কাস্টমারের মোবাইল নম্বর", "Customer's mobile number")}
         </label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
@@ -78,12 +86,12 @@ export function RiskPanel() {
             inputMode="tel"
             autoComplete="off"
             spellCheck={false}
-            placeholder="01XXXXXXXXX বা ০১XXXXXXXXX"
+            placeholder={t("01XXXXXXXXX বা ০১XXXXXXXXX", "01XXXXXXXXX or ০১XXXXXXXXX")}
             className={textField}
             onChange={(event) => onPhoneChange(event.target.value)}
           />
           <button type="button" className={`${primaryBtn} sm:w-auto`} onClick={() => apply(phone)}>
-            রেশিও দেখুন
+            {t("রেশিও দেখুন", "Check ratio")}
           </button>
         </div>
         <button
@@ -95,18 +103,18 @@ export function RiskPanel() {
             apply(sample);
           }}
         >
-          বাংলা অঙ্কে চেষ্টা: ০১৯১২-০০০৩৩৩
+          {t("বাংলা অঙ্কে চেষ্টা: ০১৯১২-০০০৩৩৩", "Try Bangla digits: ০১৯১২-০০০৩৩৩")}
         </button>
-        {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
+        {error ? <p className="mt-2 text-sm text-danger">{en ? INVALID_PHONE_EN : error}</p> : null}
         {hasBangla && profile ? (
           <p className="mt-2 text-sm text-muted">
-            বাংলা অঙ্ক নরমাল করা হয়েছে:{" "}
+            {t("বাংলা অঙ্ক নরমাল করা হয়েছে:", "Bangla digits normalized:")}{" "}
             <span className="font-numeric font-semibold tabular-nums text-ink">{profile.phone}</span>
           </p>
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-2" role="group" aria-label="এক-ক্লিক স্যাম্পল">
+      <div className="flex flex-col gap-2" role="group" aria-label={t("এক-ক্লিক স্যাম্পল", "One-click samples")}>
         {RISK_PRESETS.map((preset) => {
           const active = profile?.presetId === preset.id;
           return (
@@ -120,19 +128,19 @@ export function RiskPanel() {
                 apply(preset.phone);
               }}
             >
-              {preset.label}
+              {t(preset.label, RISK_PRESET_LABEL_EN[preset.id])}
             </button>
           );
         })}
       </div>
 
       <div>
-        <p className="text-sm font-medium">ডেলিভারি এলাকা</p>
-        <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="ডেলিভারি এলাকা">
+        <p className="text-sm font-medium">{t("ডেলিভারি এলাকা", "Delivery area")}</p>
+        <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label={t("ডেলিভারি এলাকা", "Delivery area")}>
           {(
             [
-              ["dhaka", "ঢাকা"],
-              ["outside", "ঢাকার বাইরে"],
+              ["dhaka", t("ঢাকা", "Dhaka")],
+              ["outside", t("ঢাকার বাইরে", "Outside Dhaka")],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -153,12 +161,12 @@ export function RiskPanel() {
           <div className="flex flex-col items-center gap-4 rounded-2xl border border-line bg-white p-4 sm:flex-row sm:items-center">
             <TrustRing ratio={profile.ratio} surface="light" size={168} />
             <div className="min-w-0 text-center sm:text-left">
-              <p className="text-sm font-semibold text-ink">{levelLabel(profile.level)}</p>
+              <p className="text-sm font-semibold text-ink">{en ? levelLabelEn(profile.level) : levelLabel(profile.level)}</p>
               <p className="mt-2 text-sm text-muted">
-                চেক করা নম্বর{" "}
+                {t("চেক করা নম্বর", "Number checked")}{" "}
                 <span className="font-numeric font-semibold tabular-nums text-ink">{profile.phone}</span>
               </p>
-              <p className="mt-1 font-numeric text-sm tabular-nums text-muted">{profile.ratio}% ট্রাস্ট স্কোর</p>
+              <p className="mt-1 font-numeric text-sm tabular-nums text-muted">{profile.ratio}% {t("ট্রাস্ট স্কোর", "trust score")}</p>
             </div>
           </div>
 
@@ -179,7 +187,7 @@ export function RiskPanel() {
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={percent}
-                      aria-label={`${courier.name} ডেলিভারি রেশিও`}
+                      aria-label={`${courier.name} ${t("ডেলিভারি রেশিও", "delivery ratio")}`}
                     >
                       <div className="h-full rounded-full" style={{ width: `${percent}%`, backgroundColor: color }} />
                     </div>
@@ -187,13 +195,13 @@ export function RiskPanel() {
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
                     <span className="rounded-full bg-[#E7F6EF] px-2 py-0.5 text-[#065F46]">
-                      ডেলিভার্ড <span className="font-numeric tabular-nums">{courier.delivered}</span>
+                      {t("ডেলিভার্ড", "Delivered")} <span className="font-numeric tabular-nums">{courier.delivered}</span>
                     </span>
                     <span className="rounded-full bg-[#FDECEC] px-2 py-0.5 text-danger">
-                      রিটার্ন <span className="font-numeric tabular-nums">{courier.returned}</span>
+                      {t("রিটার্ন", "Returned")} <span className="font-numeric tabular-nums">{courier.returned}</span>
                     </span>
                     <span className="rounded-full bg-ivory px-2 py-0.5 text-muted">
-                      মোট <span className="font-numeric tabular-nums text-ink">{courier.total}</span>
+                      {t("মোট", "Total")} <span className="font-numeric tabular-nums text-ink">{courier.total}</span>
                     </span>
                   </div>
                 </li>
@@ -202,14 +210,14 @@ export function RiskPanel() {
           </ul>
 
           <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-            <Stat label="মোট পার্সেল" value={String(summary.total)} />
-            <Stat label="ডেলিভার্ড" value={String(summary.delivered)} />
-            <Stat label="রিটার্ন" value={String(summary.returned)} />
-            <Stat label="সামগ্রিক রেশিও" value={`${summary.ratio}%`} />
+            <Stat label={t("মোট পার্সেল", "Total parcels")} value={String(summary.total)} />
+            <Stat label={t("ডেলিভার্ড", "Delivered")} value={String(summary.delivered)} />
+            <Stat label={t("রিটার্ন", "Returned")} value={String(summary.returned)} />
+            <Stat label={t("সামগ্রিক রেশিও", "Overall ratio")} value={`${summary.ratio}%`} />
           </dl>
 
           <div className={`rounded-2xl border p-4 sm:p-5 ${toneClass[decision.tone]}`} aria-live="polite">
-            <p className="text-xs font-semibold text-muted">স্মার্ট আংশিক COD</p>
+            <p className="text-xs font-semibold text-muted">{t("স্মার্ট আংশিক COD", "Smart partial COD")}</p>
             {decision.advance ? (
               <p className="mt-2 font-numeric text-4xl font-semibold tracking-tight tabular-nums">
                 {formatTaka(decision.amount)}
@@ -235,7 +243,7 @@ export function RiskPanel() {
         </div>
       ) : (
         <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
-          নম্বর লিখুন, অথবা ওপরের স্যাম্পল প্রিসেট বেছে নিন।
+          {t("নম্বর লিখুন, অথবা ওপরের স্যাম্পল প্রিসেট বেছে নিন।", "Type a number, or pick a sample preset above.")}
         </p>
       )}
     </div>

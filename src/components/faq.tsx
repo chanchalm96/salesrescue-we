@@ -1,22 +1,25 @@
 "use client";
 
 import { SectionHeading } from "@/components/section-heading";
-import { faqs } from "@/lib/content";
+import { faqs, faqsEn } from "@/lib/content";
+import { useT } from "@/lib/site-prefs";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 export function Faq() {
   const [open, setOpen] = useState<number | null>(0);
+  const t = useT();
 
   return (
     <section id="faq" className="scroll-mt-24 px-4 pb-16 sm:px-6 sm:pb-8">
       <div className="mx-auto w-full max-w-3xl">
-        <SectionHeading kicker="প্রশ্ন" title="সাধারণ প্রশ্ন" />
+        <SectionHeading kicker={t("প্রশ্ন", "Questions")} title={t("সাধারণ প্রশ্ন", "Frequently asked questions")} />
         <div className="mt-8 divide-y divide-line border-y border-line">
           {faqs.map((item, index) => {
             const isOpen = open === index;
             const panelId = `faq-panel-${index}`;
             const buttonId = `faq-button-${index}`;
+            const en = faqsEn[index];
             return (
               <div key={item.q}>
                 <h3>
@@ -28,7 +31,7 @@ export function Faq() {
                     aria-controls={panelId}
                     onClick={() => setOpen(isOpen ? null : index)}
                   >
-                    <span>{item.q}</span>
+                    <span>{t(item.q, en?.q ?? item.q)}</span>
                     <ChevronDown
                       className={`h-5 w-5 shrink-0 text-muted transition-transform ${isOpen ? "rotate-180" : ""}`}
                       aria-hidden="true"
@@ -37,7 +40,7 @@ export function Faq() {
                 </h3>
                 <div id={panelId} role="region" aria-labelledby={buttonId} className="faq-panel" data-open={isOpen}>
                   <div>
-                    <p className="pb-5 text-sm leading-7 text-muted sm:text-base">{item.a}</p>
+                    <p className="pb-5 text-sm leading-7 text-muted sm:text-base">{t(item.a, en?.a ?? item.a)}</p>
                   </div>
                 </div>
               </div>

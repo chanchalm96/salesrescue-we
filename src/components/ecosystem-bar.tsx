@@ -1,4 +1,7 @@
+"use client";
+
 import { ecosystem } from "@/lib/brands";
+import { useT } from "@/lib/site-prefs";
 
 function Pill({ name, color }: { name: string; color: string }) {
   return (
@@ -10,10 +13,11 @@ function Pill({ name, color }: { name: string; color: string }) {
 }
 
 export function EcosystemBar() {
+  const t = useT();
   return (
     <div className="relative border-t border-white/10 bg-[#041510]/80">
       <p className="px-4 pt-3 text-center text-[11px] font-semibold tracking-wide text-ivory/60">
-        যে চ্যানেলে কাজ করে — পার্টনার লোগো নয়
+        {t("যে চ্যানেলে কাজ করে — পার্টনার লোগো নয়", "Channels it works with. Not partner logos.")}
       </p>
       <div className="marquee overflow-hidden py-3">
         <div className="marquee-track gap-2 px-2">

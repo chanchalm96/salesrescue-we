@@ -3,6 +3,7 @@
 import { SampleBadge } from "@/components/sample-badge";
 import { roiReports, type ReportId } from "@/lib/content";
 import { formatCount, formatTaka } from "@/lib/format";
+import { useT } from "@/lib/site-prefs";
 import { useState } from "react";
 
 const periods: ReportId[] = ["week", "month"];
@@ -10,16 +11,17 @@ const periods: ReportId[] = ["week", "month"];
 export function TelegramPanel() {
   const [period, setPeriod] = useState<ReportId>("week");
   const report = roiReports[period];
+  const t = useT();
 
   const rows = [
-    { label: "অসম্পূর্ণ অর্ডার ক্যাপচার", value: formatCount(report.incomplete) },
+    { label: t("অসম্পূর্ণ অর্ডার ক্যাপচার", "Abandoned orders captured"), value: formatCount(report.incomplete) },
     {
-      label: "উদ্ধারকৃত অর্ডার",
+      label: t("উদ্ধারকৃত অর্ডার", "Orders recovered"),
       value: `${formatCount(report.rescuedCount)} · ${formatTaka(report.rescuedAmount)}`,
     },
-    { label: "ফেক / ডুপ্লিকেট ব্লক", value: formatCount(report.blocked) },
-    { label: "বাঁচানো রিটার্ন শিপিং", value: formatTaka(report.shippingSaved) },
-    { label: "নেট ROI", value: formatTaka(report.net) },
+    { label: t("ফেক / ডুপ্লিকেট ব্লক", "Fake / duplicate blocked"), value: formatCount(report.blocked) },
+    { label: t("বাঁচানো রিটার্ন শিপিং", "Return shipping saved"), value: formatTaka(report.shippingSaved) },
+    { label: t("নেট ROI", "Net ROI"), value: formatTaka(report.net) },
   ];
 
   return (
@@ -37,7 +39,7 @@ export function TelegramPanel() {
           </span>
           <div className="min-w-0">
             <p className="text-sm font-semibold text-white">SalesRescue Bot</p>
-            <p className="text-xs text-[#8BA0B5]">bot · স্যাম্পল চ্যাট</p>
+            <p className="text-xs text-[#8BA0B5]">bot · {t("স্যাম্পল চ্যাট", "sample chat")}</p>
           </div>
           <SampleBadge tone="dark" className="ml-auto" />
         </header>
@@ -45,7 +47,7 @@ export function TelegramPanel() {
         <div className="tg-pattern px-3 py-4 sm:px-4">
           <div className="max-w-lg rounded-2xl rounded-tl-md bg-[#182533] px-3.5 py-3 text-[#E7EEF5] shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
             <p className="text-sm font-semibold text-[#6AB2F5]">SalesRescue Bot</p>
-            <p className="mt-1 text-sm font-semibold">{report.heading}</p>
+            <p className="mt-1 text-sm font-semibold">{t(report.heading, report.headingEn)}</p>
             <dl className="mt-2">
               {rows.map((row) => (
                 <div key={row.label} className="flex items-baseline justify-between gap-3 border-t border-white/8 py-2 first:border-t-0">
@@ -55,12 +57,15 @@ export function TelegramPanel() {
               ))}
             </dl>
             <p className="mt-2 text-xs leading-5 text-[#8BA0B5]">
-              নেট ROI = উদ্ধারকৃত সেলস + বাঁচানো রিটার্ন খরচ। এটি ডেমো অঙ্ক, আসল মার্জিন নয়।
+              {t(
+                "নেট ROI = উদ্ধারকৃত সেলস + বাঁচানো রিটার্ন খরচ। এটি ডেমো অঙ্ক, আসল মার্জিন নয়।",
+                "Net ROI = recovered sales + return costs saved. Demo figures, not real margin.",
+              )}
             </p>
             <p className="mt-1 text-right font-numeric text-[11px] tabular-nums text-[#7D91A4]">09:41</p>
           </div>
 
-          <div className="mt-2 grid max-w-lg grid-cols-1 gap-1 sm:grid-cols-2" role="group" aria-label="রিপোর্টের সময়">
+          <div className="mt-2 grid max-w-lg grid-cols-1 gap-1 sm:grid-cols-2" role="group" aria-label={t("রিপোর্টের সময়", "Report period")}>
             {periods.map((id) => {
               const active = period === id;
               return (
@@ -71,7 +76,7 @@ export function TelegramPanel() {
                   className={`min-h-11 rounded-lg px-3 text-sm font-semibold ${active ? "bg-[#229ED9] text-white" : "bg-[#182533] text-[#6AB2F5]"}`}
                   onClick={() => setPeriod(id)}
                 >
-                  {roiReports[id].toggle}
+                  {t(roiReports[id].toggle, roiReports[id].toggleEn)}
                 </button>
               );
             })}

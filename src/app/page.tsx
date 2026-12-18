@@ -16,10 +16,12 @@ import { PlatformHub } from "@/components/platform-hub";
 import { Navbar } from "@/components/navbar";
 import { Pricing } from "@/components/pricing";
 import { Reveal } from "@/components/reveal";
+import { SiteShell } from "@/components/site-shell";
 import { SupportSection } from "@/components/support-section";
 
 export default function HomePage() {
   return (
+    <SiteShell>
     <DemoRequestProvider>
       <Navbar />
       <main id="main">
@@ -63,5 +65,6 @@ export default function HomePage() {
       <Footer />
       <MobileCtaBar />
     </DemoRequestProvider>
+    </SiteShell>
   );
 }

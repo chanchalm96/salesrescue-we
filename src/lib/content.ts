@@ -10,12 +10,12 @@ export const platforms = [
 ] as const;
 
 export const navLinks = [
-  { href: "#how", label: "কীভাবে কাজ করে" },
-  { href: "/fraud-check", label: "ফ্রড চেকার" },
-  { href: "#demo", label: "লাইভ ডেমো" },
-  { href: "#calculator", label: "লস ক্যালকুলেটর" },
-  { href: "#pricing", label: "প্রাইসিং" },
-  { href: "#support", label: "সাপোর্ট" },
+  { href: "#how", label: "কীভাবে কাজ করে", en: "How it works" },
+  { href: "/fraud-check", label: "ফ্রড চেকার", en: "Fraud checker" },
+  { href: "#demo", label: "লাইভ ডেমো", en: "Live demo" },
+  { href: "#calculator", label: "লস ক্যালকুলেটর", en: "Loss calculator" },
+  { href: "#pricing", label: "প্রাইসিং", en: "Pricing" },
+  { href: "#support", label: "সাপোর্ট", en: "Support" },
 ] as const;
 
 /**
@@ -93,44 +93,62 @@ export const flows = {
   website: {
     id: "website",
     label: "ওয়েবসাইট আছে",
+    labelEn: "I have a website",
     steps: [
       {
         title: "১-লাইন স্ক্রিপ্ট বা প্লাগইন যুক্ত করুন",
+        titleEn: "Add a 1-line script or plugin",
         body: "WooCommerce, Shopify বা কাস্টম সাইট — একবার যুক্ত করলেই অসম্পূর্ণ চেকআউট ড্যাশবোর্ডে আসে।",
+        bodyEn: "WooCommerce, Shopify or a custom site. Add it once and abandoned checkouts show up in the dashboard.",
       },
       {
         title: "অসম্পূর্ণ চেকআউট ও কুরিয়ার রেশিও অটো-চেক",
+        titleEn: "Auto-check abandoned checkouts and courier ratios",
         body: "নম্বর পড়লে Steadfast, Pathao, RedX, Paperfly ও Carrybee-এর ডেলিভারি রেশিও এক জায়গায় দেখা যায়।",
+        bodyEn: "Once a number comes in, you see delivery ratios from Steadfast, Pathao, RedX, Paperfly and Carrybee in one place.",
       },
       {
         title: "স্মার্ট আংশিক COD ও SMS ফলো-আপ",
+        titleEn: "Smart partial COD and SMS follow-up",
         body: "ভালো কাস্টমার পায় সম্পূর্ণ COD। ঝুঁকিপূর্ণ অর্ডারে অগ্রিম, সাথে ৩০ মিনিটের বাংলা SMS।",
+        bodyEn: "Good customers get full COD. Risky orders pay an advance, plus a Bangla SMS after 30 minutes.",
       },
       {
         title: "প্রতি সপ্তাহে Telegram-এ টাকার হিসাব",
+        titleEn: "Weekly money report on Telegram",
         body: "উদ্ধারকৃত সেলস, ব্লক করা অর্ডার ও বাঁচানো রিটার্ন খরচ — এক বার্তায়।",
+        bodyEn: "Recovered sales, blocked orders and return costs saved, in one message.",
       },
     ],
   },
   facebook: {
     id: "facebook",
     label: "শুধু Facebook পেজ",
+    labelEn: "Facebook page only",
     steps: [
       {
         title: "রেডি ১-পেজ অর্ডার লিংক শেয়ার করুন",
+        titleEn: "Share a ready 1-page order link",
         body: "লিংকটি নিজের Facebook পেজে দিলেই অর্ডার আসে। আলাদা ওয়েবসাইট লাগে না।",
+        bodyEn: "Post the link on your Facebook page and orders come in. No separate website needed.",
       },
       {
         title: "কাস্টমারের নম্বর দিলেই ৫ কুরিয়ারের রেশিও দেখুন",
+        titleEn: "Enter a customer's number to see 5 courier ratios",
         body: "একই পাঁচ কুরিয়ার: Steadfast, Pathao, RedX, Paperfly, Carrybee।",
+        bodyEn: "The same five couriers: Steadfast, Pathao, RedX, Paperfly, Carrybee.",
       },
       {
         title: "ঝুঁকিপূর্ণ নম্বরে bKash/Nagad অগ্রিম লিংক ও ১-ট্যাপ ফলো-আপ",
+        titleEn: "bKash/Nagad advance link for risky numbers, plus 1-tap follow-up",
         body: "ভালো কাস্টমারকে অগ্রিম দিয়ে বিরক্ত করা হয় না। ঝুঁকিতে ৳৭০ (ঢাকা) বা ৳১৩০ (ঢাকার বাইরে)।",
+        bodyEn: "Good customers are never bothered with an advance. Risky ones pay ৳70 (Dhaka) or ৳130 (outside Dhaka).",
       },
       {
         title: "সাপ্তাহিক Telegram রিপোর্ট",
+        titleEn: "Weekly Telegram report",
         body: "পেজের উদ্ধার, ব্লক ও বাঁচানো খরচের হিসাব সপ্তাহে একবার Telegram-এ।",
+        bodyEn: "Your page's recovered, blocked and saved amounts, once a week on Telegram.",
       },
     ],
   },
@@ -144,7 +162,9 @@ export const roiReports = {
   week: {
     id: "week" as const,
     toggle: "গত সপ্তাহ (স্যাম্পল)",
+    toggleEn: "Last week (sample)",
     heading: "গত সপ্তাহের সারাংশ",
+    headingEn: "Last week's summary",
     incomplete: 86,
     rescuedCount: 21,
     rescuedAmount: 48600,
@@ -155,7 +175,9 @@ export const roiReports = {
   month: {
     id: "month" as const,
     toggle: "এই মাস (স্যাম্পল)",
+    toggleEn: "This month (sample)",
     heading: "এই মাসের সারাংশ",
+    headingEn: "This month's summary",
     incomplete: 348,
     rescuedCount: 74,
     rescuedAmount: 178400,
@@ -190,6 +212,29 @@ export const faqs = [
   },
 ] as const;
 
+export const faqsEn = [
+  {
+    q: "I don't have a website, only a Facebook page. Can I use it?",
+    a: "Yes. With just a Facebook page, share a ready 1-page order link on your page. When a customer enters a number you see delivery ratios from Steadfast, Pathao, RedX, Paperfly and Carrybee, risky numbers get a bKash/Nagad advance link, and you can follow up in 1 tap.",
+  },
+  {
+    q: "Who pays for the SMS?",
+    a: "SMS costs come from your own gateway. SalesRescue's setup or monthly fee does not include SMS credit. Phone calls to hot leads are made by your own team.",
+  },
+  {
+    q: "Will good customers cancel because of an advance payment?",
+    a: "Smart partial COD does not bother good customers with an advance. Orders with a good delivery ratio inside Dhaka stay full COD. The ৳70 (Dhaka) or ৳130 (outside Dhaka) advance is asked only for medium or high-risk numbers, or for orders outside Dhaka.",
+  },
+  {
+    q: "How long does setup take?",
+    a: "The pilot package includes 30 days of full setup and trial. A website gets a plugin or 1-line script; a Facebook page gets an order link. Once we have access it usually goes live within a few working days. Timing can vary with courier accounts and platforms.",
+  },
+  {
+    q: "Which couriers can be checked?",
+    a: "Five couriers: Steadfast, Pathao, RedX, Paperfly and Carrybee. The live demo on this page is a simulation; no real courier API is called here.",
+  },
+] as const;
+
 export const pilotBullets = [
   "সম্পূর্ণ সেটআপ (ওয়েবসাইট বা Facebook অর্ডার পেজ)",
   "৫-কুরিয়ার রেশিও ও স্মার্ট COD রুল",
@@ -204,11 +249,31 @@ export const standardBullets = [
   "ক্লায়েন্টের নিজস্ব SMS গেটওয়ে ইন্টিগ্রেশন",
 ] as const;
 
+export const pilotBulletsEn = [
+  "Full setup (website or Facebook order page)",
+  "5-courier ratio and smart COD rules",
+  "Abandoned order follow-up dashboard",
+  "Weekly Telegram ROI report",
+] as const;
+
+export const standardBulletsEn = [
+  "Everything in the pilot",
+  "Unlimited order and lead tracking",
+  "Priority support and custom rule tuning",
+  "Integration with your own SMS gateway",
+] as const;
+
+export const pricingNoteEn =
+  "SMS costs come from your own gateway, and your own team makes the hot-lead phone calls.";
+
 export const pricingNote =
   "SMS খরচ ক্লায়েন্টের নিজস্ব গেটওয়ে থেকে এবং হট-লিড ফোন কল আপনার নিজের টিম থেকেই করবেন।";
 
 export const calculatorDisclaimer =
   "এটি একটি আনুমানিক হিসাব — আপনার স্টোরের আসল রিটার্ন হার অনুযায়ী ফল ভিন্ন হতে পারে।";
+
+export const calculatorDisclaimerEn =
+  "This is an estimate. Results can differ with your store's real return rate.";
 
 export function statusTone(status: LeadStatus): "pending" | "sent" | "rescued" {
   if (status === "উদ্ধার হয়েছে") return "rescued";

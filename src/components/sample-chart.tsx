@@ -2,6 +2,7 @@
 
 import { formatTaka } from "@/lib/format";
 import { sampleDayMax, sampleDays } from "@/lib/sample-series";
+import { useT } from "@/lib/site-prefs";
 import { useState } from "react";
 
 const WIDTH = 640;
@@ -50,6 +51,7 @@ const linePath = blockedLine();
 
 export function SampleChart() {
   const [day, setDay] = useState(30);
+  const t = useT();
   const selected = sampleDays[day - 1] ?? sampleDays[0];
   if (!selected) return null;
 
@@ -65,11 +67,11 @@ export function SampleChart() {
       <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-muted">
         <span className="inline-flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-sm bg-[#10B981]" aria-hidden="true" />
-          উদ্ধারকৃত সেলস (৳)
+          {t("উদ্ধারকৃত সেলস (৳)", "Recovered sales (৳)")}
         </span>
         <span className="inline-flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-sm bg-[#DC2626]" aria-hidden="true" />
-          ব্লক করা ঝুঁকিপূর্ণ COD
+          {t("ব্লক করা ঝুঁকিপূর্ণ COD", "Blocked risky COD")}
         </span>
       </div>
       <svg
@@ -109,7 +111,7 @@ export function SampleChart() {
         ))}
       </svg>
       <label className="mt-2 block text-sm font-medium" htmlFor="sample-day">
-        দিন নির্বাচন
+        {t("দিন নির্বাচন", "Pick a day")}
         <input
           id="sample-day"
           type="range"
@@ -120,15 +122,18 @@ export function SampleChart() {
           aria-valuemin={1}
           aria-valuemax={30}
           aria-valuenow={day}
-          aria-valuetext={`দিন ${day}, উদ্ধার ${formatTaka(selected.recovered)}, ব্লক ${formatTaka(selected.blocked)}`}
+          aria-valuetext={t(
+            `দিন ${day}, উদ্ধার ${formatTaka(selected.recovered)}, ব্লক ${formatTaka(selected.blocked)}`,
+            `Day ${day}, recovered ${formatTaka(selected.recovered)}, blocked ${formatTaka(selected.blocked)}`,
+          )}
           onChange={(event) => setDay(Number(event.target.value))}
         />
       </label>
       <p className="text-sm leading-6" aria-live="polite">
-        দিন <span className="font-numeric font-semibold tabular-nums">{selected.day}</span>
-        {" · "}উদ্ধারকৃত সেলস{" "}
+        {t("দিন", "Day")} <span className="font-numeric font-semibold tabular-nums">{selected.day}</span>
+        {" · "}{t("উদ্ধারকৃত সেলস", "Recovered sales")}{" "}
         <span className="font-numeric font-semibold tabular-nums">{formatTaka(selected.recovered)}</span>
-        {" · "}ব্লক করা ঝুঁকিপূর্ণ COD{" "}
+        {" · "}{t("ব্লক করা ঝুঁকিপূর্ণ COD", "Blocked risky COD")}{" "}
         <span className="font-numeric font-semibold tabular-nums">{formatTaka(selected.blocked)}</span>
       </p>
     </div>

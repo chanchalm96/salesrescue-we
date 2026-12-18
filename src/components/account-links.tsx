@@ -1,10 +1,11 @@
 "use client";
 
+import { useT } from "@/lib/site-prefs";
 import { useEffect, useState } from "react";
 
-type Variant = "bar" | "menu" | "light";
+type Variant = "pill" | "menu" | "light";
 
-export function AccountLinks({ variant, dark = false }: { variant: Variant; dark?: boolean }) {
+function useAuthed() {
   const [authed, setAuthed] = useState(false);
 
   useEffect(() => {
@@ -20,12 +21,22 @@ export function AccountLinks({ variant, dark = false }: { variant: Variant; dark
     return () => controller.abort();
   }, []);
 
+  return authed;
+}
+
+export function AccountLinks({ variant, dark = false }: { variant: Variant; dark?: boolean }) {
+  const authed = useAuthed();
+  const t = useT();
+  const dashboard = t("ড্যাশবোর্ড", "Dashboard");
+  const login = t("লগইন", "Log in");
+  const signup = t("অ্যাকাউন্ট খুলুন", "Sign up");
+
   if (variant === "menu") {
     if (authed) {
       return (
         <li>
-          <a href="/dashboard" className="flex min-h-12 items-center text-base font-semibold text-emerald">
-            ড্যাশবোর্ড
+          <a href="/dashboard" className="sr-menu-link font-semibold text-[#10B981]">
+            {dashboard}
           </a>
         </li>
       );
@@ -33,50 +44,42 @@ export function AccountLinks({ variant, dark = false }: { variant: Variant; dark
     return (
       <>
         <li>
-          <a href="/login" className="flex min-h-12 items-center text-base font-medium">
-            লগইন
+          <a href="/login" className="sr-menu-link">
+            {login}
           </a>
         </li>
         <li>
-          <a href="/signup" className="flex min-h-12 items-center text-base font-semibold text-emerald">
-            অ্যাকাউন্ট খুলুন
+          <a href="/signup" className="sr-menu-link font-semibold text-[#10B981]">
+            {signup}
           </a>
         </li>
       </>
     );
   }
 
+  if (variant === "pill") {
+    return (
+      <a href={authed ? "/dashboard" : "/login"} className={`sr-pill-link ${dark ? "is-dark" : ""}`}>
+        {authed ? dashboard : login}
+      </a>
+    );
+  }
+
   if (authed) {
     return (
-      <a href="/dashboard" className={variant === "bar" ? "glow-btn min-h-10 px-4 text-sm" : "text-sm font-semibold text-emerald"}>
-        ড্যাশবোর্ড
+      <a href="/dashboard" className="text-sm font-semibold text-emerald">
+        {dashboard}
       </a>
     );
   }
-
-  if (variant === "light") {
-    return (
-      <span className="inline-flex flex-wrap items-center gap-4">
-        <a href="/login" className="text-sm font-medium text-muted hover:text-ink">
-          লগইন
-        </a>
-        <a href="/signup" className="text-sm font-semibold text-emerald">
-          অ্যাকাউন্ট খুলুন
-        </a>
-      </span>
-    );
-  }
-
-  const loginClass = dark ? "text-sm font-medium text-ivory/75 hover:text-white" : "text-sm font-medium text-muted hover:text-ink";
-  const signupClass = dark ? "text-sm font-semibold text-[#34D399]" : "text-sm font-semibold text-emerald";
 
   return (
-    <span className="inline-flex items-center gap-4">
-      <a href="/login" className={loginClass}>
-        লগইন
+    <span className="inline-flex flex-wrap items-center gap-4">
+      <a href="/login" className="text-sm font-medium text-muted hover:text-ink">
+        {login}
       </a>
-      <a href="/signup" className={signupClass}>
-        অ্যাকাউন্ট খুলুন
+      <a href="/signup" className="text-sm font-semibold text-emerald">
+        {signup}
       </a>
     </span>
   );

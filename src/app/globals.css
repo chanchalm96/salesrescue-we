@@ -715,3 +715,279 @@ html[data-sr-locale="en"] .sr-dashboard .sr-lang-en {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Floating pill header (public pages). Layered so utilities like `hidden` still win. */
+@layer components {
+  .sr-pill {
+    border-radius: 1.75rem;
+    border: 1px solid rgba(7, 30, 23, 0.08);
+    background: rgba(255, 255, 255, 0.94);
+    color: #071e17;
+    box-shadow: 0 10px 34px rgba(7, 30, 23, 0.1);
+    backdrop-filter: blur(16px) saturate(1.4);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+  }
+
+  .sr-pill.is-dark {
+    border-color: rgba(255, 255, 255, 0.09);
+    background: rgba(10, 14, 13, 0.86);
+    color: #f4f6f5;
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.4),
+      0 14px 40px rgba(0, 0, 0, 0.35);
+  }
+
+  .sr-pill.is-open {
+    background: #0a0e0d;
+  }
+
+  .sr-pill-link {
+    display: inline-flex;
+    min-height: 2.5rem;
+    align-items: center;
+    border-radius: 999px;
+    padding: 0 0.8rem;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    color: #4b5b55;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .sr-pill-link:hover {
+    color: #071e17;
+    background: rgba(7, 30, 23, 0.05);
+  }
+
+  .sr-pill-link.is-dark {
+    color: rgba(244, 246, 245, 0.68);
+  }
+
+  .sr-pill-link.is-dark:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .sr-pill-cta {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: #10b981;
+    padding: 0 1.15rem;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: #041510;
+    box-shadow: 0 8px 26px rgba(16, 185, 129, 0.38);
+    transition: background-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .sr-pill-cta:hover {
+    background: #34d399;
+  }
+
+  .sr-pill-cta:focus-visible,
+  .sr-pill-link:focus-visible,
+  .sr-icon-btn:focus-visible,
+  .sr-toggle button:focus-visible {
+    outline: 2px solid #34d399;
+    outline-offset: 2px;
+  }
+
+  .sr-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    border-radius: 999px;
+    border: 1px solid rgba(7, 30, 23, 0.1);
+    background: rgba(7, 30, 23, 0.04);
+    padding: 3px;
+  }
+
+  .sr-toggle button {
+    display: inline-flex;
+    min-width: 2.35rem;
+    height: 2.1rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    padding: 0 0.55rem;
+    font-size: 12px;
+    font-weight: 700;
+    color: #4b5b55;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .sr-toggle button[aria-pressed="true"] {
+    background: #fff;
+    color: #071e17;
+    box-shadow: 0 1px 4px rgba(7, 30, 23, 0.16);
+  }
+
+  .sr-toggle.is-dark {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .sr-toggle.is-dark button {
+    color: rgba(244, 246, 245, 0.55);
+  }
+
+  .sr-toggle.is-dark button[aria-pressed="true"] {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    box-shadow: none;
+  }
+
+  .sr-icon-btn {
+    display: inline-flex;
+    height: 2.75rem;
+    width: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    border: 1px solid rgba(7, 30, 23, 0.1);
+    background: rgba(7, 30, 23, 0.04);
+    color: #071e17;
+  }
+
+  .sr-icon-btn.is-dark {
+    border-color: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+  }
+
+  .sr-menu-link {
+    display: flex;
+    min-height: 3rem;
+    align-items: center;
+    border-radius: 0.9rem;
+    padding: 0 0.75rem;
+    font-size: 1rem;
+    font-weight: 500;
+    color: rgba(244, 246, 245, 0.85);
+  }
+
+  .sr-menu-link:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+  }
+}
+
+/* Public-site dark theme. The landing page is built with light utility classes;
+   under html[data-site-theme="dark"] those same classes are remapped inside .sr-site.
+   Sections that are already dark (hero, fraud check, demo console chrome) use other
+   classes and are left alone. */
+html[data-site-theme="dark"] {
+  color-scheme: dark;
+  background: #070b0a;
+}
+
+html[data-site-theme="dark"] body {
+  background: #070b0a;
+}
+
+html[data-site-theme="dark"] .sr-site {
+  --sr-d-page: #070b0a;
+  --sr-d-band: #0a100e;
+  --sr-d-card: #0f1614;
+  --sr-d-raised: #141d1a;
+  --sr-d-line: rgba(255, 255, 255, 0.09);
+  --sr-d-text: #edf3f0;
+  --sr-d-muted: rgba(226, 236, 232, 0.66);
+  background: var(--sr-d-page);
+  color: var(--sr-d-text);
+}
+
+/* Surfaces */
+html[data-site-theme="dark"] .sr-site .bg-ivory,
+html[data-site-theme="dark"] .sr-site .bg-\[\#FAF9F6\] {
+  background-color: var(--sr-d-page);
+}
+html[data-site-theme="dark"] .sr-site .bg-ivory\/95 {
+  background-color: rgba(7, 11, 10, 0.95);
+}
+html[data-site-theme="dark"] .sr-site .bg-\[\#F6F4EE\],
+html[data-site-theme="dark"] .sr-site .bg-\[\#F7F4EE\],
+html[data-site-theme="dark"] .sr-site .bg-\[\#F3F1EA\],
+html[data-site-theme="dark"] .sr-site .bg-\[\#F4F7F6\],
+html[data-site-theme="dark"] .sr-site .bg-\[\#F7F3F3\] {
+  background-color: var(--sr-d-band);
+}
+html[data-site-theme="dark"] .sr-site .bg-white {
+  background-color: var(--sr-d-card);
+}
+html[data-site-theme="dark"] .sr-site .hover\:bg-white:hover {
+  background-color: var(--sr-d-raised);
+}
+html[data-site-theme="dark"] .sr-site .bg-\[\#E6E4DD\] {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Tinted callouts */
+html[data-site-theme="dark"] .sr-site .bg-\[\#E7F6EF\],
+html[data-site-theme="dark"] .sr-site .bg-\[\#E8F6F1\],
+html[data-site-theme="dark"] .sr-site .bg-\[\#E6F3F1\],
+html[data-site-theme="dark"] .sr-site .bg-\[\#E7F6F1\],
+html[data-site-theme="dark"] .sr-site .bg-\[\#D9F7E6\] {
+  background-color: rgba(16, 185, 129, 0.12);
+}
+html[data-site-theme="dark"] .sr-site .bg-\[\#FDECEC\],
+html[data-site-theme="dark"] .sr-site .bg-\[\#FFF8F8\] {
+  background-color: rgba(239, 68, 68, 0.11);
+}
+html[data-site-theme="dark"] .sr-site .bg-\[\#FBF3E4\],
+html[data-site-theme="dark"] .sr-site .bg-\[\#FBF6EC\] {
+  background-color: rgba(245, 158, 11, 0.12);
+}
+
+/* Inverted "selected" chips: dark ink on light becomes light on dark */
+html[data-site-theme="dark"] .sr-site .bg-ink {
+  background-color: #e9f1ed;
+}
+html[data-site-theme="dark"] .sr-site .bg-ink.text-ivory,
+html[data-site-theme="dark"] .sr-site .bg-ink .text-ivory {
+  color: #071e17;
+}
+html[data-site-theme="dark"] .sr-site .bg-ink\/45 {
+  background-color: rgba(0, 0, 0, 0.6);
+}
+html[data-site-theme="dark"] .sr-site .border-ink {
+  border-color: #e9f1ed;
+}
+
+/* Text */
+html[data-site-theme="dark"] .sr-site .text-ink,
+html[data-site-theme="dark"] .sr-site .hover\:text-ink:hover {
+  color: var(--sr-d-text);
+}
+html[data-site-theme="dark"] .sr-site .text-muted {
+  color: var(--sr-d-muted);
+}
+html[data-site-theme="dark"] .sr-site .text-emerald,
+html[data-site-theme="dark"] .sr-site .text-\[\#065F46\] {
+  color: #34d399;
+}
+html[data-site-theme="dark"] .sr-site .text-danger,
+html[data-site-theme="dark"] .sr-site .text-\[\#DC2626\] {
+  color: #fca5a5;
+}
+html[data-site-theme="dark"] .sr-site .text-\[\#92400E\] {
+  color: #fbbf24;
+}
+
+/* Lines */
+html[data-site-theme="dark"] .sr-site .border-line,
+html[data-site-theme="dark"] .sr-site .divide-line > * + * {
+  border-color: var(--sr-d-line);
+}
+html[data-site-theme="dark"] .sr-site .border-\[\#9ED9CF\] {
+  border-color: rgba(16, 185, 129, 0.32);
+}
+html[data-site-theme="dark"] .sr-site .border-\[\#F0C4C4\],
+html[data-site-theme="dark"] .sr-site .border-\[\#E7C4C4\] {
+  border-color: rgba(239, 68, 68, 0.3);
+}

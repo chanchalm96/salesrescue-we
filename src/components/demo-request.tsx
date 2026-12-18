@@ -1,6 +1,7 @@
 "use client";
 
 import { formatPhone, isBdMobile, normalizePhone } from "@/lib/format";
+import { useT } from "@/lib/site-prefs";
 import { primaryBtn, secondaryBtn, textField } from "@/lib/ui";
 import {
   createContext,
@@ -66,6 +67,7 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const returnFocus = useRef<HTMLElement | null>(null);
+  const t = useT();
 
   const close = useCallback(() => setIsOpen(false), []);
   const open = useCallback(() => {
@@ -133,12 +135,12 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
     const daily = Number(dailyRaw);
     const phone = normalizePhone(form.whatsapp);
 
-    if (name.length < 2) nextErrors.name = "নাম লিখুন।";
-    if (storeLink.length < 3) nextErrors.storeLink = "স্টোর বা পেজের লিংক দিন।";
+    if (name.length < 2) nextErrors.name = t("নাম লিখুন।", "Enter your name.");
+    if (storeLink.length < 3) nextErrors.storeLink = t("স্টোর বা পেজের লিংক দিন।", "Enter your store or page link.");
     if (!dailyRaw || !Number.isInteger(daily) || daily < 1 || daily > 100000) {
-      nextErrors.dailyOrders = "দৈনিক অর্ডার সংখ্যা দিন।";
+      nextErrors.dailyOrders = t("দৈনিক অর্ডার সংখ্যা দিন।", "Enter your daily order count.");
     }
-    if (!isBdMobile(phone)) nextErrors.whatsapp = "সঠিক বাংলাদেশি মোবাইল নম্বর দিন।";
+    if (!isBdMobile(phone)) nextErrors.whatsapp = t("সঠিক বাংলাদেশি মোবাইল নম্বর দিন।", "Enter a valid Bangladeshi mobile number.");
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
@@ -164,7 +166,7 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
         <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6">
           <button
             type="button"
-            aria-label="বন্ধ করুন"
+            aria-label={t("বন্ধ করুন", "Close")}
             className="absolute inset-0 bg-ink/45"
             onClick={close}
           />
@@ -177,29 +179,32 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
           >
             <div className="flex items-start justify-between gap-4">
               <h2 id={titleId} className="text-xl font-semibold leading-snug">
-                ডেমো রিকোয়েস্ট
+                {t("ডেমো রিকোয়েস্ট", "Demo request")}
               </h2>
               <button type="button" className={`${secondaryBtn} min-h-10 px-3`} onClick={close}>
-                বন্ধ
+                {t("বন্ধ", "Close")}
               </button>
             </div>
 
             {submitted ? (
               <div className="mt-5">
                 <p className="rounded-xl bg-[#E8F6F1] px-4 py-3 text-sm font-semibold leading-6 text-ink">
-                  অনুরোধ এই ব্রাউজারে নোট হয়েছে। কোনো সার্ভার, ইমেইল বা ডাটাবেসে পাঠানো হয়নি।
+                  {t(
+                    "অনুরোধ এই ব্রাউজারে নোট হয়েছে। কোনো সার্ভার, ইমেইল বা ডাটাবেসে পাঠানো হয়নি।",
+                    "Your request was noted in this browser. Nothing was sent to a server, email or database.",
+                  )}
                 </p>
                 <dl className="mt-4 space-y-3 text-sm">
                   <div>
-                    <dt className="text-muted">নাম</dt>
+                    <dt className="text-muted">{t("নাম", "Name")}</dt>
                     <dd className="font-medium">{submitted.name}</dd>
                   </div>
                   <div>
-                    <dt className="text-muted">স্টোর / পেজ লিংক</dt>
+                    <dt className="text-muted">{t("স্টোর / পেজ লিংক", "Store / page link")}</dt>
                     <dd className="break-all font-medium">{submitted.storeLink}</dd>
                   </div>
                   <div>
-                    <dt className="text-muted">দৈনিক অর্ডার</dt>
+                    <dt className="text-muted">{t("দৈনিক অর্ডার", "Daily orders")}</dt>
                     <dd className="font-numeric font-semibold tabular-nums">{submitted.dailyOrders}</dd>
                   </div>
                   <div>
@@ -216,16 +221,19 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
                     setForm(emptyForm);
                   }}
                 >
-                  আরেকটি অনুরোধ
+                  {t("আরেকটি অনুরোধ", "Another request")}
                 </button>
               </div>
             ) : (
               <form className="mt-5 space-y-4" onSubmit={onSubmit} noValidate>
                 <p className="text-sm leading-6 text-muted">
-                  এই ফর্ম শুধু এই পেজে কনফার্মেশন দেখায়। পাঠানোর বাটনে চাপলেও ডেটা কোথাও যায় না।
+                  {t(
+                    "এই ফর্ম শুধু এই পেজে কনফার্মেশন দেখায়। পাঠানোর বাটনে চাপলেও ডেটা কোথাও যায় না।",
+                    "This form only shows a confirmation on this page. Submitting it sends your data nowhere.",
+                  )}
                 </p>
                 <Field
-                  label="নাম"
+                  label={t("নাম", "Name")}
                   name="name"
                   value={form.name}
                   error={errors.name}
@@ -233,15 +241,15 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
                   onChange={(next) => update("name", next)}
                 />
                 <Field
-                  label="স্টোর / পেজ লিংক"
+                  label={t("স্টোর / পেজ লিংক", "Store / page link")}
                   name="storeLink"
                   value={form.storeLink}
                   error={errors.storeLink}
-                  placeholder="facebook.com/yourpage বা স্টোরের লিংক"
+                  placeholder={t("facebook.com/yourpage বা স্টোরের লিংক", "facebook.com/yourpage or your store link")}
                   onChange={(next) => update("storeLink", next)}
                 />
                 <Field
-                  label="দৈনিক অর্ডার"
+                  label={t("দৈনিক অর্ডার", "Daily orders")}
                   name="dailyOrders"
                   value={form.dailyOrders}
                   error={errors.dailyOrders}
@@ -250,17 +258,17 @@ export function DemoRequestProvider({ children }: { children: ReactNode }) {
                   onChange={(next) => update("dailyOrders", next)}
                 />
                 <Field
-                  label="WhatsApp নম্বর"
+                  label={t("WhatsApp নম্বর", "WhatsApp number")}
                   name="whatsapp"
                   value={form.whatsapp}
                   error={errors.whatsapp}
                   inputMode="tel"
                   autoComplete="tel"
-                  placeholder="01XXXXXXXXX বা ০১XXXXXXXXX"
+                  placeholder={t("01XXXXXXXXX বা ০১XXXXXXXXX", "01XXXXXXXXX or ০১XXXXXXXXX")}
                   onChange={(next) => update("whatsapp", next)}
                 />
                 <button type="submit" className={`${primaryBtn} w-full`}>
-                  রিকোয়েস্ট নোট করুন
+                  {t("রিকোয়েস্ট নোট করুন", "Note my request")}
                 </button>
               </form>
             )}
