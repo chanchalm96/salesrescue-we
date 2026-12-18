@@ -16,11 +16,24 @@ const PRE_AUTH_API = new Set([
   "/api/super-admin/mfa/verify",
 ]);
 
+// Behind Hostinger's proxy the app itself listens on an internal host, so the public host
+// comes from the Host / X-Forwarded-Host headers, not from request.nextUrl.
+function publicHosts(request: NextRequest): Set<string> {
+  const hosts = new Set<string>([request.nextUrl.host]);
+  for (const header of ["x-forwarded-host", "host"]) {
+    for (const value of (request.headers.get(header) ?? "").split(",")) {
+      const host = value.trim().toLowerCase();
+      if (host) hosts.add(host);
+    }
+  }
+  return hosts;
+}
+
 function sameOrigin(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
   if (!origin) return false;
   try {
-    return new URL(origin).host === request.nextUrl.host;
+    return publicHosts(request).has(new URL(origin).host.toLowerCase());
   } catch {
     return false;
   }
