@@ -62,7 +62,7 @@ export function OverviewTab({
   ] as const;
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 gap-4 [&>*]:min-w-0">
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi index={index(1)} label={copy.incomplete} value={count(data.all.incomplete)} hot={data.all.incomplete > 0} tone="coral" note={copy.incompleteNote} />
         <Kpi index={index(2)} label={copy.recovered} value={taka(data.week.recoveredValue)} tone="emerald" note={copy.recoveredNote} />
@@ -90,7 +90,7 @@ export function OverviewTab({
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-12">
+      <section className="grid gap-4 lg:grid-cols-12 [&>*]:min-w-0">
         <div className={`${panel} p-4 sm:p-5 lg:col-span-8`}>
           <div className="flex flex-wrap items-end justify-between gap-2">
             <h2 className="text-base font-semibold text-white">{copy.activity}</h2>
@@ -142,7 +142,7 @@ export function OverviewTab({
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-12">
+      <section className="grid gap-4 lg:grid-cols-12 [&>*]:min-w-0">
         <div className={`${panel} p-4 sm:p-5 lg:col-span-7`}>
           <h2 className="text-base font-semibold text-white">{copy.funnel}</h2>
           <p className="mt-1 text-xs text-[#94A3B8]">{copy.last30}</p>

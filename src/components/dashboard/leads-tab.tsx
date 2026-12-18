@@ -197,9 +197,9 @@ export function LeadsTab({
   }
 
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label={copy.filterAria}>
+    <div className="grid min-w-0 gap-4">
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 gap-2 overflow-x-auto pb-1" role="group" aria-label={copy.filterAria}>
           {filters.map((item) => {
             const selected = status === item.id;
             return (

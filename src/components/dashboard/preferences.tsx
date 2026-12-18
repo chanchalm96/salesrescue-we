@@ -31,3 +31,32 @@ export function DashboardPreferences({ stacked = false }: { stacked?: boolean })
     </div>
   );
 }
+
+/** Phones: one icon button flips the theme, one flips the language. */
+export function CompactPreferences() {
+  const { t } = useI18n();
+  const theme = useDashboardTheme();
+  const locale = useDashboardLocale();
+  const btn = "inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/80";
+  return (
+    <>
+      <button
+        type="button"
+        className={btn}
+        aria-label={`${t.themeGroup}: ${theme === "dark" ? t.light : t.dark}`}
+        onClick={() => setDashboardTheme(theme === "dark" ? "light" : "dark")}
+      >
+        {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+      </button>
+      <button
+        type="button"
+        className={`${btn} text-[13px] font-bold`}
+        aria-label={`${t.languageGroup}: ${locale === "en" ? "বাংলা" : "English"}`}
+        lang={locale === "en" ? "bn" : "en"}
+        onClick={() => setDashboardLocale(locale === "en" ? "bn" : "en")}
+      >
+        {locale === "en" ? "বাং" : <span className="font-numeric">EN</span>}
+      </button>
+    </>
+  );
+}

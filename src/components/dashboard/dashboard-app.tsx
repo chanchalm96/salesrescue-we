@@ -3,7 +3,7 @@
 import { ConnectionsTab } from "@/components/dashboard/connections-tab";
 import { LeadsTab } from "@/components/dashboard/leads-tab";
 import { OverviewTab, type OverviewPayload } from "@/components/dashboard/overview-tab";
-import { DashboardPreferences } from "@/components/dashboard/preferences";
+import { CompactPreferences, DashboardPreferences } from "@/components/dashboard/preferences";
 import { useI18n } from "@/components/dashboard/prefs";
 import { RiskTab } from "@/components/dashboard/risk-tab";
 import { SettingsTab } from "@/components/dashboard/settings-tab";
@@ -202,30 +202,35 @@ export function DashboardApp({ store }: { store: SessionStore }) {
       <div className="min-w-0 flex-1">
         <div className="sticky top-0 z-40 border-b border-white/10 bg-[#080C0B]/95 backdrop-blur">
           <div className="border-b border-white/10 lg:hidden">
-            <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
-              <Link href="/" className="min-w-0">
+            <div className="flex items-center gap-2 px-4 py-2.5">
+              <Link href="/" className="min-w-0 shrink">
                 <BrandLockup compact />
               </Link>
-              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-                <div className="sm:hidden">
+              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                <div className="flex items-center gap-1.5 sm:hidden">
+                  <CompactPreferences />
+                </div>
+                <div className="hidden sm:flex">
                   <DashboardPreferences />
                 </div>
                 <button
                   type="button"
-                  className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-white/70"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-[#34D399]"
                   onClick={() => setSupportOpen(true)}
+                  aria-label={t.support.menu}
+                  title={t.support.menu}
                 >
-                  <LifeBuoy className="h-4 w-4 text-[#34D399]" aria-hidden="true" />
-                  {t.support.menu}
+                  <LifeBuoy className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
-                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 text-sm font-semibold text-white/70 disabled:opacity-60"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 disabled:opacity-60"
                   onClick={() => void logout()}
                   disabled={loggingOut}
+                  aria-label={loggingOut ? t.loggingOut : t.logout}
+                  title={t.logout}
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
-                  {loggingOut ? t.loggingOut : t.logout}
                 </button>
               </div>
             </div>
@@ -257,28 +262,28 @@ export function DashboardApp({ store }: { store: SessionStore }) {
               })}
             </div>
           </div>
-          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-end justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
-            <div className="min-w-0">
-              <p className="text-xs text-[#94A3B8]">
-                <button type="button" className="hover:text-white" onClick={() => openTab("overview")}>
-                  {t.crumbHome}
-                </button>
-                <span className="px-1.5 text-white/25">/</span>
-                <span className="text-white/80">{copy.title}</span>
-              </p>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">{copy.title}</h1>
-              <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{copy.subtitle}</p>
+        </div>
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between px-4 py-4 sm:px-6 lg:px-8">
+          <div className="min-w-0">
+            <p className="text-xs text-[#94A3B8]">
+              <button type="button" className="hover:text-white" onClick={() => openTab("overview")}>
+                {t.crumbHome}
+              </button>
+              <span className="px-1.5 text-white/25">/</span>
+              <span className="text-white/80">{copy.title}</span>
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">{copy.title}</h1>
+            <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{copy.subtitle}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 [&>a]:flex-1 [&>button]:flex-1 sm:[&>a]:flex-none sm:[&>button]:flex-none">
+            <div className="hidden lg:flex">
+              <DashboardPreferences />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="hidden sm:flex">
-                <DashboardPreferences />
-              </div>
-              <HeaderAction tab={tab} orderHref={orderHref} onConnections={() => openTab("connections")} onNewLead={openNewLead} />
-            </div>
+            <HeaderAction tab={tab} orderHref={orderHref} onConnections={() => openTab("connections")} onNewLead={openNewLead} />
           </div>
         </div>
 
-        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
           {tab === "overview" ? (
             <OverviewTab
               store={store}

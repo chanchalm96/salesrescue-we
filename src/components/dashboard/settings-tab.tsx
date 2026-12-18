@@ -224,19 +224,23 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
         </button>
       </Section>
 
-      {notice ? (
-        <p role="status" className="notice-pop rounded-2xl border border-[#10B981]/30 bg-[#10B981]/10 px-4 py-3 text-sm leading-6 text-[#34D399]">
-          {message(notice)}
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className="rounded-2xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-sm leading-6 text-[#FCA5A5]">
-          {message(error)}
-        </p>
-      ) : null}
-      <button className="glow-btn w-full sm:w-auto" type="submit" disabled={pending}>
-        {pending ? copy.saving : copy.save}
-      </button>
+      <div className="sticky bottom-3 z-30 flex flex-col gap-3 rounded-[1.25rem] border border-white/[0.08] bg-[#101614] p-3 shadow-[0_-12px_40px_rgba(0,0,0,0.35)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 text-sm leading-6" aria-live="polite">
+          {notice ? (
+            <p role="status" className="notice-pop text-[#34D399]">
+              {message(notice)}
+            </p>
+          ) : null}
+          {error ? (
+            <p role="alert" className="text-[#FCA5A5]">
+              {message(error)}
+            </p>
+          ) : null}
+        </div>
+        <button className="glow-btn w-full shrink-0 sm:w-auto" type="submit" disabled={pending}>
+          {pending ? copy.saving : copy.save}
+        </button>
+      </div>
     </form>
   );
 }
