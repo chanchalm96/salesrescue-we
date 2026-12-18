@@ -1,0 +1,154 @@
+import "server-only";
+
+import { decidePartialCod, type PartialCodDecision } from "@/lib/cod-decision";
+import {
+  fetchBdCourier,
+  summaryFromStoreHistory,
+  UNVERIFIED_LABEL,
+  type CourierSummary,
+} from "@/lib/courier";
+import { asNumber, getSql } from "@/lib/db";
+import type { StoreRecord } from "@/lib/stores";
+
+export type RiskEvaluation = PartialCodDecision & {
+  blacklisted: boolean;
+  courier: CourierSummary;
+};
+
+async function isBlacklisted(storeId: string, phone: string): Promise<boolean> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT id FROM blacklist WHERE store_id = $1 AND phone_normalized = $2 LIMIT 1`,
+    [storeId, phone],
+  );
+  return Array.isArray(rows) && rows.length > 0;
+}
+
+async function hasRecentDuplicate(storeId: string, phone: string, excludeLeadId?: string): Promise<boolean> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT id
+     FROM leads
+     WHERE store_id = $1
+       AND phone_normalized = $2
+       AND created_at >= now() - interval '30 minutes'
+       AND ($3::uuid IS NULL OR id <> $3::uuid)
+     LIMIT 1`,
+    [storeId, phone, excludeLeadId ?? null],
+  );
+  return Array.isArray(rows) && rows.length > 0;
+}
+
+async function storeHistory(storeId: string, phone: string, excludeLeadId?: string) {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT
+       COUNT(*) FILTER (WHERE status <> 'incomplete')::int AS total,
+       COUNT(*) FILTER (WHERE status IN ('ordered', 'recovered'))::int AS delivered,
+       COUNT(*) FILTER (WHERE status = 'blocked')::int AS cancelled
+     FROM leads
+     WHERE store_id = $1
+       AND phone_normalized = $2
+       AND ($3::uuid IS NULL OR id <> $3::uuid)`,
+    [storeId, phone, excludeLeadId ?? null],
+  );
+  const row = Array.isArray(rows) ? (rows[0] as Record<string, unknown> | undefined) : undefined;
+  return summaryFromStoreHistory({
+    total: asNumber(row?.total, 0),
+    delivered: asNumber(row?.delivered, 0),
+    cancelled: asNumber(row?.cancelled, 0),
+  });
+}
+
+async function rememberCheck(storeId: string, phone: string, courier: CourierSummary) {
+  const sql = getSql();
+  await sql.query(
+    `INSERT INTO courier_checks (
+       store_id, phone_normalized, total_orders, delivered_orders, cancelled_orders,
+       success_ratio, provider_breakdown, source
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
+    [
+      storeId,
+      phone,
+      courier.totalOrders,
+      courier.deliveredOrders,
+      courier.cancelledOrders,
+      courier.successRatio,
+      JSON.stringify(courier.providerBreakdown),
+      courier.source,
+    ],
+  );
+}
+
+async function resolveCourier(store: StoreRecord, phone: string, excludeLeadId?: string): Promise<CourierSummary> {
+  const liveConfigured = store.courierApiProvider === "bdcourier" && Boolean(store.courierApiKey);
+  if (!liveConfigured) return storeHistory(store.id, phone, excludeLeadId);
+
+  const live = await fetchBdCourier(store.courierApiKey as string, phone);
+  if (live.ok) return live.summary;
+
+  const history = await storeHistory(store.id, phone, excludeLeadId);
+  return {
+    ...history,
+    label: UNVERIFIED_LABEL,
+    note: live.error,
+  };
+}
+
+export async function evaluateOrderRisk(input: {
+  store: StoreRecord;
+  phoneNormalized: string;
+  isDhaka: boolean;
+  excludeLeadId?: string;
+}): Promise<RiskEvaluation> {
+  const { store, phoneNormalized, isDhaka, excludeLeadId } = input;
+  if (await isBlacklisted(store.id, phoneNormalized)) {
+    const decision = decidePartialCod({
+      blacklisted: true,
+      partialCodEnabled: store.partialCodEnabled,
+      riskThreshold: store.riskThreshold,
+      isDhaka,
+      dhakaAdvance: store.dhakaAdvance,
+      outsideDhakaAdvance: store.outsideDhakaAdvance,
+      successRatio: null,
+    });
+    return {
+      ...decision,
+      blacklisted: true,
+      courier: {
+        source: "unverified",
+        successRatio: null,
+        totalOrders: 0,
+        deliveredOrders: 0,
+        cancelledOrders: 0,
+        providerBreakdown: {},
+        label: "ব্ল্যাকলিস্ট",
+      },
+    };
+  }
+
+  const [duplicateWarning, courier] = await Promise.all([
+    hasRecentDuplicate(store.id, phoneNormalized, excludeLeadId),
+    resolveCourier(store, phoneNormalized, excludeLeadId),
+  ]);
+
+  const decision = decidePartialCod({
+    blacklisted: false,
+    partialCodEnabled: store.partialCodEnabled,
+    riskThreshold: store.riskThreshold,
+    isDhaka,
+    dhakaAdvance: store.dhakaAdvance,
+    outsideDhakaAdvance: store.outsideDhakaAdvance,
+    successRatio: courier.successRatio,
+    duplicateWarning,
+  });
+
+  try {
+    await rememberCheck(store.id, phoneNormalized, courier);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (!/postgres:\/\/|password/i.test(message)) console.error("courier check log failed");
+  }
+
+  return { ...decision, blacklisted: false, courier };
+}

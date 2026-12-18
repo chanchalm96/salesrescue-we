@@ -11,6 +11,14 @@ export function FinalCta() {
           নাম, স্টোর বা পেজ লিংক, দৈনিক অর্ডার ও WhatsApp নম্বর দিন। কনফার্মেশন শুধু এই পেজেই থাকে।
         </p>
         <OpenDemoButton className="glow-btn mt-8">ডেমো রিকোয়েস্ট করুন</OpenDemoButton>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-sm">
+          <a href="/signup" className="font-semibold text-[#34D399]">
+            অ্যাকাউন্ট খুলুন
+          </a>
+          <a href="/login" className="font-medium text-ivory/80 hover:text-white">
+            লগইন
+          </a>
+        </div>
       </div>
     </section>
   );

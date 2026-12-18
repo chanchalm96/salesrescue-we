@@ -1,0 +1,42 @@
+import { connection } from "next/server";
+import { cookies } from "next/headers";
+import { createSession, registerStore, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
+import { HttpError, json, optionalText, readJson, textField, toErrorResponse } from "@/lib/http";
+import { normalizeBdPhone } from "@/lib/phone";
+import { PLATFORMS, sessionStore } from "@/lib/stores";
+
+export async function POST(request: Request) {
+  await connection();
+  try {
+    const body = await readJson(request);
+    const storeName = textField(body.storeName ?? body.name, 80);
+    const ownerName = textField(body.ownerName, 80);
+    const email = textField(body.email, 160).toLowerCase();
+    const password = typeof body.password === "string" ? body.password : "";
+    const phoneRaw = textField(body.phone, 30);
+    const platformRaw = textField(body.platform, 40);
+    if (storeName.length < 2) throw new HttpError(400, "স্টোরের নাম দিন।");
+    if (ownerName.length < 2) throw new HttpError(400, "আপনার নাম দিন।");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "সঠিক ইমেইল দিন।");
+    if (password.length < 8 || password.length > 200) {
+      throw new HttpError(400, "পাসওয়ার্ড অন্তত ৮ অক্ষরের হতে হবে।");
+    }
+    const phone = phoneRaw ? normalizeBdPhone(phoneRaw) : null;
+    if (phoneRaw && !phone?.ok) throw new HttpError(400, "সঠিক বাংলাদেশি মোবাইল নম্বর দিন।");
+    const platform = PLATFORMS.includes(platformRaw as (typeof PLATFORMS)[number]) ? platformRaw : "custom";
+    const store = await registerStore({
+      storeName,
+      ownerName,
+      email,
+      password,
+      phone: phone?.ok ? phone.phone : optionalText(phoneRaw, 30),
+      platform,
+    });
+    const token = await createSession(store.id);
+    const jar = await cookies();
+    jar.set(SESSION_COOKIE, token, sessionCookieOptions());
+    return json({ ok: true, store: sessionStore(store) });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}

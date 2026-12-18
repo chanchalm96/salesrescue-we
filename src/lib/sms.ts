@@ -1,0 +1,200 @@
+import "server-only";
+
+import { asNumber, asText, getSql } from "@/lib/db";
+import { DEFAULT_SMS_TEMPLATE } from "@/lib/sms-template";
+
+export { DEFAULT_SMS_TEMPLATE };
+
+export function renderSmsTemplate(
+  template: string | null,
+  vars: { name: string; store: string; amount: string },
+): string {
+  const source = template?.trim() || DEFAULT_SMS_TEMPLATE;
+  return source
+    .replaceAll("{name}", vars.name || "গ্রাহক")
+    .replaceAll("{store}", vars.store || "স্টোর")
+    .replaceAll("{amount}", vars.amount || "0");
+}
+
+type PendingSms = {
+  leadId: string;
+  phone: string;
+  customerName: string | null;
+  cartValue: number;
+  storeName: string;
+  provider: string;
+  apiKey: string | null;
+  senderId: string | null;
+  template: string | null;
+};
+
+async function loadPending(storeId?: string): Promise<PendingSms[]> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT
+       l.id, l.phone_normalized, l.customer_name, l.cart_value,
+       s.name AS store_name, s.sms_provider, s.sms_api_key, s.sms_sender_id, s.sms_template_bn
+     FROM leads l
+     JOIN stores s ON s.id = l.store_id
+     WHERE l.status = 'incomplete'
+       AND l.sms_status = 'pending'
+       AND l.created_at <= now() - (GREATEST(s.sms_delay_minutes, 0) * interval '1 minute')
+       AND ($1::uuid IS NULL OR l.store_id = $1::uuid)
+     ORDER BY l.created_at ASC
+     LIMIT 100`,
+    [storeId ?? null],
+  );
+  return (Array.isArray(rows) ? rows : []).map((row) => {
+    const record = row as Record<string, unknown>;
+    return {
+      leadId: String(record.id),
+      phone: String(record.phone_normalized ?? ""),
+      customerName: asText(record.customer_name),
+      cartValue: asNumber(record.cart_value, 0),
+      storeName: String(record.store_name ?? ""),
+      provider: String(record.sms_provider ?? "none"),
+      apiKey: asText(record.sms_api_key),
+      senderId: asText(record.sms_sender_id),
+      template: asText(record.sms_template_bn),
+    };
+  });
+}
+
+async function markSms(leadId: string, status: "sent" | "failed") {
+  const sql = getSql();
+  await sql.query(
+    `UPDATE leads
+     SET sms_status = $2,
+         sms_sent_at = CASE WHEN $2 = 'sent' THEN now() ELSE sms_sent_at END,
+         updated_at = now()
+     WHERE id = $1`,
+    [leadId, status],
+  );
+}
+
+function toLocalPhone(phone: string): string {
+  return phone.startsWith("880") ? `0${phone.slice(3)}` : phone;
+}
+
+function toIntlPhone(phone: string): string {
+  if (phone.startsWith("01") && phone.length === 11) return `880${phone.slice(1)}`;
+  return phone;
+}
+
+async function sendGreenweb(apiKey: string, phone: string, message: string): Promise<string> {
+  const url = new URL("http://api.greenweb.com.bd/api.php");
+  url.searchParams.set("token", apiKey);
+  url.searchParams.set("to", toLocalPhone(phone));
+  url.searchParams.set("message", message);
+  const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  const body = (await response.text()).trim();
+  if (!response.ok || /error|invalid|fail/i.test(body)) {
+    throw new Error(body || "Greenweb SMS ব্যর্থ হয়েছে।");
+  }
+  return body || "sent";
+}
+
+async function sendBulkSmsBd(apiKey: string, senderId: string, phone: string, message: string): Promise<string> {
+  const url = new URL("http://bulksmsbd.net/api/smsapi");
+  url.searchParams.set("api_key", apiKey);
+  url.searchParams.set("type", "unicode");
+  url.searchParams.set("number", toIntlPhone(phone));
+  url.searchParams.set("senderid", senderId);
+  url.searchParams.set("message", message);
+  const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  const body = (await response.text()).trim();
+  if (!response.ok) throw new Error(body || "BulkSMSBD SMS ব্যর্থ হয়েছে।");
+  try {
+    const parsed = JSON.parse(body) as { response_code?: number; error_message?: string; success_message?: string };
+    if (typeof parsed.response_code === "number" && parsed.response_code >= 400) {
+      throw new Error(parsed.error_message || "BulkSMSBD SMS ব্যর্থ হয়েছে।");
+    }
+  } catch (error) {
+    if (error instanceof SyntaxError) return body || "sent";
+    throw error;
+  }
+  return body || "sent";
+}
+
+async function sendCustomHttp(endpoint: string, senderId: string | null, phone: string, message: string): Promise<string> {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    throw new Error("কাস্টম SMS ঠিকানা একটি পূর্ণ URL হতে হবে।");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error("কাস্টম SMS ঠিকানা একটি পূর্ণ URL হতে হবে।");
+  }
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/plain" },
+    body: JSON.stringify({ to: phone, message, sender_id: senderId }),
+    signal: AbortSignal.timeout(12000),
+  });
+  const body = (await response.text()).trim();
+  if (!response.ok) throw new Error(body.slice(0, 180) || "কাস্টম SMS ব্যর্থ হয়েছে।");
+  return body || "sent";
+}
+
+async function dispatch(row: PendingSms, message: string): Promise<void> {
+  if (row.provider === "none") {
+    throw new Error("SKIP_UNCONFIGURED");
+  }
+  if (!row.apiKey) throw new Error("SMS API কী সেট করা নেই।");
+  if (row.provider === "greenweb") {
+    await sendGreenweb(row.apiKey, row.phone, message);
+    return;
+  }
+  if (row.provider === "bulksmsbd") {
+    if (!row.senderId) throw new Error("BulkSMSBD সেন্ডার আইডি সেট করা নেই।");
+    await sendBulkSmsBd(row.apiKey, row.senderId, row.phone, message);
+    return;
+  }
+  if (row.provider === "custom_http") {
+    await sendCustomHttp(row.apiKey, row.senderId, row.phone, message);
+    return;
+  }
+  throw new Error("অজানা SMS প্রোভাইডার।");
+}
+
+export async function processRecoverySms(storeId?: string) {
+  const pending = await loadPending(storeId);
+  const results: { leadId: string; status: "sent" | "failed" | "skipped"; error?: string }[] = [];
+  for (const row of pending) {
+    if (!/^01[3-9]\d{8}$/.test(row.phone)) {
+      await markSms(row.leadId, "failed");
+      results.push({ leadId: row.leadId, status: "failed", error: "ফোন নম্বর সঠিক নয়।" });
+      continue;
+    }
+    if (row.provider === "none" || !row.apiKey) {
+      results.push({ leadId: row.leadId, status: "skipped", error: "SMS গেটওয়ে এখনো সেট করা নেই।" });
+      continue;
+    }
+    const message = renderSmsTemplate(row.template, {
+      name: row.customerName ?? "গ্রাহক",
+      store: row.storeName,
+      amount: String(row.cartValue),
+    });
+    try {
+      await dispatch(row, message);
+      await markSms(row.leadId, "sent");
+      results.push({ leadId: row.leadId, status: "sent" });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "SMS ব্যর্থ হয়েছে।";
+      if (reason === "SKIP_UNCONFIGURED") {
+        results.push({ leadId: row.leadId, status: "skipped", error: "SMS গেটওয়ে এখনো সেট করা নেই।" });
+        continue;
+      }
+      await markSms(row.leadId, "failed");
+      results.push({ leadId: row.leadId, status: "failed", error: reason.slice(0, 180) });
+    }
+  }
+  return {
+    processed: results.length,
+    sent: results.filter((item) => item.status === "sent").length,
+    failed: results.filter((item) => item.status === "failed").length,
+    skipped: results.filter((item) => item.status === "skipped").length,
+    results,
+  };
+}

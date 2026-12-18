@@ -1,0 +1,108 @@
+export type SessionStore = {
+  id: string;
+  name: string;
+  slug: string;
+  email: string;
+  ownerName: string;
+  phone: string | null;
+  platform: string;
+  apiKey: string;
+  courierLive: boolean;
+  partialCodEnabled: boolean;
+  dhakaAdvance: number;
+  outsideDhakaAdvance: number;
+  riskThreshold: number;
+  avgReturnCost: number;
+};
+
+export type PublicStore = {
+  name: string;
+  slug: string;
+  partialCodEnabled: boolean;
+  riskThreshold: number;
+  dhakaAdvance: number;
+  outsideDhakaAdvance: number;
+  bkashNumber: string | null;
+  nagadNumber: string | null;
+};
+
+export type LeadView = {
+  id: string;
+  source: string | null;
+  customerName: string | null;
+  phoneRaw: string | null;
+  phoneNormalized: string | null;
+  address: string | null;
+  isDhaka: boolean;
+  productSummary: string | null;
+  cartValue: number;
+  status: string;
+  riskScore: number;
+  riskLevel: string;
+  courierSummary: Record<string, unknown>;
+  codDecision: string;
+  advanceRequired: number;
+  advanceTrxId: string | null;
+  smsStatus: string;
+  createdAt: string;
+};
+
+export type OverviewStats = {
+  leads: number;
+  incomplete: number;
+  recovered: number;
+  recoveredValue: number;
+  ordered: number;
+  highRisk: number;
+  smsSent: number;
+};
+
+export type StoreSettings = {
+  name: string;
+  slug: string;
+  ownerName: string;
+  email: string;
+  phone: string | null;
+  platform: string;
+  partialCodEnabled: boolean;
+  riskThreshold: number;
+  dhakaAdvance: number;
+  outsideDhakaAdvance: number;
+  bkashNumber: string;
+  nagadNumber: string;
+  smsProvider: string;
+  smsApiKey: string;
+  smsSenderId: string;
+  smsDelayMinutes: number;
+  smsTemplateBn: string;
+  courierApiProvider: string;
+  courierApiKey: string;
+  telegramBotToken: string;
+  telegramChatId: string;
+  avgReturnCost: number;
+};
+
+export type BlacklistEntry = {
+  id: string;
+  phoneNormalized: string;
+  reason: string | null;
+  createdAt: string;
+};
+
+export type CustomerRisk = {
+  ok: boolean;
+  code?: string;
+  message?: string;
+  codDecision?: "full_cod" | "partial_cod" | "blocked";
+  advanceRequired?: number;
+  duplicateWarning?: boolean;
+  needsTrx?: boolean;
+  bkashNumber?: string | null;
+  nagadNumber?: string | null;
+  courier?: {
+    source: string;
+    successRatio: number | null;
+    totalOrders: number;
+    label: string;
+  };
+};

@@ -1,0 +1,358 @@
+import "server-only";
+
+import { asNumber, asObject, asText, getSql } from "@/lib/db";
+import { evaluateOrderRisk, type RiskEvaluation } from "@/lib/risk-engine";
+import type { StoreRecord } from "@/lib/stores";
+
+export const LEAD_STATUSES = ["incomplete", "recovered", "ordered", "blocked"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+
+export type LeadRecord = {
+  id: string;
+  storeId: string;
+  source: string | null;
+  customerName: string | null;
+  phoneRaw: string | null;
+  phoneNormalized: string | null;
+  address: string | null;
+  district: string | null;
+  isDhaka: boolean;
+  productSummary: string | null;
+  cartValue: number;
+  status: string;
+  riskScore: number;
+  riskLevel: string;
+  courierSummary: Record<string, unknown>;
+  codDecision: string;
+  advanceRequired: number;
+  advanceTrxId: string | null;
+  smsStatus: string;
+  smsSentAt: string | null;
+  externalOrderId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export function mapLead(row: Record<string, unknown>): LeadRecord {
+  return {
+    id: String(row.id),
+    storeId: String(row.store_id),
+    source: asText(row.source),
+    customerName: asText(row.customer_name),
+    phoneRaw: asText(row.phone_raw),
+    phoneNormalized: asText(row.phone_normalized),
+    address: asText(row.address),
+    district: asText(row.district),
+    isDhaka: row.is_dhaka !== false,
+    productSummary: asText(row.product_summary),
+    cartValue: asNumber(row.cart_value, 0),
+    status: String(row.status ?? "incomplete"),
+    riskScore: asNumber(row.risk_score, 50),
+    riskLevel: String(row.risk_level ?? "medium"),
+    courierSummary: asObject(row.courier_summary),
+    codDecision: String(row.cod_decision ?? "full_cod"),
+    advanceRequired: asNumber(row.advance_required, 0),
+    advanceTrxId: asText(row.advance_trx_id),
+    smsStatus: String(row.sms_status ?? "pending"),
+    smsSentAt: row.sms_sent_at ? String(row.sms_sent_at) : null,
+    externalOrderId: asText(row.external_order_id),
+    createdAt: String(row.created_at ?? ""),
+    updatedAt: String(row.updated_at ?? ""),
+  };
+}
+
+function leadFrom(rows: unknown): LeadRecord | null {
+  const list = Array.isArray(rows) ? rows : [];
+  const first = list[0];
+  if (!first || typeof first !== "object") return null;
+  return mapLead(first as Record<string, unknown>);
+}
+
+const LEAD_RETURNING = `
+  id, store_id, source, customer_name, phone_raw, phone_normalized, address, district,
+  is_dhaka, product_summary, cart_value, status, risk_score, risk_level, courier_summary,
+  cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id,
+  created_at, updated_at
+`;
+
+export async function findIncompleteLead(storeId: string, phone: string): Promise<LeadRecord | null> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT ${LEAD_RETURNING}
+     FROM leads
+     WHERE store_id = $1 AND phone_normalized = $2 AND status = 'incomplete'
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [storeId, phone],
+  );
+  return leadFrom(rows);
+}
+
+export type LeadDraft = {
+  source: string;
+  customerName: string | null;
+  phoneRaw: string;
+  phoneNormalized: string;
+  address: string | null;
+  district: string | null;
+  isDhaka: boolean;
+  productSummary: string | null;
+  cartValue: number;
+  status: LeadStatus;
+  advanceTrxId: string | null;
+  externalOrderId: string | null;
+  smsStatus?: string;
+};
+
+function smsStatusFor(status: LeadStatus, explicit?: string): string {
+  if (explicit) return explicit;
+  return status === "incomplete" ? "pending" : "skipped";
+}
+
+export async function upsertLead(
+  store: StoreRecord,
+  draft: LeadDraft,
+  options?: { existingId?: string; risk?: RiskEvaluation },
+): Promise<{ lead: LeadRecord; risk: RiskEvaluation }> {
+  const existing = options?.existingId ? null : await findIncompleteLead(store.id, draft.phoneNormalized);
+  const excludeId = options?.existingId ?? existing?.id;
+  const risk =
+    options?.risk ??
+    (await evaluateOrderRisk({
+      store,
+      phoneNormalized: draft.phoneNormalized,
+      isDhaka: draft.isDhaka,
+      excludeLeadId: excludeId,
+    }));
+  const status: LeadStatus = risk.codDecision === "blocked" ? "blocked" : draft.status;
+  const summary = JSON.stringify({
+    ...risk.courier,
+    duplicateWarning: risk.duplicateWarning,
+  });
+  const sql = getSql();
+  const targetId = options?.existingId ?? existing?.id;
+  if (targetId) {
+    const rows = await sql.query(
+      `UPDATE leads SET
+         source = $2,
+         customer_name = $3,
+         phone_raw = $4,
+         phone_normalized = $5,
+         address = $6,
+         district = $7,
+         is_dhaka = $8,
+         product_summary = $9,
+         cart_value = $10,
+         status = $11,
+         risk_score = $12,
+         risk_level = $13,
+         courier_summary = $14::jsonb,
+         cod_decision = $15,
+         advance_required = $16,
+         advance_trx_id = $17,
+         external_order_id = COALESCE($18, external_order_id),
+         sms_status = CASE
+           WHEN $11 = 'incomplete' THEN sms_status
+           WHEN sms_status = 'pending' THEN 'skipped'
+           ELSE sms_status
+         END,
+         updated_at = now()
+       WHERE id = $1 AND store_id = $19
+       RETURNING ${LEAD_RETURNING}`,
+      [
+        targetId,
+        draft.source,
+        draft.customerName,
+        draft.phoneRaw,
+        draft.phoneNormalized,
+        draft.address,
+        draft.district,
+        draft.isDhaka,
+        draft.productSummary,
+        draft.cartValue,
+        status,
+        risk.riskScore,
+        risk.riskLevel,
+        summary,
+        risk.codDecision,
+        risk.advanceRequired,
+        draft.advanceTrxId,
+        draft.externalOrderId,
+        store.id,
+      ],
+    );
+    const lead = leadFrom(rows);
+    if (!lead) throw new Error("lead update failed");
+    return { lead, risk };
+  }
+
+  const rows = await sql.query(
+    `INSERT INTO leads (
+       store_id, source, customer_name, phone_raw, phone_normalized, address, district,
+       is_dhaka, product_summary, cart_value, status, risk_score, risk_level,
+       courier_summary, cod_decision, advance_required, advance_trx_id, sms_status, external_order_id
+     ) VALUES (
+       $1, $2, $3, $4, $5, $6, $7,
+       $8, $9, $10, $11, $12, $13,
+       $14::jsonb, $15, $16, $17, $18, $19
+     )
+     RETURNING ${LEAD_RETURNING}`,
+    [
+      store.id,
+      draft.source,
+      draft.customerName,
+      draft.phoneRaw,
+      draft.phoneNormalized,
+      draft.address,
+      draft.district,
+      draft.isDhaka,
+      draft.productSummary,
+      draft.cartValue,
+      status,
+      risk.riskScore,
+      risk.riskLevel,
+      summary,
+      risk.codDecision,
+      risk.advanceRequired,
+      draft.advanceTrxId,
+      smsStatusFor(status, draft.smsStatus),
+      draft.externalOrderId,
+    ],
+  );
+  const lead = leadFrom(rows);
+  if (!lead) throw new Error("lead insert failed");
+  return { lead, risk };
+}
+
+export async function listLeads(storeId: string, status: string | null, query: string): Promise<LeadRecord[]> {
+  const sql = getSql();
+  const needle = query.replace(/[%_]/g, "").trim();
+  const rows = await sql.query(
+    `SELECT ${LEAD_RETURNING}
+     FROM leads
+     WHERE store_id = $1
+       AND ($2::text IS NULL OR status = $2)
+       AND (
+         $3::text IS NULL
+         OR customer_name ILIKE '%' || $3 || '%'
+         OR phone_normalized ILIKE '%' || $3 || '%'
+         OR phone_raw ILIKE '%' || $3 || '%'
+         OR product_summary ILIKE '%' || $3 || '%'
+       )
+     ORDER BY created_at DESC
+     LIMIT 100`,
+    [storeId, status, needle || null],
+  );
+  return (Array.isArray(rows) ? rows : []).map((row) => mapLead(row as Record<string, unknown>));
+}
+
+export async function findLead(storeId: string, id: string): Promise<LeadRecord | null> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT ${LEAD_RETURNING} FROM leads WHERE store_id = $1 AND id = $2 LIMIT 1`,
+    [storeId, id],
+  );
+  return leadFrom(rows);
+}
+
+export async function updateLeadStatus(storeId: string, id: string, status: LeadStatus): Promise<LeadRecord | null> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `UPDATE leads
+     SET status = $3,
+         sms_status = CASE
+           WHEN $3 = 'incomplete' THEN sms_status
+           WHEN sms_status = 'pending' THEN 'skipped'
+           ELSE sms_status
+         END,
+         updated_at = now()
+     WHERE store_id = $1 AND id = $2
+     RETURNING ${LEAD_RETURNING}`,
+    [storeId, id, status],
+  );
+  return leadFrom(rows);
+}
+
+export async function deleteLead(storeId: string, id: string): Promise<boolean> {
+  const sql = getSql();
+  const rows = await sql.query(`DELETE FROM leads WHERE store_id = $1 AND id = $2 RETURNING id`, [storeId, id]);
+  return Array.isArray(rows) && rows.length > 0;
+}
+
+export type OverviewStats = {
+  leads: number;
+  incomplete: number;
+  recovered: number;
+  recoveredValue: number;
+  ordered: number;
+  highRisk: number;
+  smsSent: number;
+};
+
+export async function overviewStats(storeId: string, days: number | null): Promise<OverviewStats> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT
+       COUNT(*)::int AS leads,
+       COUNT(*) FILTER (WHERE status = 'incomplete')::int AS incomplete,
+       COUNT(*) FILTER (WHERE status = 'recovered')::int AS recovered,
+       COALESCE(SUM(cart_value) FILTER (WHERE status = 'recovered'), 0)::int AS recovered_value,
+       COUNT(*) FILTER (WHERE status = 'ordered')::int AS ordered,
+       COUNT(*) FILTER (WHERE risk_level IN ('high', 'blocked'))::int AS high_risk,
+       COUNT(*) FILTER (WHERE sms_status = 'sent')::int AS sms_sent
+     FROM leads
+     WHERE store_id = $1
+       AND ($2::int IS NULL OR created_at >= now() - make_interval(days => $2::int))`,
+    [storeId, days],
+  );
+  const row = (Array.isArray(rows) ? rows[0] : {}) as Record<string, unknown>;
+  return {
+    leads: asNumber(row.leads, 0),
+    incomplete: asNumber(row.incomplete, 0),
+    recovered: asNumber(row.recovered, 0),
+    recoveredValue: asNumber(row.recovered_value, 0),
+    ordered: asNumber(row.ordered, 0),
+    highRisk: asNumber(row.high_risk, 0),
+    smsSent: asNumber(row.sms_sent, 0),
+  };
+}
+
+export async function markRecoveredByPhone(store: StoreRecord, input: {
+  phoneRaw: string;
+  phoneNormalized: string;
+  externalOrderId: string | null;
+  cartValue: number | null;
+}): Promise<{ updated: number; created: boolean }> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `UPDATE leads
+     SET status = 'recovered',
+         external_order_id = COALESCE($3, external_order_id),
+         cart_value = CASE WHEN $4::int IS NULL THEN cart_value ELSE $4::int END,
+         sms_status = CASE WHEN sms_status = 'pending' THEN 'skipped' ELSE sms_status END,
+         updated_at = now()
+     WHERE store_id = $1
+       AND phone_normalized = $2
+       AND status = 'incomplete'
+       AND created_at >= now() - interval '7 days'
+     RETURNING id`,
+    [store.id, input.phoneNormalized, input.externalOrderId, input.cartValue],
+  );
+  const updated = Array.isArray(rows) ? rows.length : 0;
+  if (updated > 0) return { updated, created: false };
+  await upsertLead(store, {
+    source: "webhook",
+    customerName: null,
+    phoneRaw: input.phoneRaw,
+    phoneNormalized: input.phoneNormalized,
+    address: null,
+    district: null,
+    isDhaka: true,
+    productSummary: null,
+    cartValue: input.cartValue ?? 0,
+    status: "ordered",
+    advanceTrxId: null,
+    externalOrderId: input.externalOrderId,
+  });
+  return { updated: 0, created: true };
+}
