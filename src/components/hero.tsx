@@ -39,6 +39,14 @@ export function Hero() {
               লস ক্যালকুলেটর
             </a>
           </div>
+          <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
+            <a href="/signup" className="font-semibold text-[#34D399]">
+              অ্যাকাউন্ট খুলুন
+            </a>
+            <a href="/login" className="font-medium text-ivory/80 hover:text-white">
+              লগইন
+            </a>
+          </div>
         </div>
 
         <div className="relative min-w-0">

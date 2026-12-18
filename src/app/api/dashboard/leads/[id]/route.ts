@@ -1,0 +1,61 @@
+import { connection } from "next/server";
+import { requireStore } from "@/lib/auth";
+import { getSql, isUniqueViolation } from "@/lib/db";
+import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
+import { deleteLead, findLead, LEAD_STATUSES, updateLeadStatus, type LeadStatus } from "@/lib/leads";
+import { normalizeBdPhone } from "@/lib/phone";
+
+function assertId(id: string) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    throw new HttpError(404, "লিড পাওয়া যায়নি।");
+  }
+}
+
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  await connection();
+  try {
+    const store = await requireStore();
+    const { id } = await context.params;
+    assertId(id);
+    const body = await readJson(request);
+    const lead = await findLead(store.id, id);
+    if (!lead) throw new HttpError(404, "লিড পাওয়া যায়নি।");
+
+    if (body.blacklist === true) {
+      const phone = lead.phoneNormalized ? normalizeBdPhone(lead.phoneNormalized) : null;
+      if (!phone?.ok) throw new HttpError(400, "এই লিডে সঠিক ফোন নম্বর নেই।");
+      const sql = getSql();
+      try {
+        await sql.query(
+          `INSERT INTO blacklist (store_id, phone_normalized, reason) VALUES ($1, $2, $3)`,
+          [store.id, phone.phone, textField(body.reason, 200) || "ড্যাশবোর্ড থেকে যোগ করা"],
+        );
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+      }
+      const updated = await updateLeadStatus(store.id, id, "blocked");
+      return json({ ok: true, lead: updated });
+    }
+
+    const status = textField(body.status, 40);
+    if (!LEAD_STATUSES.includes(status as LeadStatus)) throw new HttpError(400, "স্ট্যাটাস সঠিক নয়।");
+    const updated = await updateLeadStatus(store.id, id, status as LeadStatus);
+    return json({ ok: true, lead: updated });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}
+
+export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
+  await connection();
+  try {
+    const store = await requireStore();
+    const { id } = await context.params;
+    assertId(id);
+    const removed = await deleteLead(store.id, id);
+    if (!removed) throw new HttpError(404, "লিড পাওয়া যায়নি।");
+    return json({ ok: true });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}

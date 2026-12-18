@@ -6,11 +6,21 @@ import { primaryBtn, secondaryBtn } from "@/lib/ui";
 export function MobileCtaBar() {
   return (
     <div className="mobile-cta fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ivory/95 px-3 pt-2 shadow-[0_-8px_24px_rgba(7,30,23,0.05)] backdrop-blur md:hidden">
-      <div className="mx-auto grid max-w-lg grid-cols-2 gap-2">
-        <a href="#demo" className={secondaryBtn}>
-          লাইভ ডেমো
-        </a>
-        <OpenDemoButton className={primaryBtn}>ডেমো বুক করুন</OpenDemoButton>
+      <div className="mx-auto grid max-w-lg gap-2">
+        <div className="grid grid-cols-2 gap-2">
+          <a href="#demo" className={secondaryBtn}>
+            লাইভ ডেমো
+          </a>
+          <OpenDemoButton className={primaryBtn}>ডেমো বুক করুন</OpenDemoButton>
+        </div>
+        <div className="flex items-center justify-center gap-4 pb-0.5 text-sm">
+          <a href="/login" className="font-medium text-muted">
+            লগইন
+          </a>
+          <a href="/signup" className="font-semibold text-emerald">
+            অ্যাকাউন্ট খুলুন
+          </a>
+        </div>
       </div>
     </div>
   );

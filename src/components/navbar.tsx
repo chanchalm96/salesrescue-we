@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountLinks } from "@/components/account-links";
 import { LogoMark } from "@/components/logo";
 import { navLinks } from "@/lib/content";
 import { Menu, X } from "lucide-react";
@@ -46,6 +47,7 @@ export function Navbar() {
               {link.label}
             </a>
           ))}
+          <AccountLinks variant="bar" dark={dark} />
           <a href="#demo" className="glow-btn min-h-10 px-4 text-sm">
             ফ্রি ডেমো দেখুন
           </a>
@@ -84,6 +86,7 @@ export function Navbar() {
                 </a>
               </li>
             ))}
+            <AccountLinks variant="menu" />
           </ul>
           <a href="#demo" className="glow-btn mt-2 w-full" onClick={() => setMenuOpen(false)}>
             ফ্রি ডেমো দেখুন

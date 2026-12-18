@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { decidePartialCod } from "../src/lib/cod-decision";
+import { parseBdCourierPayload, summaryFromStoreHistory, UNVERIFIED_LABEL } from "../src/lib/courier";
+import { normalizeBdPhone } from "../src/lib/phone";
+
+function phone(raw: string) {
+  const result = normalizeBdPhone(raw);
+  assert.equal(result.ok, true, raw);
+  if (!result.ok) throw new Error(raw);
+  return result.phone;
+}
+
+assert.equal(phone("০১৭১১১২৩৪৫৬"), "01711123456");
+assert.equal(phone("+8801711-123456"), "01711123456");
+assert.equal(phone("8801711123456"), "01711123456");
+assert.equal(phone("1711123456"), "01711123456");
+assert.equal(phone("(017) 1112-3456"), "01711123456");
+assert.equal(phone("+৮৮০১৮১১-১২৩৪৫৬"), "01811123456");
+assert.equal(phone("01311123456"), "01311123456");
+assert.equal(phone("01911123456"), "01911123456");
+assert.equal(normalizeBdPhone("01211123456").ok, false);
+assert.equal(normalizeBdPhone("01111123456").ok, false);
+assert.equal(normalizeBdPhone("0171112345").ok, false);
+assert.equal(normalizeBdPhone("").ok, false);
+assert.equal(normalizeBdPhone("abc").ok, false);
+
+const base = {
+  blacklisted: false,
+  partialCodEnabled: true,
+  riskThreshold: 60,
+  isDhaka: true,
+  dhakaAdvance: 70,
+  outsideDhakaAdvance: 130,
+  successRatio: null as number | null,
+};
+
+const blocked = decidePartialCod({ ...base, blacklisted: true, successRatio: 95 });
+assert.equal(blocked.codDecision, "blocked");
+assert.equal(blocked.riskLevel, "blocked");
+assert.equal(blocked.riskScore, 0);
+assert.equal(blocked.advanceRequired, 0);
+
+const riskyDhaka = decidePartialCod({ ...base, successRatio: 40 });
+assert.equal(riskyDhaka.codDecision, "partial_cod");
+assert.equal(riskyDhaka.riskLevel, "high");
+assert.equal(riskyDhaka.advanceRequired, 70);
+
+const riskyOutside = decidePartialCod({ ...base, successRatio: 40, isDhaka: false });
+assert.equal(riskyOutside.advanceRequired, 130);
+
+const trusted = decidePartialCod({ ...base, successRatio: 92 });
+assert.equal(trusted.codDecision, "full_cod");
+assert.equal(trusted.riskLevel, "low");
+assert.equal(trusted.advanceRequired, 0);
+
+const medium = decidePartialCod({ ...base, successRatio: 70 });
+assert.equal(medium.codDecision, "full_cod");
+assert.equal(medium.riskLevel, "medium");
+
+const belowThreshold = decidePartialCod({ ...base, successRatio: 55 });
+assert.equal(belowThreshold.codDecision, "partial_cod");
+assert.equal(belowThreshold.advanceRequired, 70);
+
+const strictThreshold = decidePartialCod({ ...base, successRatio: 85, riskThreshold: 90 });
+assert.equal(strictThreshold.codDecision, "partial_cod");
+assert.equal(strictThreshold.advanceRequired, 70);
+
+const equalThreshold = decidePartialCod({ ...base, successRatio: 60 });
+assert.equal(equalThreshold.codDecision, "full_cod");
+
+const disabled = decidePartialCod({ ...base, partialCodEnabled: false, successRatio: 20 });
+assert.equal(disabled.codDecision, "full_cod");
+assert.equal(disabled.riskLevel, "high");
+
+const unverified = decidePartialCod({ ...base, successRatio: null, duplicateWarning: true });
+assert.equal(unverified.codDecision, "full_cod");
+assert.equal(unverified.riskLevel, "medium");
+assert.equal(unverified.riskScore, 50);
+assert.equal(unverified.duplicateWarning, true);
+assert.equal(unverified.advanceRequired, 0);
+
+const customAdvance = decidePartialCod({
+  ...base,
+  successRatio: 10,
+  isDhaka: false,
+  dhakaAdvance: 100,
+  outsideDhakaAdvance: 200,
+});
+assert.equal(customAdvance.advanceRequired, 200);
+
+const emptyHistory = summaryFromStoreHistory({ total: 0, delivered: 0, cancelled: 0 });
+assert.equal(emptyHistory.source, "unverified");
+assert.equal(emptyHistory.successRatio, null);
+assert.equal(emptyHistory.label, UNVERIFIED_LABEL);
+assert.deepEqual(emptyHistory.providerBreakdown, {});
+
+const history = summaryFromStoreHistory({ total: 4, delivered: 3, cancelled: 1 });
+assert.equal(history.source, "store_history");
+assert.equal(history.label, UNVERIFIED_LABEL);
+assert.equal(history.successRatio, 75);
+assert.deepEqual(Object.keys(history.providerBreakdown), ["store"]);
+
+const live = parseBdCourierPayload({
+  status: "success",
+  courierData: {
+    summary: { total_parcel: 10, success_parcel: 8, cancelled_parcel: 2, success_ratio: 80 },
+    pathao: { total_parcel: 10, success_parcel: 8, cancelled_parcel: 2, success_ratio: 80 },
+  },
+});
+assert.ok(live);
+assert.equal(live?.source, "bdcourier");
+assert.equal(live?.successRatio, 80);
+assert.deepEqual(Object.keys(live?.providerBreakdown ?? {}), ["pathao"]);
+assert.equal(live?.providerBreakdown.steadfast, undefined);
+assert.equal(parseBdCourierPayload({ status: "success" }), null);
+
+console.log("guard tests passed");

@@ -1,0 +1,38 @@
+import "server-only";
+
+import { normalizeBdPhone } from "@/lib/phone";
+import { boolField, HttpError, moneyField, optionalText, textField } from "@/lib/http";
+import type { LeadDraft, LeadStatus } from "@/lib/leads";
+
+export function draftFromBody(
+  body: Record<string, unknown>,
+  source: string,
+  status: LeadStatus,
+): LeadDraft {
+  const phoneRaw = textField(body.phone, 40);
+  const phone = normalizeBdPhone(phoneRaw);
+  if (!phone.ok) {
+    throw new HttpError(400, "১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর দিন। বাংলা (০-৯) বা ইংরেজি অঙ্ক দুটোই চলবে।");
+  }
+  const trx = optionalText(body.advanceTrxId ?? body.trxId, 40);
+  return {
+    source,
+    customerName: optionalText(body.customerName ?? body.name, 120),
+    phoneRaw,
+    phoneNormalized: phone.phone,
+    address: optionalText(body.address, 500),
+    district: optionalText(body.district, 80),
+    isDhaka: boolField(body.isDhaka, true),
+    productSummary: optionalText(body.productSummary ?? body.product, 300),
+    cartValue: moneyField(body.cartValue ?? body.price ?? body.amount),
+    status,
+    advanceTrxId: trx,
+    externalOrderId: optionalText(body.externalOrderId, 80),
+  };
+}
+
+export function assertTrx(trx: string | null) {
+  if (!trx || !/^[A-Za-z0-9]{4,40}$/.test(trx)) {
+    throw new HttpError(422, "bKash/Nagad এর সঠিক TrxID দিন।");
+  }
+}
