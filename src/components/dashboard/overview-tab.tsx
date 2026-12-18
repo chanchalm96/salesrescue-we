@@ -1,8 +1,9 @@
 "use client";
 
+import { useI18n } from "@/components/dashboard/prefs";
 import { panel } from "@/components/dashboard/theme";
-import { formatCount, formatTaka } from "@/lib/format";
 import type { DailyActivityPoint, Funnel30d, OverviewStats, PeakHours, SessionStore, StoreHealth } from "@/lib/view-types";
+import { weekdayIndex } from "@/lib/overview-series";
 
 export type OverviewPayload = {
   courierLive: boolean;
@@ -16,13 +17,6 @@ export type OverviewPayload = {
   health: StoreHealth;
 };
 
-const funnelRows = [
-  { key: "totalLeads", label: "মোট লিড" },
-  { key: "contactedOrSms", label: "SMS / যোগাযোগ" },
-  { key: "recovered", label: "উদ্ধারকৃত" },
-  { key: "ordered", label: "কনফার্ম অর্ডার" },
-] as const;
-
 export function OverviewTab({
   store,
   data,
@@ -34,6 +28,9 @@ export function OverviewTab({
   error: string;
   onNavigate: (tab: "leads" | "connections" | "settings", focus?: "cod" | "telegram") => void;
 }) {
+  const { t, count, taka, percent, index, date, digits } = useI18n();
+  const copy = t.overview;
+
   if (error) {
     return (
       <section className={`${panel} p-5`}>
@@ -45,11 +42,11 @@ export function OverviewTab({
     return (
       <div className="grid gap-4" aria-busy="true">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {["01", "02", "03", "04"].map((index) => (
-            <div key={index} className="h-36 animate-pulse rounded-[1.25rem] bg-[#101614]" />
+          {["01", "02", "03", "04"].map((item) => (
+            <div key={item} className="sr-skeleton h-36 animate-pulse rounded-[1.25rem] bg-[#101614]" />
           ))}
         </div>
-        <p className="text-sm text-[#94A3B8]">আসল হিসাব লোড হচ্ছে…</p>
+        <p className="text-sm text-[#94A3B8]">{copy.loading}</p>
       </div>
     );
   }
@@ -57,105 +54,108 @@ export function OverviewTab({
   const activityMax = Math.max(1, ...data.dailyActivity.map((point) => point.count));
   const activityEmpty = data.dailyActivity.every((point) => point.count === 0);
   const heatMax = Math.max(0, ...data.peakHours.grid.flat());
+  const funnelRows = [
+    { key: "totalLeads", label: copy.funnelTotal },
+    { key: "contactedOrSms", label: copy.funnelContact },
+    { key: "recovered", label: copy.funnelRecovered },
+    { key: "ordered", label: copy.funnelOrdered },
+  ] as const;
 
   return (
     <div className="grid gap-4">
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi index="01" label="অসম্পূর্ণ লিড" value={formatCount(data.all.incomplete)} hot={data.all.incomplete > 0} tone="coral" note="এখনো খোলা লিড" />
-        <Kpi index="02" label="উদ্ধারকৃত সেলস" value={formatTaka(data.week.recoveredValue)} tone="emerald" note="গত ৭ দিনের আসল যোগফল" />
-        <Kpi index="03" label="উচ্চ ঝুঁকি / ব্লক" value={formatCount(data.week.highRisk)} hot={data.week.highRisk > 0} tone="alert" note="গত ৭ দিন" />
+        <Kpi index={index(1)} label={copy.incomplete} value={count(data.all.incomplete)} hot={data.all.incomplete > 0} tone="coral" note={copy.incompleteNote} />
+        <Kpi index={index(2)} label={copy.recovered} value={taka(data.week.recoveredValue)} tone="emerald" note={copy.recoveredNote} />
+        <Kpi index={index(3)} label={copy.risk} value={count(data.week.highRisk)} hot={data.week.highRisk > 0} tone="alert" note={copy.riskNote} />
         <Kpi
-          index="04"
-          label="আনুমানিক রিটার্ন সাশ্রয়"
-          value={formatTaka(data.estimatedReturnCostSaved)}
+          index={index(4)}
+          label={copy.savings}
+          value={taka(data.estimatedReturnCostSaved)}
           tone="amber"
-          note={`${formatCount(data.week.highRisk)}টি × ${formatTaka(data.avgReturnCost)} গড় খরচ। আনুমানিক হিসাব, মাপা সাশ্রয় নয়।`}
+          note={copy.savingsNote(count(data.week.highRisk), taka(data.avgReturnCost))}
         />
       </section>
 
-      <p className="px-1 text-xs leading-5 text-[#94A3B8]">
-        সব মিলিয়ে <span className="font-numeric font-semibold text-white">{formatCount(data.all.leads)}</span>টি লিড · উদ্ধার{" "}
-        <span className="font-numeric font-semibold text-white">{formatTaka(data.all.recoveredValue)}</span>
-      </p>
+      <p className="px-1 text-xs leading-5 text-[#94A3B8]">{copy.totals(count(data.all.leads), taka(data.all.recoveredValue))}</p>
 
       <section className={`${panel} p-4 sm:p-5`}>
-        <h2 className="text-sm font-semibold text-white">সিস্টেম হেলথ</h2>
+        <h2 className="text-sm font-semibold text-white">{copy.health}</h2>
         <div className="mt-3 flex flex-wrap gap-2">
-          <HealthPill ok={data.health.partialCodEnabled} label="স্মার্ট আংশিক COD" />
-          <HealthPill ok label="Facebook অর্ডার পেজ" />
-          <HealthPill ok={data.health.courierLive} label="কুরিয়ার API" />
-          <HealthPill ok={data.health.smsConfigured} label="বাংলা SMS গেটওয়ে" />
-          <HealthPill ok={data.health.telegramConfigured} label="Telegram রিপোর্ট" />
-          <HealthPill ok={data.health.paymentNumberSet} label="bKash/Nagad নম্বর" />
+          <HealthPill ok={data.health.partialCodEnabled} label={copy.cod} />
+          <HealthPill ok label={copy.facebook} />
+          <HealthPill ok={data.health.courierLive} label={copy.courier} />
+          <HealthPill ok={data.health.smsConfigured} label={copy.sms} />
+          <HealthPill ok={data.health.telegramConfigured} label={copy.telegram} />
+          <HealthPill ok={data.health.paymentNumberSet} label={copy.payment} />
         </div>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-12">
         <div className={`${panel} p-4 sm:p-5 lg:col-span-8`}>
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 className="text-base font-semibold text-white">গত ৭ দিনের অ্যাক্টিভিটি</h2>
-            <p className="text-xs text-[#94A3B8]">ঢাকার তারিখ · নতুন লিড</p>
+            <h2 className="text-base font-semibold text-white">{copy.activity}</h2>
+            <p className="text-xs text-[#94A3B8]">{copy.activityHint}</p>
           </div>
-          <div className="mt-5 grid grid-cols-7 items-end gap-2" aria-label="সাত দিনের লিড">
+          <div className="mt-5 grid grid-cols-7 items-end gap-2" aria-label={copy.activityAria}>
             {data.dailyActivity.map((point) => {
               const height = point.count === 0 ? 6 : Math.max(12, Math.round((point.count / activityMax) * 128));
+              const day = t.weekdays[weekdayIndex(point.date)] ?? point.label;
+              const when = date(point.date);
+              const total = count(point.count);
               return (
                 <div key={point.date} className="flex min-w-0 flex-col items-center gap-2">
-                  <span className={`font-numeric text-xs font-semibold tabular-nums ${point.isToday ? "text-[#34D399]" : "text-white/70"}`}>
-                    {formatCount(point.count)}
-                  </span>
+                  <span className={`font-numeric text-xs font-semibold tabular-nums ${point.isToday ? "text-[#34D399]" : "text-white/70"}`}>{total}</span>
                   <div
                     className={`w-full max-w-10 rounded-t-lg ${point.count === 0 ? "bg-white/10" : point.isToday ? "bg-[#10B981] shadow-[0_0_18px_rgba(16,185,129,0.55)]" : "bg-[#10B981]/35"}`}
                     style={{ height }}
                     role="img"
-                    aria-label={`${point.label} ${point.date} ${point.count}টি লিড`}
+                    aria-label={copy.barTip(day, when, total)}
+                    title={copy.barTip(day, when, total)}
                   />
-                  <span className={`text-[11px] font-medium ${point.isToday ? "text-[#34D399]" : "text-[#94A3B8]"}`}>{point.label}</span>
+                  <span className={`text-[11px] font-medium ${point.isToday ? "text-[#34D399]" : "text-[#94A3B8]"}`}>{day}</span>
                 </div>
               );
             })}
           </div>
           {activityEmpty ? (
             <p className="mt-4 text-sm leading-6 text-[#94A3B8]">
-              এই সাত দিনে নতুন লিড নেই। কানেকশন সেট করলে এখানে আসল বার আসবে।{" "}
+              {copy.activityEmpty}{" "}
               <button type="button" className="font-semibold text-[#34D399]" onClick={() => onNavigate("connections")}>
-                কানেকশন হাব
+                {t.connectionHub}
               </button>
             </p>
           ) : null}
         </div>
 
         <div className={`${panel} flex flex-col p-4 sm:p-5 lg:col-span-4`}>
-          <h2 className="text-base font-semibold text-white">গার্ড স্ট্যাটাস</h2>
+          <h2 className="text-base font-semibold text-white">{copy.guard}</h2>
           <dl className="mt-4 grid gap-3 text-sm">
-            <GuardRow label="স্মার্ট COD" value={data.health.partialCodEnabled ? "চালু" : "বন্ধ"} ok={data.health.partialCodEnabled} />
-            <GuardRow label="কুরিয়ার চেক" value={data.health.courierLive ? "লাইভ" : "আনভেরিফায়েড"} ok={data.health.courierLive} />
-            <GuardRow label="SMS অটোমেশন" value={data.health.smsConfigured ? "সেট করা" : "সেট হয়নি"} ok={data.health.smsConfigured} />
-            <GuardRow label="Telegram রিপোর্ট" value={data.health.telegramConfigured ? "সেট করা" : "সেট হয়নি"} ok={data.health.telegramConfigured} />
+            <GuardRow label={copy.guardCod} value={data.health.partialCodEnabled ? copy.on : copy.off} ok={data.health.partialCodEnabled} />
+            <GuardRow label={copy.guardCourier} value={data.health.courierLive ? copy.live : copy.unverified} ok={data.health.courierLive} />
+            <GuardRow label={copy.guardSms} value={data.health.smsConfigured ? copy.set : copy.notSet} ok={data.health.smsConfigured} />
+            <GuardRow label={copy.guardTelegram} value={data.health.telegramConfigured ? copy.set : copy.notSet} ok={data.health.telegramConfigured} />
           </dl>
-          {!store.courierLive ? (
-            <p className="mt-3 text-xs leading-5 text-[#94A3B8]">লাইভ কী না থাকলে চেক স্টোর হিস্ট্রি / আনভেরিফায়েড থাকে। নকল রেশিও দেখানো হয় না।</p>
-          ) : null}
+          {!store.courierLive ? <p className="mt-3 text-xs leading-5 text-[#94A3B8]">{copy.guardNote}</p> : null}
           <button type="button" className="glow-btn mt-auto w-full" onClick={() => onNavigate("settings")}>
-            সেটিংস কনফিগার করুন
+            {copy.guardCta}
           </button>
         </div>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-12">
         <div className={`${panel} p-4 sm:p-5 lg:col-span-7`}>
-          <h2 className="text-base font-semibold text-white">রিকভারি ফানেল</h2>
-          <p className="mt-1 text-xs text-[#94A3B8]">গত ৩০ দিন</p>
+          <h2 className="text-base font-semibold text-white">{copy.funnel}</h2>
+          <p className="mt-1 text-xs text-[#94A3B8]">{copy.last30}</p>
           <ul className="mt-4 grid gap-3">
             {funnelRows.map((row) => {
-              const count = data.funnel30d[row.key];
-              const width = data.funnel30d.totalLeads > 0 ? Math.min(100, Math.round((count / data.funnel30d.totalLeads) * 100)) : 0;
+              const value = data.funnel30d[row.key];
+              const width = data.funnel30d.totalLeads > 0 ? Math.min(100, Math.round((value / data.funnel30d.totalLeads) * 100)) : 0;
               return (
                 <li key={row.key}>
                   <div className="flex items-baseline justify-between gap-3 text-sm">
                     <span className="text-[#94A3B8]">{row.label}</span>
                     <span className="font-numeric font-semibold tabular-nums text-white">
-                      {formatCount(count)} <span className="text-xs font-medium text-[#94A3B8]">{width}%</span>
+                      {count(value)} <span className="text-xs font-medium text-[#94A3B8]">{percent(width)}</span>
                     </span>
                   </div>
                   <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/5" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={width} aria-label={row.label}>
@@ -166,45 +166,57 @@ export function OverviewTab({
             })}
           </ul>
           <p className="mt-3 text-xs text-[#94A3B8]">
-            ব্লকড <span className="font-numeric font-semibold text-white">{formatCount(data.funnel30d.blocked)}</span>
+            {copy.blocked} <span className="font-numeric font-semibold text-white">{count(data.funnel30d.blocked)}</span>
           </p>
         </div>
 
         <div className={`${panel} p-4 sm:p-5 lg:col-span-5`}>
-          <h2 className="text-base font-semibold text-white">পিক আওয়ার হিটম্যাপ</h2>
-          <p className="mt-1 text-xs text-[#94A3B8]">গত ৩০ দিন · ঢাকার সময়</p>
+          <h2 className="text-base font-semibold text-white">{copy.heat}</h2>
+          <p className="mt-1 text-xs text-[#94A3B8]">{copy.heatHint}</p>
           <div className="mt-4 overflow-x-auto">
             <div className="min-w-[18rem]">
               <div className="grid grid-cols-[2.4rem_repeat(6,minmax(0,1fr))] gap-1">
                 <span />
                 {data.peakHours.buckets.map((bucket) => (
                   <span key={bucket} className="text-center font-numeric text-[10px] text-[#94A3B8]">
-                    {bucket}
+                    {digits(bucket)}
                   </span>
                 ))}
                 {data.peakHours.days.map((day, dayIndex) => (
-                  <HeatRow key={day} day={day} counts={data.peakHours.grid[dayIndex] ?? []} max={heatMax} />
+                  <HeatRow
+                    key={day}
+                    day={t.weekdays[dayIndex] ?? day}
+                    buckets={data.peakHours.buckets}
+                    counts={data.peakHours.grid[dayIndex] ?? []}
+                    max={heatMax}
+                  />
                 ))}
               </div>
             </div>
           </div>
-          {heatMax === 0 ? <p className="mt-3 text-xs leading-5 text-[#94A3B8]">এই ৩০ দিনে কোনো লিড নেই, তাই ঘরগুলো খালি।</p> : null}
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-[#94A3B8]">
+            <HeatLegend className="bg-white/[0.04]" label={copy.heatNone} />
+            <HeatLegend className="bg-[#10B981]/25" label={copy.heatLow} />
+            <HeatLegend className="bg-[#F59E0B]/80" label={copy.heatMid} />
+            <HeatLegend className="bg-[#10B981]" label={copy.heatHigh} />
+          </div>
+          {heatMax === 0 ? <p className="mt-3 text-xs leading-5 text-[#94A3B8]">{copy.heatEmpty}</p> : null}
         </div>
       </section>
 
       {data.all.leads === 0 ? (
         <section className={`${panel} p-4 sm:p-5`}>
-          <h2 className="text-sm font-semibold text-white">৩-ধাপের কুইক সেটআপ</h2>
-          <p className="mt-1 text-sm leading-6 text-[#94A3B8]">নতুন স্টোর ০ থেকে শুরু হয়। নমুনা অর্ডার যোগ করা হয় না।</p>
+          <h2 className="text-sm font-semibold text-white">{copy.setupTitle}</h2>
+          <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{copy.setupBody}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="rounded-full border border-white/10 px-3 py-2 text-sm font-semibold text-[#34D399]" onClick={() => onNavigate("connections")}>
-              ১. স্নিপেট বা অর্ডার লিংক
+              {copy.setup1}
             </button>
             <button type="button" className="rounded-full border border-white/10 px-3 py-2 text-sm font-semibold text-[#34D399]" onClick={() => onNavigate("settings", "cod")}>
-              ২. bKash/Nagad ও স্মার্ট COD
+              {copy.setup2}
             </button>
             <button type="button" className="rounded-full border border-white/10 px-3 py-2 text-sm font-semibold text-[#34D399]" onClick={() => onNavigate("settings", "telegram")}>
-              ৩. Telegram রিপোর্ট
+              {copy.setup3}
             </button>
           </div>
         </section>
@@ -264,19 +276,30 @@ function GuardRow({ label, value, ok }: { label: string; value: string; ok: bool
   );
 }
 
-function HeatRow({ day, counts, max }: { day: string; counts: number[]; max: number }) {
+function HeatLegend({ className, label }: { className: string; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={`h-3.5 w-3.5 rounded ${className}`} aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
+function HeatRow({ day, buckets, counts, max }: { day: string; buckets: string[]; counts: number[]; max: number }) {
+  const { t, count, digits } = useI18n();
   return (
     <>
       <span className="self-center text-[11px] text-[#94A3B8]">{day}</span>
       {Array.from({ length: 6 }, (_, index) => {
-        const count = counts[index] ?? 0;
+        const value = counts[index] ?? 0;
+        const slot = digits(buckets[index] ?? "");
         return (
           <span
-            key={`${day}-${index}`}
-            title={`${day} ${count}`}
-            className={`flex h-7 items-center justify-center rounded-md font-numeric text-[10px] tabular-nums ${heatClass(count, max)}`}
+            key={`${day}-${slot}`}
+            title={t.overview.heatTip(day, slot, count(value))}
+            className={`flex h-7 items-center justify-center rounded-md font-numeric text-[10px] tabular-nums ${heatClass(value, max)}`}
           >
-            {count > 0 ? count : ""}
+            {value > 0 ? count(value) : ""}
           </span>
         );
       })}

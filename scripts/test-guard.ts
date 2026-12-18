@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { copy, localizeCourierLabel, translateMessage } from "../src/components/dashboard/copy";
+import { navLinks } from "../src/lib/content";
 import { decidePartialCod } from "../src/lib/cod-decision";
 import { parseBdCourierPayload, summaryFromStoreHistory, UNVERIFIED_LABEL } from "../src/lib/courier";
+import { formatCountLocale, formatPercentLocale, formatTakaLocale, toBanglaDigits } from "../src/lib/locale-format";
 import { buildDailyActivity, dhakaTodayKey, emptyPeakGrid, shiftDateKey, weekdayIndex } from "../src/lib/overview-series";
 import { normalizeBdPhone } from "../src/lib/phone";
+import { supportContacts } from "../src/lib/support";
 
 function phone(raw: string) {
   const result = normalizeBdPhone(raw);
@@ -132,5 +137,44 @@ assert.equal(grid.length, 7);
 assert.equal(grid[0]?.length, 6);
 assert.equal(grid.flat().every((count) => count === 0), true);
 assert.match(dhakaTodayKey(new Date("2026-12-18T18:30:00Z")), /^\d{4}-\d{2}-\d{2}$/);
+
+assert.equal(supportContacts.whatsappDisplay, "+88 01830 848339");
+assert.equal(supportContacts.phoneDisplay, "+88 01830 848339");
+assert.equal(supportContacts.whatsappHref, "https://wa.me/8801830848339");
+assert.equal(supportContacts.phoneHref, "tel:+8801830848339");
+assert.equal(supportContacts.email, "support@salesrescue.com");
+assert.equal(supportContacts.emailHref, "mailto:support@salesrescue.com");
+assert.equal(supportContacts.hoursBn, "সকাল ১০টা – রাত ১০টা");
+assert.equal(supportContacts.hoursEn, "10 AM – 10 PM");
+assert.equal(navLinks.some((link) => link.href === "#support" && link.label === "সাপোর্ট"), true);
+
+const homepage = readFileSync(new URL("../src/components/support-section.tsx", import.meta.url), "utf8");
+const dashboardSupport = readFileSync(new URL("../src/components/dashboard/support-panel.tsx", import.meta.url), "utf8");
+assert.match(homepage, /supportContacts/);
+assert.match(dashboardSupport, /supportContacts/);
+assert.doesNotMatch(`${homepage}\n${dashboardSupport}`, /01899|01772|bdcourier\.com|purple/i);
+
+assert.equal(formatTakaLocale(1200, "en"), "৳1,200");
+assert.equal(formatTakaLocale(1200, "bn"), "৳১,২০০");
+assert.equal(formatTakaLocale(0, "bn"), "৳০");
+assert.equal(formatCountLocale(0, "en"), "0");
+assert.equal(formatCountLocale(0, "bn"), "০");
+assert.equal(formatPercentLocale(80, "bn"), "৮০%");
+assert.equal(toBanglaDigits("00-04"), "০০-০৪");
+assert.equal(localizeCourierLabel(UNVERIFIED_LABEL, "en"), "Store History / Unverified");
+assert.equal(localizeCourierLabel(UNVERIFIED_LABEL, "bn"), UNVERIFIED_LABEL);
+assert.equal(localizeCourierLabel("লাইভ কুরিয়ার রেশিও 80%", "en"), "Live courier ratio 80%");
+assert.equal(localizeCourierLabel("লাইভ কুরিয়ার রেশিও 80%", "bn"), "লাইভ কুরিয়ার রেশিও ৮০%");
+assert.equal(translateMessage("কুরিয়ার API সাড়া দেয়নি।", "en"), "The courier API did not respond.");
+assert.equal(translateMessage("সেটিংস সেভ হয়েছে।", "bn"), "সেটিংস সেভ হয়েছে।");
+
+function leafKeys(value: unknown, prefix = ""): string[] {
+  if (typeof value === "function" || value === null || typeof value !== "object") return [prefix];
+  return Object.entries(value).flatMap(([key, child]) => leafKeys(child, prefix ? `${prefix}.${key}` : key));
+}
+assert.deepEqual(leafKeys(copy.bn).sort(), leafKeys(copy.en).sort());
+assert.equal(copy.en.risk.body.includes("Store History / Unverified"), true);
+assert.equal(copy.bn.weekdays[5], "শুক্র");
+assert.equal(copy.en.weekdays[5], "Fri");
 
 console.log("guard tests passed");

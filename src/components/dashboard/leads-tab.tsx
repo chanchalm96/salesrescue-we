@@ -1,35 +1,15 @@
 "use client";
 
+import { useI18n } from "@/components/dashboard/prefs";
 import { api } from "@/lib/api-client";
-import { formatPhone, formatTaka, toWaDigits } from "@/lib/format";
+import { formatLeadWhen } from "@/lib/locale-format";
+import { formatPhone, toWaDigits } from "@/lib/format";
 import { darkField, panel } from "@/components/dashboard/theme";
 import type { LeadView } from "@/lib/view-types";
 import { MessageCircle, Phone, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
-const filters = [
-  { id: "", label: "সব" },
-  { id: "incomplete", label: "অসম্পূর্ণ" },
-  { id: "recovered", label: "উদ্ধার হয়েছে" },
-  { id: "ordered", label: "অর্ডার" },
-  { id: "blocked", label: "ব্লকড" },
-] as const;
-
-type FilterId = (typeof filters)[number]["id"];
-
-const statusLabel: Record<string, string> = {
-  incomplete: "অসম্পূর্ণ",
-  recovered: "উদ্ধার হয়েছে",
-  ordered: "অর্ডার",
-  blocked: "ব্লকড",
-};
-
-const statusStyle: Record<string, string> = {
-  incomplete: "bg-[#F97316]/15 text-[#FDBA74]",
-  recovered: "bg-[#10B981]/15 text-[#34D399]",
-  ordered: "bg-[#22D3EE]/15 text-[#67E8F9]",
-  blocked: "bg-[#EF4444]/15 text-[#FCA5A5]",
-};
+type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked";
 
 const accent: Record<string, string> = {
   incomplete: "border-l-[#D97706]",
@@ -38,19 +18,7 @@ const accent: Record<string, string> = {
   blocked: "border-l-[#DC2626]",
 };
 
-const sourceLabel: Record<string, string> = {
-  manual: "ম্যানুয়াল",
-  snippet: "ওয়েবসাইট",
-  facebook: "ফেসবুক",
-  order: "ফেসবুক",
-  webhook: "ওয়েবহুক",
-};
-
 const emptyCounts: Record<FilterId, number> = { "": 0, incomplete: 0, recovered: 0, ordered: 0, blocked: 0 };
-
-function courierLabel(summary: Record<string, unknown>): string {
-  return typeof summary.label === "string" && summary.label ? summary.label : "স্টোর হিস্ট্রি / আনভেরিফায়েড";
-}
 
 function courierSource(summary: Record<string, unknown>): string {
   return typeof summary.source === "string" ? summary.source : "";
@@ -89,28 +57,6 @@ async function fetchLeadBundle(status: string, query: string, signal?: AbortSign
   return { leads: list.leads, counts };
 }
 
-function formatWhen(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("bn-BD", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(date);
-}
-
-function riskBadge(lead: LeadView): { label: string; className: string } {
-  if (lead.status === "blocked" || lead.riskLevel === "blocked" || lead.codDecision === "blocked") {
-    return { label: "ব্লকড", className: "bg-[#EF4444]/15 text-[#FCA5A5]" };
-  }
-  const source = courierSource(lead.courierSummary);
-  const ratio = courierRatio(lead.courierSummary);
-  if (source === "unverified" || ratio === null) {
-    return { label: "আনভেরিফায়েড", className: "bg-white/10 text-[#94A3B8]" };
-  }
-  if (source === "bdcourier") {
-    const tone = ratio >= 80 ? "bg-[#10B981]/15 text-[#34D399]" : ratio >= 50 ? "bg-[#F59E0B]/15 text-[#FBBF24]" : "bg-[#EF4444]/15 text-[#FCA5A5]";
-    return { label: `রেশিও ${ratio}%`, className: tone };
-  }
-  return { label: `স্টোর হিস্ট্রি ${ratio}%`, className: "bg-white/10 text-white" };
-}
-
 export function LeadsTab({
   manualOpen = false,
   onManualOpenChange,
@@ -120,6 +66,8 @@ export function LeadsTab({
   onManualOpenChange?: (open: boolean) => void;
   onChanged?: () => void;
 }) {
+  const { locale, t, count, taka, message, courier } = useI18n();
+  const copy = t.leads;
   const [status, setStatus] = useState<FilterId>("");
   const [query, setQuery] = useState("");
   const [leads, setLeads] = useState<LeadView[]>([]);
@@ -131,6 +79,43 @@ export function LeadsTab({
   const closeManual = useCallback(() => {
     onManualOpenChange?.(false);
   }, [onManualOpenChange]);
+
+  const filters = [
+    { id: "" as const, label: copy.all },
+    { id: "incomplete" as const, label: copy.incomplete },
+    { id: "recovered" as const, label: copy.recovered },
+    { id: "ordered" as const, label: copy.ordered },
+    { id: "blocked" as const, label: copy.blocked },
+  ];
+  const statusLabel: Record<string, string> = {
+    incomplete: copy.incomplete,
+    recovered: copy.recovered,
+    ordered: copy.ordered,
+    blocked: copy.blocked,
+  };
+  const statusStyle: Record<string, string> = {
+    incomplete: "bg-[#F97316]/15 text-[#FDBA74]",
+    recovered: "bg-[#10B981]/15 text-[#34D399]",
+    ordered: "bg-[#22D3EE]/15 text-[#67E8F9]",
+    blocked: "bg-[#EF4444]/15 text-[#FCA5A5]",
+  };
+
+  function riskBadge(lead: LeadView): { label: string; className: string } {
+    if (lead.status === "blocked" || lead.riskLevel === "blocked" || lead.codDecision === "blocked") {
+      return { label: copy.blocked, className: "bg-[#EF4444]/15 text-[#FCA5A5]" };
+    }
+    const source = courierSource(lead.courierSummary);
+    const ratio = courierRatio(lead.courierSummary);
+    if (source === "unverified" || ratio === null) {
+      return { label: copy.unverified, className: "bg-white/10 text-[#94A3B8]" };
+    }
+    const shown = count(ratio);
+    if (source === "bdcourier") {
+      const tone = ratio >= 80 ? "bg-[#10B981]/15 text-[#34D399]" : ratio >= 50 ? "bg-[#F59E0B]/15 text-[#FBBF24]" : "bg-[#EF4444]/15 text-[#FCA5A5]";
+      return { label: copy.ratio(shown), className: tone };
+    }
+    return { label: copy.history(shown), className: "bg-white/10 text-white" };
+  }
 
   async function load(nextStatus = status, nextQuery = query) {
     setLoading(true);
@@ -187,7 +172,7 @@ export function LeadsTab({
     setError("");
     try {
       const result = await api<{ sent: number; failed: number; skipped: number }>("/api/sms/process", { method: "POST" });
-      setNotice(`পাঠানো ${result.sent}টি, ব্যর্থ ${result.failed}টি, এড়ানো ${result.skipped}টি।`);
+      setNotice(copy.smsResult(count(result.sent), count(result.failed), count(result.skipped)));
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "SMS পাঠানো যায়নি।");
@@ -199,7 +184,7 @@ export function LeadsTab({
   return (
     <div className="grid gap-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="লিড ফিল্টার">
+        <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label={copy.filterAria}>
           {filters.map((item) => {
             const selected = status === item.id;
             return (
@@ -217,13 +202,13 @@ export function LeadsTab({
                 }}
               >
                 {item.label}
-                <span className={`font-numeric tabular-nums ${selected ? "text-[#041510]/70" : "text-[#94A3B8]"}`}>{counts[item.id]}</span>
+                <span className={`font-numeric tabular-nums ${selected ? "text-[#041510]/70" : "text-[#94A3B8]"}`}>{count(counts[item.id])}</span>
               </button>
             );
           })}
         </div>
         <button type="button" className="glow-btn shrink-0 whitespace-nowrap" onClick={() => void sendSms()} disabled={smsPending}>
-          {smsPending ? "পাঠানো হচ্ছে…" : "পেন্ডিং SMS পাঠান"}
+          {smsPending ? copy.sending : copy.sendSms}
         </button>
       </div>
 
@@ -235,18 +220,18 @@ export function LeadsTab({
         }}
       >
         <label className="sr-only" htmlFor="lead-search">
-          নাম বা ফোন
+          {copy.searchLabel}
         </label>
         <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-white/35" aria-hidden="true" />
         <input
           id="lead-search"
           className={`${darkField} pr-24 pl-10`}
-          placeholder="নাম বা ফোন"
+          placeholder={copy.searchLabel}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
         <button className="absolute top-1/2 right-1.5 min-h-9 -translate-y-1/2 rounded-lg px-3 text-sm font-semibold text-emerald" type="submit">
-          খুঁজুন
+          {copy.search}
         </button>
       </form>
 
@@ -257,7 +242,7 @@ export function LeadsTab({
       ) : null}
       {error ? (
         <p role="alert" className="rounded-2xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-sm leading-6 text-[#FCA5A5]">
-          {error}
+          {message(error)}
         </p>
       ) : null}
 
@@ -271,13 +256,11 @@ export function LeadsTab({
         />
       ) : null}
 
-      {loading ? <p className="text-sm text-[#94A3B8]">লিড লোড হচ্ছে…</p> : null}
+      {loading ? <p className="text-sm text-[#94A3B8]">{copy.loading}</p> : null}
       {!loading && leads.length === 0 ? (
         <section className={`${panel} p-6 text-center`}>
-          <h2 className="text-lg font-semibold text-white">কোনো লিড নেই</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#94A3B8]">
-            এই ফিল্টারে এখনো কিছু আসেনি। নতুন স্টোরে সংখ্যা ০ থাকে — নমুনা লিড যোগ করা হয় না।
-          </p>
+          <h2 className="text-lg font-semibold text-white">{copy.emptyTitle}</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#94A3B8]">{copy.emptyBody}</p>
         </section>
       ) : null}
 
@@ -286,9 +269,11 @@ export function LeadsTab({
           const phone = lead.phoneNormalized;
           const wa = phone ? toWaDigits(phone) : null;
           const risk = riskBadge(lead);
-          const when = formatWhen(lead.createdAt);
-          const source = lead.source ? (sourceLabel[lead.source] ?? lead.source) : "অজানা সোর্স";
-          const shownPhone = phone && phone.length === 11 ? formatPhone(phone) : phone || lead.phoneRaw || "ফোন নেই";
+          const when = formatLeadWhen(lead.createdAt, locale);
+          const sourceKey = lead.source && lead.source in copy.sources ? (lead.source as keyof typeof copy.sources) : null;
+          const source = sourceKey ? copy.sources[sourceKey] : lead.source || copy.unknownSource;
+          const shownPhone = phone && phone.length === 11 ? formatPhone(phone) : phone || lead.phoneRaw || copy.noPhone;
+          const summaryLabel = typeof lead.courierSummary.label === "string" && lead.courierSummary.label ? courier(lead.courierSummary.label) : courier("স্টোর হিস্ট্রি / আনভেরিফায়েড");
           return (
             <li key={lead.id} className={`${panel} border-l-4 p-4 sm:p-5 ${accent[lead.status] ?? "border-l-white/20"}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -297,7 +282,7 @@ export function LeadsTab({
                     {(lead.customerName || "•").trim().slice(0, 1)}
                   </span>
                   <div className="min-w-0">
-                    <p className="font-semibold text-white">{lead.customerName || "নাম নেই"}</p>
+                    <p className="font-semibold text-white">{lead.customerName || copy.noName}</p>
                     <p className="mt-0.5 font-numeric text-sm tabular-nums text-[#94A3B8]">{shownPhone}</p>
                   </div>
                 </div>
@@ -311,27 +296,27 @@ export function LeadsTab({
                 </div>
               </div>
               <p className="mt-3 text-sm text-white">
-                {lead.productSummary || "পণ্য লেখা নেই"}
+                {lead.productSummary || copy.noProduct}
                 <span className="text-[#94A3B8]"> · </span>
-                <span className="font-numeric font-semibold tabular-nums">{formatTaka(lead.cartValue)}</span>
+                <span className="font-numeric font-semibold tabular-nums">{taka(lead.cartValue)}</span>
               </p>
-              <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{courierLabel(lead.courierSummary)}</p>
+              <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{summaryLabel}</p>
               <p className="text-xs leading-5 text-[#94A3B8]">
-                {lead.isDhaka ? "ঢাকার ভেতরে" : "ঢাকার বাইরে"} · {source}
+                {lead.isDhaka ? copy.inside : copy.outside} · {source}
                 {lead.advanceRequired > 0 ? (
                   <>
                     {" "}
-                    · অগ্রিম <span className="font-numeric font-semibold tabular-nums text-white">{formatTaka(lead.advanceRequired)}</span>
+                    · {copy.advance} <span className="font-numeric font-semibold tabular-nums text-white">{taka(lead.advanceRequired)}</span>
                   </>
                 ) : null}
-                {lead.smsStatus === "sent" ? " · SMS পাঠানো হয়েছে" : null}
+                {lead.smsStatus === "sent" ? ` · ${copy.smsSent}` : null}
                 {when ? ` · ${when}` : null}
               </p>
               <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                 {wa ? (
                   <a className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#10B981] px-4 text-sm font-semibold text-[#041510]" href={`tel:+${wa}`}>
                     <Phone className="h-4 w-4" aria-hidden="true" />
-                    কল
+                    {copy.call}
                   </a>
                 ) : null}
                 {wa ? (
@@ -342,17 +327,17 @@ export function LeadsTab({
                     rel="noreferrer"
                   >
                     <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                    WhatsApp
+                    {copy.whatsapp}
                   </a>
                 ) : null}
                 <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white" onClick={() => void act(lead.id, { status: "recovered" })}>
-                  উদ্ধার হয়েছে
+                  {copy.markRecovered}
                 </button>
                 <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white" onClick={() => void act(lead.id, { status: "ordered" })}>
-                  অর্ডার কনফার্ম
+                  {copy.markOrdered}
                 </button>
                 <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 text-sm font-semibold text-[#FCA5A5]" onClick={() => void act(lead.id, { blacklist: true })}>
-                  ব্ল্যাকলিস্ট
+                  {copy.blacklist}
                 </button>
               </div>
             </li>
@@ -364,6 +349,8 @@ export function LeadsTab({
 }
 
 function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const { t, message } = useI18n();
+  const copy = t.leads;
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [product, setProduct] = useState("");
@@ -423,33 +410,33 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
         <div className="flex items-start justify-between gap-3 sm:col-span-2">
           <div>
             <h2 id="new-lead-title" className="text-lg font-semibold text-white">
-              নতুন লিড যোগ করুন
+              {copy.manualTitle}
             </h2>
-            <p className="mt-1 text-sm text-[#94A3B8]">ঢাকার ভেতরে, অসম্পূর্ণ লিড হিসেবে সেভ হবে।</p>
+            <p className="mt-1 text-sm text-[#94A3B8]">{copy.manualBody}</p>
           </div>
-          <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-[#94A3B8]" onClick={onClose} aria-label="বন্ধ করুন">
+          <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-[#94A3B8]" onClick={onClose} aria-label={copy.close}>
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
         <label className="grid gap-1.5 text-sm font-medium text-white/80">
-          নাম
+          {copy.name}
           <input ref={firstField} className={darkField} value={name} onChange={(event) => setName(event.target.value)} />
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-white/80">
-          ফোন
-          <input className={darkField} required value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="০১৭… বা 017…" />
+          {copy.phone}
+          <input className={darkField} required value={phone} onChange={(event) => setPhone(event.target.value)} placeholder={copy.phonePh} />
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-white/80">
-          পণ্য
+          {copy.product}
           <input className={darkField} value={product} onChange={(event) => setProduct(event.target.value)} />
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-white/80">
-          দাম
+          {copy.price}
           <input className={darkField} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} />
         </label>
-        {error ? <p className="text-sm text-[#FCA5A5] sm:col-span-2">{error}</p> : null}
+        {error ? <p className="text-sm text-[#FCA5A5] sm:col-span-2">{message(error)}</p> : null}
         <button className="glow-btn sm:col-span-2" type="submit" disabled={pending}>
-          {pending ? "সেভ হচ্ছে…" : "লিড যোগ করুন"}
+          {pending ? copy.saving : copy.add}
         </button>
       </form>
     </div>
