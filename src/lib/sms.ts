@@ -38,6 +38,7 @@ async function loadPending(storeId?: string): Promise<PendingSms[]> {
      JOIN stores s ON s.id = l.store_id
      WHERE l.status = 'incomplete'
        AND l.sms_status = 'pending'
+       AND l.source IS DISTINCT FROM 'test'
        AND l.created_at <= now() - (GREATEST(s.sms_delay_minutes, 0) * interval '1 minute')
        AND ($1::uuid IS NULL OR l.store_id = $1::uuid)
      ORDER BY l.created_at ASC

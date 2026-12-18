@@ -76,6 +76,7 @@ export function LeadsTab({
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [smsPending, setSmsPending] = useState(false);
+  const [deletingId, setDeletingId] = useState("");
   const closeManual = useCallback(() => {
     onManualOpenChange?.(false);
   }, [onManualOpenChange]);
@@ -163,6 +164,20 @@ export function LeadsTab({
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "আপডেট করা যায়নি।");
+    }
+  }
+
+  async function removeTest(id: string) {
+    setNotice("");
+    setError("");
+    setDeletingId(id);
+    try {
+      await api(`/api/dashboard/leads/${id}`, { method: "DELETE" });
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "টেস্ট লিড মুছা যায়নি।");
+    } finally {
+      setDeletingId("");
     }
   }
 
@@ -287,6 +302,11 @@ export function LeadsTab({
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
+                  {lead.source === "test" ? (
+                    <span className="inline-flex min-h-7 items-center rounded-full bg-[#F59E0B]/15 px-2.5 text-xs font-semibold text-[#FBBF24]">
+                      {copy.testBadge}
+                    </span>
+                  ) : null}
                   <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${statusStyle[lead.status] ?? "bg-white/10 text-white"}`}>
                     {statusLabel[lead.status] ?? lead.status}
                   </span>
@@ -339,6 +359,16 @@ export function LeadsTab({
                 <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 text-sm font-semibold text-[#FCA5A5]" onClick={() => void act(lead.id, { blacklist: true })}>
                   {copy.blacklist}
                 </button>
+                {lead.source === "test" ? (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 text-sm font-semibold text-[#FCA5A5] disabled:opacity-50"
+                    onClick={() => void removeTest(lead.id)}
+                    disabled={deletingId === lead.id}
+                  >
+                    {deletingId === lead.id ? copy.deleting : copy.deleteTest}
+                  </button>
+                ) : null}
               </div>
             </li>
           );
