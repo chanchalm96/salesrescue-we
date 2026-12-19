@@ -1,0 +1,218 @@
+import { digitsOnly, normalizeBdPhone } from "@/lib/phone";
+
+/**
+ * Pull order details out of a free-text customer message (Messenger, WhatsApp, a comment).
+ * Works on Bangla, English and Banglish, with Bangla or English digits. Runs in the browser
+ * (paste box) and on the server (Messenger webhook), so it must stay dependency-free.
+ */
+
+export type ParsedMessage = {
+  phone: string | null;
+  phones: string[];
+  name: string | null;
+  address: string | null;
+  district: string | null;
+  isDhaka: boolean;
+  product: string | null;
+  price: number | null;
+};
+
+/** [English name, Bangla name, extra spellings…] for all 64 districts. */
+const DISTRICTS: string[][] = [
+  ["Dhaka", "ঢাকা"], ["Gazipur", "গাজীপুর"], ["Narayanganj", "নারায়ণগঞ্জ", "নারায়নগঞ্জ", "narayangonj"],
+  ["Narsingdi", "নরসিংদী"], ["Munshiganj", "মুন্সীগঞ্জ", "মুন্সিগঞ্জ", "munshigonj"], ["Manikganj", "মানিকগঞ্জ", "manikgonj"],
+  ["Tangail", "টাঙ্গাইল"], ["Kishoreganj", "কিশোরগঞ্জ", "kishoregonj"], ["Faridpur", "ফরিদপুর"],
+  ["Gopalganj", "গোপালগঞ্জ", "gopalgonj"], ["Madaripur", "মাদারীপুর"], ["Rajbari", "রাজবাড়ী", "রাজবাড়ি"],
+  ["Shariatpur", "শরীয়তপুর"], ["Chattogram", "চট্টগ্রাম", "chittagong", "ctg"], ["Cox's Bazar", "কক্সবাজার", "coxs bazar", "cox bazar", "coxsbazar"],
+  ["Cumilla", "কুমিল্লা", "comilla"], ["Feni", "ফেনী"], ["Noakhali", "নোয়াখালী"], ["Lakshmipur", "লক্ষ্মীপুর", "laxmipur"],
+  ["Chandpur", "চাঁদপুর"], ["Brahmanbaria", "ব্রাহ্মণবাড়িয়া", "bbaria"], ["Rangamati", "রাঙ্গামাটি", "রাঙামাটি"],
+  ["Khagrachhari", "খাগড়াছড়ি", "khagrachari"], ["Bandarban", "বান্দরবান"], ["Rajshahi", "রাজশাহী"],
+  ["Natore", "নাটোর"], ["Naogaon", "নওগাঁ"], ["Chapainawabganj", "চাঁপাইনবাবগঞ্জ", "chapai nawabganj", "chapai"],
+  ["Pabna", "পাবনা"], ["Sirajganj", "সিরাজগঞ্জ", "sirajgonj"], ["Bogura", "বগুড়া", "bogra"], ["Joypurhat", "জয়পুরহাট"],
+  ["Khulna", "খুলনা"], ["Jashore", "যশোর", "jessore"], ["Satkhira", "সাতক্ষীরা"], ["Bagerhat", "বাগেরহাট"],
+  ["Narail", "নড়াইল"], ["Magura", "মাগুরা"], ["Jhenaidah", "ঝিনাইদহ"], ["Kushtia", "কুষ্টিয়া"],
+  ["Chuadanga", "চুয়াডাঙ্গা"], ["Meherpur", "মেহেরপুর"], ["Barishal", "বরিশাল", "barisal"], ["Bhola", "ভোলা"],
+  ["Patuakhali", "পটুয়াখালী"], ["Pirojpur", "পিরোজপুর"], ["Jhalokathi", "ঝালকাঠি", "jhalokati"], ["Barguna", "বরগুনা"],
+  ["Sylhet", "সিলেট"], ["Moulvibazar", "মৌলভীবাজার", "moulvi bazar"], ["Habiganj", "হবিগঞ্জ", "habigonj"],
+  ["Sunamganj", "সুনামগঞ্জ", "sunamgonj"], ["Rangpur", "রংপুর"], ["Dinajpur", "দিনাজপুর"], ["Kurigram", "কুড়িগ্রাম"],
+  ["Gaibandha", "গাইবান্ধা"], ["Nilphamari", "নীলফামারী"], ["Lalmonirhat", "লালমনিরহাট"], ["Thakurgaon", "ঠাকুরগাঁও"],
+  ["Panchagarh", "পঞ্চগড়"], ["Mymensingh", "ময়মনসিংহ"], ["Jamalpur", "জামালপুর"], ["Netrokona", "নেত্রকোণা", "নেত্রকোনা", "netrakona"],
+  ["Sherpur", "শেরপুর"],
+];
+
+/** English district name → Bangla, for showing the detected district. */
+export const DISTRICT_BN: Record<string, string> = Object.fromEntries(DISTRICTS.map((names) => [names[0], names[1]]));
+
+/** Areas inside Dhaka city that people write instead of "Dhaka". */
+const DHAKA_AREAS = [
+  "mirpur", "uttara", "gulshan", "dhanmondi", "mohammadpur", "badda", "banani", "motijheel", "jatrabari", "tejgaon",
+  "khilgaon", "rampura", "bashundhara", "malibagh", "mohakhali", "farmgate", "shyamoli", "lalbagh", "wari", "demra",
+  "keraniganj", "savar", "ashulia", "baridhara", "pallabi", "cantonment", "kafrul", "shahbag", "paltan", "khilkhet",
+  "মিরপুর", "উত্তরা", "গুলশান", "ধানমন্ডি", "মোহাম্মদপুর", "বাড্ডা", "বনানী", "মতিঝিল", "যাত্রাবাড়ী", "তেজগাঁও",
+  "খিলগাঁও", "রামপুরা", "বসুন্ধরা", "মালিবাগ", "মহাখালী", "ফার্মগেট", "শ্যামলী", "লালবাগ", "ডেমরা", "কেরানীগঞ্জ",
+  "সাভার", "আশুলিয়া", "পল্লবী", "ক্যান্টনমেন্ট", "খিলক্ষেত",
+];
+
+const LABELS = {
+  name: ["name", "nam", "নাম", "customer", "কাস্টমার", "গ্রাহক"],
+  address: ["address", "adress", "addr", "thikana", "ঠিকানা", "এড্রেস", "অ্যাড্রেস", "location", "লোকেশন"],
+  product: ["product", "item", "পণ্য", "প্রোডাক্ট", "প্রডাক্ট", "অর্ডার", "order", "model", "মডেল"],
+  price: ["price", "dam", "দাম", "মূল্য", "total", "টোটাল", "amount", "টাকা"],
+  phone: ["phone", "mobile", "number", "ফোন", "মোবাইল", "নম্বর", "নাম্বার", "contact"],
+};
+
+function lower(value: string): string {
+  return value.toLowerCase();
+}
+
+/** "নাম: রহিম" / "Name - Rahim" / "name rahim" → "রহিম" when the line starts with one of the labels. */
+function labelled(line: string, labels: string[], loose = false): string | null {
+  const trimmed = line.trim().replace(/^[\-*•\d.)\s]+/, "");
+  const low = lower(trimmed);
+  for (const label of labels) {
+    if (!low.startsWith(label)) continue;
+    const rest = trimmed.slice(label.length);
+    // The label must end at a separator, so "named" or "নামাজ" do not count.
+    const match = loose ? rest.match(/^\s*(?:[:：=\-–>]+|\s)\s*(.+)$/u) : rest.match(/^\s*[:：=\-–>]+\s*(.+)$/u);
+    if (match && match[1].trim()) return match[1].trim();
+  }
+  return null;
+}
+
+function phoneCandidates(text: string): string[] {
+  const found: string[] = [];
+  const pattern = /(?:\+?\s*(?:88|৮৮))?[\s\-]*[0০][\s\-]*[1১](?:[\s\-.]*[0-9০-৯]){9}/gu;
+  for (const match of text.matchAll(pattern)) {
+    const normalized = normalizeBdPhone(match[0]);
+    if (normalized.ok && !found.includes(normalized.phone)) found.push(normalized.phone);
+  }
+  return found;
+}
+
+function findDistrict(text: string): string | null {
+  const low = lower(text);
+  let best: { name: string; index: number } | null = null;
+  for (const names of DISTRICTS) {
+    for (const spelling of names) {
+      const needle = lower(spelling);
+      const isLatin = /^[a-z' ]+$/.test(needle);
+      const pattern = isLatin ? new RegExp(`(^|[^a-z])${needle.replace(/[.*+?^${}()|[\]\\']/g, "\\$&")}($|[^a-z])`) : null;
+      const index = pattern ? low.search(pattern) : low.indexOf(needle);
+      if (index < 0) continue;
+      // Prefer the district written last: addresses usually end with it ("Mirpur 10, Dhaka").
+      if (!best || index > best.index) best = { name: names[0], index };
+    }
+  }
+  if (best) return best.name;
+  if (DHAKA_AREAS.some((area) => low.includes(area))) return "Dhaka";
+  return null;
+}
+
+function parsePrice(value: string): number | null {
+  const digits = digitsOnly(value.replace(/[,،]/g, ""));
+  if (!digits || digits.length > 7) return null;
+  const amount = Number(digits);
+  return amount > 0 ? amount : null;
+}
+
+function cleanName(value: string): string | null {
+  const name = value.replace(/[0-9০-৯+]/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
+  return name.length >= 2 ? name : null;
+}
+
+const ALL_LABELS = [...LABELS.name, ...LABELS.address, ...LABELS.product, ...LABELS.price, ...LABELS.phone].sort(
+  (a, b) => b.length - a.length,
+);
+
+/** "Name - Karim, Phone: 017…, address: Mirpur" on one line → one piece per "label:" so each can be read alone. */
+function splitAtLabels(line: string): string[] {
+  const escaped = ALL_LABELS.map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const pattern = new RegExp(`(?:^|[,;|.]\\s*|\\s)(?=(?:${escaped})\\s*[:：=\\-–])`, "giu");
+  const cuts: number[] = [];
+  for (const match of line.matchAll(pattern)) {
+    const at = (match.index ?? 0) + match[0].length;
+    if (at > 0) cuts.push(at);
+  }
+  if (!cuts.length) return [line];
+  const pieces: string[] = [];
+  let start = 0;
+  for (const cut of cuts) {
+    pieces.push(line.slice(start, cut).replace(/[,;|.]\s*$/, ""));
+    start = cut;
+  }
+  pieces.push(line.slice(start));
+  return pieces;
+}
+
+/** The comma part naming the district and what follows it: "017… call den, Mohakhali DOHS" → "Mohakhali DOHS". */
+function addressPart(line: string): string {
+  const parts = line.split(/[,،]/).map((part) => part.trim()).filter(Boolean);
+  const index = parts.findIndex((part) => findDistrict(part) !== null && phoneCandidates(part).length === 0);
+  return index >= 0 ? parts.slice(index).join(", ") : line;
+}
+
+export function parseCustomerMessage(text: string): ParsedMessage {
+  const source = (text || "").slice(0, 4000);
+  const lines = source
+    .split(/\r?\n|।(?=\s)/)
+    .flatMap(splitAtLabels)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const phones = phoneCandidates(source);
+
+  let name: string | null = null;
+  let address: string | null = null;
+  let product: string | null = null;
+  let price: number | null = null;
+  for (const line of lines) {
+    if (!name) {
+      const value = labelled(line, LABELS.name, true);
+      if (value) name = cleanName(value);
+    }
+    if (!address) {
+      const value = labelled(line, LABELS.address, true);
+      if (value) address = value.slice(0, 400);
+    }
+    if (!product) {
+      const value = labelled(line, LABELS.product);
+      if (value && !/^\s*$/.test(value)) product = value.slice(0, 200);
+    }
+    if (price === null) {
+      const value = labelled(line, LABELS.price);
+      if (value) price = parsePrice(value);
+    }
+  }
+  if (price === null) {
+    const money = source.match(/(?:৳|tk\.?|taka|টাকা)\s*([0-9০-৯][0-9০-৯,]*)|([0-9০-৯][0-9০-৯,]*)\s*(?:৳|tk\.?|taka|টাকা|\/-)/iu);
+    if (money) price = parsePrice(money[1] || money[2] || "");
+  }
+
+  const district = findDistrict(address || source);
+  if (!address) {
+    // No "Address:" label: use the line that names a district or Dhaka area, if it is not just a phone or name.
+    const line = lines.find((item) => {
+      if (phoneCandidates(item).length && digitsOnly(item).length >= item.replace(/\s/g, "").length - 4) return false;
+      if (labelled(item, [...LABELS.name, ...LABELS.product, ...LABELS.price])) return false;
+      return findDistrict(item) !== null && item.length >= 4;
+    });
+    if (line) address = (phoneCandidates(line).length || line.length > 120 ? addressPart(line) : line).slice(0, 400);
+  }
+  if (!name && lines.length >= 2) {
+    // A short first line with no digits is often the name ("Rahim\n017…\nMirpur").
+    const first = lines[0];
+    if (first.length <= 40 && !/[0-9০-৯]/.test(first) && findDistrict(first) === null && !labelled(first, [...LABELS.address, ...LABELS.product, ...LABELS.price, ...LABELS.phone])) {
+      name = cleanName(first);
+    }
+  }
+
+  return {
+    phone: phones[0] ?? null,
+    phones,
+    name,
+    address,
+    district,
+    isDhaka: district === null || district === "Dhaka",
+    product,
+    price,
+  };
+}

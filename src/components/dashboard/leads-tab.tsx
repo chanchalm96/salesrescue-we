@@ -6,8 +6,9 @@ import { formatLeadWhen } from "@/lib/locale-format";
 import { formatPhone, toWaDigits } from "@/lib/format";
 import { darkField, panel } from "@/components/dashboard/theme";
 import type { LeadView } from "@/lib/view-types";
+import { DISTRICT_BN, parseCustomerMessage } from "@/lib/message-parse";
 import { DEFAULT_WA_TEMPLATES, normalizeWaTemplates, renderWaTemplate, type WaTemplate } from "@/lib/wa-templates";
-import { BellRing, ChevronDown, Flame, History, MessageCircle, NotebookPen, Phone, Search, X } from "lucide-react";
+import { BellRing, ChevronDown, ClipboardPaste, Flame, History, MessageCircle, NotebookPen, Phone, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked";
@@ -398,7 +399,6 @@ export function LeadsTab({
         <ManualLead
           onClose={closeManual}
           onCreated={() => {
-            closeManual();
             void load();
           }}
         />
@@ -780,16 +780,31 @@ function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) 
   );
 }
 
+type SavedRisk = {
+  riskLevel: string;
+  codDecision: string;
+  advanceRequired: number;
+  blacklisted: boolean;
+  courier?: { successRatio: number | null; totalOrders: number; source?: string };
+};
+
 function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const { t, message } = useI18n();
+  const { t, tr, message } = useI18n();
   const copy = t.leads;
+  const [pasted, setPasted] = useState("");
+  const [phones, setPhones] = useState<string[]>([]);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [district, setDistrict] = useState("");
+  const [isDhaka, setIsDhaka] = useState(true);
   const [product, setProduct] = useState("");
   const [price, setPrice] = useState("");
+  const [status, setStatus] = useState<"ordered" | "incomplete">("ordered");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const firstField = useRef<HTMLInputElement>(null);
+  const [result, setResult] = useState<{ name: string; phone: string; risk: SavedRisk } | null>(null);
+  const firstField = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -805,23 +820,57 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
     };
   }, [onClose]);
 
+  function onPaste(text: string) {
+    setPasted(text);
+    const parsed = parseCustomerMessage(text);
+    setPhones(parsed.phones);
+    // Fill only what the message says; anything the shop typed by hand is kept.
+    if (parsed.phone) setPhone(parsed.phone);
+    if (parsed.name) setName(parsed.name);
+    if (parsed.address) setAddress(parsed.address);
+    if (parsed.district) setDistrict(parsed.district);
+    setIsDhaka(parsed.isDhaka);
+    if (parsed.product) setProduct(parsed.product);
+    if (parsed.price) setPrice(String(parsed.price));
+  }
+
+  function reset() {
+    setPasted("");
+    setPhones([]);
+    setName("");
+    setPhone("");
+    setAddress("");
+    setDistrict("");
+    setIsDhaka(true);
+    setProduct("");
+    setPrice("");
+    setError("");
+    setResult(null);
+    setPending(false);
+    window.setTimeout(() => firstField.current?.focus(), 0);
+  }
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
     setError("");
     try {
-      await api("/api/dashboard/leads", {
+      const body = await api<{ risk: SavedRisk }>("/api/dashboard/leads", {
         method: "POST",
         body: JSON.stringify({
           customerName: name,
           phone,
+          address,
+          district,
           productSummary: product,
           cartValue: price,
-          source: "manual",
-          status: "incomplete",
-          isDhaka: true,
+          source: pasted.trim() ? "paste" : "manual",
+          status,
+          isDhaka,
         }),
       });
+      setResult({ name, phone, risk: body.risk });
+      setPending(false);
       onCreated();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "লিড সেভ করা যায়নি।");
@@ -829,48 +878,198 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
     }
   }
 
+  const found = parseFoundLabel();
+  function parseFoundLabel(): string {
+    if (!pasted.trim()) return "";
+    const bits: string[] = [];
+    if (phones.length) bits.push(tr("নম্বর", "phone"));
+    if (name) bits.push(tr("নাম", "name"));
+    if (address) bits.push(tr("ঠিকানা", "address"));
+    if (district) bits.push(tr("জেলা", "district"));
+    if (product) bits.push(tr("পণ্য", "product"));
+    if (price) bits.push(tr("দাম", "price"));
+    return bits.length ? tr(`পাওয়া গেছে: ${bits.join(", ")}`, `Found: ${bits.join(", ")}`) : tr("মেসেজে কোনো নম্বর পাওয়া যায়নি। নিচে নিজে লিখুন।", "No phone number found in the message. Type it below.");
+  }
+
+  const districtLabel = district ? tr(DISTRICT_BN[district] ?? district, district) : "";
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center" onClick={onClose}>
-      <form
+      <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-lead-title"
-        className={`${panel} grid max-h-[90vh] w-full max-w-lg gap-3 overflow-y-auto p-5 sm:grid-cols-2`}
+        className={`${panel} max-h-[92vh] w-full max-w-xl overflow-y-auto p-5`}
         onClick={(event) => event.stopPropagation()}
-        onSubmit={onSubmit}
       >
-        <div className="flex items-start justify-between gap-3 sm:col-span-2">
+        <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="new-lead-title" className="text-lg font-semibold text-white">
               {copy.manualTitle}
             </h2>
-            <p className="mt-1 text-sm text-[#94A3B8]">{copy.manualBody}</p>
+            <p className="mt-1 text-sm text-[#94A3B8]">
+              {tr(
+                "Messenger বা WhatsApp-এর মেসেজ পেস্ট করুন, নম্বর-ঠিকানা নিজে থেকে বসে যাবে।",
+                "Paste a Messenger or WhatsApp message and the phone and address fill in for you.",
+              )}
+            </p>
           </div>
-          <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-[#94A3B8]" onClick={onClose} aria-label={copy.close}>
+          <button type="button" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 text-[#94A3B8]" onClick={onClose} aria-label={copy.close}>
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-        <label className="grid gap-1.5 text-sm font-medium text-white/80">
-          {copy.name}
-          <input ref={firstField} className={darkField} value={name} onChange={(event) => setName(event.target.value)} />
-        </label>
-        <label className="grid gap-1.5 text-sm font-medium text-white/80">
-          {copy.phone}
-          <input className={darkField} required value={phone} onChange={(event) => setPhone(event.target.value)} placeholder={copy.phonePh} />
-        </label>
-        <label className="grid gap-1.5 text-sm font-medium text-white/80">
-          {copy.product}
-          <input className={darkField} value={product} onChange={(event) => setProduct(event.target.value)} />
-        </label>
-        <label className="grid gap-1.5 text-sm font-medium text-white/80">
-          {copy.price}
-          <input className={darkField} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} />
-        </label>
-        {error ? <p className="text-sm text-[#FCA5A5] sm:col-span-2">{message(error)}</p> : null}
-        <button className="glow-btn sm:col-span-2" type="submit" disabled={pending}>
-          {pending ? copy.saving : copy.add}
+
+        {result ? (
+          <ManualResult result={result} onAnother={reset} onClose={onClose} />
+        ) : (
+          <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={onSubmit}>
+            <label className="grid gap-1.5 text-sm font-medium text-white/80 sm:col-span-2">
+              <span className="flex items-center gap-1.5">
+                <ClipboardPaste className="h-4 w-4 text-[#34D399]" aria-hidden="true" />
+                {tr("কাস্টমারের মেসেজ (ঐচ্ছিক)", "Customer's message (optional)")}
+              </span>
+              <textarea
+                ref={firstField}
+                className={`${darkField} min-h-24 py-2.5 leading-6`}
+                value={pasted}
+                onChange={(event) => onPaste(event.target.value)}
+                placeholder={tr("যেমন: নাম রহিম, ০১৭১২৩৪৫৬৭৮, মিরপুর ১০ ঢাকা, ব্রেক প্যাড ১২৫০ টাকা", "e.g. Rahim, 01712345678, Mirpur 10 Dhaka, brake pad 1250 tk")}
+              />
+              {found ? <span className={`text-xs ${phones.length ? "text-[#34D399]" : "text-[#FBBF24]"}`}>{found}</span> : null}
+            </label>
+            {phones.length > 1 ? (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8] sm:col-span-2">
+                {tr("একাধিক নম্বর পাওয়া গেছে, কোনটা?", "More than one number, which one?")}
+                {phones.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => setPhone(item)}
+                    className={`min-h-8 rounded-full border px-3 font-numeric text-xs font-semibold ${phone === item ? "border-[#34D399] bg-[#10B981]/15 text-[#34D399]" : "border-white/10 text-white/80"}`}
+                  >
+                    {formatPhone(item)}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <label className="grid gap-1.5 text-sm font-medium text-white/80">
+              {copy.phone}
+              <input className={darkField} required value={phone} onChange={(event) => setPhone(event.target.value)} placeholder={copy.phonePh} inputMode="tel" />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium text-white/80">
+              {copy.name}
+              <input className={darkField} value={name} onChange={(event) => setName(event.target.value)} />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium text-white/80 sm:col-span-2">
+              {tr("ঠিকানা", "Address")}
+              <input className={darkField} value={address} onChange={(event) => setAddress(event.target.value)} />
+            </label>
+            <div className="grid gap-1.5 text-sm font-medium text-white/80 sm:col-span-2">
+              <span>
+                {tr("ডেলিভারি এলাকা", "Delivery area")}
+                {districtLabel ? <span className="ml-2 text-xs font-normal text-[#94A3B8]">{tr(`জেলা: ${districtLabel}`, `District: ${districtLabel}`)}</span> : null}
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { value: true, label: copy.inside },
+                  { value: false, label: copy.outside },
+                ].map((option) => (
+                  <button
+                    key={String(option.value)}
+                    type="button"
+                    aria-pressed={isDhaka === option.value}
+                    onClick={() => setIsDhaka(option.value)}
+                    className={`min-h-10 rounded-xl border px-3 text-sm font-semibold ${isDhaka === option.value ? "border-[#34D399] bg-[#10B981]/15 text-[#34D399]" : "border-white/10 text-white/80"}`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="grid gap-1.5 text-sm font-medium text-white/80">
+              {copy.product}
+              <input className={darkField} value={product} onChange={(event) => setProduct(event.target.value)} />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium text-white/80">
+              {copy.price}
+              <input className={darkField} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} />
+            </label>
+            <div className="grid gap-1.5 text-sm font-medium text-white/80 sm:col-span-2">
+              {tr("কাস্টমার কী করেছে?", "What did the customer do?")}
+              <div className="grid gap-2 sm:grid-cols-2">
+                {[
+                  { value: "ordered" as const, label: tr("অর্ডার দিয়েছে", "Placed an order"), hint: tr("কনফার্ম কলের তালিকায় যাবে", "Goes to the confirm-call list") },
+                  { value: "incomplete" as const, label: tr("শুধু জানতে চেয়েছে", "Only asked"), hint: tr("ফলো-আপ SMS যাবে", "Gets the follow-up SMS") },
+                ].map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={status === option.value}
+                    onClick={() => setStatus(option.value)}
+                    className={`rounded-xl border px-3 py-2 text-left ${status === option.value ? "border-[#34D399] bg-[#10B981]/15" : "border-white/10"}`}
+                  >
+                    <span className={`block text-sm font-semibold ${status === option.value ? "text-[#34D399]" : "text-white"}`}>{option.label}</span>
+                    <span className="block text-xs font-normal text-[#94A3B8]">{option.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            {error ? <p className="text-sm text-[#FCA5A5] sm:col-span-2">{message(error)}</p> : null}
+            <button className="glow-btn sm:col-span-2" type="submit" disabled={pending}>
+              {pending ? tr("রিস্ক চেক করে সেভ হচ্ছে…", "Checking risk and saving…") : tr("রিস্ক চেক করে সেভ করুন", "Check risk and save")}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+
+}
+
+function ManualResult({
+  result: saved,
+  onAnother,
+  onClose: close,
+}: {
+  result: { name: string; phone: string; risk: SavedRisk };
+  onAnother: () => void;
+  onClose: () => void;
+}) {
+  const { t, tr, taka, count } = useI18n();
+  const copy = t.leads;
+  const risk = saved.risk;
+  const ratio = risk.courier?.successRatio ?? null;
+  const total = risk.courier?.totalOrders ?? 0;
+  const tone =
+    risk.codDecision === "blocked" || risk.blacklisted
+      ? { box: "border-[#F87171]/40 bg-[#EF4444]/10", text: "text-[#FCA5A5]", title: tr("এই নম্বর ব্লকলিস্টে আছে", "This number is on your block list"), advice: tr("অর্ডার পাঠাবেন না। লিডটা ব্লক হিসেবে সেভ হয়েছে।", "Don't ship it. The lead was saved as blocked.") }
+      : risk.riskLevel === "high"
+        ? { box: "border-[#F87171]/40 bg-[#EF4444]/10", text: "text-[#FCA5A5]", title: tr("ঝুঁকি বেশি", "High risk"), advice: risk.advanceRequired > 0 ? tr(`পাঠানোর আগে ${taka(risk.advanceRequired)} অগ্রিম নিন।`, `Take ${taka(risk.advanceRequired)} in advance before shipping.`) : tr("পাঠানোর আগে কল করে কনফার্ম করুন।", "Call to confirm before shipping.") }
+        : risk.riskLevel === "medium"
+          ? { box: "border-[#FBBF24]/40 bg-[#F59E0B]/10", text: "text-[#FCD34D]", title: tr("মাঝারি ঝুঁকি", "Medium risk"), advice: risk.advanceRequired > 0 ? tr(`${taka(risk.advanceRequired)} অগ্রিম নিলে নিরাপদ।`, `Safer with ${taka(risk.advanceRequired)} in advance.`) : tr("একটা কনফার্ম কল করে পাঠান।", "Ship after a quick confirm call.") }
+          : { box: "border-[#34D399]/40 bg-[#10B981]/10", text: "text-[#34D399]", title: tr("ভালো কাস্টমার", "Good customer"), advice: tr("নিশ্চিন্তে পুরো COD-তে পাঠাতে পারেন।", "Safe to ship on full COD.") };
+  return (
+    <div className="mt-4 grid gap-3">
+      <div className={`rounded-2xl border p-4 ${tone.box}`}>
+        <p className={`text-base font-semibold ${tone.text}`}>{tone.title}</p>
+        <p className="mt-1 text-sm text-white">{tone.advice}</p>
+        <p className="mt-2 text-sm text-[#94A3B8]">
+          {saved.name ? `${saved.name} · ` : ""}
+          <span className="font-numeric">{saved.phone}</span>
+          {ratio !== null
+            ? tr(` · কুরিয়ারে সফল ${count(Math.round(ratio))}% (${count(total)} পার্সেল)`, ` · ${Math.round(ratio)}% delivered (${total} parcels)`)
+            : tr(" · কুরিয়ারে আগের কোনো রেকর্ড নেই", " · No courier history yet")}
+        </p>
+      </div>
+      <p className="text-xs text-[#94A3B8]">{tr("লিড তালিকায় সেভ হয়েছে।", "Saved to your leads.")}</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button type="button" className="glow-btn" onClick={onAnother}>
+          {tr("আরেকটা যোগ করুন", "Add another")}
         </button>
-      </form>
+        <button type="button" className="min-h-11 rounded-full border border-white/10 px-4 text-sm font-semibold text-white" onClick={close}>
+          {copy.close}
+        </button>
+      </div>
     </div>
   );
 }
