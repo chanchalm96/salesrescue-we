@@ -420,3 +420,15 @@ CREATE TABLE IF NOT EXISTS messenger_events (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS messenger_events_created_idx ON messenger_events (created_at);
+
+-- Create the WooCommerce order from a call-confirmed lead.
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS cart_items JSONB;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS shipping_cost INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS wc_order_state TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS wc_order_id TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS wc_order_number TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS wc_order_error TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS wc_order_requested_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS leads_wc_queue_idx ON leads (store_id, wc_order_requested_at) WHERE wc_order_state = 'queued';
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS auto_wc_order BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS plugin_site_url TEXT;

@@ -3,7 +3,7 @@
  * Plugin Name:       SalesRescue for WooCommerce
  * Plugin URI:        https://salesrescue.com
  * Description:       Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync in one plugin. Just add your API key.
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            SalesRescue
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SALESRESCUE_VERSION', '1.2.0' );
+define( 'SALESRESCUE_VERSION', '1.3.0' );
 define( 'SALESRESCUE_FILE', __FILE__ );
 if ( ! defined( 'SALESRESCUE_API_BASE' ) ) {
 	define( 'SALESRESCUE_API_BASE', 'https://salesrescue.com' );
@@ -40,6 +40,8 @@ final class SalesRescue_WC {
 	const STATUS       = 'salesrescue_status';
 	const META_RISK    = '_salesrescue_risk';
 	const META_TRX     = '_salesrescue_advance_trx';
+	const META_LEAD    = '_salesrescue_lead_id';
+	const CRON_HOOK    = 'salesrescue_pull_orders';
 	const FIELD        = 'salesrescue_trx';
 	const BLOCK_FIELD  = 'salesrescue/advance-trx';
 	const SESSION_RISK = 'salesrescue_risk';
@@ -92,6 +94,14 @@ final class SalesRescue_WC {
 		add_action( 'admin_head', array( $this, 'admin_css' ) );
 		add_action( 'admin_footer', array( $this, 'live_column_script' ) );
 		add_action( 'wp_ajax_salesrescue_live', array( $this, 'live_column_ajax' ) );
+
+		// 5. Orders SalesRescue asks for (a lead confirmed on a call): pushed to us, or picked up every 5 minutes.
+		add_action( 'rest_api_init', array( $this, 'register_rest' ) );
+		add_filter( 'cron_schedules', array( $this, 'cron_schedule' ) );
+		add_action( self::CRON_HOOK, array( $this, 'pull_orders' ) );
+		if ( '' !== self::key() && ! wp_next_scheduled( self::CRON_HOOK ) ) {
+			wp_schedule_event( time() + 60, 'salesrescue_5min', self::CRON_HOOK );
+		}
 	}
 
 	/* ------------------------------------------------------------------ settings */
@@ -384,6 +394,7 @@ final class SalesRescue_WC {
 					'Content-Type'         => 'application/json',
 					'X-SalesRescue-Key'    => $key,
 					'X-SalesRescue-Plugin' => SALESRESCUE_VERSION,
+					'X-SalesRescue-Site'   => home_url( '/' ),
 				),
 				'body'     => wp_json_encode( $body ),
 			)
@@ -421,6 +432,40 @@ final class SalesRescue_WC {
 		}
 		$src = rtrim( SALESRESCUE_API_BASE, '/' ) . '/api/snippet/' . rawurlencode( self::key() );
 		wp_enqueue_script( 'salesrescue-capture', $src, array(), null, array( 'in_footer' => true, 'strategy' => 'defer' ) );
+		$cart = self::cart_for_capture();
+		if ( $cart ) {
+			wp_add_inline_script( 'salesrescue-capture', 'window.SalesRescue=' . wp_json_encode( $cart ) . ';', 'before' );
+		}
+	}
+
+	/** The cart lines, so a confirmed lead can later become the same WooCommerce order. */
+	private static function cart_for_capture() {
+		if ( ! function_exists( 'WC' ) || ! WC()->cart || WC()->cart->is_empty() ) {
+			return null;
+		}
+		$items = array();
+		foreach ( WC()->cart->get_cart() as $line ) {
+			$product = isset( $line['data'] ) ? $line['data'] : null;
+			if ( ! $product instanceof WC_Product ) {
+				continue;
+			}
+			$qty     = max( 1, (int) $line['quantity'] );
+			$items[] = array(
+				'productId'   => (int) $line['product_id'],
+				'variationId' => (int) $line['variation_id'],
+				'qty'         => $qty,
+				'name'        => wp_strip_all_tags( $product->get_name() ),
+				'price'       => (float) wc_get_price_to_display( $product ),
+			);
+			if ( count( $items ) >= 30 ) {
+				break;
+			}
+		}
+		return array(
+			'items'     => $items,
+			'shipping'  => (float) WC()->cart->get_shipping_total(),
+			'cartValue' => (float) WC()->cart->get_total( 'edit' ),
+		);
 	}
 
 	/* ------------------------------------------------------------------ 2. risk at checkout */
@@ -697,10 +742,176 @@ final class SalesRescue_WC {
 				'paymentMethod' => $order->get_payment_method(),
 				'products'      => implode( ', ', $items ),
 				'advanceTrxId'  => $trx,
+				'leadId'        => (string) $order->get_meta( self::META_LEAD ),
 			),
 			5,
 			false
 		);
+	}
+
+	/* ------------------------------------------------------------------ 5. orders from confirmed leads */
+
+	public function cron_schedule( $schedules ) {
+		$schedules['salesrescue_5min'] = array(
+			'interval' => 300,
+			'display'  => 'Every 5 minutes (SalesRescue)',
+		);
+		return $schedules;
+	}
+
+	public function register_rest() {
+		register_rest_route(
+			'salesrescue/v1',
+			'/order',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'rest_order' ),
+				// Authenticated below by an HMAC signature made with this shop's API key.
+				'permission_callback' => '__return_true',
+			)
+		);
+	}
+
+	/** SalesRescue pushes a confirmed lead here; only requests signed with this shop's API key count. */
+	public function rest_order( WP_REST_Request $request ) {
+		$key       = self::key();
+		$timestamp = (int) $request->get_header( 'x_salesrescue_timestamp' );
+		$signature = (string) $request->get_header( 'x_salesrescue_signature' );
+		$body      = (string) $request->get_body();
+		if ( '' === $key || ! $timestamp || abs( time() - $timestamp ) > 300 ) {
+			return new WP_REST_Response( array( 'ok' => false, 'error' => 'expired' ), 401 );
+		}
+		if ( ! hash_equals( hash_hmac( 'sha256', $timestamp . '.' . $body, $key ), $signature ) ) {
+			return new WP_REST_Response( array( 'ok' => false, 'error' => 'signature' ), 401 );
+		}
+		$job = json_decode( $body, true );
+		if ( ! is_array( $job ) ) {
+			return new WP_REST_Response( array( 'ok' => false, 'error' => 'json' ), 400 );
+		}
+		$result = self::create_order_from_job( $job );
+		if ( is_wp_error( $result ) ) {
+			return new WP_REST_Response( array( 'ok' => false, 'error' => $result->get_error_message() ), 422 );
+		}
+		return new WP_REST_Response( array_merge( array( 'ok' => true ), $result ), 200 );
+	}
+
+	/** Every 5 minutes: orders the push could not deliver (site was busy, firewall, etc.). */
+	public function pull_orders() {
+		if ( '' === self::key() || ! function_exists( 'wc_create_order' ) ) {
+			return;
+		}
+		$data = self::api( 'pending-orders', array(), 10 );
+		if ( empty( $data['ok'] ) || empty( $data['jobs'] ) || ! is_array( $data['jobs'] ) ) {
+			return;
+		}
+		foreach ( $data['jobs'] as $job ) {
+			if ( ! is_array( $job ) ) {
+				continue;
+			}
+			$result = self::create_order_from_job( $job );
+			$report = is_wp_error( $result )
+				? array( 'leadId' => (string) ( $job['leadId'] ?? '' ), 'error' => $result->get_error_message() )
+				: array_merge( array( 'leadId' => (string) ( $job['leadId'] ?? '' ) ), $result );
+			self::api( 'order-created', $report, 8 );
+		}
+	}
+
+	/**
+	 * Creates the WooCommerce order for a confirmed lead, once: a second call for the same lead
+	 * returns the order made the first time.
+	 *
+	 * @return array|WP_Error ['orderId' => int, 'orderNumber' => string]
+	 */
+	public static function create_order_from_job( array $job ) {
+		$lead = isset( $job['leadId'] ) ? (string) $job['leadId'] : '';
+		if ( ! preg_match( '/^[0-9a-f-]{36}$/i', $lead ) ) {
+			return new WP_Error( 'salesrescue_lead', 'Missing lead.' );
+		}
+		$existing = wc_get_orders(
+			array(
+				'limit'      => 1,
+				'return'     => 'ids',
+				'status'     => array_keys( wc_get_order_statuses() ),
+				'meta_key'   => self::META_LEAD, // phpcs:ignore WordPress.DB.SlowDBQuery
+				'meta_value' => $lead, // phpcs:ignore WordPress.DB.SlowDBQuery
+			)
+		);
+		if ( ! empty( $existing ) ) {
+			$order = wc_get_order( $existing[0] );
+			return array( 'orderId' => $order->get_id(), 'orderNumber' => (string) $order->get_order_number() );
+		}
+		$items = isset( $job['items'] ) && is_array( $job['items'] ) ? $job['items'] : array();
+		if ( ! $items ) {
+			return new WP_Error( 'salesrescue_items', self::t( 'No products in this lead.', 'এই লিডে কোনো পণ্য নেই।' ) );
+		}
+		$products = array();
+		foreach ( $items as $item ) {
+			$id      = ! empty( $item['variationId'] ) ? (int) $item['variationId'] : (int) ( $item['productId'] ?? 0 );
+			$product = $id ? wc_get_product( $id ) : null;
+			if ( ! $product || 'trash' === $product->get_status() ) {
+				return new WP_Error(
+					'salesrescue_product',
+					sprintf( self::t( 'Product "%s" no longer exists in the shop.', 'পণ্য "%s" দোকানে আর নেই।' ), sanitize_text_field( $item['name'] ?? '#' . $id ) )
+				);
+			}
+			$products[] = array( $product, max( 1, min( 999, (int) ( $item['qty'] ?? 1 ) ) ) );
+		}
+
+		$order = wc_create_order( array( 'created_via' => 'salesrescue' ) );
+		if ( is_wp_error( $order ) ) {
+			return $order;
+		}
+		foreach ( $products as $line ) {
+			$order->add_product( $line[0], $line[1] );
+		}
+		$name  = trim( sanitize_text_field( $job['name'] ?? '' ) );
+		$parts = preg_split( '/\s+/u', $name, 2 );
+		$addr  = sanitize_text_field( $job['address'] ?? '' );
+		$city  = sanitize_text_field( $job['district'] ?? '' );
+		$state = ! empty( $job['isDhaka'] ) ? 'BD-13' : '';
+		foreach ( array( 'billing', 'shipping' ) as $type ) {
+			$order->{"set_{$type}_first_name"}( $parts[0] ?? '' );
+			$order->{"set_{$type}_last_name"}( $parts[1] ?? '' );
+			$order->{"set_{$type}_address_1"}( $addr );
+			$order->{"set_{$type}_city"}( $city );
+			$order->{"set_{$type}_state"}( $state );
+			$order->{"set_{$type}_country"}( 'BD' );
+		}
+		$order->set_billing_phone( sanitize_text_field( $job['phone'] ?? '' ) );
+
+		$shipping = isset( $job['shipping'] ) ? (float) $job['shipping'] : 0;
+		if ( $shipping > 0 ) {
+			$ship = new WC_Order_Item_Shipping();
+			$ship->set_method_title( self::t( 'Delivery charge', 'ডেলিভারি চার্জ' ) );
+			$ship->set_total( $shipping );
+			$order->add_item( $ship );
+		}
+		$advance = isset( $job['advancePaid'] ) ? (float) $job['advancePaid'] : 0;
+		$trx     = self::clean_trx( $job['advanceTrxId'] ?? '' );
+		if ( $advance > 0 ) {
+			$fee = new WC_Order_Item_Fee();
+			$fee->set_name( self::t( 'Advance paid', 'অগ্রিম পরিশোধ' ) . ( $trx ? ' (TrxID ' . $trx . ')' : '' ) );
+			$fee->set_tax_status( 'none' );
+			$fee->set_amount( -$advance );
+			$fee->set_total( -$advance );
+			$order->add_item( $fee );
+		}
+		$gateways = WC()->payment_gateways() ? WC()->payment_gateways()->payment_gateways() : array();
+		$order->set_payment_method( 'cod' );
+		$order->set_payment_method_title( isset( $gateways['cod'] ) ? $gateways['cod']->get_title() : 'Cash on delivery' );
+		$order->update_meta_data( self::META_LEAD, $lead );
+		if ( $trx ) {
+			$order->update_meta_data( self::META_TRX, $trx );
+		}
+		$order->calculate_totals( false );
+		$order->save();
+
+		$note = self::t( 'SalesRescue: customer confirmed this order on a call.', 'SalesRescue: কাস্টমার কলে অর্ডার কনফার্ম করেছেন।' );
+		if ( ! empty( $job['note'] ) ) {
+			$note .= ' ' . self::t( 'Note: ', 'নোট: ' ) . sanitize_text_field( $job['note'] );
+		}
+		$order->update_status( 'processing', $note );
+		return array( 'orderId' => $order->get_id(), 'orderNumber' => (string) $order->get_order_number() );
 	}
 
 	/* ------------------------------------------------------------------ 4. orders list column */
@@ -851,4 +1062,11 @@ add_action(
 		}
 	},
 	30
+);
+
+register_deactivation_hook(
+	__FILE__,
+	function () {
+		wp_clear_scheduled_hook( 'salesrescue_pull_orders' );
+	}
 );

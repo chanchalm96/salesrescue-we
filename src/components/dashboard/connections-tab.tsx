@@ -196,7 +196,7 @@ export function ConnectionsTab({
       </section>
 
       {store.platform === "facebook" ? <MessengerCard notice={messengerNotice} /> : null}
-      {store.platform === "woocommerce" || !store.platform ? <PluginCard keyBlock={<CopyBlock caption={copy.keyCaption} value={apiKey} display={shownKey} ready actions={revealButton} />} /> : null}
+      {store.platform === "woocommerce" || !store.platform ? <PluginCard autoWcOrder={Boolean(store.autoWcOrder)} keyBlock={<CopyBlock caption={copy.keyCaption} value={apiKey} display={shownKey} ready actions={revealButton} />} /> : null}
 
       {store.platform !== "facebook" ? <MessengerCard notice={messengerNotice} /> : null}
 
@@ -363,9 +363,22 @@ function CopyBlock({
 type PluginStatus = { latest: string; download: string; version: string | null; seenAt: string | null };
 
 /** The easy path for WooCommerce shops: one plugin does the snippet, risk check and order sync. */
-function PluginCard({ keyBlock }: { keyBlock: ReactNode }) {
+function PluginCard({ keyBlock, autoWcOrder }: { keyBlock: ReactNode; autoWcOrder: boolean }) {
   const { locale, tr } = useI18n();
   const [status, setStatus] = useState<PluginStatus | null>(null);
+  const [auto, setAuto] = useState(autoWcOrder);
+  const [autoSaving, setAutoSaving] = useState(false);
+  async function toggleAuto(next: boolean) {
+    setAuto(next);
+    setAutoSaving(true);
+    try {
+      await api("/api/dashboard/settings", { method: "PATCH", body: JSON.stringify({ autoWcOrder: next }) });
+    } catch {
+      setAuto(!next);
+    } finally {
+      setAutoSaving(false);
+    }
+  }
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/dashboard/plugin", { signal: controller.signal, cache: "no-store" })
@@ -418,6 +431,22 @@ function PluginCard({ keyBlock }: { keyBlock: ReactNode }) {
         ))}
       </ol>
       <div className="mt-4">{keyBlock}</div>
+      <div className="mt-4 rounded-2xl border border-white/10 p-4">
+        <p className="text-sm font-semibold text-white">{tr("কলে কনফার্ম হলে WooCommerce অর্ডার", "WooCommerce order after a confirm call")}</p>
+        <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
+          {tr(
+            "অসম্পূর্ণ লিডের কাস্টমার ফোনে রাজি হলে লিডের \"Woo-তে অর্ডার বানান\" বোতাম চাপুন, পণ্যসহ অর্ডার আপনার সাইটে তৈরি হবে (plugin 1.3 লাগবে)।",
+            "When an abandoned-checkout customer agrees on the phone, click \"Create Woo order\" on the lead and the order is made on your site with its products (needs plugin 1.3).",
+          )}
+        </p>
+        <label className="mt-3 flex items-start gap-2 text-sm text-white">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#7F54B3]" checked={auto} disabled={autoSaving} onChange={(event) => void toggleAuto(event.target.checked)} />
+          <span>
+            {tr("\"Confirmed\" চাপলেই নিজে থেকে অর্ডার বানাও", "Create it automatically when I mark a call \"Confirmed\"")}
+            <span className="block text-xs text-[#94A3B8]">{tr("ভুল করে Confirmed চাপলেও অর্ডার হয়ে যাবে, তাই সাবধানে চালু করুন।", "A mistaken \"Confirmed\" also creates the order, so turn this on with care.")}</span>
+          </span>
+        </label>
+      </div>
       <a
         className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#7F54B3] px-5 text-sm font-semibold text-white hover:bg-[#8F64C3]"
         href={status?.download ?? "/downloads/salesrescue-woocommerce.zip"}

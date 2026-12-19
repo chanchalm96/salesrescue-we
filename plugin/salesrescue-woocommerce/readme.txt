@@ -4,7 +4,7 @@ Tags: woocommerce, abandoned cart, cod, fraud, bangladesh
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 
 Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync for Bangladeshi WooCommerce shops.
@@ -26,6 +26,10 @@ SalesRescue সাড়া না দিলে অর্ডার কখনো 
 3. "সংযোগ পরীক্ষা করুন" চাপুন।
 
 == Changelog ==
+
+= 1.3.0 =
+* Abandoned checkouts now carry the real cart (products, quantities, delivery charge).
+* Create the WooCommerce order from a lead the customer confirmed on a call, with one click in SalesRescue (or automatically, if turned on).
 
 = 1.2.0 =
 * The SalesRescue column in the orders list follows your panel: new threshold, confirmed, fake, blocked, cancelled.

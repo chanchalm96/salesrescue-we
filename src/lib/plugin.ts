@@ -6,7 +6,7 @@ import { findStoreByApiKey, type StoreRecord } from "@/lib/stores";
 import { dhakaTodayKey } from "@/lib/overview-series";
 
 /** Version of the WordPress plugin zip served from the dashboard. */
-export const PLUGIN_VERSION = "1.2.0";
+export const PLUGIN_VERSION = "1.3.0";
 export const PLUGIN_ZIP_PATH = "/downloads/salesrescue-woocommerce.zip";
 
 /** Risk checks one shop's plugin may run in an hour (each checkout submit is one). */
@@ -19,12 +19,16 @@ export async function requirePluginStore(request: Request, body: Record<string, 
   const store = await findStoreByApiKey(key);
   if (!store) throw new HttpError(401, "API কী সঠিক নয়।");
   const version = textField(request.headers.get("x-salesrescue-plugin"), 20) || null;
+  const siteRaw = textField(request.headers.get("x-salesrescue-site"), 300);
+  const site = /^https?:\/\/[^\s]+$/i.test(siteRaw) ? siteRaw.replace(/\/$/, "") : null;
   try {
     await getSql().query(
-      `UPDATE stores SET plugin_seen_at = now(), plugin_version = COALESCE($2, plugin_version)
+      `UPDATE stores SET plugin_seen_at = now(), plugin_version = COALESCE($2, plugin_version),
+         plugin_site_url = COALESCE($3, plugin_site_url)
        WHERE id = $1 AND (plugin_seen_at IS NULL OR plugin_seen_at < now() - interval '10 minutes'
-                          OR plugin_version IS DISTINCT FROM COALESCE($2, plugin_version))`,
-      [store.id, version],
+                          OR plugin_version IS DISTINCT FROM COALESCE($2, plugin_version)
+                          OR plugin_site_url IS DISTINCT FROM COALESCE($3, plugin_site_url))`,
+      [store.id, version, site],
     );
   } catch {
     // Seen-at is only for the admin's health view; never fail the request over it.
@@ -78,6 +82,8 @@ export type PluginOrder = {
   orderId: string;
   status: string;
   draft: LeadDraft;
+  /** Set when SalesRescue asked the plugin to create this order from a lead. */
+  leadId?: string | null;
 };
 
 /**
@@ -101,6 +107,18 @@ export async function syncPluginOrder(
   );
   if (known.length) return { action: "status", leadId: String((known[0] as { id: string }).id) };
   if (!ACTIVE_ORDER_STATUSES.has(status)) return { action: "ignored" };
+
+  if (order.leadId) {
+    // An order SalesRescue itself asked the plugin to create: tie it to that lead, never a new one.
+    const linked = await sql.query(
+      `UPDATE leads SET status = CASE WHEN status IN ('incomplete', 'ordered') THEN ${PLACED_STATUS_SQL} ELSE status END,
+         external_order_id = $3, external_status = $4,
+         sms_status = CASE WHEN sms_status = 'pending' THEN 'skipped' ELSE sms_status END, updated_at = now()
+       WHERE id = $2::uuid AND store_id = $1 RETURNING id`,
+      [store.id, order.leadId, orderId, status],
+    ).catch(() => []);
+    if (linked.length) return { action: "recovered", leadId: order.leadId };
+  }
 
   const recovered = await sql.query(
     `UPDATE leads SET

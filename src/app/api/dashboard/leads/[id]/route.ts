@@ -13,6 +13,7 @@ import {
   type LeadStatus,
 } from "@/lib/leads";
 import { normalizeBdPhone } from "@/lib/phone";
+import { requestWooOrder, wooOrderBlocker } from "@/lib/woo-orders";
 
 function assertId(id: string) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
@@ -67,8 +68,19 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           callbackAt = when.toISOString();
         }
       }
-      const updated = await updateLeadCall(store.id, id, { callStatus, callNote, callbackAt });
-      return json({ ok: true, lead: updated });
+      let updated = await updateLeadCall(store.id, id, { callStatus, callNote, callbackAt });
+      let wooOrder: string | null = null;
+      // "Create the Woo order when a call confirms it" is on: do it now, quietly skipping leads that can't.
+      if (callStatus === "confirmed" && lead.callStatus !== "confirmed" && store.autoWcOrder && updated && !updated.wcOrderState) {
+        if (!wooOrderBlocker(store, updated)) {
+          const result = await requestWooOrder(store, id).catch(() => null);
+          if (result) {
+            wooOrder = result.state;
+            updated = result.lead ?? updated;
+          }
+        }
+      }
+      return json({ ok: true, lead: updated, wooOrder });
     }
 
     const status = textField(body.status, 40);

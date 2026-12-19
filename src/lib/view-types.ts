@@ -17,6 +17,9 @@ export type SessionStore = {
   outsideDhakaAdvance: number;
   riskThreshold: number;
   avgReturnCost: number;
+  /** The WordPress plugin is connected, so orders can be created in WooCommerce. */
+  wooOrders?: boolean;
+  autoWcOrder?: boolean;
   access: StoreAccessView;
 };
 
@@ -66,6 +69,11 @@ export type LeadView = {
   attemptCount: number;
   priorOrders: number;
   createdAt: string;
+  cartItems?: { productId: number; variationId: number; qty: number; name: string; price: number }[];
+  shippingCost?: number;
+  wcOrderState?: string | null;
+  wcOrderNumber?: string | null;
+  wcOrderError?: string | null;
 };
 
 export type OverviewStats = {

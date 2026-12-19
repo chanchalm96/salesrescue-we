@@ -60,6 +60,11 @@ export type StoreRecord = {
   waTemplates: unknown;
   reviewLink: string | null;
   allowedDomains: string | null;
+  /** Create the WooCommerce order as soon as a call marks the lead confirmed. */
+  autoWcOrder: boolean;
+  /** The WordPress site the plugin last reported (where orders are pushed). */
+  pluginSiteUrl: string | null;
+  pluginVersion: string | null;
   createdAt: string;
 };
 
@@ -72,7 +77,7 @@ const STORE_COLUMNS = `
   followup_enabled, followup_min_cart, followup_delay_hours, followup_template_bn,
   checkout_url, checkout_alert_open, checkout_checked_at, checkout_last_error,
   plan_id, paid_until, suspended, website_url, created_at,
-  wa_templates, review_link, allowed_domains,
+  wa_templates, review_link, allowed_domains, auto_wc_order, plugin_site_url, plugin_version,
   (SELECT p.is_trial FROM plans p WHERE p.id = plan_id) AS plan_is_trial,
   (SELECT p.name FROM plans p WHERE p.id = plan_id) AS plan_name
 `;
@@ -122,6 +127,9 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     waTemplates: row.wa_templates ?? null,
     reviewLink: asText(row.review_link),
     allowedDomains: asText(row.allowed_domains),
+    autoWcOrder: asBoolean(row.auto_wc_order, false),
+    pluginSiteUrl: asText(row.plugin_site_url),
+    pluginVersion: asText(row.plugin_version),
     createdAt: String(row.created_at ?? ""),
   };
 }
@@ -160,6 +168,8 @@ export function sessionStore(store: StoreRecord) {
     outsideDhakaAdvance: store.outsideDhakaAdvance,
     riskThreshold: store.riskThreshold,
     avgReturnCost: store.avgReturnCost,
+    wooOrders: Boolean(store.pluginVersion),
+    autoWcOrder: store.autoWcOrder,
     access: { ...storeAccess(store), trial: store.onTrial, planName: store.planName },
   };
 }
@@ -278,6 +288,7 @@ const SETTINGS_COLUMNS = {
   wa_templates: "wa_templates",
   review_link: "review_link",
   allowed_domains: "allowed_domains",
+  auto_wc_order: "auto_wc_order",
 } as const;
 
 export type SettingsPatch = Partial<Record<keyof typeof SETTINGS_COLUMNS, string | number | boolean | null>>;

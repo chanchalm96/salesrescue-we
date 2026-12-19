@@ -147,7 +147,7 @@ export type DashboardCopy = {
     unverified: string;
     ratio: (value: string) => string;
     history: (value: string) => string;
-    sources: { manual: string; paste: string; messenger: string; plugin: string; snippet: string; facebook: string; order: string; webhook: string; test: string };
+    sources: { manual: string; paste: string; messenger: string; woocommerce: string; snippet: string; facebook: string; order: string; webhook: string; test: string };
     testBadge: string;
     deleteTest: string;
     deleting: string;
@@ -585,7 +585,7 @@ const bn: DashboardCopy = {
     unverified: "আনভেরিফায়েড",
     ratio: (value) => `রেশিও ${value}%`,
     history: (value) => `স্টোর হিস্ট্রি ${value}%`,
-    sources: { manual: "ম্যানুয়াল", paste: "মেসেজ থেকে", messenger: "Messenger", plugin: "WooCommerce", snippet: "ওয়েবসাইট", facebook: "ফেসবুক", order: "ফেসবুক", webhook: "ওয়েবহুক", test: "টেস্ট" },
+    sources: { manual: "ম্যানুয়াল", paste: "মেসেজ থেকে", messenger: "Messenger", woocommerce: "WooCommerce", snippet: "ওয়েবসাইট", facebook: "ফেসবুক", order: "ফেসবুক", webhook: "ওয়েবহুক", test: "টেস্ট" },
     testBadge: "টেস্ট",
     deleteTest: "টেস্ট লিড মুছুন",
     deleting: "মুছছি…",
@@ -896,7 +896,7 @@ const en: DashboardCopy = {
     unverified: "Unverified",
     ratio: (value) => `Ratio ${value}%`,
     history: (value) => `Store history ${value}%`,
-    sources: { manual: "Manual", paste: "From a message", messenger: "Messenger", plugin: "WooCommerce", snippet: "Website", facebook: "Facebook", order: "Facebook", webhook: "Webhook", test: "Test" },
+    sources: { manual: "Manual", paste: "From a message", messenger: "Messenger", woocommerce: "WooCommerce", snippet: "Website", facebook: "Facebook", order: "Facebook", webhook: "Webhook", test: "Test" },
     testBadge: "Test",
     deleteTest: "Delete test lead",
     deleting: "Deleting…",

@@ -93,7 +93,9 @@ export function buildSnippet(origin: string, apiKey: string): string {
       customerName: firstValue(["name", "নাম"], "input"),
       address: firstValue(["address", "ঠিকানা"], "input, textarea"),
       productSummary: document.title || "",
-      cartValue: cartTotal()
+      cartValue: cartTotal(),
+      items: window.SalesRescue && window.SalesRescue.items ? window.SalesRescue.items : undefined,
+      shipping: window.SalesRescue && Number(window.SalesRescue.shipping) > 0 ? Number(window.SalesRescue.shipping) : 0
     };
   }
   function send(beacon) {

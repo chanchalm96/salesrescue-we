@@ -62,6 +62,7 @@ export async function PATCH(request: Request) {
       patch.platform = platform;
     }
     if ("partialCodEnabled" in body) patch.partial_cod_enabled = boolField(body.partialCodEnabled, true);
+    if ("autoWcOrder" in body) patch.auto_wc_order = boolField(body.autoWcOrder, false);
     if ("riskThreshold" in body) patch.risk_threshold = intField(body.riskThreshold, 60, 0, 100);
     if ("dhakaAdvance" in body) patch.dhaka_advance = intField(body.dhakaAdvance, 70, 0, 100000);
     if ("outsideDhakaAdvance" in body) {

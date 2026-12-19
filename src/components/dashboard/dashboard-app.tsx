@@ -362,6 +362,7 @@ export function DashboardApp({
           {tab === "leads" ? (
             <LeadsTab
               storeName={store.name}
+              wooOrders={Boolean(store.wooOrders)}
               manualOpen={leadOpen}
               onManualOpenChange={setLeadOpen}
               onChanged={() => setRefreshKey((value) => value + 1)}

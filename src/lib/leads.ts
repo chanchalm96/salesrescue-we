@@ -56,6 +56,11 @@ export type LeadRecord = {
   callNote: string | null;
   calledAt: string | null;
   callbackAt: string | null;
+  cartItems: CartItem[];
+  shippingCost: number;
+  wcOrderState: string | null;
+  wcOrderNumber: string | null;
+  wcOrderError: string | null;
   /** Separate visits to checkout with this number (updates within 10 minutes count as one). */
   attemptCount: number;
   /** Earlier orders from the same number at this shop (only filled by the leads list). */
@@ -63,6 +68,31 @@ export type LeadRecord = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type CartItem = { productId: number; variationId: number; qty: number; name: string; price: number };
+
+/** Cart lines from the plugin (or the database), cleaned: at most 30, each with a real product id. */
+export function readCartItems(value: unknown): CartItem[] {
+  const list = Array.isArray(value) ? value : [];
+  const items: CartItem[] = [];
+  for (const raw of list.slice(0, 30)) {
+    if (!raw || typeof raw !== "object") continue;
+    const row = raw as Record<string, unknown>;
+    const productId = Math.trunc(Number(row.productId ?? row.id));
+    const variationId = Math.trunc(Number(row.variationId ?? row.variation ?? 0)) || 0;
+    const qty = Math.trunc(Number(row.qty ?? row.quantity ?? 1));
+    if (!(productId > 0) || !(qty > 0) || qty > 999) continue;
+    const price = Number(row.price ?? 0);
+    items.push({
+      productId,
+      variationId: variationId > 0 ? variationId : 0,
+      qty,
+      name: String(row.name ?? "").slice(0, 200),
+      price: Number.isFinite(price) && price >= 0 ? Math.round(price) : 0,
+    });
+  }
+  return items;
+}
 
 export function mapLead(row: Record<string, unknown>): LeadRecord {
   return {
@@ -92,6 +122,11 @@ export function mapLead(row: Record<string, unknown>): LeadRecord {
     callNote: asText(row.call_note),
     calledAt: row.called_at ? new Date(String(row.called_at)).toISOString() : null,
     callbackAt: row.callback_at ? new Date(String(row.callback_at)).toISOString() : null,
+    cartItems: readCartItems(row.cart_items),
+    shippingCost: asNumber(row.shipping_cost, 0),
+    wcOrderState: asText(row.wc_order_state),
+    wcOrderNumber: asText(row.wc_order_number),
+    wcOrderError: asText(row.wc_order_error),
     attemptCount: asNumber(row.attempt_count, 1),
     priorOrders: asNumber(row.prior_orders, 0),
     createdAt: String(row.created_at ?? ""),
@@ -110,7 +145,8 @@ const LEAD_RETURNING = `
   id, store_id, source, customer_name, phone_raw, phone_normalized, address, district,
   is_dhaka, product_summary, cart_value, status, risk_score, risk_level, courier_summary,
   cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id, external_status,
-  call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at
+  call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at,
+  cart_items, shipping_cost, wc_order_state, wc_order_number, wc_order_error
 `;
 
 export async function findOpenTestLead(storeId: string): Promise<LeadRecord | null> {
@@ -178,6 +214,8 @@ export type LeadDraft = {
   advanceTrxId: string | null;
   externalOrderId: string | null;
   smsStatus?: string;
+  cartItems?: CartItem[];
+  shippingCost?: number;
 };
 
 function smsStatusFor(status: LeadStatus, explicit?: string): string {
@@ -206,6 +244,7 @@ export async function upsertLead(
     duplicateWarning: risk.duplicateWarning,
   });
   const sql = getSql();
+  const cartJson = draft.cartItems && draft.cartItems.length ? JSON.stringify(draft.cartItems) : null;
   const targetId = options?.existingId ?? existing?.id;
   if (targetId) {
     const rows = await sql.query(
@@ -227,6 +266,8 @@ export async function upsertLead(
          advance_required = $16,
          advance_trx_id = $17,
          external_order_id = COALESCE($18, external_order_id),
+         cart_items = COALESCE($21::jsonb, cart_items),
+         shipping_cost = CASE WHEN $22::int > 0 THEN $22::int ELSE shipping_cost END,
          attempt_count = attempt_count + CASE
            WHEN $20::boolean AND updated_at < now() - interval '10 minutes' THEN 1 ELSE 0
          END,
@@ -259,6 +300,8 @@ export async function upsertLead(
         draft.externalOrderId,
         store.id,
         !options?.existingId && status === "incomplete",
+        cartJson,
+        draft.shippingCost ?? 0,
       ],
     );
     const lead = leadFrom(rows);
@@ -270,11 +313,13 @@ export async function upsertLead(
     `INSERT INTO leads (
        store_id, source, customer_name, phone_raw, phone_normalized, address, district,
        is_dhaka, product_summary, cart_value, status, risk_score, risk_level,
-       courier_summary, cod_decision, advance_required, advance_trx_id, sms_status, external_order_id
+       courier_summary, cod_decision, advance_required, advance_trx_id, sms_status, external_order_id,
+       cart_items, shipping_cost
      ) VALUES (
        $1, $2, $3, $4, $5, $6, $7,
        $8, $9, $10, $11, $12, $13,
-       $14::jsonb, $15, $16, $17, $18, $19
+       $14::jsonb, $15, $16, $17, $18, $19,
+       $20::jsonb, $21
      )
      RETURNING ${LEAD_RETURNING}`,
     [
@@ -297,6 +342,8 @@ export async function upsertLead(
       draft.advanceTrxId,
       smsStatusFor(status, draft.smsStatus),
       draft.externalOrderId,
+      cartJson,
+      draft.shippingCost ?? 0,
     ],
   );
   const lead = leadFrom(rows);

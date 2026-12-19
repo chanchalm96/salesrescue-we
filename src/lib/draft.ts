@@ -2,7 +2,7 @@ import "server-only";
 
 import { normalizeBdPhone } from "@/lib/phone";
 import { boolField, HttpError, moneyField, optionalText, textField } from "@/lib/http";
-import type { LeadDraft, LeadStatus } from "@/lib/leads";
+import { readCartItems, type LeadDraft, type LeadStatus } from "@/lib/leads";
 
 export function draftFromBody(
   body: Record<string, unknown>,
@@ -15,6 +15,11 @@ export function draftFromBody(
     throw new HttpError(400, "১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর দিন। বাংলা (০-৯) বা ইংরেজি অঙ্ক দুটোই চলবে।");
   }
   const trx = optionalText(body.advanceTrxId ?? body.trxId, 40);
+  const cartItems = readCartItems(body.items);
+  // With real cart lines, name the products instead of the page title the snippet would send.
+  const itemsSummary = cartItems.length
+    ? cartItems.map((item) => `${item.name || "#" + item.productId} × ${item.qty}`).join(", ").slice(0, 300)
+    : null;
   return {
     source,
     customerName: optionalText(body.customerName ?? body.name, 120),
@@ -23,11 +28,13 @@ export function draftFromBody(
     address: optionalText(body.address, 500),
     district: optionalText(body.district, 80),
     isDhaka: boolField(body.isDhaka, true),
-    productSummary: optionalText(body.productSummary ?? body.product, 300),
+    productSummary: itemsSummary ?? optionalText(body.productSummary ?? body.product, 300),
     cartValue: moneyField(body.cartValue ?? body.price ?? body.amount),
     status,
     advanceTrxId: trx,
     externalOrderId: optionalText(body.externalOrderId, 80),
+    cartItems,
+    shippingCost: moneyField(body.shipping),
   };
 }
 

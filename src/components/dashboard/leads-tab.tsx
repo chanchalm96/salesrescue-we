@@ -8,7 +8,7 @@ import { darkField, panel } from "@/components/dashboard/theme";
 import type { LeadView } from "@/lib/view-types";
 import { DISTRICT_BN, parseCustomerMessage } from "@/lib/message-parse";
 import { DEFAULT_WA_TEMPLATES, normalizeWaTemplates, renderWaTemplate, type WaTemplate } from "@/lib/wa-templates";
-import { BellRing, ChevronDown, ClipboardPaste, Flame, History, MessageCircle, NotebookPen, Phone, Search, X } from "lucide-react";
+import { BellRing, ChevronDown, ClipboardPaste, ShoppingCart, Flame, History, MessageCircle, NotebookPen, Phone, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked";
@@ -82,11 +82,13 @@ const CALL_FILTERS = ["", "pending", "no_answer", "callback", "confirmed", "fake
 
 export function LeadsTab({
   storeName = "",
+  wooOrders = false,
   manualOpen = false,
   onManualOpenChange,
   onChanged,
 }: {
   storeName?: string;
+  wooOrders?: boolean;
   manualOpen?: boolean;
   onManualOpenChange?: (open: boolean) => void;
   onChanged?: () => void;
@@ -111,6 +113,8 @@ export function LeadsTab({
   const [now, setNow] = useState(() => Date.now());
   const [profilePhone, setProfilePhone] = useState("");
   const closeProfile = useCallback(() => setProfilePhone(""), []);
+  const [wooLead, setWooLead] = useState<LeadView | null>(null);
+  const closeWoo = useCallback(() => setWooLead(null), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -394,6 +398,15 @@ export function LeadsTab({
       ) : null}
 
       {profilePhone ? <CustomerPanel phone={profilePhone} onClose={closeProfile} /> : null}
+      {wooLead ? (
+        <WooOrderDialog
+          lead={wooLead}
+          onClose={closeWoo}
+          onDone={(updated) => {
+            if (updated) updateLocal(updated);
+          }}
+        />
+      ) : null}
 
       {manualOpen ? (
         <ManualLead
@@ -472,6 +485,15 @@ export function LeadsTab({
                   {lead.priorOrders >= 1 ? (
                     <span className="inline-flex min-h-7 items-center rounded-full bg-[#10B981]/15 px-2.5 text-xs font-semibold text-[#34D399]">
                       {tr(`আগে ${count(lead.priorOrders)} বার কিনেছেন`, `Bought ${lead.priorOrders}× before`)}
+                    </span>
+                  ) : null}
+                  {lead.wcOrderState === "created" ? (
+                    <span className="inline-flex min-h-7 items-center rounded-full bg-[#7F54B3]/20 px-2.5 text-xs font-semibold text-[#C4B5FD]">
+                      {tr(`Woo অর্ডার #${lead.wcOrderNumber ?? ""}`, `Woo order #${lead.wcOrderNumber ?? ""}`)}
+                    </span>
+                  ) : lead.wcOrderState === "failed" ? (
+                    <span className="inline-flex min-h-7 items-center rounded-full bg-[#EF4444]/15 px-2.5 text-xs font-semibold text-[#FCA5A5]" title={lead.wcOrderError ?? ""}>
+                      {tr("Woo অর্ডার হয়নি", "Woo order failed")}
                     </span>
                   ) : null}
                   {lead.source === "test" ? (
@@ -571,6 +593,17 @@ export function LeadsTab({
                       </div>
                     ) : null}
                   </div>
+                ) : null}
+                {wooOrders && lead.status !== "blocked" && lead.wcOrderState !== "created" ? (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-white"
+                    style={{ background: "#7F54B3", color: "#ffffff" }}
+                    onClick={() => setWooLead(lead)}
+                  >
+                    <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                    {lead.wcOrderState === "queued" ? tr("Woo-তে যাচ্ছে…", "Sending to Woo…") : tr("Woo-তে অর্ডার বানান", "Create Woo order")}
+                  </button>
                 ) : null}
                 <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white" onClick={() => void act(lead.id, { status: "recovered" })}>
                   {copy.markRecovered}
@@ -1069,6 +1102,149 @@ function ManualResult({
         <button type="button" className="min-h-11 rounded-full border border-white/10 px-4 text-sm font-semibold text-white" onClick={close}>
           {copy.close}
         </button>
+      </div>
+    </div>
+  );
+}
+
+function WooOrderDialog({ lead, onClose, onDone }: { lead: LeadView; onClose: () => void; onDone: (lead: LeadView | null) => void }) {
+  const { tr, taka, count, message } = useI18n();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(lead.wcOrderState === "failed" ? lead.wcOrderError ?? "" : "");
+  const [result, setResult] = useState<{ state: string; number: string | null } | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const items = lead.cartItems ?? [];
+  const shipping = lead.shippingCost ?? 0;
+  const advance = lead.advanceTrxId && lead.advanceRequired > 0 ? lead.advanceRequired : 0;
+  const itemsTotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const total = itemsTotal > 0 ? itemsTotal + shipping : lead.cartValue;
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  async function create() {
+    setPending(true);
+    setError("");
+    try {
+      const body = await api<{ state: string; lead: LeadView | null }>(`/api/dashboard/leads/${lead.id}/woo-order`, { method: "POST", body: "{}" });
+      onDone(body.lead);
+      if (body.state === "failed") {
+        setError(body.lead?.wcOrderError || "WooCommerce অর্ডার বানাতে পারেনি।");
+      } else {
+        setResult({ state: body.state, number: body.lead?.wcOrderNumber ?? null });
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "অর্ডার পাঠানো যায়নি।");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="woo-order-title"
+        className={`${panel} max-h-[92vh] w-full max-w-lg overflow-y-auto p-5`}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="woo-order-title" className="text-lg font-semibold text-white">
+              {tr("WooCommerce-এ অর্ডার বানান", "Create the WooCommerce order")}
+            </h2>
+            <p className="mt-1 text-sm text-[#94A3B8]">
+              {tr("আপনার সাইটে Processing অর্ডার তৈরি হবে, পেমেন্ট COD, স্টক কমবে।", "A Processing order is created on your site, paid by COD, and stock goes down.")}
+            </p>
+          </div>
+          <button ref={closeRef} type="button" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 text-[#94A3B8]" onClick={onClose} aria-label={tr("বন্ধ করুন", "Close")}>
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="mt-4 rounded-2xl border border-white/10 p-4 text-sm">
+          <p className="font-semibold text-white">
+            {lead.customerName || tr("নাম নেই", "No name")} · <span className="font-numeric">{lead.phoneNormalized ? formatPhone(lead.phoneNormalized) : lead.phoneRaw}</span>
+          </p>
+          <p className="mt-1 text-[#94A3B8]">{lead.address || tr("ঠিকানা নেই — অর্ডারে পরে বসিয়ে নিন", "No address — add it to the order later")}</p>
+          {items.length ? (
+            <ul className="mt-3 grid gap-1.5 border-t border-white/10 pt-3">
+              {items.map((item) => (
+                <li key={`${item.productId}-${item.variationId}`} className="flex justify-between gap-3 text-white">
+                  <span className="min-w-0">
+                    {item.name || `#${item.productId}`} <span className="text-[#94A3B8]">× {count(item.qty)}</span>
+                  </span>
+                  <span className="font-numeric shrink-0">{taka(item.price * item.qty)}</span>
+                </li>
+              ))}
+              {shipping > 0 ? (
+                <li className="flex justify-between gap-3 text-[#94A3B8]">
+                  <span>{tr("ডেলিভারি চার্জ", "Delivery charge")}</span>
+                  <span className="font-numeric">{taka(shipping)}</span>
+                </li>
+              ) : null}
+              {advance > 0 ? (
+                <li className="flex justify-between gap-3 text-[#34D399]">
+                  <span>{tr(`অগ্রিম নেওয়া (TrxID ${lead.advanceTrxId})`, `Advance paid (TrxID ${lead.advanceTrxId})`)}</span>
+                  <span className="font-numeric">−{taka(advance)}</span>
+                </li>
+              ) : null}
+              <li className="flex justify-between gap-3 border-t border-white/10 pt-2 font-semibold text-white">
+                <span>{tr("কুরিয়ারে আদায় করবেন", "Collect on delivery")}</span>
+                <span className="font-numeric">{taka(Math.max(0, total - advance))}</span>
+              </li>
+            </ul>
+          ) : (
+            <p className="mt-3 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 py-2 text-[#FBBF24]">
+              {tr(
+                "এই লিডে কার্টের পণ্যের তথ্য নেই, তাই অর্ডার বানানো যাবে না। WordPress plugin 1.3-এ আপডেট করার পর চেকআউট থেকে আসা লিডে পণ্যসহ আসবে।",
+                "This lead has no cart products, so the order can't be created. After updating the WordPress plugin to 1.3, checkout leads arrive with their products.",
+              )}
+            </p>
+          )}
+        </div>
+
+        {result ? (
+          <p role="status" className="mt-4 rounded-2xl border border-[#10B981]/30 bg-[#10B981]/10 px-4 py-3 text-sm leading-6 text-[#34D399]">
+            {result.state === "created"
+              ? tr(`অর্ডার #${result.number ?? ""} তৈরি হয়েছে। WooCommerce → Orders-এ দেখুন।`, `Order #${result.number ?? ""} created. See it in WooCommerce → Orders.`)
+              : tr("অর্ডারটা আপনার সাইটে পাঠানো হয়েছে। সাইট এখনই সাড়া দেয়নি, ৫ মিনিটের মধ্যে plugin নিজে তৈরি করে নেবে।", "Sent to your site. It didn't answer right away; the plugin will create it within 5 minutes.")}
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="mt-4 rounded-2xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-sm leading-6 text-[#FCA5A5]">
+            {message(error)}
+          </p>
+        ) : null}
+
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          {result ? (
+            <button type="button" className="glow-btn sm:col-span-2" onClick={onClose}>
+              {tr("ঠিক আছে", "Done")}
+            </button>
+          ) : (
+            <>
+              <button type="button" className="glow-btn" disabled={pending || !items.length} onClick={() => void create()}>
+                {pending ? tr("অর্ডার বানানো হচ্ছে…", "Creating order…") : tr("অর্ডার বানান", "Create order")}
+              </button>
+              <button type="button" className="min-h-11 rounded-full border border-white/10 px-4 text-sm font-semibold text-white" onClick={onClose}>
+                {tr("বাতিল", "Cancel")}
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

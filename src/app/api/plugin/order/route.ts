@@ -18,9 +18,11 @@ export async function POST(request: Request) {
     const city = textField(body.city, 80);
     const address = optionalText(body.address, 500);
     const trx = optionalText(body.advanceTrxId, 40);
+    const leadId = textField(body.leadId, 40);
     const result = await syncPluginOrder(store, {
       orderId,
       status,
+      leadId: /^[0-9a-f-]{36}$/i.test(leadId) ? leadId : null,
       draft: {
         source: "woocommerce",
         customerName: optionalText(body.name, 120),
