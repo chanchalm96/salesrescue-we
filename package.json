@@ -9,7 +9,8 @@
     "lint": "eslint",
     "db:schema": "tsx scripts/apply-schema.ts",
     "admin:create": "tsx scripts/create-admin.ts",
-    "test:guard": "tsx scripts/test-guard.ts"
+    "test:guard": "tsx scripts/test-guard.ts",
+    "plugin:zip": "bash scripts/build-plugin.sh"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

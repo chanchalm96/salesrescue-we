@@ -6,7 +6,8 @@ import { api } from "@/lib/api-client";
 import { maskApiKey, maskSecret } from "@/lib/api-key-mask";
 import { TEST_LEAD_PHONE } from "@/lib/test-lead";
 import type { SessionStore } from "@/lib/view-types";
-import { Check, Copy, ExternalLink, Eye, EyeOff, RefreshCw, Send, Trash2 } from "lucide-react";
+import { formatLeadWhen } from "@/lib/locale-format";
+import { Check, CheckCircle2, Copy, Download, ExternalLink, Eye, EyeOff, RefreshCw, Send, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
@@ -191,6 +192,8 @@ export function ConnectionsTab({
         ) : null}
       </section>
 
+      {store.platform === "woocommerce" || !store.platform ? <PluginCard /> : null}
+
       <HubCard step={copy.step(digits("1"))} title={copy.snippetTitle} body={copy.snippetBody}>
         <CopyBlock caption="snippet.js" value={snippet} display={revealed ? undefined : maskSecret(snippet, apiKey)} ready={ready} />
       </HubCard>
@@ -348,5 +351,75 @@ function CopyBlock({
       </pre>
       {failed ? <p className="px-3 pb-3 text-xs text-[#FCA5A5]">{t.connections.copyFail}</p> : null}
     </div>
+  );
+}
+
+type PluginStatus = { latest: string; download: string; version: string | null; seenAt: string | null };
+
+/** The easy path for WooCommerce shops: one plugin does the snippet, risk check and order sync. */
+function PluginCard() {
+  const { locale, tr } = useI18n();
+  const [status, setStatus] = useState<PluginStatus | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/dashboard/plugin", { signal: controller.signal, cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: (PluginStatus & { ok?: boolean }) | null) => {
+        if (body?.ok) setStatus(body);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+  const connected = Boolean(status?.seenAt);
+  const outdated = Boolean(status?.version && status.latest && status.version !== status.latest);
+  const steps = [
+    tr("নিচের বোতাম চেপে plugin ডাউনলোড করুন (zip ফাইল, খুলবেন না)।", "Download the plugin below (a zip file; don't unzip it)."),
+    tr("WordPress → Plugins → Add New → Upload Plugin → zip বেছে Install → Activate।", "WordPress → Plugins → Add New → Upload Plugin → pick the zip → Install → Activate."),
+    tr("WooCommerce → SalesRescue → নিচের API key পেস্ট করে Save চাপুন। সংযোগ নিজে থেকেই পরীক্ষা হবে।", "WooCommerce → SalesRescue → paste the API key below and click Save. The connection is checked automatically."),
+  ];
+  return (
+    <section className={`${panel} border-[#7F54B3]/40 p-5 sm:p-6`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-[#C4B5FD]">{tr("WooCommerce-এর জন্য সবচেয়ে সহজ", "Easiest for WooCommerce")}</p>
+          <h2 className="mt-1 text-lg font-semibold text-white">{tr("SalesRescue WordPress plugin", "SalesRescue WordPress plugin")}</h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-[#94A3B8]">
+            {tr(
+              "একটা plugin-এই সব: অসম্পূর্ণ অর্ডার ধরা, অর্ডারের আগে কুরিয়ার রিস্ক চেক, ব্লকলিস্ট, ঝুঁকির নম্বরে অগ্রিম TrxID, আর প্রতিটা অর্ডার সিঙ্ক। নিচের ধাপ ১ ও ৩ আলাদা করে করতে হবে না।",
+              "One plugin does it all: abandoned checkout capture, courier risk check before the order, block list, advance TrxID for risky numbers, and order sync. You can skip steps 1 and 3 below.",
+            )}
+          </p>
+        </div>
+        {status ? (
+          connected ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981]/15 px-3 py-1.5 text-xs font-semibold text-[#34D399]">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {tr("যুক্ত আছে", "Connected")} · v{status.version} · {formatLeadWhen(status.seenAt as string, locale)}
+            </span>
+          ) : (
+            <span className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#94A3B8]">{tr("এখনো যুক্ত হয়নি", "Not connected yet")}</span>
+          )
+        ) : null}
+      </div>
+      {outdated ? (
+        <p className="mt-3 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 py-2 text-sm text-[#FBBF24]">
+          {tr(`নতুন ভার্সন ${status?.latest} এসেছে। ডাউনলোড করে একই ভাবে Upload করলে আপডেট হয়ে যাবে।`, `Version ${status?.latest} is out. Download and upload it the same way to update.`)}
+        </p>
+      ) : null}
+      <ol className="mt-4 grid list-decimal gap-1.5 pl-5 text-sm leading-6 text-[#CBD5E1]">
+        {steps.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ol>
+      <a
+        className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#7F54B3] px-5 text-sm font-semibold text-white hover:bg-[#8F64C3]"
+        href={status?.download ?? "/downloads/salesrescue-woocommerce.zip"}
+        download
+      >
+        <Download className="h-4 w-4" aria-hidden="true" />
+        {tr("Plugin ডাউনলোড করুন", "Download plugin")}
+        {status?.latest ? <span className="font-normal opacity-80">v{status.latest}</span> : null}
+      </a>
+    </section>
   );
 }

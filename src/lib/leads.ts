@@ -137,6 +137,21 @@ export async function findIncompleteLead(storeId: string, phone: string): Promis
   return leadFrom(rows);
 }
 
+/** A lead for this phone that turned into an order in the last 30 minutes, if any. */
+export async function findRecentPlacedLead(storeId: string, phone: string): Promise<LeadRecord | null> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT ${LEAD_RETURNING}
+     FROM leads
+     WHERE store_id = $1 AND phone_normalized = $2 AND status IN ('recovered', 'ordered')
+       AND updated_at >= now() - interval '30 minutes'
+     ORDER BY updated_at DESC
+     LIMIT 1`,
+    [storeId, phone],
+  );
+  return leadFrom(rows);
+}
+
 export type LeadDraft = {
   source: string;
   customerName: string | null;

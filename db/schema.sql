@@ -376,3 +376,9 @@ CREATE TABLE IF NOT EXISTS support_reports (
 );
 CREATE INDEX IF NOT EXISTS support_reports_status_idx ON support_reports (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS support_reports_store_idx ON support_reports (store_id, created_at DESC);
+
+-- Phase 7: WordPress/WooCommerce plugin.
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS external_status TEXT;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS plugin_version TEXT;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS plugin_seen_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS leads_store_external_order_idx ON leads (store_id, external_order_id) WHERE external_order_id IS NOT NULL;

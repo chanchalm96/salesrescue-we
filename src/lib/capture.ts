@@ -5,9 +5,9 @@ import { hashIp, requestClientIp } from "@/lib/courier-access";
 import { getSql } from "@/lib/db";
 import { draftFromBody } from "@/lib/draft";
 import { HttpError, textField } from "@/lib/http";
-import { upsertLead, type LeadRecord } from "@/lib/leads";
+import { findRecentPlacedLead, upsertLead, type LeadRecord } from "@/lib/leads";
 import { findStoreByApiKey, type StoreRecord } from "@/lib/stores";
-import type { RiskEvaluation } from "@/lib/risk-engine";
+import { evaluateOrderRisk, type RiskEvaluation } from "@/lib/risk-engine";
 
 export async function saveCaptureLead(
   store: StoreRecord,
@@ -17,6 +17,20 @@ export async function saveCaptureLead(
 ): Promise<{ lead: LeadRecord; risk: RiskEvaluation }> {
   const draft = draftFromBody(body, source, "incomplete");
   if (source === "test") draft.smsStatus = "skipped";
+  if (!options?.existingId && draft.phoneNormalized) {
+    // The snippet can still send the checkout form after the order went through (the order
+    // hook is faster). Don't open a new "incomplete" lead, or the buyer would get a reminder SMS.
+    const placed = await findRecentPlacedLead(store.id, draft.phoneNormalized);
+    if (placed) {
+      const risk = await evaluateOrderRisk({
+        store,
+        phoneNormalized: draft.phoneNormalized,
+        isDhaka: draft.isDhaka,
+        excludeLeadId: placed.id,
+      });
+      return { lead: placed, risk };
+    }
+  }
   return upsertLead(store, draft, options);
 }
 

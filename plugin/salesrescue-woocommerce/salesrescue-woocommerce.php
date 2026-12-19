@@ -1,0 +1,709 @@
+<?php
+/**
+ * Plugin Name:       SalesRescue for WooCommerce
+ * Plugin URI:        https://salesrescue.com
+ * Description:       অসম্পূর্ণ অর্ডার রিকভারি, কুরিয়ার রিস্ক চেক, ফেক অর্ডার ব্লক, আংশিক COD আর অর্ডার সিঙ্ক — এক plugin-এ। শুধু API key দিন।
+ * Version:           1.0.0
+ * Requires at least: 6.0
+ * Requires PHP:      7.4
+ * Author:            SalesRescue
+ * Author URI:        https://salesrescue.com
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       salesrescue
+ * WC requires at least: 6.0
+ * WC tested up to:   9.9
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+define( 'SALESRESCUE_VERSION', '1.0.0' );
+define( 'SALESRESCUE_FILE', __FILE__ );
+if ( ! defined( 'SALESRESCUE_API_BASE' ) ) {
+	define( 'SALESRESCUE_API_BASE', 'https://salesrescue.com' );
+}
+
+add_action(
+	'before_woocommerce_init',
+	function () {
+		if ( class_exists( '\Automattic\WooCommerce\Utilities\FeaturesUtil' ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', __FILE__, true );
+		}
+	}
+);
+
+final class SalesRescue_WC {
+	const OPTION       = 'salesrescue_settings';
+	const STATUS       = 'salesrescue_status';
+	const META_RISK    = '_salesrescue_risk';
+	const META_TRX     = '_salesrescue_advance_trx';
+	const FIELD        = 'salesrescue_trx';
+	const BLOCK_FIELD  = 'salesrescue/advance-trx';
+	const SESSION_RISK = 'salesrescue_risk';
+
+	/** @var SalesRescue_WC|null */
+	private static $instance = null;
+
+	public static function instance() {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	private function __construct() {
+		add_action( 'plugins_loaded', array( $this, 'boot' ) );
+	}
+
+	public function boot() {
+		add_action( 'admin_menu', array( $this, 'admin_menu' ), 60 );
+		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		add_action( 'admin_post_salesrescue_test', array( $this, 'handle_test' ) );
+		add_action( 'add_option_' . self::OPTION, array( $this, 'after_save' ), 10, 0 );
+		add_action( 'update_option_' . self::OPTION, array( $this, 'after_save' ), 10, 0 );
+		add_action( 'admin_notices', array( $this, 'admin_notice' ) );
+		add_filter( 'plugin_action_links_' . plugin_basename( SALESRESCUE_FILE ), array( $this, 'action_links' ) );
+
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			return;
+		}
+
+		// 1. Abandoned checkout capture.
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_capture' ) );
+
+		// 2. Risk check, fake order block and partial COD at checkout (classic + block checkout).
+		add_action( 'woocommerce_after_checkout_validation', array( $this, 'classic_checkout_validation' ), 20, 2 );
+		add_action( 'woocommerce_review_order_before_submit', array( $this, 'render_advance_box' ) );
+		add_action( 'woocommerce_checkout_order_processed', array( $this, 'classic_order_processed' ), 20, 3 );
+		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( $this, 'block_checkout_validation' ), 20, 2 );
+		add_action( 'woocommerce_init', array( $this, 'register_block_field' ) );
+
+		// 3. Order sync: placed, completed, cancelled, returned…
+		add_action( 'woocommerce_order_status_changed', array( $this, 'order_status_changed' ), 20, 4 );
+
+		// 4. Risk badge in the orders list.
+		add_filter( 'manage_edit-shop_order_columns', array( $this, 'add_column' ), 20 );
+		add_action( 'manage_shop_order_posts_custom_column', array( $this, 'render_column_legacy' ), 20, 2 );
+		add_filter( 'manage_woocommerce_page_wc-orders_columns', array( $this, 'add_column' ), 20 );
+		add_action( 'manage_woocommerce_page_wc-orders_custom_column', array( $this, 'render_column_hpos' ), 20, 2 );
+		add_action( 'admin_head', array( $this, 'admin_css' ) );
+	}
+
+	/* ------------------------------------------------------------------ settings */
+
+	public static function defaults() {
+		return array(
+			'api_key'        => '',
+			'capture'        => 'yes',
+			'capture_scope'  => 'checkout',
+			'risk'           => 'yes',
+			'risk_cod_only'  => 'yes',
+			'block'          => 'yes',
+			'advance'        => 'yes',
+			'order_sync'     => 'yes',
+		);
+	}
+
+	public static function settings() {
+		$saved = get_option( self::OPTION, array() );
+		return wp_parse_args( is_array( $saved ) ? $saved : array(), self::defaults() );
+	}
+
+	private static function on( $key ) {
+		$settings = self::settings();
+		return 'yes' === $settings[ $key ] && '' !== $settings['api_key'];
+	}
+
+	private static function key() {
+		return trim( (string) self::settings()['api_key'] );
+	}
+
+	public function register_settings() {
+		register_setting(
+			'salesrescue',
+			self::OPTION,
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( $this, 'sanitize' ),
+				'default'           => self::defaults(),
+			)
+		);
+	}
+
+	public function sanitize( $input ) {
+		$input = is_array( $input ) ? $input : array();
+		$out   = array();
+		$out['api_key'] = isset( $input['api_key'] ) ? preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) $input['api_key'] ) : '';
+		foreach ( array( 'capture', 'risk', 'risk_cod_only', 'block', 'advance', 'order_sync' ) as $flag ) {
+			$out[ $flag ] = ! empty( $input[ $flag ] ) ? 'yes' : 'no';
+		}
+		$out['capture_scope'] = ( isset( $input['capture_scope'] ) && 'all' === $input['capture_scope'] ) ? 'all' : 'checkout';
+		$old = self::settings();
+		if ( $old['api_key'] !== $out['api_key'] ) {
+			delete_option( self::STATUS );
+		}
+		return $out;
+	}
+
+	public function admin_menu() {
+		$parent = class_exists( 'WooCommerce' ) ? 'woocommerce' : 'options-general.php';
+		add_submenu_page( $parent, 'SalesRescue', 'SalesRescue', 'manage_woocommerce', 'salesrescue', array( $this, 'settings_page' ) );
+	}
+
+	public function action_links( $links ) {
+		$url = admin_url( 'admin.php?page=salesrescue' );
+		array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'salesrescue' ) . '</a>' );
+		return $links;
+	}
+
+	public function admin_notice() {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( $screen && false !== strpos( (string) $screen->id, 'salesrescue' ) ) {
+			return;
+		}
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			echo '<div class="notice notice-error"><p><strong>SalesRescue:</strong> এই plugin চালাতে WooCommerce লাগবে।</p></div>';
+			return;
+		}
+		if ( '' === self::key() ) {
+			$url = admin_url( 'admin.php?page=salesrescue' );
+			echo '<div class="notice notice-warning"><p><strong>SalesRescue</strong> চালু করতে আপনার API key দিন। <a href="' . esc_url( $url ) . '">এখনই সেটআপ করুন →</a></p></div>';
+		}
+	}
+
+	/** Checks the connection right after the settings are saved, so the owner sees the result at once. */
+	public function after_save() {
+		if ( '' !== self::key() ) {
+			self::test_connection();
+		}
+	}
+
+	public function handle_test() {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( 'Not allowed' );
+		}
+		check_admin_referer( 'salesrescue_test' );
+		self::test_connection();
+		wp_safe_redirect( admin_url( 'admin.php?page=salesrescue&tested=1' ) );
+		exit;
+	}
+
+	/** Calls SalesRescue with the saved key and remembers the answer for the status card. */
+	public static function test_connection() {
+		$result = self::api( 'verify', array( 'site' => home_url() ), 10 );
+		$status = array(
+			'ok'      => ! empty( $result['ok'] ),
+			'checked' => time(),
+			'error'   => isset( $result['error'] ) ? (string) $result['error'] : '',
+			'store'   => isset( $result['store'] ) && is_array( $result['store'] ) ? $result['store'] : array(),
+			'latest'  => isset( $result['latestVersion'] ) ? (string) $result['latestVersion'] : '',
+		);
+		update_option( self::STATUS, $status, false );
+		return $status;
+	}
+
+	public function settings_page() {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+		$s      = self::settings();
+		$status = get_option( self::STATUS, array() );
+		$ok     = ! empty( $status['ok'] );
+		$store  = $ok && ! empty( $status['store'] ) ? $status['store'] : array();
+		$panel  = esc_url( SALESRESCUE_API_BASE . '/dashboard' );
+		?>
+		<div class="wrap sr-wrap">
+			<h1>SalesRescue</h1>
+			<p class="sr-lead">অসম্পূর্ণ অর্ডার ধরে, ফেক আর ঝুঁকির COD অর্ডার আটকায়, প্রতিটা অর্ডার আপনার SalesRescue প্যানেলে পাঠায়।</p>
+
+			<div class="sr-card <?php echo $ok ? 'sr-ok' : ( '' === $s['api_key'] ? 'sr-idle' : 'sr-bad' ); ?>">
+				<?php if ( '' === $s['api_key'] ) : ?>
+					<h2>১. API key দিন</h2>
+					<p>SalesRescue প্যানেল → <strong>কানেকশন হাব</strong> থেকে API key কপি করে নিচের ঘরে পেস্ট করুন, তারপর Save করুন। <a href="<?php echo $panel; ?>" target="_blank" rel="noopener">প্যানেল খুলুন ↗</a></p>
+				<?php elseif ( $ok ) : ?>
+					<h2>✓ যুক্ত আছে: <?php echo esc_html( isset( $store['name'] ) ? $store['name'] : '' ); ?></h2>
+					<p>
+						<?php if ( ! empty( $store['plan'] ) ) : ?>প্যাকেজ: <strong><?php echo esc_html( $store['plan'] ); ?></strong> · <?php endif; ?>
+						<?php echo ! empty( $store['active'] ) ? 'সব ফিচার চালু' : '<strong>প্যাকেজের মেয়াদ শেষ, ফিচার বন্ধ। প্যানেল থেকে রিনিউ করুন।</strong>'; ?>
+						· শেষ চেক: <?php echo esc_html( human_time_diff( (int) $status['checked'] ) ); ?> আগে
+					</p>
+					<?php if ( ! empty( $status['latest'] ) && version_compare( $status['latest'], SALESRESCUE_VERSION, '>' ) ) : ?>
+						<p><strong>নতুন ভার্সন <?php echo esc_html( $status['latest'] ); ?> এসেছে।</strong> প্যানেলের কানেকশন হাব থেকে ডাউনলোড করে আপডেট করুন।</p>
+					<?php endif; ?>
+				<?php else : ?>
+					<h2>✗ যুক্ত হয়নি</h2>
+					<p><?php echo esc_html( ! empty( $status['error'] ) ? $status['error'] : 'API key দিয়ে Save চাপুন, সংযোগ নিজে থেকেই পরীক্ষা হবে।' ); ?></p>
+				<?php endif; ?>
+				<?php if ( '' !== $s['api_key'] ) : ?>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+						<input type="hidden" name="action" value="salesrescue_test" />
+						<?php wp_nonce_field( 'salesrescue_test' ); ?>
+						<button class="button">সংযোগ পরীক্ষা করুন</button>
+						<a class="button button-link" href="<?php echo $panel; ?>" target="_blank" rel="noopener">SalesRescue প্যানেল ↗</a>
+					</form>
+				<?php endif; ?>
+			</div>
+
+			<form method="post" action="options.php">
+				<?php settings_fields( 'salesrescue' ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="sr-key">API key</label></th>
+						<td><input id="sr-key" type="password" autocomplete="off" class="regular-text code" name="<?php echo esc_attr( self::OPTION ); ?>[api_key]" value="<?php echo esc_attr( $s['api_key'] ); ?>" placeholder="sr_live_..." />
+						<p class="description">কানেকশন হাবের API key। এটা গোপন রাখুন।</p></td>
+					</tr>
+					<?php
+					$this->toggle( $s, 'capture', 'অসম্পূর্ণ অর্ডার ধরা', 'চেকআউটে কাস্টমার নম্বর লিখে চলে গেলে লিড হিসেবে প্যানেলে আসবে, আর ঠিক সময়ে বাংলা SMS যাবে।' );
+					?>
+					<tr>
+						<th scope="row">কোন পেজে</th>
+						<td>
+							<label><input type="radio" name="<?php echo esc_attr( self::OPTION ); ?>[capture_scope]" value="checkout" <?php checked( $s['capture_scope'], 'checkout' ); ?> /> শুধু চেকআউট পেজ (সুপারিশকৃত)</label><br />
+							<label><input type="radio" name="<?php echo esc_attr( self::OPTION ); ?>[capture_scope]" value="all" <?php checked( $s['capture_scope'], 'all' ); ?> /> সব পেজ (ল্যান্ডিং পেজে অর্ডার ফর্ম থাকলে)</label>
+						</td>
+					</tr>
+					<?php
+					$this->toggle( $s, 'risk', 'অর্ডারের আগে কুরিয়ার রিস্ক চেক', 'অর্ডার দেওয়ার সময় নম্বরটার কুরিয়ার ডেলিভারি রেশিও দেখে নেবে। ফল অর্ডার নোট আর অর্ডার তালিকায় দেখাবে।' );
+					$this->toggle( $s, 'risk_cod_only', 'শুধু ক্যাশ অন ডেলিভারি অর্ডারে', 'অনলাইনে টাকা দেওয়া অর্ডার চেক করবে না।' );
+					$this->toggle( $s, 'block', 'ব্লকলিস্টের নম্বর আটকানো', 'প্যানেলে যে নম্বর ব্লক করেছেন, সেটা দিয়ে অর্ডার নেওয়া যাবে না।' );
+					$this->toggle( $s, 'advance', 'ঝুঁকির নম্বরে অগ্রিম ডেলিভারি চার্জ', 'রেশিও কম হলে কাস্টমারকে bKash/Nagad-এ অগ্রিম পাঠিয়ে TrxID দিতে বলবে। পরিমাণ আর নম্বর প্যানেলের সেটিংস থেকে আসে।' );
+					$this->toggle( $s, 'order_sync', 'অর্ডার সিঙ্ক', 'নতুন অর্ডার আর অর্ডারের অবস্থা (Completed, Cancelled, Refunded…) প্যানেলে যাবে। অর্ডার হলে সেই কাস্টমারকে আর রিকভারি SMS যাবে না।' );
+					?>
+				</table>
+				<?php submit_button( 'সেভ করুন' ); ?>
+			</form>
+			<p class="description">SalesRescue কোনো কারণে সাড়া না দিলে অর্ডার আটকায় না — আপনার বিক্রি কখনো বন্ধ হবে না। ভার্সন <?php echo esc_html( SALESRESCUE_VERSION ); ?></p>
+		</div>
+		<?php
+	}
+
+	private function toggle( $s, $key, $label, $help ) {
+		?>
+		<tr>
+			<th scope="row"><?php echo esc_html( $label ); ?></th>
+			<td><label><input type="checkbox" name="<?php echo esc_attr( self::OPTION . '[' . $key . ']' ); ?>" value="1" <?php checked( $s[ $key ], 'yes' ); ?> /> চালু</label>
+			<p class="description"><?php echo esc_html( $help ); ?></p></td>
+		</tr>
+		<?php
+	}
+
+	public function admin_css() {
+		echo '<style>
+		.sr-wrap .sr-lead{font-size:14px;max-width:720px}
+		.sr-card{background:#fff;border:1px solid #dcdcde;border-left-width:4px;border-radius:6px;padding:4px 18px 14px;margin:14px 0;max-width:760px}
+		.sr-card h2{margin:12px 0 6px}
+		.sr-card.sr-ok{border-left-color:#10b981}.sr-card.sr-bad{border-left-color:#d63638}.sr-card.sr-idle{border-left-color:#dba617}
+		.column-salesrescue{width:120px}
+		.sr-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;line-height:18px;white-space:nowrap}
+		.sr-low{background:#d1fae5;color:#065f46}.sr-medium{background:#fef3c7;color:#92400e}.sr-high{background:#fee2e2;color:#991b1b}.sr-none{background:#f0f0f1;color:#50575e}
+		.sr-sub{display:block;color:#646970;font-size:11px;margin-top:2px}
+		</style>';
+	}
+
+	/* ------------------------------------------------------------------ API */
+
+	/**
+	 * POSTs JSON to SalesRescue. Returns the decoded answer, or ['ok'=>false,'error'=>...].
+	 */
+	public static function api( $path, $body, $timeout = 8, $blocking = true ) {
+		$key = self::key();
+		if ( '' === $key ) {
+			return array( 'ok' => false, 'error' => 'API key দেওয়া হয়নি।' );
+		}
+		$response = wp_remote_post(
+			rtrim( SALESRESCUE_API_BASE, '/' ) . '/api/plugin/' . $path,
+			array(
+				'timeout'  => $timeout,
+				'blocking' => $blocking,
+				'headers'  => array(
+					'Content-Type'         => 'application/json',
+					'X-SalesRescue-Key'    => $key,
+					'X-SalesRescue-Plugin' => SALESRESCUE_VERSION,
+				),
+				'body'     => wp_json_encode( $body ),
+			)
+		);
+		if ( ! $blocking ) {
+			return array( 'ok' => true );
+		}
+		if ( is_wp_error( $response ) ) {
+			return array( 'ok' => false, 'error' => 'SalesRescue-এ পৌঁছানো যায়নি: ' . $response->get_error_message() );
+		}
+		$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		if ( ! is_array( $data ) ) {
+			return array( 'ok' => false, 'error' => 'SalesRescue থেকে ঠিক উত্তর আসেনি (HTTP ' . (int) wp_remote_retrieve_response_code( $response ) . ').' );
+		}
+		return $data;
+	}
+
+	/* ------------------------------------------------------------------ 1. capture */
+
+	public function enqueue_capture() {
+		if ( ! self::on( 'capture' ) || is_admin() ) {
+			return;
+		}
+		$scope = self::settings()['capture_scope'];
+		if ( 'checkout' === $scope ) {
+			if ( ! function_exists( 'is_checkout' ) || ! is_checkout() ) {
+				return;
+			}
+			if ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) {
+				return;
+			}
+		}
+		$src = rtrim( SALESRESCUE_API_BASE, '/' ) . '/api/snippet/' . rawurlencode( self::key() );
+		wp_enqueue_script( 'salesrescue-capture', $src, array(), null, array( 'in_footer' => true, 'strategy' => 'defer' ) );
+	}
+
+	/* ------------------------------------------------------------------ 2. risk at checkout */
+
+	/** Asks SalesRescue about this phone once per checkout (cached in the session for 10 minutes). */
+	private function risk_for( $phone, $state, $city, $address ) {
+		$cache_key = 'sr_' . md5( $phone . '|' . $state . '|' . $city );
+		$session   = function_exists( 'WC' ) && WC()->session ? WC()->session : null;
+		if ( $session ) {
+			$cached = $session->get( self::SESSION_RISK );
+			if ( is_array( $cached ) && isset( $cached['key'], $cached['at'], $cached['data'] ) && $cached['key'] === $cache_key && time() - (int) $cached['at'] < 600 ) {
+				return $cached['data'];
+			}
+		}
+		$data = self::api(
+			'risk',
+			array(
+				'phone'   => $phone,
+				'state'   => $state,
+				'city'    => $city,
+				'address' => $address,
+			),
+			8
+		);
+		if ( empty( $data['ok'] ) ) {
+			// SalesRescue unreachable or key wrong: never stop the sale.
+			$data = array( 'ok' => true, 'decision' => 'allow', 'reason' => 'unavailable' );
+		}
+		if ( $session ) {
+			$session->set( self::SESSION_RISK, array( 'key' => $cache_key, 'at' => time(), 'data' => $data, 'phone' => $phone ) );
+		}
+		return $data;
+	}
+
+	private static function clean_trx( $value ) {
+		$value = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $value ) );
+		return ( strlen( $value ) >= 6 && strlen( $value ) <= 30 ) ? $value : '';
+	}
+
+	private static function advance_message( $data ) {
+		$amount  = isset( $data['advanceRequired'] ) ? (int) $data['advanceRequired'] : 0;
+		$numbers = array();
+		if ( ! empty( $data['bkashNumber'] ) ) {
+			$numbers[] = 'bKash: ' . $data['bkashNumber'];
+		}
+		if ( ! empty( $data['nagadNumber'] ) ) {
+			$numbers[] = 'Nagad: ' . $data['nagadNumber'];
+		}
+		return sprintf(
+			'এই অর্ডার কনফার্ম করতে ডেলিভারি চার্জ ৳%d অগ্রিম পাঠাতে হবে (%s, Send Money)। টাকা পাঠিয়ে নিচের "অগ্রিম পেমেন্টের TrxID" ঘরে TrxID লিখে আবার অর্ডার করুন।',
+			$amount,
+			implode( ', ', $numbers )
+		);
+	}
+
+	/**
+	 * The shared decision. Returns '' when the order may go ahead, or the message to show.
+	 */
+	private function decide( $phone, $payment_method, $state, $city, $address, $trx ) {
+		if ( ! self::on( 'risk' ) || '' === trim( (string) $phone ) ) {
+			return '';
+		}
+		if ( 'yes' === self::settings()['risk_cod_only'] && 'cod' !== $payment_method ) {
+			return '';
+		}
+		$data     = $this->risk_for( $phone, $state, $city, $address );
+		$decision = isset( $data['decision'] ) ? $data['decision'] : 'allow';
+		if ( 'block' === $decision && 'yes' === self::settings()['block'] ) {
+			return isset( $data['message'] ) ? (string) $data['message'] : 'দুঃখিত, এই নম্বরে এই মুহূর্তে অর্ডার নেওয়া যাচ্ছে না।';
+		}
+		if ( 'advance' === $decision && 'yes' === self::settings()['advance'] && '' === self::clean_trx( $trx ) ) {
+			if ( function_exists( 'WC' ) && WC()->session ) {
+				WC()->session->set( 'salesrescue_need_advance', array( 'phone' => $phone, 'at' => time(), 'data' => $data ) );
+			}
+			return self::advance_message( $data );
+		}
+		return '';
+	}
+
+	public function classic_checkout_validation( $data, $errors ) {
+		if ( ! is_wp_error( $errors ) || $errors->has_errors() ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the checkout nonce.
+		$trx     = isset( $_POST[ self::FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ self::FIELD ] ) ) : '';
+		$message = $this->decide(
+			isset( $data['billing_phone'] ) ? $data['billing_phone'] : '',
+			isset( $data['payment_method'] ) ? $data['payment_method'] : '',
+			isset( $data['billing_state'] ) ? $data['billing_state'] : '',
+			isset( $data['billing_city'] ) ? $data['billing_city'] : '',
+			trim( ( isset( $data['billing_address_1'] ) ? $data['billing_address_1'] : '' ) . ' ' . ( isset( $data['billing_address_2'] ) ? $data['billing_address_2'] : '' ) ),
+			$trx
+		);
+		if ( '' !== $message ) {
+			$errors->add( 'salesrescue', $message );
+		}
+	}
+
+	/** The TrxID box, shown only after SalesRescue asked this customer for an advance. */
+	public function render_advance_box() {
+		if ( ! self::on( 'risk' ) || ! function_exists( 'WC' ) || ! WC()->session ) {
+			return;
+		}
+		$need = WC()->session->get( 'salesrescue_need_advance' );
+		if ( ! is_array( $need ) || time() - (int) $need['at'] > 1800 ) {
+			return;
+		}
+		$data = $need['data'];
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$value = isset( $_POST[ self::FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ self::FIELD ] ) ) : '';
+		?>
+		<div class="salesrescue-advance" style="border:1px solid #f59e0b;background:#fffbeb;border-radius:8px;padding:12px 14px;margin:0 0 14px">
+			<p style="margin:0 0 8px;font-weight:600">অগ্রিম ডেলিভারি চার্জ: ৳<?php echo (int) $data['advanceRequired']; ?></p>
+			<p style="margin:0 0 8px;font-size:14px">
+				<?php if ( ! empty( $data['bkashNumber'] ) ) : ?>bKash: <strong><?php echo esc_html( $data['bkashNumber'] ); ?></strong><?php endif; ?>
+				<?php if ( ! empty( $data['nagadNumber'] ) ) : ?> &nbsp; Nagad: <strong><?php echo esc_html( $data['nagadNumber'] ); ?></strong><?php endif; ?>
+				(Send Money)
+			</p>
+			<label for="salesrescue_trx" style="display:block;font-size:14px;margin-bottom:4px">অগ্রিম পেমেন্টের TrxID <abbr class="required" title="required">*</abbr></label>
+			<input type="text" class="input-text" name="<?php echo esc_attr( self::FIELD ); ?>" id="salesrescue_trx" value="<?php echo esc_attr( $value ); ?>" placeholder="যেমন: 9A7B6C5D4E" autocomplete="off" style="width:100%" />
+		</div>
+		<?php
+	}
+
+	public function classic_order_processed( $order_id, $posted_data, $order ) {
+		if ( ! $order instanceof WC_Order ) {
+			$order = wc_get_order( $order_id );
+		}
+		if ( ! $order ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$trx = isset( $_POST[ self::FIELD ] ) ? self::clean_trx( sanitize_text_field( wp_unslash( $_POST[ self::FIELD ] ) ) ) : '';
+		$this->attach_risk( $order, $trx );
+	}
+
+	/** Block checkout: an optional TrxID field the customer fills only when asked. */
+	public function register_block_field() {
+		if ( ! function_exists( 'woocommerce_register_additional_checkout_field' ) || ! self::on( 'risk' ) || 'yes' !== self::settings()['advance'] ) {
+			return;
+		}
+		try {
+			woocommerce_register_additional_checkout_field(
+				array(
+					'id'       => self::BLOCK_FIELD,
+					'label'    => 'অগ্রিম পেমেন্টের TrxID (চাওয়া হলে দিন)',
+					'location' => 'order',
+					'type'     => 'text',
+					'required' => false,
+				)
+			);
+		} catch ( \Throwable $e ) {
+			// Older WooCommerce: block checkout falls back to the error message only.
+			unset( $e );
+		}
+	}
+
+	public function block_checkout_validation( $order, $request ) {
+		if ( ! $order instanceof WC_Order ) {
+			return;
+		}
+		$trx = '';
+		$add = is_object( $request ) && method_exists( $request, 'get_param' ) ? $request->get_param( 'additional_fields' ) : null;
+		if ( is_array( $add ) && isset( $add[ self::BLOCK_FIELD ] ) ) {
+			$trx = (string) $add[ self::BLOCK_FIELD ];
+		}
+		$payment = is_object( $request ) && method_exists( $request, 'get_param' ) ? (string) $request->get_param( 'payment_method' ) : $order->get_payment_method();
+		$message = $this->decide(
+			$order->get_billing_phone(),
+			$payment ? $payment : $order->get_payment_method(),
+			$order->get_billing_state(),
+			$order->get_billing_city(),
+			trim( $order->get_billing_address_1() . ' ' . $order->get_billing_address_2() ),
+			$trx
+		);
+		if ( '' !== $message ) {
+			if ( class_exists( '\Automattic\WooCommerce\StoreApi\Exceptions\RouteException' ) ) {
+				throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( 'salesrescue_checkout', $message, 400 );
+			}
+			throw new \Exception( $message );
+		}
+		$this->attach_risk( $order, self::clean_trx( $trx ), false );
+	}
+
+	/** Saves the risk answer on the order (meta + note) so it shows in the orders list. */
+	private function attach_risk( WC_Order $order, $trx, $save = true ) {
+		if ( ! function_exists( 'WC' ) || ! WC()->session ) {
+			return;
+		}
+		$cached = WC()->session->get( self::SESSION_RISK );
+		$data   = is_array( $cached ) && isset( $cached['data'] ) ? $cached['data'] : null;
+		if ( $data && isset( $cached['phone'] ) && $cached['phone'] !== $order->get_billing_phone() ) {
+			$data = null;
+		}
+		if ( $data && ! empty( $data['riskLevel'] ) ) {
+			$order->update_meta_data( self::META_RISK, wp_json_encode( $data ) );
+			$order->add_order_note( self::note_text( $data, $trx ) );
+		}
+		if ( '' !== $trx ) {
+			$order->update_meta_data( self::META_TRX, $trx );
+		}
+		if ( $save ) {
+			$order->save();
+		}
+		WC()->session->set( 'salesrescue_need_advance', null );
+	}
+
+	private static function level_text( $level ) {
+		$map = array(
+			'low'     => 'কম',
+			'medium'  => 'মাঝারি',
+			'high'    => 'বেশি',
+			'blocked' => 'ব্লক',
+		);
+		return isset( $map[ $level ] ) ? $map[ $level ] : $level;
+	}
+
+	private static function note_text( $data, $trx ) {
+		$parts   = array( 'SalesRescue রিস্ক: ' . self::level_text( $data['riskLevel'] ) );
+		$courier = isset( $data['courier'] ) && is_array( $data['courier'] ) ? $data['courier'] : array();
+		if ( isset( $courier['successRatio'] ) && null !== $courier['successRatio'] ) {
+			$parts[] = sprintf( 'কুরিয়ার সাকসেস %d%% (মোট %d, ডেলিভারি %d, বাতিল %d)', (int) $courier['successRatio'], (int) $courier['totalOrders'], (int) $courier['deliveredOrders'], (int) $courier['cancelledOrders'] );
+		} elseif ( ! empty( $courier['label'] ) ) {
+			$parts[] = (string) $courier['label'];
+		}
+		if ( ! empty( $data['duplicateWarning'] ) ) {
+			$parts[] = 'গত ৩০ মিনিটে এই নম্বর থেকে আরেকটা অর্ডার/চেষ্টা';
+		}
+		if ( ! empty( $data['advanceRequired'] ) ) {
+			$parts[] = 'অগ্রিম ৳' . (int) $data['advanceRequired'];
+		}
+		if ( '' !== $trx ) {
+			$parts[] = 'TrxID: ' . $trx;
+		}
+		return implode( ' · ', $parts );
+	}
+
+	/* ------------------------------------------------------------------ 3. order sync */
+
+	public function order_status_changed( $order_id, $from, $to, $order = null ) {
+		if ( ! self::on( 'order_sync' ) ) {
+			return;
+		}
+		if ( ! $order instanceof WC_Order ) {
+			$order = wc_get_order( $order_id );
+		}
+		if ( ! $order || ! $order->get_billing_phone() ) {
+			return;
+		}
+		$items = array();
+		foreach ( $order->get_items() as $item ) {
+			$items[] = $item->get_name() . ' × ' . $item->get_quantity();
+			if ( count( $items ) >= 5 ) {
+				break;
+			}
+		}
+		$trx = (string) $order->get_meta( self::META_TRX );
+		if ( '' === $trx && function_exists( 'wc_get_container' ) ) {
+			$block_trx = $order->get_meta( '_wc_other/' . self::BLOCK_FIELD );
+			$trx       = self::clean_trx( $block_trx );
+		}
+		self::api(
+			'order',
+			array(
+				'orderId'       => (string) $order->get_order_number(),
+				'status'        => (string) $to,
+				'previous'      => (string) $from,
+				'phone'         => $order->get_billing_phone(),
+				'name'          => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
+				'address'       => trim( $order->get_billing_address_1() . ' ' . $order->get_billing_address_2() ),
+				'city'          => $order->get_billing_city(),
+				'state'         => $order->get_billing_state(),
+				'total'         => (string) $order->get_total(),
+				'paymentMethod' => $order->get_payment_method(),
+				'products'      => implode( ', ', $items ),
+				'advanceTrxId'  => $trx,
+			),
+			5,
+			false
+		);
+	}
+
+	/* ------------------------------------------------------------------ 4. orders list column */
+
+	public function add_column( $columns ) {
+		$out = array();
+		foreach ( $columns as $key => $label ) {
+			$out[ $key ] = $label;
+			if ( 'order_status' === $key ) {
+				$out['salesrescue'] = 'SalesRescue';
+			}
+		}
+		if ( ! isset( $out['salesrescue'] ) ) {
+			$out['salesrescue'] = 'SalesRescue';
+		}
+		return $out;
+	}
+
+	public function render_column_legacy( $column, $post_id ) {
+		if ( 'salesrescue' === $column ) {
+			$this->render_badge( wc_get_order( $post_id ) );
+		}
+	}
+
+	public function render_column_hpos( $column, $order ) {
+		if ( 'salesrescue' === $column ) {
+			$this->render_badge( $order instanceof WC_Order ? $order : wc_get_order( $order ) );
+		}
+	}
+
+	private function render_badge( $order ) {
+		if ( ! $order ) {
+			return;
+		}
+		$raw  = $order->get_meta( self::META_RISK );
+		$data = $raw ? json_decode( (string) $raw, true ) : null;
+		if ( ! is_array( $data ) || empty( $data['riskLevel'] ) ) {
+			echo '<span class="sr-badge sr-none">—</span>';
+			return;
+		}
+		$level = in_array( $data['riskLevel'], array( 'low', 'medium', 'high' ), true ) ? $data['riskLevel'] : 'high';
+		echo '<span class="sr-badge sr-' . esc_attr( $level ) . '">' . esc_html( 'রিস্ক ' . self::level_text( $data['riskLevel'] ) ) . '</span>';
+		$courier = isset( $data['courier'] ) && is_array( $data['courier'] ) ? $data['courier'] : array();
+		if ( isset( $courier['successRatio'] ) && null !== $courier['successRatio'] ) {
+			echo '<span class="sr-sub">' . esc_html( sprintf( 'সাকসেস %d%% · %d অর্ডার', (int) $courier['successRatio'], (int) $courier['totalOrders'] ) ) . '</span>';
+		}
+		$trx = (string) $order->get_meta( self::META_TRX );
+		if ( '' !== $trx ) {
+			echo '<span class="sr-sub">TrxID: ' . esc_html( $trx ) . '</span>';
+		}
+	}
+}
+
+SalesRescue_WC::instance();
+
+/** After a checkout error, refresh the order review so the TrxID box appears right away. */
+add_action(
+	'wp_enqueue_scripts',
+	function () {
+		if ( function_exists( 'is_checkout' ) && is_checkout() && wp_script_is( 'wc-checkout', 'registered' ) ) {
+			wp_add_inline_script(
+				'wc-checkout',
+				'jQuery(function($){$(document.body).on("checkout_error",function(){if(!$("#salesrescue_trx").length){$(document.body).trigger("update_checkout");}});});'
+			);
+		}
+	},
+	30
+);
