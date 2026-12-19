@@ -25,6 +25,8 @@ export type AdminStoreRow = {
   leads30d: number;
   recovered30d: number;
   lastLeadAt: string | null;
+  checkoutDown: boolean;
+  smsReady: boolean;
   pendingPayments: number;
   createdAt: string;
 };
@@ -39,7 +41,7 @@ export async function listAdminStores(query: string): Promise<AdminStoreRow[]> {
   const rows = await sql.query(
     `SELECT s.id, s.name, s.slug, s.owner_name, s.email, s.phone, s.platform, s.website_url, s.admin_note,
             s.plan_id, pl.name AS plan_name, COALESCE(pl.price_monthly, 0) AS plan_price,
-            s.paid_until, s.suspended, s.created_at,
+            s.paid_until, s.suspended, s.created_at, s.checkout_alert_open, s.sms_provider, s.sms_api_key IS NOT NULL AS has_sms_key,
             (SELECT COUNT(*) FROM leads l WHERE l.store_id = s.id AND l.created_at >= now() - interval '30 days')::int AS leads_30d,
             (SELECT COUNT(*) FROM leads l WHERE l.store_id = s.id AND l.status = 'recovered' AND l.created_at >= now() - interval '30 days')::int AS recovered_30d,
             (SELECT MAX(created_at) FROM leads l WHERE l.store_id = s.id) AS last_lead_at,
@@ -75,6 +77,8 @@ export async function listAdminStores(query: string): Promise<AdminStoreRow[]> {
       leads30d: asNumber(r.leads_30d, 0),
       recovered30d: asNumber(r.recovered_30d, 0),
       lastLeadAt: iso(r.last_lead_at),
+      checkoutDown: asBoolean(r.checkout_alert_open, false),
+      smsReady: String(r.sms_provider ?? "none") !== "none" && asBoolean(r.has_sms_key, false),
       pendingPayments: asNumber(r.pending_payments, 0),
       createdAt: iso(r.created_at) ?? "",
     };

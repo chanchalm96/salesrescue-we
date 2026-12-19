@@ -5,13 +5,22 @@ import { findStoreById } from "@/lib/stores";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
 export const metadata: Metadata = {
   title: "ইনভয়েস — Super Admin",
   robots: { index: false, follow: false },
 };
 
-export default async function AdminInvoicePage({ params }: { params: Promise<{ id: string }> }) {
+export default function AdminInvoicePage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={<main id="main" className="min-h-screen bg-[#F1EFE8]" />}>
+      <InvoiceGate params={params} />
+    </Suspense>
+  );
+}
+
+async function InvoiceGate({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/super-admin");

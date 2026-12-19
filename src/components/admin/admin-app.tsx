@@ -59,6 +59,8 @@ type StoreRow = {
   leads30d: number;
   recovered30d: number;
   lastLeadAt: string | null;
+  checkoutDown: boolean;
+  smsReady: boolean;
   pendingPayments: number;
   createdAt: string;
 };
@@ -74,8 +76,21 @@ type Payment = {
   senderPhone: string | null;
   status: "pending" | "approved" | "rejected";
   note: string | null;
+  promoCode?: string | null;
+  discount?: number;
   createdAt: string;
 };
+type PromoCode = {
+  id: string;
+  code: string;
+  percentOff: number;
+  maxUses: number | null;
+  usedCount: number;
+  expiresAt: string | null;
+  isActive: boolean;
+  note: string | null;
+};
+type Announcement = { active: boolean; tone: "info" | "warning"; textBn: string; textEn: string };
 type Overview = {
   stores: number;
   active: number;
@@ -426,6 +441,11 @@ function PaymentList({ payments, onChanged }: { payments: Payment[]; onChanged: 
                 {item.method === "bkash" ? "bKash" : "Nagad"} · TrxID <span className="font-numeric text-white">{item.trxId}</span> · {t("প্রেরক", "Sender")}{" "}
                 <span className="font-numeric">{item.senderPhone}</span> · {date(item.createdAt)}
               </span>
+              {item.promoCode ? (
+                <span className="block text-xs text-[#7DD3FC]">
+                  {t("প্রোমো", "Promo")} {item.promoCode} · −{taka(item.discount ?? 0)}
+                </span>
+              ) : null}
               {item.note ? <span className="block text-xs text-[#94A3B8]">{t("নোট", "Note")}: {item.note}</span> : null}
             </span>
             {item.status === "pending" ? (
@@ -450,8 +470,15 @@ function PaymentList({ payments, onChanged }: { payments: Payment[]; onChanged: 
                 </button>
               </span>
             ) : (
-              <span className={`shrink-0 font-semibold ${item.status === "approved" ? "text-[#34D399]" : "text-[#FCA5A5]"}`}>
-                {item.status === "approved" ? t("অনুমোদিত", "Approved") : t("বাতিল", "Rejected")}
+              <span className="flex shrink-0 items-center gap-3">
+                {item.status === "approved" ? (
+                  <a className="text-xs font-semibold text-emerald underline underline-offset-2" href={`/super-admin/invoice/${item.id}`} target="_blank" rel="noreferrer">
+                    {t("ইনভয়েস", "Invoice")}
+                  </a>
+                ) : null}
+                <span className={`font-semibold ${item.status === "approved" ? "text-[#34D399]" : "text-[#FCA5A5]"}`}>
+                  {item.status === "approved" ? t("অনুমোদিত", "Approved") : t("বাতিল", "Rejected")}
+                </span>
               </span>
             )}
           </li>
@@ -573,6 +600,7 @@ function StoresPanel() {
                 {t(`৩০ দিনে লিড ${num(store.leads30d)}, উদ্ধার ${num(store.recovered30d)}`, `${num(store.leads30d)} leads in 30 days, ${num(store.recovered30d)} recovered`)}
                 {store.pendingPayments > 0 ? <span className="text-[#FCD34D]"> · {t("যাচাই বাকি পেমেন্ট", "Payments to check")} {num(store.pendingPayments)}</span> : null}
               </p>
+              <StoreHealth store={store} />
               {store.adminNote ? <p className="text-xs text-[#94A3B8]">{t("নোট", "Note")}: {store.adminNote}</p> : null}
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="min-h-9 rounded-full bg-white/10 px-3 text-sm font-semibold" onClick={() => setEditing(store)}>
@@ -610,6 +638,28 @@ function StoresPanel() {
           }}
         />
       ) : null}
+    </div>
+  );
+}
+
+/** Is this shop actually sending leads? Helps spot a broken snippet before the owner complains. */
+function StoreHealth({ store }: { store: StoreRow }) {
+  const { t, date } = useAdminT();
+  const [now] = useState(() => Date.now());
+  const days = store.lastLeadAt ? (now - new Date(store.lastLeadAt).getTime()) / 86_400_000 : null;
+  const chips: { label: string; tone: string }[] = [];
+  if (days === null) chips.push({ label: t("এখনো কোনো লিড আসেনি", "No leads yet"), tone: "bg-white/10 text-[#CBD5E1]" });
+  else if (days > 3) chips.push({ label: t(`শেষ লিড ${date(store.lastLeadAt)}`, `Last lead ${date(store.lastLeadAt)}`), tone: "bg-[#F59E0B]/15 text-[#FCD34D]" });
+  else chips.push({ label: t("লিড আসছে", "Leads coming in"), tone: "bg-[#10B981]/15 text-[#34D399]" });
+  if (store.checkoutDown) chips.push({ label: t("চেকআউট পেজ ডাউন", "Checkout page down"), tone: "bg-[#EF4444]/15 text-[#FCA5A5]" });
+  if (!store.smsReady) chips.push({ label: t("SMS সেট করা নেই", "SMS not set up"), tone: "bg-white/10 text-[#CBD5E1]" });
+  return (
+    <div className="flex flex-wrap gap-1.5" aria-label={t("সংযোগের অবস্থা", "Integration health")}>
+      {chips.map((chip) => (
+        <span key={chip.label} className={`inline-flex min-h-6 items-center rounded-full px-2.5 text-xs font-semibold ${chip.tone}`}>
+          {chip.label}
+        </span>
+      ))}
     </div>
   );
 }
@@ -900,7 +950,154 @@ function PlansPanel() {
           }}
         />
       ) : null}
+      <PromoCodesCard />
     </div>
+  );
+}
+
+function PromoCodesCard() {
+  const { t, msg, num, date } = useAdminT();
+  const { data, error, reload } = useLoad<{ promoCodes: PromoCode[] }>("/api/super-admin/promo-codes");
+  const [form, setForm] = useState({ code: "", percentOff: "20", maxUses: "", expiresAt: "", note: "" });
+  const [fail, setFail] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFail("");
+    setNotice("");
+    setBusy(true);
+    try {
+      await api("/api/super-admin/promo-codes", { method: "POST", body: JSON.stringify(form) });
+      setNotice(t(`${form.code.toUpperCase()} কোড তৈরি হয়েছে।`, `Code ${form.code.toUpperCase()} created.`));
+      setForm({ code: "", percentOff: form.percentOff, maxUses: "", expiresAt: "", note: "" });
+      void reload();
+    } catch (err) {
+      setFail(err instanceof Error ? msg(err.message) : t("হয়নি।", "That didn't work."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggle(promo: PromoCode) {
+    try {
+      await api(`/api/super-admin/promo-codes/${promo.id}`, { method: "PATCH", body: JSON.stringify({ isActive: !promo.isActive }) });
+      void reload();
+    } catch (err) {
+      setFail(err instanceof Error ? msg(err.message) : t("হয়নি।", "That didn't work."));
+    }
+  }
+
+  return (
+    <section className={`${panel} mt-2 grid gap-4 p-5`}>
+      <div>
+        <h2 className="font-semibold">{t("প্রোমো কোড", "Promo codes")}</h2>
+        <p className="mt-1 text-sm text-[#94A3B8]">
+          {t("দোকান মালিক পেমেন্টের সময় কোড দিলে ছাড় নিজে থেকে বসে যাবে। পেমেন্ট অনুমোদন দিলে ব্যবহার গোনা হয়।", "When a shop enters a code at payment, the discount is applied for them. A use is counted when you approve the payment.")}
+        </p>
+      </div>
+      <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(event) => void create(event)}>
+        <Field label={t("কোড", "Code")}>
+          <input className={`${darkField} uppercase`} value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value.toUpperCase() })} placeholder="EID25" required />
+        </Field>
+        <Field label={t("ছাড় (%)", "Discount (%)")}>
+          <input className={darkField} inputMode="numeric" value={form.percentOff} onChange={(event) => setForm({ ...form, percentOff: event.target.value })} required />
+        </Field>
+        <Field label={t("কতবার (খালি = সীমাহীন)", "Uses (empty = no limit)")}>
+          <input className={darkField} inputMode="numeric" value={form.maxUses} onChange={(event) => setForm({ ...form, maxUses: event.target.value })} />
+        </Field>
+        <Field label={t("শেষ তারিখ (ঐচ্ছিক)", "Ends on (optional)")}>
+          <input className={darkField} type="date" value={form.expiresAt} onChange={(event) => setForm({ ...form, expiresAt: event.target.value })} />
+        </Field>
+        <div className="flex items-end">
+          <button type="submit" className="glow-btn w-full" disabled={busy}>
+            {t("কোড তৈরি করুন", "Create code")}
+          </button>
+        </div>
+      </form>
+      {notice ? <p className="text-sm text-[#34D399]">{notice}</p> : null}
+      {fail ? <p className="text-sm text-[#FCA5A5]">{fail}</p> : null}
+      {!data ? (
+        <Loading error={error} />
+      ) : data.promoCodes.length === 0 ? (
+        <p className="text-sm text-[#94A3B8]">{t("এখনো কোনো কোড নেই।", "No codes yet.")}</p>
+      ) : (
+        <ul className="grid gap-2">
+          {data.promoCodes.map((promo) => (
+            <li key={promo.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] p-3 text-sm">
+              <span className="min-w-0">
+                <span className="font-numeric font-semibold text-white">{promo.code}</span>
+                <span className="text-[#94A3B8]">
+                  {" "}· {num(promo.percentOff)}% {t("ছাড়", "off")} · {t("ব্যবহার", "Used")} {num(promo.usedCount)}
+                  {promo.maxUses !== null ? `/${num(promo.maxUses)}` : ""}
+                  {promo.expiresAt ? ` · ${t("শেষ", "Ends")} ${date(promo.expiresAt)}` : ""}
+                </span>
+              </span>
+              <button
+                type="button"
+                className={`min-h-8 rounded-full px-3 text-xs font-semibold ${promo.isActive ? "bg-[#10B981]/15 text-[#34D399]" : "bg-white/10 text-white/60"}`}
+                onClick={() => void toggle(promo)}
+                aria-pressed={promo.isActive}
+              >
+                {promo.isActive ? t("চালু (বন্ধ করুন)", "On (turn off)") : t("বন্ধ (চালু করুন)", "Off (turn on)")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function AnnouncementCard() {
+  const { t, msg } = useAdminT();
+  const { data, error } = useLoad<{ announcement: Announcement }>("/api/super-admin/announcement");
+  const [draft, setDraft] = useState<Announcement | null>(null);
+  const [notice, setNotice] = useState("");
+  const [fail, setFail] = useState("");
+  const current = draft ?? data?.announcement ?? null;
+  if (!current) return <Loading error={error} />;
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setNotice("");
+    setFail("");
+    try {
+      const result = await api<{ announcement: Announcement }>("/api/super-admin/announcement", { method: "PATCH", body: JSON.stringify(current) });
+      setDraft(result.announcement);
+      setNotice(result.announcement.active ? t("সব দোকানের ড্যাশবোর্ডে দেখাচ্ছে।", "Showing on every shop's dashboard.") : t("ঘোষণা বন্ধ।", "Notice is off."));
+    } catch (err) {
+      setFail(err instanceof Error ? msg(err.message) : t("সেভ হয়নি।", "Could not save."));
+    }
+  }
+
+  return (
+    <form className={`${panel} grid content-start gap-3 p-5`} onSubmit={(event) => void save(event)}>
+      <h2 className="font-semibold">{t("সব দোকানের জন্য ঘোষণা", "Notice for all shops")}</h2>
+      <p className="text-sm text-[#94A3B8]">{t("যেমন নতুন ফিচার, মেইনটেন্যান্স বা অফার। দোকান মালিক বন্ধ করলে আর দেখবেন না, নতুন ঘোষণা দিলে আবার দেখবেন।", "For new features, maintenance or offers. A shop that closes it won't see it again until you post a new one.")}</p>
+      <label className="flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-medium">
+        <input type="checkbox" className="h-4 w-4 accent-[#10B981]" checked={current.active} onChange={(event) => setDraft({ ...current, active: event.target.checked })} />
+        {t("ড্যাশবোর্ডে দেখান", "Show on dashboards")}
+      </label>
+      <Field label={t("বাংলা লেখা", "Bangla text")}>
+        <textarea className={`${darkField} min-h-20 py-2`} maxLength={300} value={current.textBn} onChange={(event) => setDraft({ ...current, textBn: event.target.value })} />
+      </Field>
+      <Field label={t("English লেখা (ঐচ্ছিক)", "English text (optional)")}>
+        <textarea className={`${darkField} min-h-20 py-2`} maxLength={300} value={current.textEn} onChange={(event) => setDraft({ ...current, textEn: event.target.value })} />
+      </Field>
+      <Field label={t("ধরন", "Type")}>
+        <select className={darkField} value={current.tone} onChange={(event) => setDraft({ ...current, tone: event.target.value === "warning" ? "warning" : "info" })}>
+          <option value="info">{t("তথ্য (সবুজ)", "Info (green)")}</option>
+          <option value="warning">{t("সতর্কতা (হলুদ)", "Warning (amber)")}</option>
+        </select>
+      </Field>
+      {notice ? <p className="text-sm text-[#34D399]">{notice}</p> : null}
+      {fail ? <p className="text-sm text-[#FCA5A5]">{fail}</p> : null}
+      <button type="submit" className="glow-btn">
+        {t("সেভ করুন", "Save")}
+      </button>
+    </form>
   );
 }
 
@@ -1081,6 +1278,7 @@ function SettingsPanel({ email }: { email: string }) {
         </button>
       </form>
       <TwoFactorCard />
+      <AnnouncementCard />
     </div>
   );
 }
@@ -1195,6 +1393,10 @@ type AuditLog = {
 };
 
 const auditLabels: Record<string, [string, string]> = {
+  "promo.create": ["প্রোমো কোড তৈরি", "Promo code created"],
+  "promo.enable": ["প্রোমো কোড চালু", "Promo code turned on"],
+  "promo.disable": ["প্রোমো কোড বন্ধ", "Promo code turned off"],
+  "settings.announcement_update": ["ঘোষণা বদলানো", "Notice updated"],
   "admin.login": ["অ্যাডমিন লগইন", "Admin login"],
   "admin.login_recovery_code": ["রিকভারি কোডে লগইন", "Login with a recovery code"],
   "admin.login_failed": ["ভুল পাসওয়ার্ডে লগইনের চেষ্টা", "Login attempt with a wrong password"],
@@ -1225,6 +1427,7 @@ const auditFilters = [
   { id: "store.", label: "দোকান", labelEn: "Shops" },
   { id: "payment.", label: "পেমেন্ট", labelEn: "Payments" },
   { id: "plan.", label: "প্যাকেজ", labelEn: "Plans" },
+  { id: "promo.", label: "প্রোমো কোড", labelEn: "Promo codes" },
 ] as const;
 
 function detailText(details: Record<string, unknown>): string {

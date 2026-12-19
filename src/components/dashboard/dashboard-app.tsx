@@ -1,5 +1,6 @@
 "use client";
 
+import { AnnouncementBar } from "@/components/dashboard/announcement-bar";
 import { AccessBanner, BillingTab } from "@/components/dashboard/billing-tab";
 import { CampaignsTab } from "@/components/dashboard/campaigns-tab";
 import { ConnectionsTab } from "@/components/dashboard/connections-tab";
@@ -303,6 +304,7 @@ export function DashboardApp({ store }: { store: SessionStore }) {
               </button>
             </div>
           ) : null}
+          <AnnouncementBar />
           {tab !== "billing" && store.access ? <AccessBanner access={store.access} onBilling={() => openTab("billing")} /> : null}
           {tab === "overview" ? (
             <OverviewTab

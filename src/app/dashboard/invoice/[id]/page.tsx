@@ -4,13 +4,22 @@ import { findPayment } from "@/lib/billing";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 
 export const metadata: Metadata = {
   title: "ইনভয়েস — SalesRescue",
   robots: { index: false, follow: false },
 };
 
-export default async function ShopInvoicePage({ params }: { params: Promise<{ id: string }> }) {
+export default function ShopInvoicePage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={<main id="main" className="min-h-screen bg-[#F1EFE8]" />}>
+      <InvoiceGate params={params} />
+    </Suspense>
+  );
+}
+
+async function InvoiceGate({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const store = await getCurrentStore();
   if (!store) redirect("/login");
