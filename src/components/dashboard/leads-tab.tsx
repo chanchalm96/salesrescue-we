@@ -87,12 +87,15 @@ export function LeadsTab({
   manualOpen = false,
   onManualOpenChange,
   onChanged,
+  liveTick = 0,
 }: {
   storeName?: string;
   wooOrders?: boolean;
   manualOpen?: boolean;
   onManualOpenChange?: (open: boolean) => void;
   onChanged?: () => void;
+  /** Goes up by the number of new leads the panel hears about. */
+  liveTick?: number;
 }) {
   const { locale, t, tr, count, taka, message, courier } = useI18n();
   const copy = t.leads;
@@ -229,6 +232,31 @@ export function LeadsTab({
     };
   }, [status, query, call]);
 
+  // New leads arrived while the panel was open: refresh quietly, unless the owner is
+  // in the middle of something, then offer a bar instead of moving the list under them.
+  const [waiting, setWaiting] = useState(0);
+  const seenTick = useRef(liveTick);
+  useEffect(() => {
+    if (liveTick === seenTick.current) return;
+    const added = liveTick - seenTick.current;
+    seenTick.current = liveTick;
+    const active = document.activeElement;
+    const typing = active instanceof HTMLElement && active.matches("input, textarea, select, [contenteditable=true]");
+    const busy = typing || Boolean(query) || Boolean(wooLead || courierLead || profilePhone || manualOpen || waMenu);
+    if (busy) {
+      setWaiting((value) => value + added);
+      return;
+    }
+    fetchLeadBundle(status, query, call)
+      .then((data) => {
+        setLeads(data.leads);
+        setCounts(data.counts);
+        setCallCounts(data.callCounts);
+        setDueCallbacks(data.dueCallbacks);
+      })
+      .catch(() => undefined);
+  }, [liveTick, status, query, call, wooLead, courierLead, profilePhone, manualOpen, waMenu]);
+
   async function act(id: string, body: Record<string, unknown>) {
     setNotice("");
     setError("");
@@ -271,6 +299,18 @@ export function LeadsTab({
 
   return (
     <div className="grid min-w-0 gap-4">
+      {waiting > 0 ? (
+        <button
+          type="button"
+          className="notice-pop flex items-center justify-center gap-2 rounded-full border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-2 text-sm font-semibold text-[#34D399] hover:bg-[#10B981]/20"
+          onClick={() => {
+            setWaiting(0);
+            void load();
+          }}
+        >
+          {tr(`${count(waiting)}টা নতুন লিড এসেছে, দেখান`, `${waiting} new lead${waiting === 1 ? "" : "s"}, show`)}
+        </button>
+      ) : null}
       <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 gap-2 overflow-x-auto pb-1" role="group" aria-label={copy.filterAria}>
           {filters.map((item) => {

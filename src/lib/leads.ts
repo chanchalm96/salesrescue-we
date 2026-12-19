@@ -779,3 +779,45 @@ export async function customerHistory(storeId: string, phone: string): Promise<C
     }),
   };
 }
+
+export type LiveLead = {
+  id: string;
+  customerName: string;
+  phone: string;
+  status: string;
+  productSummary: string;
+  cartValue: number;
+  source: string;
+};
+
+/** Leads created after `since` (DB clock), newest first, for the panel's live alerts. */
+export async function newLeadsSince(storeId: string, since: string | null): Promise<{ now: string; leads: LiveLead[]; total: number }> {
+  const sql = getSql();
+  const clock = await sql.query(`SELECT now() AS now`, []);
+  const now = new Date(String((clock[0] as Record<string, unknown>).now)).toISOString();
+  const sinceDate = since ? new Date(since) : null;
+  if (!sinceDate || Number.isNaN(sinceDate.getTime())) return { now, leads: [], total: 0 };
+  const rows = await sql.query(
+    `SELECT id, customer_name, phone_raw, phone_normalized, status, product_summary, cart_value, source,
+            COUNT(*) OVER () AS total
+       FROM leads
+      WHERE store_id = $1 AND created_at > $2 AND created_at <= $3
+      ORDER BY created_at DESC
+      LIMIT 5`,
+    [storeId, sinceDate.toISOString(), now],
+  );
+  const leads = rows.map((raw) => {
+    const row = raw as Record<string, unknown>;
+    return {
+      id: asText(row.id) ?? "",
+      customerName: asText(row.customer_name) ?? "",
+      phone: asText(row.phone_normalized) || asText(row.phone_raw) || "",
+      status: asText(row.status) ?? "",
+      productSummary: asText(row.product_summary) ?? "",
+      cartValue: asNumber(row.cart_value, 0),
+      source: asText(row.source) ?? "",
+    };
+  });
+  const total = rows.length ? Number((rows[0] as Record<string, unknown>).total) || leads.length : 0;
+  return { now, leads, total };
+}

@@ -568,7 +568,8 @@ html[data-sr-theme="light"] .sr-dashboard .text-\[\#94A3B8\] {
   color: #475569;
 }
 
-html[data-sr-theme="light"] .sr-dashboard .text-\[\#34D399\] {
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#34D399\],
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#A7F3D0\] {
   color: #047857;
 }
 

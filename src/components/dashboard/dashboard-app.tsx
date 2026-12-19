@@ -8,6 +8,7 @@ import { LeadsTab } from "@/components/dashboard/leads-tab";
 import { OverviewTab, type OverviewPayload } from "@/components/dashboard/overview-tab";
 import { CompactPreferences, DashboardPreferences } from "@/components/dashboard/preferences";
 import { useI18n } from "@/components/dashboard/prefs";
+import { AlertBell, LiveToasts, notifyNewLeads, useLiveLeads, useTitleCount, type LiveLead } from "@/components/dashboard/live-alerts";
 import { RiskTab } from "@/components/dashboard/risk-tab";
 import { SettingsTab } from "@/components/dashboard/settings-tab";
 import { SupportDialog, type SupportView } from "@/components/dashboard/support-panel";
@@ -79,6 +80,9 @@ export function DashboardApp({
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
   const [overviewError, setOverviewError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [liveTick, setLiveTick] = useState(0);
+  const [unseenLeads, setUnseenLeads] = useState(0);
+  const [toasts, setToasts] = useState<{ key: string; lead: LiveLead; more: number }[]>([]);
   const [apiKey, setApiKey] = useState(store.apiKey);
   const [propApiKey, setPropApiKey] = useState(store.apiKey);
   if (propApiKey !== store.apiKey) {
@@ -94,6 +98,32 @@ export function DashboardApp({
     setSupportView(view);
     setSupportOpen(true);
   }
+
+  useLiveLeads((leads, total) => {
+    const lead = leads[0];
+    setToasts((items) => [{ key: `${lead.id}-${Date.now()}`, lead, more: Math.max(0, total - 1) }, ...items].slice(0, 3));
+    if (document.hidden || tab !== "leads") setUnseenLeads((value) => value + total);
+    setRefreshKey((value) => value + 1);
+    setLiveTick((value) => value + total);
+    notifyNewLeads(leads, (item) => ({
+      title: item.status === "incomplete" ? (locale === "en" ? "New incomplete order" : "নতুন অসম্পূর্ণ অর্ডার") : locale === "en" ? "New order" : "নতুন অর্ডার",
+      body: [item.customerName || item.phone, item.cartValue > 0 ? `৳${item.cartValue.toLocaleString("en-US")}` : "", item.productSummary].filter(Boolean).join(" · "),
+    }));
+  });
+  useTitleCount(unseenLeads);
+  const dismissToast = useCallback((key: string) => setToasts((items) => items.filter((item) => item.key !== key)), []);
+
+  useEffect(() => {
+    const seen = () => {
+      if (!document.hidden && tab === "leads") setUnseenLeads(0);
+    };
+    window.addEventListener("focus", seen);
+    document.addEventListener("visibilitychange", seen);
+    return () => {
+      window.removeEventListener("focus", seen);
+      document.removeEventListener("visibilitychange", seen);
+    };
+  }, [tab]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -130,6 +160,7 @@ export function DashboardApp({
   function openTab(next: TabId) {
     setSettingsFocus(null);
     if (next !== "leads") setLeadOpen(false);
+    if (next === "leads") setUnseenLeads(0);
     setTab(next);
   }
 
@@ -259,6 +290,7 @@ export function DashboardApp({
                 <div className="hidden sm:flex">
                   <DashboardPreferences />
                 </div>
+                <AlertBell />
                 <button
                   type="button"
                   className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-[#34D399]"
@@ -323,8 +355,9 @@ export function DashboardApp({
             <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{copy.subtitle}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 [&>a]:flex-1 [&>button]:flex-1 sm:[&>a]:flex-none sm:[&>button]:flex-none">
-            <div className="hidden lg:flex">
+            <div className="hidden items-center gap-2 lg:flex">
               <DashboardPreferences />
+              <AlertBell />
             </div>
             <HeaderAction tab={tab} orderHref={orderHref} onConnections={() => openTab("connections")} onNewLead={openNewLead} />
           </div>
@@ -366,6 +399,7 @@ export function DashboardApp({
               manualOpen={leadOpen}
               onManualOpenChange={setLeadOpen}
               onChanged={() => setRefreshKey((value) => value + 1)}
+              liveTick={liveTick}
             />
           ) : null}
           {tab === "risk" ? (
@@ -387,6 +421,14 @@ export function DashboardApp({
           {tab === "billing" ? <BillingTab /> : null}
         </div>
       </div>
+      <LiveToasts
+        items={toasts}
+        onDismiss={dismissToast}
+        onOpen={(key) => {
+          dismissToast(key);
+          openTab("leads");
+        }}
+      />
       <SupportDialog open={supportOpen} onClose={closeSupport} page={tab} initialView={supportView} onSeen={markRepliesSeen} />
     </div>
   );
