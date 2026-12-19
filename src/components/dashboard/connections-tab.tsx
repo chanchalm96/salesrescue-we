@@ -1,5 +1,6 @@
 "use client";
 
+import { MessengerCard } from "@/components/dashboard/messenger-card";
 import { useI18n } from "@/components/dashboard/prefs";
 import { panel } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
@@ -24,8 +25,10 @@ export function ConnectionsTab({
   onApiKey,
   onOpenLeads,
   onActivity,
+  messengerNotice,
 }: {
   store: SessionStore;
+  messengerNotice?: string | null;
   onApiKey?: (apiKey: string) => void;
   onOpenLeads?: () => void;
   onActivity?: () => void;
@@ -192,7 +195,10 @@ export function ConnectionsTab({
         ) : null}
       </section>
 
+      {store.platform === "facebook" ? <MessengerCard notice={messengerNotice} /> : null}
       {store.platform === "woocommerce" || !store.platform ? <PluginCard keyBlock={<CopyBlock caption={copy.keyCaption} value={apiKey} display={shownKey} ready actions={revealButton} />} /> : null}
+
+      {store.platform !== "facebook" ? <MessengerCard notice={messengerNotice} /> : null}
 
       <HubCard step={copy.step(digits("1"))} title={copy.snippetTitle} body={copy.snippetBody}>
         <CopyBlock caption="snippet.js" value={snippet} display={revealed ? undefined : maskSecret(snippet, apiKey)} ready={ready} />

@@ -382,3 +382,41 @@ ALTER TABLE leads ADD COLUMN IF NOT EXISTS external_status TEXT;
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS plugin_version TEXT;
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS plugin_seen_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS leads_store_external_order_idx ON leads (store_id, external_order_id) WHERE external_order_id IS NOT NULL;
+
+-- Messenger auto-collect: Facebook pages a shop connected, and the chat buffer per customer.
+CREATE TABLE IF NOT EXISTS messenger_pages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  page_id TEXT NOT NULL,
+  page_name TEXT NOT NULL DEFAULT '',
+  access_token TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT false,
+  auto_reply BOOLEAN NOT NULL DEFAULT true,
+  auto_reply_text TEXT,
+  leads_count INTEGER NOT NULL DEFAULT 0,
+  last_message_at TIMESTAMPTZ,
+  last_error TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS messenger_pages_store_page_idx ON messenger_pages (store_id, page_id);
+CREATE UNIQUE INDEX IF NOT EXISTS messenger_pages_active_page_idx ON messenger_pages (page_id) WHERE active;
+
+CREATE TABLE IF NOT EXISTS messenger_threads (
+  page_id TEXT NOT NULL,
+  psid TEXT NOT NULL,
+  store_id UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  buffer TEXT NOT NULL DEFAULT '',
+  customer_name TEXT,
+  lead_id UUID REFERENCES leads(id) ON DELETE SET NULL,
+  replied_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (page_id, psid)
+);
+CREATE INDEX IF NOT EXISTS messenger_threads_updated_idx ON messenger_threads (updated_at);
+
+CREATE TABLE IF NOT EXISTS messenger_events (
+  mid TEXT PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS messenger_events_created_idx ON messenger_events (created_at);

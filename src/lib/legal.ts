@@ -53,6 +53,10 @@ export const privacyPolicy: LegalDoc = {
           en: "Records of SMS, WhatsApp follow-ups and call status, so the shop can see who was contacted.",
         },
         {
+          bn: "Facebook Messenger (দোকান নিজের পেজ যুক্ত করলে): পেজের নাম ও আইডি, পেজের অ্যাক্সেস টোকেন (এনক্রিপ্ট করে রাখা), আর কাস্টমারের পাঠানো মেসেজের লেখা ও নাম। মেসেজের লেখা শুধু ফোন নম্বর, ঠিকানা আর পণ্য খুঁজে লিড বানাতে ব্যবহার হয়, ৪৮ ঘণ্টা পর আর রাখা হয় না।",
+          en: "Facebook Messenger (if a shop connects its page): page name and ID, the page access token (stored encrypted), and the text and name in customer messages. Message text is used only to find the phone number, address and product to make a lead, and is not kept beyond 48 hours.",
+        },
+        {
           bn: "পেমেন্টের তথ্য: প্যাকেজ, মাস, টাকার অঙ্ক, bKash বা Nagad-এর TrxID আর পাঠানো নম্বর। কার্ড বা পিন আমরা কখনো নিই না।",
           en: "Payment details: plan, months, amount, bKash or Nagad TrxID and sender number. We never take card details or PINs.",
         },
@@ -83,6 +87,7 @@ export const privacyPolicy: LegalDoc = {
         },
         { bn: "BD Courier: কুরিয়ার রিস্ক চেকের জন্য শুধু মোবাইল নম্বর।", en: "BD Courier: only the mobile number, for the courier risk check." },
         { bn: "Telegram: দোকান চালু করলে শুধু সেই দোকানের সাপ্তাহিক সারাংশ।", en: "Telegram: only the shop's weekly summary, if the shop turns it on." },
+        { bn: "Meta (Facebook): দোকান Messenger যুক্ত করলে, অটো-রিপ্লাই পাঠাতে আর কাস্টমারের নাম জানতে।", en: "Meta (Facebook): if a shop connects Messenger, to send the auto-reply and read the customer's name." },
       ],
     },
     {

@@ -115,6 +115,16 @@ function parsePrice(value: string): number | null {
   return amount > 0 ? amount : null;
 }
 
+const CHAT_WORDS =
+  /[?？!]|\b(vai|bhai|bro|apu|ache|koto|dam|price|order|lagbe|chai|hello|hi|ok|thanks|plz|please|kivabe|deliver|delivery|available)\b|ভাই|আপু|আছে|কত|দাম|অর্ডার|লাগবে|চাই|দিন|হবে|কিভাবে|ডেলিভারি|ধন্যবাদ/iu;
+
+function looksLikeName(line: string): boolean {
+  if (line.length > 40 || /[0-9০-৯@/]/.test(line) || CHAT_WORDS.test(line)) return false;
+  if (findDistrict(line) !== null) return false;
+  if (labelled(line, [...LABELS.address, ...LABELS.product, ...LABELS.price, ...LABELS.phone])) return false;
+  return line.trim().split(/\s+/).length <= 4;
+}
+
 function cleanName(value: string): string | null {
   const name = value.replace(/[0-9০-৯+]/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
   return name.length >= 2 ? name : null;
@@ -198,11 +208,10 @@ export function parseCustomerMessage(text: string): ParsedMessage {
     if (line) address = (phoneCandidates(line).length || line.length > 120 ? addressPart(line) : line).slice(0, 400);
   }
   if (!name && lines.length >= 2) {
-    // A short first line with no digits is often the name ("Rahim\n017…\nMirpur").
-    const first = lines[0];
-    if (first.length <= 40 && !/[0-9০-৯]/.test(first) && findDistrict(first) === null && !labelled(first, [...LABELS.address, ...LABELS.product, ...LABELS.price, ...LABELS.phone])) {
-      name = cleanName(first);
-    }
+    // An unlabelled name is a short line right before the number ("Rahim\n017…\nMirpur").
+    const phoneLine = lines.findIndex((line) => phoneCandidates(line).length > 0);
+    const candidate = phoneLine > 0 ? lines[phoneLine - 1] : null;
+    if (candidate && looksLikeName(candidate)) name = cleanName(candidate);
   }
 
   return {

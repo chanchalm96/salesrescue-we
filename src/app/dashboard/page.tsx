@@ -14,16 +14,20 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function DashboardPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default function DashboardPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <Suspense fallback={<DashboardFallback title="ড্যাশবোর্ড লোড হচ্ছে…" />}>
-      <DashboardGate />
+      <DashboardGate searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function DashboardGate() {
+async function DashboardGate({ searchParams }: { searchParams: SearchParams }) {
   await connection();
+  const params = await searchParams;
+  const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? null;
   let store;
   try {
     store = await getCurrentStore();
@@ -39,7 +43,7 @@ async function DashboardGate() {
   if (!store) redirect("/login");
   return (
     <main id="main">
-      <DashboardApp store={sessionStore(store)} />
+      <DashboardApp store={sessionStore(store)} initialTab={first(params.tab)} messengerNotice={first(params.messenger)?.slice(0, 20) ?? null} />
     </main>
   );
 }

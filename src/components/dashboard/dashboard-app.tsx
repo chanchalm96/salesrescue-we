@@ -56,9 +56,19 @@ function BrandLockup({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function DashboardApp({ store }: { store: SessionStore }) {
+export function DashboardApp({
+  store,
+  initialTab,
+  messengerNotice,
+}: {
+  store: SessionStore;
+  initialTab?: string | null;
+  messengerNotice?: string | null;
+}) {
   const { locale, t, count: formatBadge, message } = useI18n();
-  const [tab, setTab] = useState<TabId>("overview");
+  const [tab, setTab] = useState<TabId>(() =>
+    tabMeta.some((item) => item.id === initialTab) ? (initialTab as TabId) : "overview",
+  );
   const [loggingOut, setLoggingOut] = useState(false);
   const [leadOpen, setLeadOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
@@ -369,6 +379,7 @@ export function DashboardApp({ store }: { store: SessionStore }) {
               onApiKey={setApiKey}
               onOpenLeads={() => openTab("leads")}
               onActivity={() => setRefreshKey((value) => value + 1)}
+              messengerNotice={messengerNotice}
             />
           ) : null}
           {tab === "settings" ? <SettingsTab focus={settingsFocus} jump={settingsJump} /> : null}
