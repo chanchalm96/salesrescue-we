@@ -25,6 +25,10 @@ export type ProviderStat = {
   cancelled: number;
   ratio: number | null;
   name?: string;
+  /** Parcel count given only as a range, such as "10+" (SteadFast now reports this way). */
+  range?: string;
+  /** The courier sent a success rate but no parcel counts, so it isn't added to the totals. */
+  ratioOnly?: boolean;
 };
 
 export type FraudReport = {
@@ -115,6 +119,25 @@ function ratioFor(totalOrders: number, deliveredOrders: number, ratioRaw: number
   return Math.max(0, Math.min(100, Math.round(ratio)));
 }
 
+const RANGE_PATTERN = /^\s*\d+\s*(\+|-\s*\d+)\s*$/;
+
+/** Finds a parcel range like "10+" or "5-10", from a range field or a non-numeric total. */
+function readRange(row: Record<string, unknown>): string | undefined {
+  const candidates = [
+    row.parcel_range,
+    row.parcelRange,
+    row.range,
+    row.total_parcel_range,
+    row.total_range,
+    row.total_parcel,
+    row.total,
+  ];
+  for (const value of candidates) {
+    if (typeof value === "string" && RANGE_PATTERN.test(value)) return value.replace(/\s+/g, "");
+  }
+  return undefined;
+}
+
 function readBucket(value: unknown): ProviderStat | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
@@ -126,17 +149,22 @@ function readBucket(value: unknown): ProviderStat | null {
     row.cancelled_parcel ?? row.cancelled ?? row.cancel ?? row.returned ?? row.cancelled_orders,
   );
   const ratioRaw = finiteNumber(row.success_ratio ?? row.successRatio ?? row.ratio);
-  if (total === null && delivered === null && cancelled === null && ratioRaw === null) return null;
+  if (total === null && delivered === null && cancelled === null && ratioRaw === null && !readRange(row)) return null;
   const totalOrders = Math.max(0, Math.round(total ?? 0));
   const deliveredOrders = Math.max(0, Math.round(delivered ?? 0));
   const cancelledOrders = Math.max(0, Math.round(cancelled ?? 0));
   const name = typeof row.name === "string" && row.name.trim() ? row.name.trim() : undefined;
+  const range = readRange(row);
+  const flaggedRateOnly = row.rate_only === true || row.rateOnly === true;
+  const ratioOnly = totalOrders <= 0 && ratioRaw !== null && (flaggedRateOnly || Boolean(range) || ratioRaw > 0);
   return {
     total: totalOrders,
     delivered: deliveredOrders,
     cancelled: cancelledOrders,
-    ratio: ratioFor(totalOrders, deliveredOrders, ratioRaw),
+    ratio: ratioOnly ? Math.max(0, Math.min(100, Math.round(ratioRaw ?? 0))) : ratioFor(totalOrders, deliveredOrders, ratioRaw),
     ...(name ? { name } : {}),
+    ...(range ? { range } : {}),
+    ...(ratioOnly ? { ratioOnly: true } : {}),
   };
 }
 
@@ -235,8 +263,14 @@ export function parseBdCourierPayload(payload: unknown): CourierSummary | null {
   const deliveredOrders = summary?.delivered ?? deliveredFromProviders;
   const cancelledOrders = summary?.cancelled ?? cancelledFromProviders;
   if (!summary && providerList.length === 0 && reports.length === 0) return null;
+  const ratioOnly = providerList.filter((item) => item.ratioOnly && item.ratio !== null);
+  // With no exact counts at all, fall back to the rate a courier did share (e.g. SteadFast "10+, 100%").
   const successRatio =
-    totalOrders > 0 ? (summary?.ratio ?? Math.round((deliveredOrders / totalOrders) * 100)) : null;
+    totalOrders > 0
+      ? (summary?.ratio ?? Math.round((deliveredOrders / totalOrders) * 100))
+      : ratioOnly.length > 0
+        ? Math.round(ratioOnly.reduce((sum, item) => sum + (item.ratio ?? 0), 0) / ratioOnly.length)
+        : null;
   const note = fraudReportNote(reports.length);
   return {
     source: "bdcourier",

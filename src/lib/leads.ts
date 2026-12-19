@@ -16,6 +16,16 @@ import type { DailyActivityPoint, Funnel30d, PeakHours } from "@/lib/view-types"
 export const LEAD_STATUSES = ["incomplete", "recovered", "ordered", "blocked"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
+/**
+ * When an open checkout turns into an order: "recovered" only if we actually helped (an SMS or
+ * WhatsApp/call went out, or the customer came back after 30+ minutes). A customer who simply
+ * finished checking out a minute later is a normal "ordered" sale, so recovery numbers stay honest.
+ */
+export const PLACED_STATUS_SQL = `CASE
+  WHEN sms_sent_at IS NOT NULL OR followup_sent_at IS NOT NULL OR call_status <> 'pending'
+    OR created_at < now() - interval '30 minutes'
+  THEN 'recovered' ELSE 'ordered' END`;
+
 export const CALL_STATUSES = ["pending", "no_answer", "callback", "confirmed", "fake"] as const;
 export type CallStatus = (typeof CALL_STATUSES)[number];
 
@@ -541,7 +551,7 @@ export async function markRecoveredByPhone(store: StoreRecord, input: {
   const sql = getSql();
   const rows = await sql.query(
     `UPDATE leads
-     SET status = 'recovered',
+     SET status = ${PLACED_STATUS_SQL},
          external_order_id = COALESCE($3, external_order_id),
          cart_value = CASE WHEN $4::int IS NULL THEN cart_value ELSE $4::int END,
          sms_status = CASE WHEN sms_status = 'pending' THEN 'skipped' ELSE sms_status END,

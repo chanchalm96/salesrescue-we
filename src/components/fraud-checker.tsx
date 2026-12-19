@@ -155,12 +155,27 @@ export function FraudChecker() {
                       {stat.ratio === null ? t("নেই", "None") : `${stat.ratio}%`}
                     </p>
                   </div>
-                  <p className="mt-1 text-[13px] leading-5 text-ivory/65">
-                    {t("মোট", "Total")} {stat.total} · {t("ডেলিভার্ড", "Delivered")} {stat.delivered} · {t("বাতিল", "Cancelled")} {stat.cancelled}
-                  </p>
+                  {stat.ratioOnly ? (
+                    <p className="mt-1 text-[13px] leading-5 text-ivory/65">
+                      {stat.range ? `${t("পার্সেল", "Parcels")} ${stat.range} · ` : ""}
+                      {t("শুধু সফলতার হার জানিয়েছে", "Only the success rate is reported")}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-[13px] leading-5 text-ivory/65">
+                      {t("মোট", "Total")} {stat.total} · {t("ডেলিভার্ড", "Delivered")} {stat.delivered} · {t("বাতিল", "Cancelled")} {stat.cancelled}
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>
+          ) : null}
+          {breakdown.some(([, stat]) => stat.ratioOnly) ? (
+            <p className="text-[13px] leading-5 text-ivory/60">
+              {t(
+                "কিছু কুরিয়ার (যেমন SteadFast) এখন শুধু সফলতার হার আর আনুমানিক পার্সেল সংখ্যা জানায়, ঠিক সংখ্যা জানায় না। তাই সেগুলো মোট হিসাবে যোগ করা হয়নি।",
+                "Some couriers (such as SteadFast) now share only a success rate and a rough parcel range, not exact counts. Those aren't added to the totals.",
+              )}
+            </p>
           ) : null}
           {result.reports.length > 0 ? (
             <section className="rounded-2xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3">

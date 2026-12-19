@@ -28,7 +28,7 @@ type RiskPayload = {
       label: string;
       note?: string;
       reports?: FraudReport[];
-      providerBreakdown: Record<string, { total: number; delivered: number; cancelled: number; ratio: number | null; name?: string }>;
+      providerBreakdown: Record<string, { total: number; delivered: number; cancelled: number; ratio: number | null; name?: string; range?: string; ratioOnly?: boolean }>;
     };
   };
   courierPlan?: CourierPlan;
@@ -237,8 +237,9 @@ export function RiskTab({
                     <li key={name} className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl bg-[#041510] px-3 py-2">
                       <span>{name === "store" ? copy.store : stat.name?.trim() || name}</span>
                       <span className="font-numeric tabular-nums text-ivory/80">
-                        {count(stat.delivered)}/{count(stat.total)}
-                        {stat.ratio === null ? ` · ${copy.none}` : ` (${percent(stat.ratio)})`}
+                        {stat.ratioOnly
+                          ? `${stat.range ?? "—"} (${percent(stat.ratio ?? 0)})`
+                          : `${count(stat.delivered)}/${count(stat.total)}${stat.ratio === null ? ` · ${copy.none}` : ` (${percent(stat.ratio)})`}`}
                       </span>
                     </li>
                   ))}

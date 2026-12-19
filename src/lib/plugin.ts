@@ -1,7 +1,7 @@
 import { storeIsServed } from "@/lib/billing";
 import { getSql } from "@/lib/db";
 import { HttpError, textField } from "@/lib/http";
-import { upsertLead, type LeadDraft } from "@/lib/leads";
+import { PLACED_STATUS_SQL, upsertLead, type LeadDraft } from "@/lib/leads";
 import { findStoreByApiKey, type StoreRecord } from "@/lib/stores";
 import { dhakaTodayKey } from "@/lib/overview-series";
 
@@ -104,7 +104,7 @@ export async function syncPluginOrder(
 
   const recovered = await sql.query(
     `UPDATE leads SET
-       status = 'recovered',
+       status = ${PLACED_STATUS_SQL},
        external_order_id = $3,
        external_status = $4,
        cart_value = CASE WHEN $5::int > 0 THEN $5::int ELSE cart_value END,
@@ -124,7 +124,7 @@ export async function syncPluginOrder(
   if (recovered.length) {
     // Close any older open checkouts for the same phone so they get no SMS.
     await sql.query(
-      `UPDATE leads SET status = 'recovered', sms_status = CASE WHEN sms_status = 'pending' THEN 'skipped' ELSE sms_status END, updated_at = now()
+      `UPDATE leads SET status = ${PLACED_STATUS_SQL}, sms_status = CASE WHEN sms_status = 'pending' THEN 'skipped' ELSE sms_status END, updated_at = now()
        WHERE store_id = $1 AND phone_normalized = $2 AND status = 'incomplete' AND created_at >= now() - interval '7 days'`,
       [store.id, draft.phoneNormalized],
     );
