@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       SalesRescue for WooCommerce
  * Plugin URI:        https://salesrescue.com
- * Description:       অসম্পূর্ণ অর্ডার রিকভারি, কুরিয়ার রিস্ক চেক, ফেক অর্ডার ব্লক, আংশিক COD আর অর্ডার সিঙ্ক — এক plugin-এ। শুধু API key দিন।
- * Version:           1.0.0
+ * Description:       Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync in one plugin. Just add your API key.
+ * Version:           1.1.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            SalesRescue
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SALESRESCUE_VERSION', '1.0.0' );
+define( 'SALESRESCUE_VERSION', '1.1.0' );
 define( 'SALESRESCUE_FILE', __FILE__ );
 if ( ! defined( 'SALESRESCUE_API_BASE' ) ) {
 	define( 'SALESRESCUE_API_BASE', 'https://salesrescue.com' );
@@ -117,6 +117,26 @@ final class SalesRescue_WC {
 		return 'yes' === $settings[ $key ] && '' !== $settings['api_key'];
 	}
 
+	/** True when WordPress is set to Bangla (for this admin user, or for the site on the front end). */
+	private static function is_bn() {
+		$locale = function_exists( 'determine_locale' ) ? determine_locale() : get_locale();
+		return 0 === strpos( (string) $locale, 'bn' );
+	}
+
+	/** Plan names come from the panel in Bangla; show the English name on English sites. */
+	private static function plan_name( $name ) {
+		if ( self::is_bn() ) {
+			return $name;
+		}
+		$map = array( 'স্টার্টার' => 'Starter', 'গ্রোথ' => 'Growth', 'প্রো' => 'Pro', 'ট্রায়াল' => 'Trial', 'ফ্রি ট্রায়াল' => 'Free trial', 'স্ট্যান্ডার্ড' => 'Standard' );
+		return isset( $map[ $name ] ) ? $map[ $name ] : $name;
+	}
+
+	/** English by default; Bangla when WordPress runs in Bangla. */
+	private static function t( $en, $bn ) {
+		return self::is_bn() ? $bn : $en;
+	}
+
 	private static function key() {
 		return trim( (string) self::settings()['api_key'] );
 	}
@@ -168,12 +188,12 @@ final class SalesRescue_WC {
 			return;
 		}
 		if ( ! class_exists( 'WooCommerce' ) ) {
-			echo '<div class="notice notice-error"><p><strong>SalesRescue:</strong> এই plugin চালাতে WooCommerce লাগবে।</p></div>';
+			echo '<div class="notice notice-error"><p><strong>SalesRescue:</strong> ' . esc_html( self::t( 'This plugin needs WooCommerce.', 'এই plugin চালাতে WooCommerce লাগবে।' ) ) . '</p></div>';
 			return;
 		}
 		if ( '' === self::key() ) {
 			$url = admin_url( 'admin.php?page=salesrescue' );
-			echo '<div class="notice notice-warning"><p><strong>SalesRescue</strong> চালু করতে আপনার API key দিন। <a href="' . esc_url( $url ) . '">এখনই সেটআপ করুন →</a></p></div>';
+			echo '<div class="notice notice-warning"><p><strong>SalesRescue:</strong> ' . esc_html( self::t( 'Add your API key to turn it on.', 'চালু করতে আপনার API key দিন।' ) ) . ' <a href="' . esc_url( $url ) . '">' . esc_html( self::t( 'Set up now →', 'এখনই সেটআপ করুন →' ) ) . '</a></p></div>';
 		}
 	}
 
@@ -220,32 +240,32 @@ final class SalesRescue_WC {
 		?>
 		<div class="wrap sr-wrap">
 			<h1>SalesRescue</h1>
-			<p class="sr-lead">অসম্পূর্ণ অর্ডার ধরে, ফেক আর ঝুঁকির COD অর্ডার আটকায়, প্রতিটা অর্ডার আপনার SalesRescue প্যানেলে পাঠায়।</p>
+			<p class="sr-lead"><?php echo esc_html( self::t( 'Catches abandoned checkouts, stops fake and risky COD orders, and sends every order to your SalesRescue panel.', 'অসম্পূর্ণ অর্ডার ধরে, ফেক আর ঝুঁকির COD অর্ডার আটকায়, প্রতিটা অর্ডার আপনার SalesRescue প্যানেলে পাঠায়।' ) ); ?></p>
 
 			<div class="sr-card <?php echo $ok ? 'sr-ok' : ( '' === $s['api_key'] ? 'sr-idle' : 'sr-bad' ); ?>">
 				<?php if ( '' === $s['api_key'] ) : ?>
-					<h2>১. API key দিন</h2>
-					<p>SalesRescue প্যানেল → <strong>কানেকশন হাব</strong> থেকে API key কপি করে নিচের ঘরে পেস্ট করুন, তারপর Save করুন। <a href="<?php echo $panel; ?>" target="_blank" rel="noopener">প্যানেল খুলুন ↗</a></p>
+					<h2><?php echo esc_html( self::t( '1. Add your API key', '১. API key দিন' ) ); ?></h2>
+					<p><?php echo esc_html( self::t( 'In your SalesRescue panel, open Connections, copy the API key, paste it below and click Save.', 'SalesRescue প্যানেল → কানেকশন হাব থেকে API key কপি করে নিচের ঘরে পেস্ট করুন, তারপর Save করুন।' ) ); ?> <a href="<?php echo $panel; ?>" target="_blank" rel="noopener"><?php echo esc_html( self::t( 'Open panel ↗', 'প্যানেল খুলুন ↗' ) ); ?></a></p>
 				<?php elseif ( $ok ) : ?>
-					<h2>✓ যুক্ত আছে: <?php echo esc_html( isset( $store['name'] ) ? $store['name'] : '' ); ?></h2>
+					<h2>✓ <?php echo esc_html( self::t( 'Connected:', 'যুক্ত আছে:' ) ); ?> <?php echo esc_html( isset( $store['name'] ) ? $store['name'] : '' ); ?></h2>
 					<p>
-						<?php if ( ! empty( $store['plan'] ) ) : ?>প্যাকেজ: <strong><?php echo esc_html( $store['plan'] ); ?></strong> · <?php endif; ?>
-						<?php echo ! empty( $store['active'] ) ? 'সব ফিচার চালু' : '<strong>প্যাকেজের মেয়াদ শেষ, ফিচার বন্ধ। প্যানেল থেকে রিনিউ করুন।</strong>'; ?>
-						· শেষ চেক: <?php echo esc_html( human_time_diff( (int) $status['checked'] ) ); ?> আগে
+						<?php if ( ! empty( $store['plan'] ) ) : ?><?php echo esc_html( self::t( 'Plan:', 'প্যাকেজ:' ) ); ?> <strong><?php echo esc_html( self::plan_name( $store['plan'] ) ); ?></strong> · <?php endif; ?>
+						<?php echo ! empty( $store['active'] ) ? esc_html( self::t( 'All features on', 'সব ফিচার চালু' ) ) : '<strong>' . esc_html( self::t( 'Plan expired, features are off. Renew from your panel.', 'প্যাকেজের মেয়াদ শেষ, ফিচার বন্ধ। প্যানেল থেকে রিনিউ করুন।' ) ) . '</strong>'; ?>
+						· <?php echo esc_html( sprintf( self::t( 'Last checked %s ago', 'শেষ চেক: %s আগে' ), human_time_diff( (int) $status['checked'] ) ) ); ?>
 					</p>
 					<?php if ( ! empty( $status['latest'] ) && version_compare( $status['latest'], SALESRESCUE_VERSION, '>' ) ) : ?>
-						<p><strong>নতুন ভার্সন <?php echo esc_html( $status['latest'] ); ?> এসেছে।</strong> প্যানেলের কানেকশন হাব থেকে ডাউনলোড করে আপডেট করুন।</p>
+						<p><strong><?php echo esc_html( sprintf( self::t( 'Version %s is available.', 'নতুন ভার্সন %s এসেছে।' ), $status['latest'] ) ); ?></strong> <?php echo esc_html( self::t( 'Download it from Connections in your panel to update.', 'প্যানেলের কানেকশন হাব থেকে ডাউনলোড করে আপডেট করুন।' ) ); ?></p>
 					<?php endif; ?>
 				<?php else : ?>
-					<h2>✗ যুক্ত হয়নি</h2>
-					<p><?php echo esc_html( ! empty( $status['error'] ) ? $status['error'] : 'API key দিয়ে Save চাপুন, সংযোগ নিজে থেকেই পরীক্ষা হবে।' ); ?></p>
+					<h2>✗ <?php echo esc_html( self::t( 'Not connected', 'যুক্ত হয়নি' ) ); ?></h2>
+					<p><?php echo esc_html( ! empty( $status['error'] ) ? $status['error'] : self::t( 'Add your API key and click Save. The connection is checked automatically.', 'API key দিয়ে Save চাপুন, সংযোগ নিজে থেকেই পরীক্ষা হবে।' ) ); ?></p>
 				<?php endif; ?>
 				<?php if ( '' !== $s['api_key'] ) : ?>
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 						<input type="hidden" name="action" value="salesrescue_test" />
 						<?php wp_nonce_field( 'salesrescue_test' ); ?>
-						<button class="button">সংযোগ পরীক্ষা করুন</button>
-						<a class="button button-link" href="<?php echo $panel; ?>" target="_blank" rel="noopener">SalesRescue প্যানেল ↗</a>
+						<button class="button"><?php echo esc_html( self::t( 'Test connection', 'সংযোগ পরীক্ষা করুন' ) ); ?></button>
+						<a class="button button-link" href="<?php echo $panel; ?>" target="_blank" rel="noopener"><?php echo esc_html( self::t( 'SalesRescue panel ↗', 'SalesRescue প্যানেল ↗' ) ); ?></a>
 					</form>
 				<?php endif; ?>
 			</div>
@@ -256,29 +276,29 @@ final class SalesRescue_WC {
 					<tr>
 						<th scope="row"><label for="sr-key">API key</label></th>
 						<td><input id="sr-key" type="password" autocomplete="off" class="regular-text code" name="<?php echo esc_attr( self::OPTION ); ?>[api_key]" value="<?php echo esc_attr( $s['api_key'] ); ?>" placeholder="sr_live_..." />
-						<p class="description">কানেকশন হাবের API key। এটা গোপন রাখুন।</p></td>
+						<p class="description"><?php echo esc_html( self::t( 'The API key from Connections in your panel. Keep it secret.', 'কানেকশন হাবের API key। এটা গোপন রাখুন।' ) ); ?></p></td>
 					</tr>
 					<?php
-					$this->toggle( $s, 'capture', 'অসম্পূর্ণ অর্ডার ধরা', 'চেকআউটে কাস্টমার নম্বর লিখে চলে গেলে লিড হিসেবে প্যানেলে আসবে, আর ঠিক সময়ে বাংলা SMS যাবে।' );
+					$this->toggle( $s, 'capture', self::t( 'Abandoned checkout capture', 'অসম্পূর্ণ অর্ডার ধরা' ), self::t( 'When a customer types a phone number and leaves, it shows up as a lead in your panel and gets a Bangla SMS at the right time.', 'চেকআউটে কাস্টমার নম্বর লিখে চলে গেলে লিড হিসেবে প্যানেলে আসবে, আর ঠিক সময়ে বাংলা SMS যাবে।' ) );
 					?>
 					<tr>
-						<th scope="row">কোন পেজে</th>
+						<th scope="row"><?php echo esc_html( self::t( 'Where', 'কোন পেজে' ) ); ?></th>
 						<td>
-							<label><input type="radio" name="<?php echo esc_attr( self::OPTION ); ?>[capture_scope]" value="checkout" <?php checked( $s['capture_scope'], 'checkout' ); ?> /> শুধু চেকআউট পেজ (সুপারিশকৃত)</label><br />
-							<label><input type="radio" name="<?php echo esc_attr( self::OPTION ); ?>[capture_scope]" value="all" <?php checked( $s['capture_scope'], 'all' ); ?> /> সব পেজ (ল্যান্ডিং পেজে অর্ডার ফর্ম থাকলে)</label>
+							<label><input type="radio" name="<?php echo esc_attr( self::OPTION ); ?>[capture_scope]" value="checkout" <?php checked( $s['capture_scope'], 'checkout' ); ?> /> <?php echo esc_html( self::t( 'Checkout page only (recommended)', 'শুধু চেকআউট পেজ (সুপারিশকৃত)' ) ); ?></label><br />
+							<label><input type="radio" name="<?php echo esc_attr( self::OPTION ); ?>[capture_scope]" value="all" <?php checked( $s['capture_scope'], 'all' ); ?> /> <?php echo esc_html( self::t( 'All pages (if a landing page has an order form)', 'সব পেজ (ল্যান্ডিং পেজে অর্ডার ফর্ম থাকলে)' ) ); ?></label>
 						</td>
 					</tr>
 					<?php
-					$this->toggle( $s, 'risk', 'অর্ডারের আগে কুরিয়ার রিস্ক চেক', 'অর্ডার দেওয়ার সময় নম্বরটার কুরিয়ার ডেলিভারি রেশিও দেখে নেবে। ফল অর্ডার নোট আর অর্ডার তালিকায় দেখাবে।' );
-					$this->toggle( $s, 'risk_cod_only', 'শুধু ক্যাশ অন ডেলিভারি অর্ডারে', 'অনলাইনে টাকা দেওয়া অর্ডার চেক করবে না।' );
-					$this->toggle( $s, 'block', 'ব্লকলিস্টের নম্বর আটকানো', 'প্যানেলে যে নম্বর ব্লক করেছেন, সেটা দিয়ে অর্ডার নেওয়া যাবে না।' );
-					$this->toggle( $s, 'advance', 'ঝুঁকির নম্বরে অগ্রিম ডেলিভারি চার্জ', 'রেশিও কম হলে কাস্টমারকে bKash/Nagad-এ অগ্রিম পাঠিয়ে TrxID দিতে বলবে। পরিমাণ আর নম্বর প্যানেলের সেটিংস থেকে আসে।' );
-					$this->toggle( $s, 'order_sync', 'অর্ডার সিঙ্ক', 'নতুন অর্ডার আর অর্ডারের অবস্থা (Completed, Cancelled, Refunded…) প্যানেলে যাবে। অর্ডার হলে সেই কাস্টমারকে আর রিকভারি SMS যাবে না।' );
+					$this->toggle( $s, 'risk', self::t( 'Courier risk check before the order', 'অর্ডারের আগে কুরিয়ার রিস্ক চেক' ), self::t( 'Checks the phone number\'s courier delivery ratio when the order is placed. The result shows in the order note and the orders list.', 'অর্ডার দেওয়ার সময় নম্বরটার কুরিয়ার ডেলিভারি রেশিও দেখে নেবে। ফল অর্ডার নোট আর অর্ডার তালিকায় দেখাবে।' ) );
+					$this->toggle( $s, 'risk_cod_only', self::t( 'Cash on delivery orders only', 'শুধু ক্যাশ অন ডেলিভারি অর্ডারে' ), self::t( 'Prepaid orders are not checked.', 'অনলাইনে টাকা দেওয়া অর্ডার চেক করবে না।' ) );
+					$this->toggle( $s, 'block', self::t( 'Block listed numbers', 'ব্লকলিস্টের নম্বর আটকানো' ), self::t( 'Numbers you blocked in your panel can\'t place orders.', 'প্যানেলে যে নম্বর ব্লক করেছেন, সেটা দিয়ে অর্ডার নেওয়া যাবে না।' ) );
+					$this->toggle( $s, 'advance', self::t( 'Advance delivery charge for risky numbers', 'ঝুঁকির নম্বরে অগ্রিম ডেলিভারি চার্জ' ), self::t( 'If the ratio is low, the customer is asked to send an advance by bKash/Nagad and enter the TrxID. The amount and numbers come from your panel settings.', 'রেশিও কম হলে কাস্টমারকে bKash/Nagad-এ অগ্রিম পাঠিয়ে TrxID দিতে বলবে। পরিমাণ আর নম্বর প্যানেলের সেটিংস থেকে আসে।' ) );
+					$this->toggle( $s, 'order_sync', self::t( 'Order sync', 'অর্ডার সিঙ্ক' ), self::t( 'New orders and status changes (Completed, Cancelled, Refunded…) go to your panel. Customers who ordered get no recovery SMS.', 'নতুন অর্ডার আর অর্ডারের অবস্থা (Completed, Cancelled, Refunded…) প্যানেলে যাবে। অর্ডার হলে সেই কাস্টমারকে আর রিকভারি SMS যাবে না।' ) );
 					?>
 				</table>
-				<?php submit_button( 'সেভ করুন' ); ?>
+				<?php submit_button( self::t( 'Save changes', 'সেভ করুন' ) ); ?>
 			</form>
-			<p class="description">SalesRescue কোনো কারণে সাড়া না দিলে অর্ডার আটকায় না — আপনার বিক্রি কখনো বন্ধ হবে না। ভার্সন <?php echo esc_html( SALESRESCUE_VERSION ); ?></p>
+			<p class="description"><?php echo esc_html( sprintf( self::t( 'If SalesRescue doesn\'t answer for any reason, orders still go through. Your sales never stop. Version %s', 'SalesRescue কোনো কারণে সাড়া না দিলে অর্ডার আটকায় না — আপনার বিক্রি কখনো বন্ধ হবে না। ভার্সন %s' ), SALESRESCUE_VERSION ) ); ?></p>
 		</div>
 		<?php
 	}
@@ -287,7 +307,7 @@ final class SalesRescue_WC {
 		?>
 		<tr>
 			<th scope="row"><?php echo esc_html( $label ); ?></th>
-			<td><label><input type="checkbox" name="<?php echo esc_attr( self::OPTION . '[' . $key . ']' ); ?>" value="1" <?php checked( $s[ $key ], 'yes' ); ?> /> চালু</label>
+			<td><label><input type="checkbox" name="<?php echo esc_attr( self::OPTION . '[' . $key . ']' ); ?>" value="1" <?php checked( $s[ $key ], 'yes' ); ?> /> <?php echo esc_html( self::t( 'On', 'চালু' ) ); ?></label>
 			<p class="description"><?php echo esc_html( $help ); ?></p></td>
 		</tr>
 		<?php
@@ -314,7 +334,7 @@ final class SalesRescue_WC {
 	public static function api( $path, $body, $timeout = 8, $blocking = true ) {
 		$key = self::key();
 		if ( '' === $key ) {
-			return array( 'ok' => false, 'error' => 'API key দেওয়া হয়নি।' );
+			return array( 'ok' => false, 'error' => self::t( 'No API key added.', 'API key দেওয়া হয়নি।' ) );
 		}
 		$response = wp_remote_post(
 			rtrim( SALESRESCUE_API_BASE, '/' ) . '/api/plugin/' . $path,
@@ -333,11 +353,14 @@ final class SalesRescue_WC {
 			return array( 'ok' => true );
 		}
 		if ( is_wp_error( $response ) ) {
-			return array( 'ok' => false, 'error' => 'SalesRescue-এ পৌঁছানো যায়নি: ' . $response->get_error_message() );
+			return array( 'ok' => false, 'error' => self::t( 'Could not reach SalesRescue: ', 'SalesRescue-এ পৌঁছানো যায়নি: ' ) . $response->get_error_message() );
+		}
+		if ( 401 === (int) wp_remote_retrieve_response_code( $response ) ) {
+			return array( 'ok' => false, 'error' => self::t( 'This API key is not correct. Copy it again from Connections in your panel.', 'API key সঠিক নয়। প্যানেলের কানেকশন হাব থেকে আবার কপি করুন।' ) );
 		}
 		$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 		if ( ! is_array( $data ) ) {
-			return array( 'ok' => false, 'error' => 'SalesRescue থেকে ঠিক উত্তর আসেনি (HTTP ' . (int) wp_remote_retrieve_response_code( $response ) . ').' );
+			return array( 'ok' => false, 'error' => sprintf( self::t( 'SalesRescue sent an unexpected answer (HTTP %d).', 'SalesRescue থেকে ঠিক উত্তর আসেনি (HTTP %d)।' ), (int) wp_remote_retrieve_response_code( $response ) ) );
 		}
 		return $data;
 	}
@@ -408,7 +431,7 @@ final class SalesRescue_WC {
 			$numbers[] = 'Nagad: ' . $data['nagadNumber'];
 		}
 		return sprintf(
-			'এই অর্ডার কনফার্ম করতে ডেলিভারি চার্জ ৳%d অগ্রিম পাঠাতে হবে (%s, Send Money)। টাকা পাঠিয়ে নিচের "অগ্রিম পেমেন্টের TrxID" ঘরে TrxID লিখে আবার অর্ডার করুন।',
+			self::t( 'To confirm this order, please send the delivery charge of ৳%d in advance (%s, Send Money). Then enter the TrxID in the "Advance payment TrxID" box below and place the order again.', 'এই অর্ডার কনফার্ম করতে ডেলিভারি চার্জ ৳%d অগ্রিম পাঠাতে হবে (%s, Send Money)। টাকা পাঠিয়ে নিচের "অগ্রিম পেমেন্টের TrxID" ঘরে TrxID লিখে আবার অর্ডার করুন।' ),
 			$amount,
 			implode( ', ', $numbers )
 		);
@@ -427,7 +450,7 @@ final class SalesRescue_WC {
 		$data     = $this->risk_for( $phone, $state, $city, $address );
 		$decision = isset( $data['decision'] ) ? $data['decision'] : 'allow';
 		if ( 'block' === $decision && 'yes' === self::settings()['block'] ) {
-			return isset( $data['message'] ) ? (string) $data['message'] : 'দুঃখিত, এই নম্বরে এই মুহূর্তে অর্ডার নেওয়া যাচ্ছে না।';
+			return self::t( 'Sorry, we can\'t take an order from this number right now. Please try another number.', 'দুঃখিত, এই নম্বরে এই মুহূর্তে অর্ডার নেওয়া যাচ্ছে না। অন্য নম্বর দিয়ে চেষ্টা করুন।' );
 		}
 		if ( 'advance' === $decision && 'yes' === self::settings()['advance'] && '' === self::clean_trx( $trx ) ) {
 			if ( function_exists( 'WC' ) && WC()->session ) {
@@ -471,14 +494,14 @@ final class SalesRescue_WC {
 		$value = isset( $_POST[ self::FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ self::FIELD ] ) ) : '';
 		?>
 		<div class="salesrescue-advance" style="border:1px solid #f59e0b;background:#fffbeb;border-radius:8px;padding:12px 14px;margin:0 0 14px">
-			<p style="margin:0 0 8px;font-weight:600">অগ্রিম ডেলিভারি চার্জ: ৳<?php echo (int) $data['advanceRequired']; ?></p>
+			<p style="margin:0 0 8px;font-weight:600"><?php echo esc_html( self::t( 'Advance delivery charge:', 'অগ্রিম ডেলিভারি চার্জ:' ) ); ?> ৳<?php echo (int) $data['advanceRequired']; ?></p>
 			<p style="margin:0 0 8px;font-size:14px">
 				<?php if ( ! empty( $data['bkashNumber'] ) ) : ?>bKash: <strong><?php echo esc_html( $data['bkashNumber'] ); ?></strong><?php endif; ?>
 				<?php if ( ! empty( $data['nagadNumber'] ) ) : ?> &nbsp; Nagad: <strong><?php echo esc_html( $data['nagadNumber'] ); ?></strong><?php endif; ?>
 				(Send Money)
 			</p>
-			<label for="salesrescue_trx" style="display:block;font-size:14px;margin-bottom:4px">অগ্রিম পেমেন্টের TrxID <abbr class="required" title="required">*</abbr></label>
-			<input type="text" class="input-text" name="<?php echo esc_attr( self::FIELD ); ?>" id="salesrescue_trx" value="<?php echo esc_attr( $value ); ?>" placeholder="যেমন: 9A7B6C5D4E" autocomplete="off" style="width:100%" />
+			<label for="salesrescue_trx" style="display:block;font-size:14px;margin-bottom:4px"><?php echo esc_html( self::t( 'Advance payment TrxID', 'অগ্রিম পেমেন্টের TrxID' ) ); ?> <abbr class="required" title="required">*</abbr></label>
+			<input type="text" class="input-text" name="<?php echo esc_attr( self::FIELD ); ?>" id="salesrescue_trx" value="<?php echo esc_attr( $value ); ?>" placeholder="<?php echo esc_attr( self::t( 'e.g. 9A7B6C5D4E', 'যেমন: 9A7B6C5D4E' ) ); ?>" autocomplete="off" style="width:100%" />
 		</div>
 		<?php
 	}
@@ -504,7 +527,7 @@ final class SalesRescue_WC {
 			woocommerce_register_additional_checkout_field(
 				array(
 					'id'       => self::BLOCK_FIELD,
-					'label'    => 'অগ্রিম পেমেন্টের TrxID (চাওয়া হলে দিন)',
+					'label'    => self::t( 'Advance payment TrxID (only if asked)', 'অগ্রিম পেমেন্টের TrxID (চাওয়া হলে দিন)' ),
 					'location' => 'order',
 					'type'     => 'text',
 					'required' => false,
@@ -568,27 +591,27 @@ final class SalesRescue_WC {
 
 	private static function level_text( $level ) {
 		$map = array(
-			'low'     => 'কম',
-			'medium'  => 'মাঝারি',
-			'high'    => 'বেশি',
-			'blocked' => 'ব্লক',
+			'low'     => self::t( 'Low', 'কম' ),
+			'medium'  => self::t( 'Medium', 'মাঝারি' ),
+			'high'    => self::t( 'High', 'বেশি' ),
+			'blocked' => self::t( 'Blocked', 'ব্লক' ),
 		);
 		return isset( $map[ $level ] ) ? $map[ $level ] : $level;
 	}
 
 	private static function note_text( $data, $trx ) {
-		$parts   = array( 'SalesRescue রিস্ক: ' . self::level_text( $data['riskLevel'] ) );
+		$parts   = array( 'SalesRescue ' . self::t( 'risk: ', 'রিস্ক: ' ) . self::level_text( $data['riskLevel'] ) );
 		$courier = isset( $data['courier'] ) && is_array( $data['courier'] ) ? $data['courier'] : array();
 		if ( isset( $courier['successRatio'] ) && null !== $courier['successRatio'] ) {
-			$parts[] = sprintf( 'কুরিয়ার সাকসেস %d%% (মোট %d, ডেলিভারি %d, বাতিল %d)', (int) $courier['successRatio'], (int) $courier['totalOrders'], (int) $courier['deliveredOrders'], (int) $courier['cancelledOrders'] );
+			$parts[] = sprintf( self::t( 'Courier success %d%% (total %d, delivered %d, cancelled %d)', 'কুরিয়ার সাকসেস %d%% (মোট %d, ডেলিভারি %d, বাতিল %d)' ), (int) $courier['successRatio'], (int) $courier['totalOrders'], (int) $courier['deliveredOrders'], (int) $courier['cancelledOrders'] );
 		} elseif ( ! empty( $courier['label'] ) ) {
 			$parts[] = (string) $courier['label'];
 		}
 		if ( ! empty( $data['duplicateWarning'] ) ) {
-			$parts[] = 'গত ৩০ মিনিটে এই নম্বর থেকে আরেকটা অর্ডার/চেষ্টা';
+			$parts[] = self::t( 'Another order or attempt from this number in the last 30 minutes', 'গত ৩০ মিনিটে এই নম্বর থেকে আরেকটা অর্ডার/চেষ্টা' );
 		}
 		if ( ! empty( $data['advanceRequired'] ) ) {
-			$parts[] = 'অগ্রিম ৳' . (int) $data['advanceRequired'];
+			$parts[] = self::t( 'Advance ৳', 'অগ্রিম ৳' ) . (int) $data['advanceRequired'];
 		}
 		if ( '' !== $trx ) {
 			$parts[] = 'TrxID: ' . $trx;
@@ -680,10 +703,10 @@ final class SalesRescue_WC {
 			return;
 		}
 		$level = in_array( $data['riskLevel'], array( 'low', 'medium', 'high' ), true ) ? $data['riskLevel'] : 'high';
-		echo '<span class="sr-badge sr-' . esc_attr( $level ) . '">' . esc_html( 'রিস্ক ' . self::level_text( $data['riskLevel'] ) ) . '</span>';
+		echo '<span class="sr-badge sr-' . esc_attr( $level ) . '">' . esc_html( self::t( 'Risk ', 'রিস্ক ' ) . self::level_text( $data['riskLevel'] ) ) . '</span>';
 		$courier = isset( $data['courier'] ) && is_array( $data['courier'] ) ? $data['courier'] : array();
 		if ( isset( $courier['successRatio'] ) && null !== $courier['successRatio'] ) {
-			echo '<span class="sr-sub">' . esc_html( sprintf( 'সাকসেস %d%% · %d অর্ডার', (int) $courier['successRatio'], (int) $courier['totalOrders'] ) ) . '</span>';
+			echo '<span class="sr-sub">' . esc_html( sprintf( self::t( 'Success %d%% · %d orders', 'সাকসেস %d%% · %d অর্ডার' ), (int) $courier['successRatio'], (int) $courier['totalOrders'] ) ) . '</span>';
 		}
 		$trx = (string) $order->get_meta( self::META_TRX );
 		if ( '' !== $trx ) {

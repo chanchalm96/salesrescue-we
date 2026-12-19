@@ -4,7 +4,7 @@ Tags: woocommerce, abandoned cart, cod, fraud, bangladesh
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 
 Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync for Bangladeshi WooCommerce shops.
@@ -26,6 +26,10 @@ SalesRescue সাড়া না দিলে অর্ডার কখনো 
 3. "সংযোগ পরীক্ষা করুন" চাপুন।
 
 == Changelog ==
+
+= 1.1.0 =
+* English by default; Bangla when WordPress is set to Bangla.
+* Connection is checked automatically when you save the API key.
 
 = 1.0.0 =
 * প্রথম সংস্করণ।
