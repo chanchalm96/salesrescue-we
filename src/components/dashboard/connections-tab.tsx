@@ -9,7 +9,7 @@ import { TEST_LEAD_PHONE } from "@/lib/test-lead";
 import type { SessionStore } from "@/lib/view-types";
 import { formatLeadWhen } from "@/lib/locale-format";
 import { INTEGRATIONS } from "@/lib/integrations";
-import { Check, CheckCircle2, ChevronDown, ClipboardPaste, Code2, Copy, Download, ExternalLink, Eye, EyeOff, RefreshCw, Send, Trash2 } from "lucide-react";
+import { Check, CheckCircle2, ChevronDown, ClipboardPaste, Code2, Copy, Download, ExternalLink, Eye, EyeOff, Mail, MessageCircle, RefreshCw, Send, Share2, Trash2, UserCog } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
@@ -244,6 +244,7 @@ export function ConnectionsTab({
       {rotateTools}
     </div>
   );
+  const devText = developerMessage({ platform, en, storeName: store.name, snippet, webhook, hookUrl: wooUrl, apiKey });
   const shopifyThemeSteps = en
     ? ["Shopify admin → Online Store → Themes → ⋯ → Edit code", "Open layout/theme.liquid", "Paste the line below just above </head>, then Save"]
     : ["Shopify admin → Online Store → Themes → ⋯ → Edit code", "layout/theme.liquid ফাইলটা খুলুন", "নিচের লাইনটা </head>-এর ঠিক উপরে বসিয়ে Save করুন"];
@@ -320,6 +321,7 @@ export function ConnectionsTab({
               {tr("প্লাগইন চালু থাকলে এগুলো লাগবে না। প্লাগইন বসাতে না পারলে এই পথে সংযোগ দিন।", "Not needed while the plugin is active. Use this only if you can't install the plugin.")}
             </p>
             <div className="mt-4 grid gap-3">
+              <DevShare text={devText} storeName={store.name} ready={ready} inline />
               {snippetBlock}
               <div className="rounded-2xl border border-[#7F54B3]/40 bg-[#7F54B3]/10 p-4">
                 <p className="text-sm font-semibold text-white">{tr("WooCommerce Webhook", "WooCommerce webhook")}</p>
@@ -336,6 +338,7 @@ export function ConnectionsTab({
 
       {platform === "shopify" ? (
         <>
+          <DevShare text={devText} storeName={store.name} ready={ready} />
           <HubCard step={copy.step(digits("1"))} title={tr("Shopify থিমে স্ক্রিপ্ট বসান", "Add the script to your Shopify theme")} body={tr("প্রোডাক্ট পেজের COD অর্ডার ফর্মে নম্বর দিলেই অসম্পূর্ণ লিড সেভ হবে।", "A number typed into a COD order form on your product page is saved as an incomplete lead.")}>
             <Steps lines={shopifyThemeSteps} />
             <div className="mt-3">{snippetBlock}</div>
@@ -353,6 +356,7 @@ export function ConnectionsTab({
 
       {platform === "custom" ? (
         <>
+          <DevShare text={devText} storeName={store.name} ready={ready} />
           <HubCard step={copy.step(digits("1"))} title={copy.snippetTitle} body={copy.snippetBody}>
             {snippetBlock}
           </HubCard>
@@ -678,4 +682,156 @@ function Steps({ lines }: { lines: string[] }) {
       ))}
     </ol>
   );
+}
+
+/** Everything a shop's web developer needs, as one plain-text message. */
+function developerMessage({
+  platform,
+  en,
+  storeName,
+  snippet,
+  webhook,
+  hookUrl,
+  apiKey,
+}: {
+  platform: Platform;
+  en: boolean;
+  storeName: string;
+  snippet: string;
+  webhook: string;
+  hookUrl: string;
+  apiKey: string;
+}): string {
+  const body = `{"apiKey":"${apiKey}","phone":"01XXXXXXXXX","externalOrderId":"1042","cartValue":2500,"customerName":"..."}`;
+  if (platform === "shopify") {
+    return en
+      ? [
+          `SalesRescue setup for ${storeName} (Shopify)`,
+          "",
+          "1) Theme script: Online Store → Themes → ⋯ → Edit code → layout/theme.liquid, paste just above </head>, Save:",
+          snippet,
+          "",
+          "2) Webhooks: Settings → Notifications → Webhooks → Create webhook. Format JSON, this URL, three times with the events Order creation, Checkout creation and Checkout update:",
+          hookUrl,
+          "",
+          "The key inside these lines belongs to this shop only. Please don't share it further.",
+        ].join("\n")
+      : [
+          `${storeName} — SalesRescue সেটআপ (Shopify)`,
+          "",
+          "১) থিম স্ক্রিপ্ট: Online Store → Themes → ⋯ → Edit code → layout/theme.liquid খুলে </head>-এর ঠিক উপরে বসিয়ে Save করুন:",
+          snippet,
+          "",
+          "২) Webhook: Settings → Notifications → Webhooks → Create webhook। Format JSON, নিচের URL দিয়ে তিনটা বানান — Order creation, Checkout creation আর Checkout update:",
+          hookUrl,
+          "",
+          "এই লাইনগুলোর ভেতরের কী শুধু এই দোকানের। অন্য কাউকে দেবেন না।",
+        ].join("\n");
+  }
+  return en
+    ? [
+        `SalesRescue setup for ${storeName}`,
+        "",
+        "1) Script — add once to every page (just above </body>), including the checkout page. It saves the buyer's number from the checkout form as an incomplete order:",
+        snippet,
+        "",
+        "2) When an order is placed, POST JSON to:",
+        webhook,
+        "Body (phone is required, the rest optional):",
+        body,
+        `Or send the same fields to ${hookUrl} without apiKey in the body.`,
+        "The reply is {\"ok\":true,...}. A wrong key gives 401.",
+        "",
+        "Test: type an 11-digit number in the checkout form and leave. It shows in the SalesRescue panel under Leads.",
+        "The key belongs to this shop only. Please don't share it further.",
+      ].join("\n")
+    : [
+        `${storeName} — SalesRescue সেটআপ`,
+        "",
+        "১) স্ক্রিপ্ট — সাইটের সব পেজে একবার বসান (</body>-এর ঠিক উপরে), চেকআউট পেজসহ। চেকআউট ফর্মে কাস্টমার নম্বর দিলে অসম্পূর্ণ অর্ডার হিসেবে সেভ হবে:",
+        snippet,
+        "",
+        "২) অর্ডার সম্পন্ন হলে এই ঠিকানায় JSON POST করুন:",
+        webhook,
+        "বডি (phone লাগবেই, বাকিগুলো ঐচ্ছিক):",
+        body,
+        `চাইলে বডিতে apiKey না দিয়ে ${hookUrl} ঠিকানায় একই ফিল্ড পাঠাতে পারেন।`,
+        "উত্তর আসবে {\"ok\":true,...}। কী ভুল হলে 401।",
+        "",
+        "টেস্ট: চেকআউট ফর্মে ১১ সংখ্যার নম্বর লিখে চলে যান। SalesRescue প্যানেলের লিড ট্যাবে দেখাবে।",
+        "এই কী শুধু এই দোকানের। অন্য কাউকে দেবেন না।",
+      ].join("\n");
+}
+
+/** "Send to my developer": WhatsApp, email, the phone's share sheet, or copy. */
+function DevShare({ text, storeName, ready, inline }: { text: string; storeName: string; ready: boolean; inline?: boolean }) {
+  const { tr } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const canShare = useSyncExternalStore(subscribeOrigin, () => typeof navigator.share === "function", () => false);
+  const subject = tr(`${storeName} — SalesRescue সেটআপ`, `SalesRescue setup for ${storeName}`);
+  const base =
+    "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#34D399]";
+  const btn = `${base} border border-white/10 bg-white/5 text-white`;
+  const disabled = !ready;
+  const buttons = (
+    <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+      <a
+        className={`${base} bg-[#25D366] text-[#052e16] ${disabled ? "pointer-events-none opacity-50" : ""}`}
+        href={ready ? `https://wa.me/?text=${encodeURIComponent(text)}` : undefined}
+        target="_blank"
+        rel="noreferrer"
+      >
+        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+        WhatsApp
+      </a>
+      <a
+        className={`${btn} ${disabled ? "pointer-events-none opacity-50" : ""}`}
+        href={ready ? `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}` : undefined}
+      >
+        <Mail className="h-4 w-4" aria-hidden="true" />
+        {tr("ইমেইল", "Email")}
+      </a>
+      {canShare ? (
+        <button type="button" className={btn} disabled={disabled} onClick={() => void navigator.share({ title: subject, text }).catch(() => {})}>
+          <Share2 className="h-4 w-4" aria-hidden="true" />
+          {tr("অন্য অ্যাপে", "Other apps")}
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className={btn}
+        disabled={disabled}
+        onClick={() => {
+          void navigator.clipboard.writeText(text).then(() => {
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1600);
+          });
+        }}
+      >
+        {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+        {copied ? tr("কপি হয়েছে", "Copied") : tr("সব কপি করুন", "Copy all")}
+      </button>
+    </div>
+  );
+  const intro = (
+    <>
+      <div className="flex items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#10B981]/15 text-[#34D399]">
+          <UserCog className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="text-base font-semibold text-white">{tr("ডেভেলপারকে পাঠান", "Send to your developer")}</h2>
+          <p className="text-sm leading-6 text-[#94A3B8]">
+            {tr("কোড না বুঝলেও চলবে। এক চাপে সব কোড আর নির্দেশনা আপনার ডেভেলপারের কাছে চলে যাবে।", "No need to understand the code. One tap sends every line and instruction to whoever built your site.")}
+          </p>
+        </div>
+      </div>
+      {buttons}
+      <p className="mt-3 text-xs leading-5 text-[#94A3B8]">
+        {tr("মেসেজে আপনার API কী থাকে, তাই শুধু বিশ্বস্ত ডেভেলপারকে পাঠান। কাজ শেষে চাইলে নিচে \"নতুন কী তৈরি\" দিয়ে কী বদলে নিতে পারেন (তখন সাইটেও নতুন কী বসাতে হবে)।", "The message contains your API key, so send it only to a developer you trust. You can make a new key below afterwards (the site then needs the new key too).")}
+      </p>
+    </>
+  );
+  if (inline) return <div className="rounded-2xl border border-[#10B981]/30 bg-[#10B981]/[0.06] p-4">{intro}</div>;
+  return <section className={`${panel} p-5 ring-1 ring-[#10B981]/30 sm:p-6`}>{intro}</section>;
 }
