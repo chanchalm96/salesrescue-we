@@ -192,7 +192,7 @@ export function ConnectionsTab({
         ) : null}
       </section>
 
-      {store.platform === "woocommerce" || !store.platform ? <PluginCard /> : null}
+      {store.platform === "woocommerce" || !store.platform ? <PluginCard keyBlock={<CopyBlock caption={copy.keyCaption} value={apiKey} display={shownKey} ready actions={revealButton} />} /> : null}
 
       <HubCard step={copy.step(digits("1"))} title={copy.snippetTitle} body={copy.snippetBody}>
         <CopyBlock caption="snippet.js" value={snippet} display={revealed ? undefined : maskSecret(snippet, apiKey)} ready={ready} />
@@ -357,7 +357,7 @@ function CopyBlock({
 type PluginStatus = { latest: string; download: string; version: string | null; seenAt: string | null };
 
 /** The easy path for WooCommerce shops: one plugin does the snippet, risk check and order sync. */
-function PluginCard() {
+function PluginCard({ keyBlock }: { keyBlock: ReactNode }) {
   const { locale, tr } = useI18n();
   const [status, setStatus] = useState<PluginStatus | null>(null);
   useEffect(() => {
@@ -375,7 +375,7 @@ function PluginCard() {
   const steps = [
     tr("নিচের বোতাম চেপে plugin ডাউনলোড করুন (zip ফাইল, খুলবেন না)।", "Download the plugin below (a zip file; don't unzip it)."),
     tr("WordPress → Plugins → Add New → Upload Plugin → zip বেছে Install → Activate।", "WordPress → Plugins → Add New → Upload Plugin → pick the zip → Install → Activate."),
-    tr("WooCommerce → SalesRescue → নিচের API key পেস্ট করে Save চাপুন। সংযোগ নিজে থেকেই পরীক্ষা হবে।", "WooCommerce → SalesRescue → paste the API key below and click Save. The connection is checked automatically."),
+    tr("WordPress-এ WooCommerce → SalesRescue মেনুতে যান। নিচের আপনার API key-র পাশে \"কপি\" চেপে সেখানে পেস্ট করুন, তারপর Save চাপুন। সংযোগ নিজে থেকেই পরীক্ষা হবে।", "In WordPress go to WooCommerce → SalesRescue. Click \"Copy\" next to your API key below, paste it there and click Save. The connection is checked automatically."),
   ];
   return (
     <section className={`${panel} border-[#7F54B3]/40 p-5 sm:p-6`}>
@@ -411,6 +411,7 @@ function PluginCard() {
           <li key={line}>{line}</li>
         ))}
       </ol>
+      <div className="mt-4">{keyBlock}</div>
       <a
         className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#7F54B3] px-5 text-sm font-semibold text-white hover:bg-[#8F64C3]"
         href={status?.download ?? "/downloads/salesrescue-woocommerce.zip"}
