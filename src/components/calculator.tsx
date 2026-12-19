@@ -101,9 +101,27 @@ export function Calculator() {
             </div>
           </div>
 
-          <p className="mt-4 font-numeric text-sm tabular-nums text-ivory/60">
-            {daily} × 30 × {rate}% × {formatTaka(loss)}
-          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="font-numeric text-sm tabular-nums text-ivory/60">
+              {daily} × 30 × {rate}% × {formatTaka(loss)}
+            </p>
+            <a
+              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#25D366]/50 bg-[#25D366]/10 px-4 text-sm font-semibold text-[#4ADE80] hover:bg-[#25D366]/20"
+              href={`https://wa.me/?text=${encodeURIComponent(
+                t(
+                  `আমার দোকানে দিনে ${daily}টা অর্ডার, রিটার্ন ${rate}%। হিসাব করে দেখলাম COD রিটার্নে মাসে প্রায় ${formatTaka(estimate.monthlyLoss)} ক্ষতি হচ্ছে। রিটার্ন ৪০% কমলে মাসে ${formatTaka(estimate.savingsIfReturnsDrop40)} বাঁচে।\nআপনার দোকানের হিসাব দেখুন: https://salesrescue.com/#calculator`,
+                  `My shop gets ${daily} orders a day with ${rate}% returns. COD returns cost me about ${formatTaka(estimate.monthlyLoss)} a month. Cutting returns by 40% saves ${formatTaka(estimate.savingsIfReturnsDrop40)} a month.\nWork out your shop's loss: https://salesrescue.com/#calculator`,
+                ),
+              )}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+                <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.7 11.7 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3Z" />
+              </svg>
+              {t("WhatsApp-এ শেয়ার করুন", "Share on WhatsApp")}
+            </a>
+          </div>
 
           <div className="mt-6 space-y-6">
             <Slider
