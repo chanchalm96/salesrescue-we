@@ -46,7 +46,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       return json({ ok: true, lead: updated });
     }
 
-    if ("callStatus" in body || "callNote" in body) {
+    if ("callStatus" in body || "callNote" in body || "callbackAt" in body) {
       let callStatus: CallStatus | undefined;
       if ("callStatus" in body) {
         const value = textField(body.callStatus, 20);
@@ -54,7 +54,20 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         callStatus = value as CallStatus;
       }
       const callNote = "callNote" in body ? optionalText(body.callNote, 500) : undefined;
-      const updated = await updateLeadCall(store.id, id, { callStatus, callNote });
+      let callbackAt: string | null | undefined;
+      if ("callbackAt" in body) {
+        if (body.callbackAt === null || body.callbackAt === "") {
+          callbackAt = null;
+        } else {
+          const when = new Date(textField(body.callbackAt, 40));
+          const now = Date.now();
+          if (Number.isNaN(when.getTime()) || when.getTime() < now - 60_000 || when.getTime() > now + 30 * 86_400_000) {
+            throw new HttpError(400, "কল করার সময় সঠিক নয়।");
+          }
+          callbackAt = when.toISOString();
+        }
+      }
+      const updated = await updateLeadCall(store.id, id, { callStatus, callNote, callbackAt });
       return json({ ok: true, lead: updated });
     }
 

@@ -61,6 +61,9 @@ export type LeadView = {
   callStatus: string;
   callNote: string | null;
   calledAt: string | null;
+  callbackAt: string | null;
+  attemptCount: number;
+  priorOrders: number;
   createdAt: string;
 };
 

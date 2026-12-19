@@ -2,7 +2,16 @@ import { connection } from "next/server";
 import { requireStore } from "@/lib/auth";
 import { draftFromBody } from "@/lib/draft";
 import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
-import { LEAD_STATUSES, listLeads, upsertLead, type LeadStatus } from "@/lib/leads";
+import {
+  CALL_STATUSES,
+  callStatusCounts,
+  dueCallbackCount,
+  LEAD_STATUSES,
+  listLeads,
+  upsertLead,
+  type CallStatus,
+  type LeadStatus,
+} from "@/lib/leads";
 
 export async function GET(request: Request) {
   await connection();
@@ -13,8 +22,15 @@ export async function GET(request: Request) {
     if (status && !LEAD_STATUSES.includes(status as LeadStatus)) {
       throw new HttpError(400, "স্ট্যাটাস সঠিক নয়।");
     }
-    const leads = await listLeads(store.id, status || null, textField(url.searchParams.get("q"), 80));
-    return json({ ok: true, leads });
+    const query = textField(url.searchParams.get("q"), 80);
+    const call = textField(url.searchParams.get("call"), 20);
+    if (call && !CALL_STATUSES.includes(call as CallStatus)) throw new HttpError(400, "কলের অবস্থা সঠিক নয়।");
+    const [leads, callCounts, dueCallbacks] = await Promise.all([
+      listLeads(store.id, status || null, query, call || null),
+      callStatusCounts(store.id, status || null, query),
+      dueCallbackCount(store.id),
+    ]);
+    return json({ ok: true, leads, callCounts, dueCallbacks });
   } catch (error) {
     return toErrorResponse(error);
   }

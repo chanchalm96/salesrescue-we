@@ -21,7 +21,8 @@ export async function saveCaptureLead(
 }
 
 /** Public snippet/webhook ingest. `source: "test"` is reserved for the dashboard button. */
-const CAPTURES_PER_IP_HOUR = 120;
+// Generous: many mobile customers in Bangladesh share one carrier IP.
+const CAPTURES_PER_IP_HOUR = 600;
 
 /** Stops one visitor (or a script) from flooding a shop with fake leads. */
 async function checkCaptureRate(store: StoreRecord, request: Request): Promise<void> {

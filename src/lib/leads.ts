@@ -44,6 +44,11 @@ export type LeadRecord = {
   callStatus: string;
   callNote: string | null;
   calledAt: string | null;
+  callbackAt: string | null;
+  /** Separate visits to checkout with this number (updates within 10 minutes count as one). */
+  attemptCount: number;
+  /** Earlier orders from the same number at this shop (only filled by the leads list). */
+  priorOrders: number;
   createdAt: string;
   updatedAt: string;
 };
@@ -74,6 +79,9 @@ export function mapLead(row: Record<string, unknown>): LeadRecord {
     callStatus: String(row.call_status ?? "pending"),
     callNote: asText(row.call_note),
     calledAt: row.called_at ? new Date(String(row.called_at)).toISOString() : null,
+    callbackAt: row.callback_at ? new Date(String(row.callback_at)).toISOString() : null,
+    attemptCount: asNumber(row.attempt_count, 1),
+    priorOrders: asNumber(row.prior_orders, 0),
     createdAt: String(row.created_at ?? ""),
     updatedAt: String(row.updated_at ?? ""),
   };
@@ -90,7 +98,7 @@ const LEAD_RETURNING = `
   id, store_id, source, customer_name, phone_raw, phone_normalized, address, district,
   is_dhaka, product_summary, cart_value, status, risk_score, risk_level, courier_summary,
   cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id,
-  call_status, call_note, called_at, created_at, updated_at
+  call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at
 `;
 
 export async function findOpenTestLead(storeId: string): Promise<LeadRecord | null> {
@@ -192,6 +200,9 @@ export async function upsertLead(
          advance_required = $16,
          advance_trx_id = $17,
          external_order_id = COALESCE($18, external_order_id),
+         attempt_count = attempt_count + CASE
+           WHEN $20::boolean AND updated_at < now() - interval '10 minutes' THEN 1 ELSE 0
+         END,
          sms_status = CASE
            WHEN $11 = 'incomplete' THEN sms_status
            WHEN sms_status = 'pending' THEN 'skipped'
@@ -220,6 +231,7 @@ export async function upsertLead(
         draft.advanceTrxId,
         draft.externalOrderId,
         store.id,
+        !options?.existingId && status === "incomplete",
       ],
     );
     const lead = leadFrom(rows);
@@ -265,13 +277,8 @@ export async function upsertLead(
   return { lead, risk };
 }
 
-export async function listLeads(storeId: string, status: string | null, query: string): Promise<LeadRecord[]> {
-  const sql = getSql();
-  const needle = query.replace(/[%_]/g, "").trim();
-  const rows = await sql.query(
-    `SELECT ${LEAD_RETURNING}
-     FROM leads
-     WHERE store_id = $1
+function leadFilterSql(): string {
+  return `store_id = $1
        AND ($2::text IS NULL OR status = $2)
        AND (
          $3::text IS NULL
@@ -279,10 +286,57 @@ export async function listLeads(storeId: string, status: string | null, query: s
          OR phone_normalized ILIKE '%' || $3 || '%'
          OR phone_raw ILIKE '%' || $3 || '%'
          OR product_summary ILIKE '%' || $3 || '%'
-       )
+       )`;
+}
+
+/** How many leads in the current status/search sit in each call status, for the filter chips. */
+export async function callStatusCounts(storeId: string, status: string | null, query: string): Promise<Record<string, number>> {
+  const sql = getSql();
+  const needle = query.replace(/[%_]/g, "").trim();
+  const rows = await sql.query(
+    `SELECT call_status, count(*)::int AS n FROM leads WHERE ${leadFilterSql()} GROUP BY call_status`,
+    [storeId, status, needle || null],
+  );
+  const out: Record<string, number> = {};
+  for (const raw of Array.isArray(rows) ? rows : []) {
+    const row = raw as Record<string, unknown>;
+    out[String(row.call_status)] = asNumber(row.n, 0);
+  }
+  return out;
+}
+
+/** Callbacks whose time has come, on leads that are still open. */
+export async function dueCallbackCount(storeId: string): Promise<number> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT count(*)::int AS n FROM leads
+     WHERE store_id = $1 AND call_status = 'callback' AND status = 'incomplete'
+       AND callback_at IS NOT NULL AND callback_at <= now()`,
+    [storeId],
+  );
+  return asNumber((Array.isArray(rows) ? (rows[0] as Record<string, unknown>) : undefined)?.n, 0);
+}
+
+export async function listLeads(
+  storeId: string,
+  status: string | null,
+  query: string,
+  callStatus: string | null = null,
+): Promise<LeadRecord[]> {
+  const sql = getSql();
+  const needle = query.replace(/[%_]/g, "").trim();
+  const rows = await sql.query(
+    `SELECT ${LEAD_RETURNING},
+       (SELECT count(*)::int FROM leads p
+        WHERE p.store_id = leads.store_id AND p.phone_normalized = leads.phone_normalized
+          AND p.id <> leads.id AND p.status IN ('ordered', 'recovered')
+          AND p.source IS DISTINCT FROM 'test') AS prior_orders
+     FROM leads
+     WHERE ($4::text IS NULL OR call_status = $4)
+       AND ${leadFilterSql()}
      ORDER BY created_at DESC
      LIMIT 100`,
-    [storeId, status, needle || null],
+    [storeId, status, needle || null, callStatus],
   );
   return (Array.isArray(rows) ? rows : []).map((row) => mapLead(row as Record<string, unknown>));
 }
@@ -318,18 +372,32 @@ export async function updateLeadStatus(storeId: string, id: string, status: Lead
 export async function updateLeadCall(
   storeId: string,
   id: string,
-  input: { callStatus?: CallStatus; callNote?: string | null },
+  input: { callStatus?: CallStatus; callNote?: string | null; callbackAt?: string | null },
 ): Promise<LeadRecord | null> {
   const sql = getSql();
+  // callback_at: set when given; cleared when the call status moves away from "callback".
   const rows = await sql.query(
     `UPDATE leads
      SET call_status = COALESCE($3, call_status),
          call_note = CASE WHEN $4::boolean THEN $5 ELSE call_note END,
          called_at = CASE WHEN $3 IS NOT NULL AND $3 <> 'pending' THEN now() ELSE called_at END,
+         callback_at = CASE
+           WHEN $6::boolean THEN $7::timestamptz
+           WHEN $3 IS NOT NULL AND $3 <> 'callback' THEN NULL
+           ELSE callback_at
+         END,
          updated_at = now()
      WHERE store_id = $1 AND id = $2
      RETURNING ${LEAD_RETURNING}`,
-    [storeId, id, input.callStatus ?? null, input.callNote !== undefined, input.callNote ?? null],
+    [
+      storeId,
+      id,
+      input.callStatus ?? null,
+      input.callNote !== undefined,
+      input.callNote ?? null,
+      input.callbackAt !== undefined,
+      input.callbackAt ?? null,
+    ],
   );
   return leadFrom(rows);
 }
@@ -530,5 +598,56 @@ export async function lossBreakdown30d(storeId: string, avgReturnCost: number): 
     blockedCount: asNumber(row.blocked_count, 0),
     highRiskCodCount: asNumber(row.high_risk_cod, 0),
     avgReturnCost: Math.max(0, avgReturnCost),
+  };
+}
+
+export type CustomerHistory = {
+  phone: string;
+  name: string | null;
+  leads: LeadRecord[];
+  stats: { total: number; ordered: number; incomplete: number; blocked: number; orderedValue: number };
+  blacklisted: boolean;
+  blacklistReason: string | null;
+  smsCampaigns: { kind: string; createdAt: string }[];
+};
+
+/** Everything this shop knows about one phone number. */
+export async function customerHistory(storeId: string, phone: string): Promise<CustomerHistory> {
+  const sql = getSql();
+  const [leadRows, blackRows, campaignRows] = await Promise.all([
+    sql.query(
+      `SELECT ${LEAD_RETURNING} FROM leads
+       WHERE store_id = $1 AND phone_normalized = $2 AND source IS DISTINCT FROM 'test'
+       ORDER BY created_at DESC LIMIT 50`,
+      [storeId, phone],
+    ),
+    sql.query(`SELECT reason FROM blacklist WHERE store_id = $1 AND phone_normalized = $2 LIMIT 1`, [storeId, phone]),
+    sql.query(
+      `SELECT kind, created_at FROM campaign_sends
+       WHERE store_id = $1 AND phone_normalized = $2 AND status = 'sent'
+       ORDER BY created_at DESC LIMIT 10`,
+      [storeId, phone],
+    ),
+  ]);
+  const leads = (Array.isArray(leadRows) ? leadRows : []).map((row) => mapLead(row as Record<string, unknown>));
+  const done = leads.filter((lead) => lead.status === "ordered" || lead.status === "recovered");
+  const black = Array.isArray(blackRows) ? (blackRows[0] as Record<string, unknown> | undefined) : undefined;
+  return {
+    phone,
+    name: leads.find((lead) => lead.customerName)?.customerName ?? null,
+    leads,
+    stats: {
+      total: leads.length,
+      ordered: done.length,
+      incomplete: leads.filter((lead) => lead.status === "incomplete").length,
+      blocked: leads.filter((lead) => lead.status === "blocked").length,
+      orderedValue: done.reduce((sum, lead) => sum + lead.cartValue, 0),
+    },
+    blacklisted: Boolean(black),
+    blacklistReason: black ? asText(black.reason) : null,
+    smsCampaigns: (Array.isArray(campaignRows) ? campaignRows : []).map((raw) => {
+      const row = raw as Record<string, unknown>;
+      return { kind: String(row.kind), createdAt: new Date(String(row.created_at)).toISOString() };
+    }),
   };
 }

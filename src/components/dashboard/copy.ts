@@ -351,6 +351,8 @@ const errorEn: Record<string, string> = {
   "ডেটা লোড করা যায়নি।": "Couldn't load data.",
   "লিড লোড করা যায়নি।": "Couldn't load leads.",
   "আপডেট করা যায়নি।": "Couldn't update.",
+  "কল করার সময় সঠিক নয়।": "That callback time isn't valid.",
+  "তথ্য আনা যায়নি।": "Couldn't load the details.",
   "SMS পাঠানো যায়নি।": "Couldn't send SMS.",
   "লিড সেভ করা যায়নি।": "Couldn't save the lead.",
   "লিড পাওয়া যায়নি।": "Lead not found.",

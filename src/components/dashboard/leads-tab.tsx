@@ -7,7 +7,7 @@ import { formatPhone, toWaDigits } from "@/lib/format";
 import { darkField, panel } from "@/components/dashboard/theme";
 import type { LeadView } from "@/lib/view-types";
 import { DEFAULT_WA_TEMPLATES, normalizeWaTemplates, renderWaTemplate, type WaTemplate } from "@/lib/wa-templates";
-import { ChevronDown, MessageCircle, NotebookPen, Phone, Search, X } from "lucide-react";
+import { BellRing, ChevronDown, Flame, History, MessageCircle, NotebookPen, Phone, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked";
@@ -39,24 +39,45 @@ function tally(leads: LeadView[]): Record<FilterId, number> {
   return counts;
 }
 
-async function fetchLeadBundle(status: string, query: string, signal?: AbortSignal) {
+type LeadListResponse = { leads: LeadView[]; callCounts?: Record<string, number>; dueCallbacks?: number };
+
+async function fetchLeadBundle(status: string, query: string, call: string, signal?: AbortSignal) {
   const queryText = query.trim();
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (queryText) params.set("q", queryText);
+  if (call) params.set("call", call);
   const countParams = new URLSearchParams();
   if (queryText) countParams.set("q", queryText);
-  const listPromise = api<{ leads: LeadView[] }>(`/api/dashboard/leads?${params.toString()}`, { signal });
-  const countPromise = status
-    ? api<{ leads: LeadView[] }>(`/api/dashboard/leads?${countParams.toString()}`, { signal })
+  const listPromise = api<LeadListResponse>(`/api/dashboard/leads?${params.toString()}`, { signal });
+  const countPromise = status || call
+    ? api<LeadListResponse>(`/api/dashboard/leads?${countParams.toString()}`, { signal })
     : Promise.resolve(null);
   const [list, all] = await Promise.all([listPromise, countPromise]);
   const counts = tally(all?.leads ?? list.leads);
-  if (status === "incomplete" || status === "recovered" || status === "ordered" || status === "blocked") {
+  if (!call && (status === "incomplete" || status === "recovered" || status === "ordered" || status === "blocked")) {
     counts[status] = Math.max(counts[status], list.leads.length);
   }
-  return { leads: list.leads, counts };
+  return { leads: list.leads, counts, callCounts: list.callCounts ?? {}, dueCallbacks: list.dueCallbacks ?? 0 };
 }
+
+/** Worth calling first: still open, not risky, and a big cart, repeat visits or an earlier order. */
+export function isPriorityLead(lead: LeadView): boolean {
+  if (lead.status !== "incomplete" || lead.callStatus === "fake" || lead.callStatus === "confirmed") return false;
+  if (lead.riskLevel === "high" || lead.riskLevel === "blocked" || lead.codDecision === "blocked") return false;
+  return lead.cartValue >= 1500 || lead.attemptCount >= 2 || lead.priorOrders >= 1;
+}
+
+function priorityRank(lead: LeadView, now: number): number {
+  let rank = 0;
+  if (isPriorityLead(lead)) rank += 100;
+  if (isCallbackDue(lead, now)) rank += 200;
+  rank += Math.min(lead.attemptCount, 5) * 5 + Math.min(lead.priorOrders, 5) * 8 + Math.min(lead.cartValue / 500, 20);
+  if (lead.status !== "incomplete") rank -= 300;
+  return rank;
+}
+
+const CALL_FILTERS = ["", "pending", "no_answer", "callback", "confirmed", "fake"] as const;
 
 export function LeadsTab({
   storeName = "",
@@ -82,6 +103,13 @@ export function LeadsTab({
   const [deletingId, setDeletingId] = useState("");
   const [templates, setTemplates] = useState<WaTemplate[]>(DEFAULT_WA_TEMPLATES);
   const [waMenu, setWaMenu] = useState("");
+  const [call, setCall] = useState<(typeof CALL_FILTERS)[number]>("");
+  const [callCounts, setCallCounts] = useState<Record<string, number>>({});
+  const [dueCallbacks, setDueCallbacks] = useState(0);
+  const [sort, setSort] = useState<"newest" | "priority">("newest");
+  const [now, setNow] = useState(() => Date.now());
+  const [profilePhone, setProfilePhone] = useState("");
+  const closeProfile = useCallback(() => setProfilePhone(""), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -155,9 +183,11 @@ export function LeadsTab({
     setLoading(true);
     setError("");
     try {
-      const data = await fetchLeadBundle(nextStatus, nextQuery);
+      const data = await fetchLeadBundle(nextStatus, nextQuery, call);
       setLeads(data.leads);
       setCounts(data.counts);
+      setCallCounts(data.callCounts);
+      setDueCallbacks(data.dueCallbacks);
       onChanged?.();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "লিড লোড করা যায়নি।");
@@ -169,10 +199,12 @@ export function LeadsTab({
   useEffect(() => {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      fetchLeadBundle(status, query, controller.signal)
+      fetchLeadBundle(status, query, call, controller.signal)
         .then((data) => {
           setLeads(data.leads);
           setCounts(data.counts);
+          setCallCounts(data.callCounts);
+          setDueCallbacks(data.dueCallbacks);
           setError("");
         })
         .catch((caught: unknown) => {
@@ -187,7 +219,7 @@ export function LeadsTab({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [status, query]);
+  }, [status, query, call]);
 
   async function act(id: string, body: Record<string, unknown>) {
     setNotice("");
@@ -283,6 +315,72 @@ export function LeadsTab({
         </button>
       </form>
 
+      {dueCallbacks > 0 && call !== "callback" ? (
+        <div className="flex flex-col gap-2 rounded-2xl border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-4 py-3 text-sm text-[#7DD3FC] sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-center gap-2">
+            <BellRing className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {tr(`${count(dueCallbacks)} জন কাস্টমারকে আবার কল করার সময় হয়েছে।`, `Time to call back ${count(dueCallbacks)} ${dueCallbacks > 1 ? "customers" : "customer"}.`)}
+          </p>
+          <button
+            type="button"
+            className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-full bg-[#38BDF8]/20 px-4 font-semibold text-white"
+            onClick={() => {
+              setLoading(true);
+              setStatus("");
+              setCall("callback");
+              setSort("priority");
+            }}
+          >
+            {tr("দেখুন", "Show them")}
+          </button>
+        </div>
+      ) : null}
+
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-1" role="group" aria-label={tr("কলের অবস্থা দিয়ে ছাঁকুন", "Filter by call status")}>
+          {CALL_FILTERS.map((id) => {
+            const selected = call === id;
+            const option = CALL_OPTIONS.find((item) => item.id === id);
+            const label = option ? tr(option.bn, option.en) : tr("সব কল", "All calls");
+            const total = id ? (callCounts[id] ?? 0) : Object.values(callCounts).reduce((sum, value) => sum + value, 0);
+            return (
+              <button
+                key={id || "all"}
+                type="button"
+                aria-pressed={selected}
+                className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${
+                  selected ? (option?.on ?? "bg-white/15 text-white") : "border border-white/10 text-[#94A3B8] hover:text-white"
+                }`}
+                onClick={() => {
+                  setLoading(true);
+                  setCall(id);
+                }}
+              >
+                {label}
+                <span className="font-numeric tabular-nums opacity-70">{count(total)}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex shrink-0 items-center gap-1 self-start rounded-full border border-white/10 p-1 sm:self-auto" role="group" aria-label={tr("সাজানো", "Sort")}>
+          {(["newest", "priority"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={sort === id}
+              className={`inline-flex min-h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold ${sort === id ? "bg-white/15 text-white" : "text-[#94A3B8]"}`}
+              onClick={() => {
+                setNow(Date.now());
+                setSort(id);
+              }}
+            >
+              {id === "priority" ? <Flame className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+              {id === "newest" ? tr("নতুন আগে", "Newest") : tr("আগে কল করুন", "Call first")}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {notice ? (
         <p role="status" className="notice-pop rounded-2xl border border-[#10B981]/30 bg-[#10B981]/10 px-4 py-3 text-sm leading-6 text-[#34D399]">
           {notice}
@@ -293,6 +391,8 @@ export function LeadsTab({
           {message(error)}
         </p>
       ) : null}
+
+      {profilePhone ? <CustomerPanel phone={profilePhone} onClose={closeProfile} /> : null}
 
       {manualOpen ? (
         <ManualLead
@@ -313,7 +413,7 @@ export function LeadsTab({
       ) : null}
 
       <ul className="grid gap-3">
-        {leads.map((lead) => {
+        {(sort === "priority" ? [...leads].sort((a, b) => priorityRank(b, now) - priorityRank(a, now)) : leads).map((lead) => {
           const phone = lead.phoneNormalized;
           const wa = phone ? toWaDigits(phone) : null;
           const risk = riskBadge(lead);
@@ -330,11 +430,50 @@ export function LeadsTab({
                     {(lead.customerName || "•").trim().slice(0, 1)}
                   </span>
                   <div className="min-w-0">
-                    <p className="font-semibold text-white">{lead.customerName || copy.noName}</p>
-                    <p className="mt-0.5 font-numeric text-sm tabular-nums text-[#94A3B8]">{shownPhone}</p>
+                    {phone ? (
+                      <button
+                        type="button"
+                        className="group text-left"
+                        onClick={() => setProfilePhone(phone)}
+                        aria-label={tr(`${lead.customerName || shownPhone}-এর পুরো ইতিহাস দেখুন`, `See ${lead.customerName || shownPhone}'s full history`)}
+                      >
+                        <span className="block font-semibold text-white group-hover:underline group-hover:underline-offset-2">{lead.customerName || copy.noName}</span>
+                        <span className="mt-0.5 flex items-center gap-1 font-numeric text-sm tabular-nums text-[#94A3B8]">
+                          {shownPhone}
+                          <History className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+                        </span>
+                      </button>
+                    ) : (
+                      <>
+                        <p className="font-semibold text-white">{lead.customerName || copy.noName}</p>
+                        <p className="mt-0.5 font-numeric text-sm tabular-nums text-[#94A3B8]">{shownPhone}</p>
+                      </>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
+                  {isPriorityLead(lead) ? (
+                    <span className="inline-flex min-h-7 items-center gap-1 rounded-full bg-[#F97316]/20 px-2.5 text-xs font-semibold text-[#FDBA74]">
+                      <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                      {tr("আগে কল করুন", "Call first")}
+                    </span>
+                  ) : null}
+                  {isCallbackDue(lead, now) ? (
+                    <span className="inline-flex min-h-7 items-center gap-1 rounded-full bg-[#F59E0B]/20 px-2.5 text-xs font-semibold text-[#FBBF24]">
+                      <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                      {tr("কলের সময় হয়েছে", "Call back now")}
+                    </span>
+                  ) : null}
+                  {lead.attemptCount >= 2 ? (
+                    <span className="inline-flex min-h-7 items-center rounded-full bg-[#A78BFA]/15 px-2.5 text-xs font-semibold text-[#C4B5FD]">
+                      {tr(`${count(lead.attemptCount)} বার চেষ্টা`, `${lead.attemptCount} visits`)}
+                    </span>
+                  ) : null}
+                  {lead.priorOrders >= 1 ? (
+                    <span className="inline-flex min-h-7 items-center rounded-full bg-[#10B981]/15 px-2.5 text-xs font-semibold text-[#34D399]">
+                      {tr(`আগে ${count(lead.priorOrders)} বার কিনেছেন`, `Bought ${lead.priorOrders}× before`)}
+                    </span>
+                  ) : null}
                   {lead.source === "test" ? (
                     <span className="inline-flex min-h-7 items-center rounded-full bg-[#F59E0B]/15 px-2.5 text-xs font-semibold text-[#FBBF24]">
                       {copy.testBadge}
@@ -470,6 +609,43 @@ const CALL_OPTIONS = [
   { id: "fake", bn: "ফেক", en: "Fake", on: "bg-[#EF4444]/20 text-[#FCA5A5]" },
 ] as const;
 
+const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
+
+/** A UTC instant for hour:00 on the Dhaka calendar day `dayOffset` days from today. */
+function dhakaAt(now: number, dayOffset: number, hour: number): number {
+  const local = new Date(now + DHAKA_OFFSET_MS);
+  return Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + dayOffset, hour) - DHAKA_OFFSET_MS;
+}
+
+function callbackChoices() {
+  const now = Date.now();
+  const evening = dhakaAt(now, 0, 19);
+  const eveningToday = evening > now + 30 * 60 * 1000;
+  return [
+    { id: "1h", bn: "১ ঘণ্টা পরে", en: "In 1 hour", at: new Date(now + 60 * 60 * 1000).toISOString() },
+    { id: "3h", bn: "৩ ঘণ্টা পরে", en: "In 3 hours", at: new Date(now + 3 * 60 * 60 * 1000).toISOString() },
+    eveningToday
+      ? { id: "eve", bn: "আজ সন্ধ্যা ৭টা", en: "Today 7 pm", at: new Date(evening).toISOString() }
+      : { id: "eve", bn: "কাল সন্ধ্যা ৭টা", en: "Tomorrow 7 pm", at: new Date(dhakaAt(now, 1, 19)).toISOString() },
+    { id: "am", bn: "কাল সকাল ১০টা", en: "Tomorrow 10 am", at: new Date(dhakaAt(now, 1, 10)).toISOString() },
+  ];
+}
+
+function formatCallbackTime(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "bn-BD", {
+    timeZone: "Asia/Dhaka",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+function isCallbackDue(lead: LeadView, now: number): boolean {
+  return lead.callStatus === "callback" && Boolean(lead.callbackAt) && new Date(lead.callbackAt as string).getTime() <= now;
+}
+
 function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) => void }) {
   const { tr, message, locale } = useI18n();
   const date = (iso: string) => formatLeadWhen(iso, locale);
@@ -478,6 +654,8 @@ function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) 
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [pickOpen, setPickOpen] = useState(false);
+  const [now] = useState(() => Date.now());
 
   async function save(body: Record<string, unknown>, key: string) {
     setPending(key);
@@ -487,6 +665,7 @@ function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) 
       const result = await api<{ lead: LeadView }>(`/api/dashboard/leads/${lead.id}`, { method: "PATCH", body: JSON.stringify(body) });
       if (result.lead) onSaved(result.lead);
       if (key === "note") setSaved(true);
+      if (key === "callback") setPickOpen(false);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "আপডেট করা যায়নি।");
     } finally {
@@ -510,7 +689,8 @@ function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) 
                 active ? option.on : "border border-white/10 text-[#94A3B8] hover:text-white"
               }`}
               onClick={() => {
-                if (!active) void save({ callStatus: option.id }, option.id);
+                if (option.id === "callback") setPickOpen((open) => !open);
+                else if (!active) void save({ callStatus: option.id }, option.id);
               }}
             >
               {tr(option.bn, option.en)}
@@ -527,6 +707,38 @@ function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) 
           {lead.callNote ? tr("নোট", "Note") : tr("নোট লিখুন", "Add note")}
         </button>
       </div>
+      {pickOpen ? (
+        <div className="mt-2 rounded-xl border border-[#38BDF8]/30 bg-[#38BDF8]/5 p-2.5">
+          <p className="text-xs font-semibold text-[#7DD3FC]">{tr("কখন আবার কল করবেন?", "When should you call back?")}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {callbackChoices().map((choice) => (
+              <button
+                key={choice.id}
+                type="button"
+                disabled={pending !== ""}
+                className="inline-flex min-h-8 items-center rounded-full border border-white/10 bg-white/5 px-3 text-xs font-semibold text-white hover:border-[#38BDF8]/50 disabled:opacity-60"
+                onClick={() => void save({ callStatus: "callback", callbackAt: choice.at }, "callback")}
+              >
+                {tr(choice.bn, choice.en)}
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={pending !== ""}
+              className="inline-flex min-h-8 items-center rounded-full px-3 text-xs font-semibold text-[#94A3B8] hover:text-white disabled:opacity-60"
+              onClick={() => void save({ callStatus: "callback", callbackAt: null }, "callback")}
+            >
+              {tr("সময় ছাড়া", "No time")}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {lead.callStatus === "callback" && lead.callbackAt ? (
+        <p className={`mt-1.5 inline-flex items-center gap-1 text-xs font-semibold ${isCallbackDue(lead, now) ? "text-[#FBBF24]" : "text-[#7DD3FC]"}`}>
+          <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+          {tr("কল করবেন", "Call back")}: {formatCallbackTime(lead.callbackAt, locale)}
+        </p>
+      ) : null}
       {lead.calledAt && lead.callStatus !== "pending" ? (
         <p className="mt-1.5 text-xs text-[#94A3B8]">
           {tr("শেষ আপডেট", "Last update")}: {date(lead.calledAt)}
@@ -659,6 +871,175 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
           {pending ? copy.saving : copy.add}
         </button>
       </form>
+    </div>
+  );
+}
+
+type CustomerLead = {
+  id: string;
+  customerName: string | null;
+  productSummary?: string | null;
+  cartValue: number;
+  status: string;
+  callStatus: string;
+  callNote: string | null;
+  attemptCount?: number;
+  createdAt: string;
+};
+
+type CustomerData = {
+  phone: string;
+  name: string | null;
+  leads: CustomerLead[];
+  stats: { total: number; ordered: number; incomplete: number; blocked: number; orderedValue: number };
+  blacklisted: boolean;
+  blacklistReason: string | null;
+  smsCampaigns: { kind: string; createdAt: string }[];
+};
+
+function CustomerPanel({ phone, onClose }: { phone: string; onClose: () => void }) {
+  const { t, tr, count, taka, locale, message } = useI18n();
+  const copy = t.leads;
+  const [data, setData] = useState<CustomerData | null>(null);
+  const [error, setError] = useState("");
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/dashboard/customer?phone=${encodeURIComponent(phone)}`, { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        const body = (await response.json().catch(() => ({}))) as { customer?: CustomerData; error?: string };
+        if (!response.ok || !body.customer) throw new Error(body.error || "তথ্য আনা যায়নি।");
+        setData(body.customer);
+      })
+      .catch((caught: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(caught instanceof Error ? caught.message : "তথ্য আনা যায়নি।");
+      });
+    return () => controller.abort();
+  }, [phone]);
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  const statusLabel: Record<string, string> = {
+    incomplete: copy.incomplete,
+    recovered: copy.recovered,
+    ordered: copy.ordered,
+    blocked: copy.blocked,
+  };
+  const callLabel = (id: string) => {
+    const option = CALL_OPTIONS.find((item) => item.id === id);
+    return option ? tr(option.bn, option.en) : id;
+  };
+  const campaignLabel = (kind: string) =>
+    kind === "review" ? tr("রিভিউ চাওয়ার SMS", "Review request SMS") : tr("ফিরিয়ে আনার SMS", "Win-back SMS");
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <button type="button" aria-label={tr("বন্ধ করুন", "Close")} className="absolute inset-0 bg-black/50" onClick={onClose} tabIndex={-1} />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="customer-panel-title"
+        className="relative flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-white/10 bg-[#101614] p-5 shadow-2xl"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[#94A3B8]">{tr("কাস্টমারের ইতিহাস", "Customer history")}</p>
+            <h2 id="customer-panel-title" className="mt-1 truncate text-lg font-semibold text-white">
+              {data?.name || copy.noName}
+            </h2>
+            <p className="font-numeric text-sm tabular-nums text-[#94A3B8]">{phone}</p>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 text-[#94A3B8] hover:text-white"
+            onClick={onClose}
+            aria-label={tr("বন্ধ করুন", "Close")}
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {error ? <p className="mt-6 text-sm text-[#FCA5A5]">{message(error)}</p> : null}
+        {!data && !error ? <p className="mt-6 text-sm text-[#94A3B8]">{tr("লোড হচ্ছে…", "Loading…")}</p> : null}
+
+        {data ? (
+          <>
+            {data.blacklisted ? (
+              <p className="mt-4 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-sm text-[#FCA5A5]">
+                {tr("এই নম্বরটি আপনার ব্লক তালিকায় আছে", "This number is on your block list")}
+                {data.blacklistReason ? `: ${data.blacklistReason}` : ""}
+              </p>
+            ) : null}
+
+            <dl className="mt-4 grid grid-cols-2 gap-2">
+              {[
+                { label: tr("মোট ভিজিট", "Total visits"), value: count(data.leads.reduce((sum, item) => sum + Math.max(1, item.attemptCount ?? 1), 0)) },
+                { label: tr("অর্ডার করেছেন", "Ordered"), value: count(data.stats.ordered) },
+                { label: tr("অসম্পূর্ণ", "Incomplete"), value: count(data.stats.incomplete) },
+                { label: tr("অর্ডারের মোট মূল্য", "Order value"), value: taka(data.stats.orderedValue) },
+              ].map((item) => (
+                <div key={item.label} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
+                  <dt className="text-xs text-[#94A3B8]">{item.label}</dt>
+                  <dd className="mt-0.5 font-numeric text-base font-semibold tabular-nums text-white">{item.value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <h3 className="mt-6 text-sm font-semibold text-white">{tr("আগের সব চেকআউট", "All checkouts")}</h3>
+            {data.leads.length === 0 ? (
+              <p className="mt-2 text-sm text-[#94A3B8]">{tr("আর কোনো রেকর্ড নেই।", "No other records.")}</p>
+            ) : (
+              <ol className="mt-2 space-y-2">
+                {data.leads.map((item) => (
+                  <li key={item.id} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-[#94A3B8]">{formatLeadWhen(item.createdAt, locale)}</span>
+                      <span className="font-numeric font-semibold tabular-nums text-white">{taka(item.cartValue)}</span>
+                    </div>
+                    {item.productSummary ? <p className="mt-1 truncate text-[#CBD5E1]">{item.productSummary}</p> : null}
+                    <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-white">{statusLabel[item.status] ?? item.status}</span>
+                      {item.callStatus !== "pending" ? (
+                        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[#CBD5E1]">{callLabel(item.callStatus)}</span>
+                      ) : null}
+                    </div>
+                    {item.callNote ? <p className="mt-1.5 text-xs text-[#94A3B8]">“{item.callNote}”</p> : null}
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            {data.smsCampaigns.length ? (
+              <>
+                <h3 className="mt-6 text-sm font-semibold text-white">{tr("পাঠানো SMS", "SMS sent")}</h3>
+                <ul className="mt-2 space-y-1.5 text-sm">
+                  {data.smsCampaigns.map((item, index) => (
+                    <li key={`${item.kind}-${index}`} className="flex justify-between gap-2 text-[#CBD5E1]">
+                      <span>{campaignLabel(item.kind)}</span>
+                      <span className="text-xs text-[#94A3B8]">{formatLeadWhen(item.createdAt, locale)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </>
+        ) : null}
+      </aside>
     </div>
   );
 }

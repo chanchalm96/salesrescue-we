@@ -349,3 +349,9 @@ WITH go AS (
 )
 INSERT INTO platform_settings (key, value, updated_at)
 SELECT 'campaigns_feature_v1', 'yes', now() FROM go;
+
+-- Phase 5: visits per lead, callback time, faster per-phone history lookups.
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS attempt_count INT NOT NULL DEFAULT 1;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS callback_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS leads_store_phone_idx ON leads (store_id, phone_normalized, created_at DESC);
+CREATE INDEX IF NOT EXISTS leads_store_callback_idx ON leads (store_id, callback_at) WHERE call_status = 'callback';
