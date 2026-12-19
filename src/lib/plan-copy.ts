@@ -63,7 +63,7 @@ export const HOMEPAGE_PLANS: Array<
     popular: true,
     leadLimit: 1500,
     courierChecksDay: 100,
-    features: ["followup", "loss_report", "checkout_monitor", "telegram_reports"],
+    features: ["followup", "loss_report", "campaigns", "checkout_monitor", "telegram_reports"],
   },
   {
     key: "pro",
@@ -74,7 +74,7 @@ export const HOMEPAGE_PLANS: Array<
     taglineEn: "For big shops and several pages",
     leadLimit: null,
     courierChecksDay: 500,
-    features: ["followup", "loss_report", "checkout_monitor", "telegram_reports"],
+    features: ["followup", "loss_report", "campaigns", "checkout_monitor", "telegram_reports"],
     extraBn: "অগ্রাধিকার সাপোর্ট ও সেটআপে সাহায্য",
     extraEn: "Priority support and setup help",
   },
@@ -84,5 +84,5 @@ export const HOMEPAGE_PLANS: Array<
 export const TRIAL_SUMMARY: PlanSummary = {
   leadLimit: 100,
   courierChecksDay: 10,
-  features: ["followup", "loss_report", "checkout_monitor", "telegram_reports"],
+  features: ["followup", "loss_report", "campaigns", "checkout_monitor", "telegram_reports"],
 };

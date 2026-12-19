@@ -145,10 +145,64 @@ export function FeatureBento() {
             <PlatformHub />
           </article>
         </div>
+
+        <div className={`${card} mt-4 p-6 sm:p-7`}>
+          <h3 className="text-lg font-semibold leading-7">{t("ড্যাশবোর্ডে আরও যা পাবেন", "Also in the dashboard")}</h3>
+          <ul className="mt-5 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+            {EXTRAS.map((item) => (
+              <li key={item.en} className="flex gap-3">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold leading-6">{t(item.bn, item.en)}</p>
+                  <p className="mt-1 text-sm leading-6 text-muted">{t(item.bnText, item.enText)}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   );
 }
+
+const EXTRAS = [
+  {
+    bn: "কল টিমের জন্য লিড লিস্ট",
+    en: "A lead list built for calling",
+    bnText: "কাকে আগে কল করবেন, কে ধরেনি, কাকে পরে কল দিতে হবে, সব এক জায়গায়, সময় হলে রিমাইন্ডার।",
+    enText: "Who to call first, who didn't pick up, who to call back, with a reminder when it's time.",
+  },
+  {
+    bn: "কাস্টমারের পুরো ইতিহাস",
+    en: "Full customer history",
+    bnText: "নম্বরে চাপলেই আগের সব চেকআউট, কলের নোট আর পাঠানো SMS।",
+    enText: "Tap a number to see every past checkout, call note and SMS sent.",
+  },
+  {
+    bn: "WhatsApp-এ এক চাপে মেসেজ",
+    en: "One-tap WhatsApp messages",
+    bnText: "নাম, পণ্য আর দাম বসানো তৈরি বাংলা মেসেজ, নিজের মতো বদলে নেওয়া যায়।",
+    enText: "Ready Bangla messages with the name, product and price filled in, and you can edit them.",
+  },
+  {
+    bn: "পুরনো কাস্টমার ফেরানো ও রিভিউ SMS",
+    en: "Win-back and review SMS",
+    bnText: "আগের ক্রেতাদের নতুন অফার পাঠান, ডেলিভারির পর রিভিউ চান।",
+    enText: "Send past buyers a new offer and ask for a review after delivery.",
+  },
+  {
+    bn: "লস রিপোর্ট",
+    en: "Loss report",
+    bnText: "কত টাকা অসম্পূর্ণ চেকআউটে, কত ফেক অর্ডারে আর কত ঝুঁকির COD-তে আটকে আছে।",
+    enText: "How much is stuck in abandoned checkouts, fake orders and risky COD.",
+  },
+  {
+    bn: "চেকআউট ডাউন অ্যালার্ট",
+    en: "Checkout-down alert",
+    bnText: "অ্যাড চলার সময় চেকআউট পেজ বন্ধ হলে সাথে সাথে Telegram-এ জানাবে।",
+    enText: "A Telegram alert the moment your checkout page goes down while ads run.",
+  },
+];
 
 function CardTitle({ index, title }: { index: string; title: string }) {
   return (

@@ -56,6 +56,7 @@ export function Pricing() {
                 <Bullet on>{courierLimitText(plan, bn)}</Bullet>
                 <Bullet on>{t("অসম্পূর্ণ অর্ডারে অটো বাংলা SMS", "Automatic Bangla SMS on abandoned orders")}</Bullet>
                 <Bullet on>{t("আংশিক COD ও ব্লকলিস্ট", "Partial COD and blocklist")}</Bullet>
+                <Bullet on>{t("কল ট্র্যাকিং, কলব্যাক রিমাইন্ডার ও WhatsApp টেমপ্লেট", "Call tracking, callback reminders and WhatsApp templates")}</Bullet>
                 {FEATURE_ORDER.map((feature) => (
                   <Bullet key={feature} on={plan.features.includes(feature)}>
                     {bn ? FEATURE_LABELS[feature].bn : FEATURE_LABELS[feature].en}
