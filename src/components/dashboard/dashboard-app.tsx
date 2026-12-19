@@ -153,7 +153,8 @@ export function DashboardApp({
   async function logout() {
     setLoggingOut(true);
     await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/");
+    // Inside the Android app there is nothing but the panel: go back to the login form.
+    router.push(document.documentElement.hasAttribute("data-in-app") ? "/login" : "/");
     router.refresh();
   }
 
