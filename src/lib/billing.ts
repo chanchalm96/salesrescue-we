@@ -1,5 +1,6 @@
 import "server-only";
 
+import { countPromoUse, findUsablePromo, promoDiscount } from "@/lib/promo";
 import { asBoolean, asNumber, asText, getSql, isUniqueViolation } from "@/lib/db";
 import { HttpError } from "@/lib/http";
 import type { StoreRecord } from "@/lib/stores";
@@ -316,13 +317,15 @@ export type PaymentRecord = {
   senderPhone: string | null;
   status: PaymentStatus;
   note: string | null;
+  promoCode: string | null;
+  discount: number;
   createdAt: string;
   reviewedAt: string | null;
 };
 
 const PAYMENT_SELECT = `
   SELECT p.id, p.store_id, s.name AS store_name, p.plan_id, pl.name AS plan_name, p.amount, p.months,
-         p.method, p.trx_id, p.sender_phone, p.status, p.note, p.created_at, p.reviewed_at
+         p.method, p.trx_id, p.sender_phone, p.status, p.note, p.promo_code, p.discount, p.created_at, p.reviewed_at
   FROM payments p
   JOIN stores s ON s.id = p.store_id
   LEFT JOIN plans pl ON pl.id = p.plan_id
@@ -343,6 +346,8 @@ function mapPayment(row: Record<string, unknown>): PaymentRecord {
     senderPhone: asText(row.sender_phone),
     status: status === "approved" || status === "rejected" ? status : "pending",
     note: asText(row.note),
+    promoCode: asText(row.promo_code),
+    discount: asNumber(row.discount, 0),
     createdAt: new Date(String(row.created_at)).toISOString(),
     reviewedAt: row.reviewed_at ? new Date(String(row.reviewed_at)).toISOString() : null,
   };
@@ -364,10 +369,13 @@ export async function listPayments(filter: { storeId?: string; status?: PaymentS
 /** A shop reports a bKash/Nagad payment; it waits for the admin to approve it. */
 export async function submitPayment(
   store: StoreRecord,
-  input: { planId: string; months: number; method: PaymentMethod; trxId: string; senderPhone: string },
+  input: { planId: string; months: number; method: PaymentMethod; trxId: string; senderPhone: string; promoCode?: string },
 ): Promise<PaymentRecord> {
   const plan = await findPlan(input.planId);
   if (!plan || !plan.isActive || plan.isTrial) throw new HttpError(400, "প্যাকেজ বেছে নিন।");
+  const gross = plan.priceMonthly * billableMonths(input.months);
+  const promo = input.promoCode ? await findUsablePromo(input.promoCode) : null;
+  const discount = promo ? promoDiscount(gross, promo.percentOff) : 0;
   const sql = getSql();
   const pending = await sql.query(`SELECT COUNT(*)::int AS n FROM payments WHERE store_id = $1 AND status = 'pending'`, [
     store.id,
@@ -376,10 +384,10 @@ export async function submitPayment(
   if (open >= 3) throw new HttpError(429, "আগের পেমেন্টগুলো যাচাই হওয়া পর্যন্ত অপেক্ষা করুন।");
   try {
     const rows = await sql.query(
-      `INSERT INTO payments (store_id, plan_id, amount, months, method, trx_id, sender_phone)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO payments (store_id, plan_id, amount, months, method, trx_id, sender_phone, promo_code, discount)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING id`,
-      [store.id, plan.id, plan.priceMonthly * billableMonths(input.months), input.months, input.method, input.trxId, input.senderPhone],
+      [store.id, plan.id, gross - discount, input.months, input.method, input.trxId, input.senderPhone, promo?.code ?? null, discount],
     );
     const id = String((Array.isArray(rows) ? rows[0] : {})?.id ?? "");
     const created = await findPayment(id);
@@ -408,7 +416,7 @@ export async function reviewPayment(id: string, action: "approve" | "reject", no
   const rows = await sql.query(
     `UPDATE payments SET status = $2, note = COALESCE($3, note), reviewed_at = now()
      WHERE id = $1 AND status = 'pending'
-     RETURNING store_id, plan_id, months`,
+     RETURNING store_id, plan_id, months, promo_code`,
     [id, action === "approve" ? "approved" : "rejected", note],
   );
   const row = (Array.isArray(rows) ? rows[0] : null) as Record<string, unknown> | null;
@@ -421,6 +429,8 @@ export async function reviewPayment(id: string, action: "approve" | "reject", no
        WHERE id = $1`,
       [String(row.store_id), asNumber(row.months, 1), asText(row.plan_id)],
     );
+    const code = asText(row.promo_code);
+    if (code) await countPromoUse(code);
   }
   return findPayment(id);
 }

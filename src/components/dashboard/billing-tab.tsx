@@ -119,6 +119,10 @@ export function BillingTab() {
   const [trxId, setTrxId] = useState("");
   const [sender, setSender] = useState("");
   const [copied, setCopied] = useState("");
+  const [promoInput, setPromoInput] = useState("");
+  const [promo, setPromo] = useState<{ code: string; percentOff: number } | null>(null);
+  const [promoError, setPromoError] = useState("");
+  const [promoPending, setPromoPending] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -150,7 +154,26 @@ export function BillingTab() {
   }
 
   const plan = data.plans.find((item) => item.id === planId) ?? null;
-  const total = (plan?.priceMonthly ?? 0) * (months >= 12 ? months - 2 : months);
+  const gross = (plan?.priceMonthly ?? 0) * (months >= 12 ? months - 2 : months);
+  const discount = promo ? Math.min(gross, Math.round((gross * promo.percentOff) / 100)) : 0;
+  const total = gross - discount;
+
+  async function applyPromo() {
+    setPromoError("");
+    setPromoPending(true);
+    try {
+      const result = await api<{ code: string; percentOff: number }>("/api/dashboard/billing/promo", {
+        method: "POST",
+        body: JSON.stringify({ code: promoInput }),
+      });
+      setPromo({ code: result.code, percentOff: result.percentOff });
+    } catch (err) {
+      setPromo(null);
+      setPromoError(err instanceof Error ? err.message : "প্রোমো কোডটি সঠিক নয় বা মেয়াদ শেষ।");
+    } finally {
+      setPromoPending(false);
+    }
+  }
   const number = method === "bkash" ? data.payment.bkashNumber : data.payment.nagadNumber;
   const anyNumber = Boolean(data.payment.bkashNumber || data.payment.nagadNumber);
   const stateLabel: Record<StoreAccessView["state"], string> = bn
@@ -171,7 +194,7 @@ export function BillingTab() {
     try {
       await api("/api/dashboard/billing", {
         method: "POST",
-        body: JSON.stringify({ planId, months, method, trxId, senderPhone: sender }),
+        body: JSON.stringify({ planId, months, method, trxId, senderPhone: sender, promoCode: promo?.code ?? "" }),
       });
       setNotice(
         bn
@@ -179,6 +202,8 @@ export function BillingTab() {
           : "Payment sent. Your plan extends as soon as it is verified.",
       );
       setTrxId("");
+      setPromo(null);
+      setPromoInput("");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "পেমেন্ট জমা হয়নি।");
@@ -319,7 +344,50 @@ export function BillingTab() {
               </div>
             </div>
 
+            <div className="grid gap-1.5 text-sm font-medium text-white/80">
+              <label htmlFor="promo-code">{bn ? "প্রোমো কোড (থাকলে)" : "Promo code (if you have one)"}</label>
+              <div className="flex gap-2">
+                <input
+                  id="promo-code"
+                  className={`${darkField} flex-1 uppercase`}
+                  value={promoInput}
+                  onChange={(event) => {
+                    setPromoInput(event.target.value.toUpperCase());
+                    setPromo(null);
+                    setPromoError("");
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      if (promoInput.trim()) void applyPromo();
+                    }
+                  }}
+                  autoComplete="off"
+                />
+                <button
+                  type="button"
+                  className="min-h-12 shrink-0 rounded-xl border border-white/10 bg-white/5 px-4 text-sm font-semibold text-white disabled:opacity-50"
+                  disabled={!promoInput.trim() || promoPending || Boolean(promo)}
+                  onClick={() => void applyPromo()}
+                >
+                  {promo ? (bn ? "যোগ হয়েছে" : "Applied") : promoPending ? "…" : bn ? "প্রয়োগ করুন" : "Apply"}
+                </button>
+              </div>
+              {promo ? (
+                <p className="text-sm text-[#34D399]">
+                  {bn ? `${count(promo.percentOff)}% ছাড় যোগ হয়েছে।` : `${promo.percentOff}% off applied.`}
+                </p>
+              ) : null}
+              {promoError ? <p className="text-sm text-[#FCA5A5]">{message(promoError)}</p> : null}
+            </div>
+
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+              {discount > 0 ? (
+                <p className="mb-1 text-sm text-[#94A3B8]">
+                  <span className="line-through">{taka(gross)}</span>{" "}
+                  <span className="text-[#34D399]">−{taka(discount)}</span>
+                </p>
+              ) : null}
               <p className="text-sm text-[#94A3B8]">
                 {bn ? "পাঠাতে হবে" : "Amount to send"}:{" "}
                 <span className="font-numeric text-lg font-semibold text-white">{taka(total)}</span>
@@ -386,9 +454,16 @@ export function BillingTab() {
                     </span>
                     {item.note ? <span className="block text-xs text-[#94A3B8]">{item.note}</span> : null}
                   </span>
-                  <span className={`inline-flex items-center gap-1 font-semibold ${tone}`}>
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                    {label}
+                  <span className="flex items-center gap-3">
+                    {item.status === "approved" ? (
+                      <a className="text-xs font-semibold text-emerald underline underline-offset-2" href={`/dashboard/invoice/${item.id}`} target="_blank" rel="noreferrer">
+                        {bn ? "ইনভয়েস" : "Invoice"}
+                      </a>
+                    ) : null}
+                    <span className={`inline-flex items-center gap-1 font-semibold ${tone}`}>
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                      {label}
+                    </span>
                   </span>
                 </li>
               );

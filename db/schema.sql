@@ -337,7 +337,6 @@ CREATE TABLE IF NOT EXISTS promo_codes (
 );
 ALTER TABLE payments ADD COLUMN IF NOT EXISTS promo_code TEXT;
 ALTER TABLE payments ADD COLUMN IF NOT EXISTS discount INT NOT NULL DEFAULT 0;
-ALTER TABLE payments ADD COLUMN IF NOT EXISTS invoice_no TEXT;
 
 -- One-time: give the "campaigns" feature to every plan that already has the follow-up SMS
 -- (trial, Growth, Pro). The super admin can change it per plan afterwards.

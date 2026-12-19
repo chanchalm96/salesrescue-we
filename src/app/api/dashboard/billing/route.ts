@@ -15,6 +15,7 @@ import {
   type PaymentRecord,
 } from "@/lib/billing";
 import { readStoreBuiltinUsed } from "@/lib/courier-access";
+import { cleanPromoCode } from "@/lib/promo";
 import { HttpError, intField, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { normalizeBdPhone } from "@/lib/phone";
 import { sendTelegramMessage } from "@/lib/telegram";
@@ -30,6 +31,8 @@ function forShop(payment: PaymentRecord) {
     trxId: payment.trxId,
     status: payment.status,
     note: payment.note,
+    promoCode: payment.promoCode,
+    discount: payment.discount,
     createdAt: payment.createdAt,
   };
 }
@@ -88,6 +91,7 @@ export async function POST(request: Request) {
       method: method as PaymentMethod,
       trxId,
       senderPhone: sender.phone,
+      promoCode: cleanPromoCode(body.promoCode) || undefined,
     });
     const token = process.env.ADMIN_TELEGRAM_BOT_TOKEN ?? "";
     const chatId = process.env.ADMIN_TELEGRAM_CHAT_ID ?? "";
@@ -95,7 +99,7 @@ export async function POST(request: Request) {
       await sendTelegramMessage(
         token,
         chatId,
-        `নতুন পেমেন্ট যাচাই বাকি\nদোকান: ${store.name}\n${method === "bkash" ? "bKash" : "Nagad"}: ৳${payment.amount} (${payment.months} মাস)\nTrxID: ${trxId}\nপ্রেরক: ${sender.phone}`,
+        `নতুন পেমেন্ট যাচাই বাকি\nদোকান: ${store.name}\n${method === "bkash" ? "bKash" : "Nagad"}: ৳${payment.amount} (${payment.months} মাস)${payment.promoCode ? `\nপ্রোমো: ${payment.promoCode} (−৳${payment.discount})` : ""}\nTrxID: ${trxId}\nপ্রেরক: ${sender.phone}`,
       ).catch(() => undefined);
     }
     return json({ ok: true, payment: forShop(payment) });
