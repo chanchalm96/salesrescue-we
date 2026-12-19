@@ -355,3 +355,24 @@ ALTER TABLE leads ADD COLUMN IF NOT EXISTS attempt_count INT NOT NULL DEFAULT 1;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS callback_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS leads_store_phone_idx ON leads (store_id, phone_normalized, created_at DESC);
 CREATE INDEX IF NOT EXISTS leads_store_callback_idx ON leads (store_id, callback_at) WHERE call_status = 'callback';
+
+-- Phase 6: problem reports sent from the shop panel to Super Admin.
+CREATE TABLE IF NOT EXISTS support_reports (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'bug',
+  subject TEXT NOT NULL,
+  message TEXT NOT NULL,
+  page TEXT,
+  contact_phone TEXT,
+  user_agent TEXT,
+  status TEXT NOT NULL DEFAULT 'open',
+  admin_reply TEXT,
+  replied_at TIMESTAMPTZ,
+  store_seen BOOLEAN NOT NULL DEFAULT true,
+  resolved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS support_reports_status_idx ON support_reports (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS support_reports_store_idx ON support_reports (store_id, created_at DESC);

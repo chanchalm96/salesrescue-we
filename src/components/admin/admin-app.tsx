@@ -8,6 +8,7 @@ import { courierLimitText, FEATURE_LABELS, FEATURE_ORDER, leadLimitText } from "
 import { useAdminT } from "@/components/admin/admin-i18n";
 import { CompactPreferences, DashboardPreferences } from "@/components/dashboard/preferences";
 import {
+  Bug,
   CheckCircle2,
   CreditCard,
   ExternalLink,
@@ -125,6 +126,7 @@ const tabs = [
   { id: "overview", label: "ওভারভিউ", labelEn: "Overview", icon: LayoutDashboard, group: "business", subtitle: "সব দোকান, আয় আর অপেক্ষায় থাকা কাজ এক নজরে", subtitleEn: "All shops, revenue and pending work at a glance" },
   { id: "stores", label: "দোকান", labelEn: "Shops", icon: Store, group: "business", subtitle: "দোকান যোগ করুন, প্যাকেজ ও মেয়াদ সেট করুন, ড্যাশবোর্ডে ঢুকুন", subtitleEn: "Add shops, set plans and expiry, open their dashboard" },
   { id: "payments", label: "পেমেন্ট", labelEn: "Payments", icon: CreditCard, group: "business", subtitle: "bKash/Nagad TrxID যাচাই করে অনুমোদন দিন", subtitleEn: "Check bKash/Nagad TrxIDs and approve" },
+  { id: "reports", label: "রিপোর্ট", labelEn: "Reports", icon: Bug, group: "business", subtitle: "দোকান থেকে আসা সমস্যা আর প্রশ্ন, উত্তর দিন ও সমাধান করুন", subtitleEn: "Problems and questions from shops: reply and resolve" },
   { id: "plans", label: "প্যাকেজ", labelEn: "Plans", icon: Package, group: "business", subtitle: "মাসিক প্যাকেজের নাম, দাম আর বিবরণ", subtitleEn: "Monthly plan names, prices and details" },
   { id: "audit", label: "অডিট লগ", labelEn: "Audit log", icon: ScrollText, group: "system", subtitle: "কে কখন কী করেছে, সব রেকর্ড", subtitleEn: "Who did what and when" },
   { id: "settings", label: "সেটিংস", labelEn: "Settings", icon: Settings, group: "system", subtitle: "পেমেন্ট নম্বর, পাসওয়ার্ড আর 2-ধাপের যাচাই", subtitleEn: "Payment numbers, password and two-step verification" },
@@ -151,6 +153,7 @@ export function AdminApp({ email }: { email: string }) {
   const { t, num } = useAdminT();
   const [tab, setTab] = useState<TabId>("overview");
   const [pendingCount, setPendingCount] = useState(0);
+  const [openReports, setOpenReports] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
   const current = tabs.find((item) => item.id === tab) ?? tabs[0];
 
@@ -160,8 +163,21 @@ export function AdminApp({ email }: { email: string }) {
     window.location.reload();
   }
 
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/super-admin/reports?count=1", { signal: controller.signal, cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { open?: number } | null) => {
+        if (body && typeof body.open === "number") setOpenReports(body.open);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
   function badge(id: TabId) {
-    return id === "payments" && pendingCount > 0 ? pendingCount : 0;
+    if (id === "payments") return pendingCount;
+    if (id === "reports") return openReports;
+    return 0;
   }
 
   return (
@@ -296,6 +312,7 @@ export function AdminApp({ email }: { email: string }) {
           {tab === "overview" ? <OverviewPanel onPending={setPendingCount} onGo={setTab} /> : null}
           {tab === "stores" ? <StoresPanel /> : null}
           {tab === "payments" ? <PaymentsPanel onPending={setPendingCount} /> : null}
+          {tab === "reports" ? <ReportsPanel onOpenCount={setOpenReports} /> : null}
           {tab === "plans" ? <PlansPanel /> : null}
           {tab === "audit" ? <AuditPanel /> : null}
           {tab === "settings" ? <SettingsPanel email={email} /> : null}
@@ -1393,6 +1410,8 @@ type AuditLog = {
 };
 
 const auditLabels: Record<string, [string, string]> = {
+  "support.report_create": ["দোকান রিপোর্ট পাঠিয়েছে", "Shop sent a report"],
+  "support.report_update": ["রিপোর্টের উত্তর বা অবস্থা বদল", "Report replied or updated"],
   "promo.create": ["প্রোমো কোড তৈরি", "Promo code created"],
   "promo.enable": ["প্রোমো কোড চালু", "Promo code turned on"],
   "promo.disable": ["প্রোমো কোড বন্ধ", "Promo code turned off"],
@@ -1486,5 +1505,220 @@ function AuditPanel() {
         </ol>
       )}
     </div>
+  );
+}
+
+type AdminReport = {
+  id: string;
+  storeId: string;
+  storeName: string;
+  storeEmail: string;
+  kind: "bug" | "question" | "idea";
+  subject: string;
+  message: string;
+  page: string | null;
+  contactPhone: string | null;
+  userAgent: string | null;
+  status: "open" | "in_progress" | "resolved";
+  adminReply: string | null;
+  repliedAt: string | null;
+  createdAt: string;
+};
+
+const reportFilters = [
+  { id: "active", label: "খোলা", labelEn: "Open" },
+  { id: "open", label: "নতুন", labelEn: "New" },
+  { id: "in_progress", label: "কাজ চলছে", labelEn: "In progress" },
+  { id: "resolved", label: "সমাধান", labelEn: "Resolved" },
+  { id: "all", label: "সব", labelEn: "All" },
+] as const;
+
+const reportStatusStyle: Record<AdminReport["status"], string> = {
+  open: "bg-[#F97316]/15 text-[#FDBA74]",
+  in_progress: "bg-[#38BDF8]/15 text-[#7DD3FC]",
+  resolved: "bg-[#10B981]/15 text-[#34D399]",
+};
+
+const pageLabels: Record<string, [string, string]> = {
+  overview: ["ওভারভিউ", "Overview"],
+  leads: ["লিড ও অর্ডার", "Leads"],
+  risk: ["রিস্ক গার্ড", "Risk guard"],
+  campaigns: ["ক্যাম্পেইন", "Campaigns"],
+  connections: ["কানেকশন হাব", "Connections"],
+  settings: ["সেটিংস", "Settings"],
+  billing: ["বিল ও প্যাকেজ", "Billing"],
+};
+
+/** Short browser and device name from a user-agent string. */
+function reportDevice(agent: string | null): string {
+  if (!agent) return "";
+  const os = /Android/i.test(agent) ? "Android" : /iPhone|iPad/i.test(agent) ? "iPhone" : /Windows/i.test(agent) ? "Windows" : /Mac OS/i.test(agent) ? "Mac" : /Linux/i.test(agent) ? "Linux" : "";
+  const browser = /Edg\//.test(agent) ? "Edge" : /OPR\//.test(agent) ? "Opera" : /Chrome\//.test(agent) ? "Chrome" : /Firefox\//.test(agent) ? "Firefox" : /Safari\//.test(agent) ? "Safari" : "";
+  return [browser, os].filter(Boolean).join(" · ");
+}
+
+function ReportsPanel({ onOpenCount }: { onOpenCount: (count: number) => void }) {
+  const { t } = useAdminT();
+  const [filter, setFilter] = useState<(typeof reportFilters)[number]["id"]>("active");
+  const { data, error, reload } = useLoad<{ reports: AdminReport[]; open: number }>(`/api/super-admin/reports?status=${filter}`);
+  const openCount = data?.open;
+  useEffect(() => {
+    if (typeof openCount === "number") onOpenCount(openCount);
+  }, [openCount, onOpenCount]);
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("রিপোর্ট ফিল্টার", "Report filter")}>
+        {reportFilters.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setFilter(item.id)}
+            aria-pressed={filter === item.id}
+            className={`rounded-full px-3 py-1.5 text-sm ${filter === item.id ? "bg-white text-[#080C0B]" : "bg-white/5 text-white/80 hover:bg-white/10"}`}
+          >
+            {t(item.label, item.labelEn)}
+          </button>
+        ))}
+      </div>
+      {!data ? (
+        <Loading error={error} />
+      ) : data.reports.length === 0 ? (
+        <p className={`${panel} p-6 text-sm text-[#94A3B8]`}>{t("এই তালিকায় কোনো রিপোর্ট নেই।", "No reports in this list.")}</p>
+      ) : (
+        <div className="grid gap-3">
+          {data.reports.map((report) => (
+            <ReportCard key={report.id} report={report} onChanged={() => void reload()} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReportCard({ report, onChanged }: { report: AdminReport; onChanged: () => void }) {
+  const { t, msg } = useAdminT();
+  const [reply, setReply] = useState(report.adminReply ?? "");
+  const [pending, setPending] = useState("");
+  const [notice, setNotice] = useState("");
+  const kindLabel = report.kind === "bug" ? t("সমস্যা", "Problem") : report.kind === "idea" ? t("আইডিয়া", "Idea") : t("প্রশ্ন", "Question");
+  const statusLabel = report.status === "resolved" ? t("সমাধান", "Resolved") : report.status === "in_progress" ? t("কাজ চলছে", "In progress") : t("নতুন", "New");
+  const when = new Date(report.createdAt).toLocaleString(t("bn-BD", "en-GB"), { timeZone: "Asia/Dhaka", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const page = report.page && pageLabels[report.page] ? t(...pageLabels[report.page]) : report.page;
+
+  async function save(body: Record<string, unknown>, key: string) {
+    setPending(key);
+    setNotice("");
+    try {
+      await api(`/api/super-admin/reports/${report.id}`, { method: "PATCH", body: JSON.stringify(body) });
+      onChanged();
+    } catch (err) {
+      setNotice(err instanceof Error ? msg(err.message) : t("সেভ করা যায়নি।", "Could not save."));
+    } finally {
+      setPending("");
+    }
+  }
+
+  async function openShop() {
+    try {
+      await api(`/api/super-admin/stores/${report.storeId}/login-as`, { method: "POST", body: JSON.stringify({ reason: `রিপোর্ট: ${report.subject}`.slice(0, 200) }) });
+      window.open("/dashboard", "_blank", "noopener");
+    } catch (err) {
+      setNotice(err instanceof Error ? msg(err.message) : t("খোলা যায়নি।", "Could not open."));
+    }
+  }
+
+  return (
+    <article className={`${panel} grid gap-3 p-4 sm:p-5`}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-xs text-[#94A3B8]">
+            <span className="font-semibold text-white">{report.storeName}</span> · {report.storeEmail} · {when}
+          </p>
+          <h3 className="mt-1 text-base font-semibold text-white">{report.subject}</h3>
+        </div>
+        <div className="flex shrink-0 gap-1.5">
+          <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-white">{kindLabel}</span>
+          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${reportStatusStyle[report.status]}`}>{statusLabel}</span>
+        </div>
+      </div>
+      <p className="whitespace-pre-line text-sm leading-6 text-[#CBD5E1]">{report.message}</p>
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#94A3B8]">
+        {page ? <span>{t("পেজ", "Page")}: {page}</span> : null}
+        {report.contactPhone ? (
+          <a className="font-semibold text-[#34D399]" href={`tel:+${report.contactPhone}`}>
+            {t("ফোন", "Phone")}: {report.contactPhone}
+          </a>
+        ) : null}
+        {reportDevice(report.userAgent) ? <span>{reportDevice(report.userAgent)}</span> : null}
+      </p>
+      <form
+        className="grid gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save({ reply, status: report.status === "open" ? "in_progress" : report.status }, "reply");
+        }}
+      >
+        <label className="sr-only" htmlFor={`reply-${report.id}`}>
+          {t("উত্তর", "Reply")}
+        </label>
+        <textarea
+          id={`reply-${report.id}`}
+          className={`${darkField} min-h-20 py-2.5 text-sm`}
+          maxLength={2000}
+          value={reply}
+          onChange={(event) => setReply(event.target.value)}
+          placeholder={t("দোকানকে উত্তর লিখুন, তাদের প্যানেলে দেখাবে", "Write a reply; it shows in the shop's panel")}
+        />
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="submit"
+            disabled={pending !== "" || reply.trim() === (report.adminReply ?? "")}
+            className="inline-flex min-h-10 items-center rounded-full bg-[#10B981] px-4 text-sm font-semibold text-[#041510] disabled:opacity-50"
+          >
+            {pending === "reply" ? t("পাঠানো হচ্ছে…", "Sending…") : t("উত্তর পাঠান", "Send reply")}
+          </button>
+          {report.status !== "resolved" ? (
+            <button
+              type="button"
+              disabled={pending !== ""}
+              onClick={() => void save({ status: "resolved", ...(reply.trim() !== (report.adminReply ?? "") ? { reply } : {}) }, "resolve")}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#10B981]/40 px-4 text-sm font-semibold text-[#34D399] disabled:opacity-50"
+            >
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              {t("সমাধান হয়েছে", "Mark resolved")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={pending !== ""}
+              onClick={() => void save({ status: "open" }, "reopen")}
+              className="inline-flex min-h-10 items-center rounded-full border border-white/10 px-4 text-sm font-semibold text-white/80 disabled:opacity-50"
+            >
+              {t("আবার খুলুন", "Reopen")}
+            </button>
+          )}
+          {report.status === "open" ? (
+            <button
+              type="button"
+              disabled={pending !== ""}
+              onClick={() => void save({ status: "in_progress" }, "progress")}
+              className="inline-flex min-h-10 items-center rounded-full border border-white/10 px-4 text-sm font-semibold text-white/80 disabled:opacity-50"
+            >
+              {t("কাজ চলছে", "In progress")}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void openShop()}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/10 px-4 text-sm font-semibold text-white/80"
+          >
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            {t("দোকানের প্যানেলে ঢুকুন", "Open shop panel")}
+          </button>
+        </div>
+        {notice ? <p className="text-sm text-[#FCA5A5]">{notice}</p> : null}
+      </form>
+    </article>
   );
 }

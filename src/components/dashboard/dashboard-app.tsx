@@ -10,11 +10,11 @@ import { CompactPreferences, DashboardPreferences } from "@/components/dashboard
 import { useI18n } from "@/components/dashboard/prefs";
 import { RiskTab } from "@/components/dashboard/risk-tab";
 import { SettingsTab } from "@/components/dashboard/settings-tab";
-import { SupportDialog } from "@/components/dashboard/support-panel";
+import { SupportDialog, type SupportView } from "@/components/dashboard/support-panel";
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
 import type { SessionStore } from "@/lib/view-types";
-import { Cable, ClipboardList, Megaphone, CreditCard, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, Plus, Settings, Shield } from "lucide-react";
+import { Bug, Cable, ClipboardList, Megaphone, CreditCard, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, Plus, Settings, Shield } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -62,6 +62,8 @@ export function DashboardApp({ store }: { store: SessionStore }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const [leadOpen, setLeadOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [supportView, setSupportView] = useState<SupportView>("report");
+  const [unseenReplies, setUnseenReplies] = useState(0);
   const [settingsFocus, setSettingsFocus] = useState<SettingsFocus | null>(null);
   const [settingsJump, setSettingsJump] = useState(0);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
@@ -77,6 +79,22 @@ export function DashboardApp({ store }: { store: SessionStore }) {
   const copy = t.pages[tab];
   const orderHref = `/order/${store.slug}`;
   const closeSupport = useCallback(() => setSupportOpen(false), []);
+  const markRepliesSeen = useCallback(() => setUnseenReplies(0), []);
+  function openSupport(view: SupportView) {
+    setSupportView(view);
+    setSupportOpen(true);
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/dashboard/reports?count=1", { signal: controller.signal, cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { unseen?: number } | null) => {
+        if (body && typeof body.unseen === "number") setUnseenReplies(body.unseen);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -179,7 +197,20 @@ export function DashboardApp({ store }: { store: SessionStore }) {
           <button
             type="button"
             className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-white/70 hover:bg-white/5"
-            onClick={() => setSupportOpen(true)}
+            onClick={() => openSupport(unseenReplies > 0 ? "mine" : "report")}
+          >
+            <Bug className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{locale === "en" ? "Report a problem" : "সমস্যা জানান"}</span>
+            {unseenReplies > 0 ? (
+              <span className="rounded-full bg-[#F97316] px-1.5 py-0.5 font-numeric text-[11px] font-bold text-white" title={locale === "en" ? "New reply" : "নতুন উত্তর"}>
+                {formatBadge(unseenReplies)}
+              </span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-white/70 hover:bg-white/5"
+            onClick={() => openSupport("contact")}
           >
             <LifeBuoy className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
             {t.support.menu}
@@ -220,12 +251,13 @@ export function DashboardApp({ store }: { store: SessionStore }) {
                 </div>
                 <button
                   type="button"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-[#34D399]"
-                  onClick={() => setSupportOpen(true)}
+                  className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-[#34D399]"
+                  onClick={() => openSupport(unseenReplies > 0 ? "mine" : "report")}
                   aria-label={t.support.menu}
                   title={t.support.menu}
                 >
                   <LifeBuoy className="h-4 w-4" aria-hidden="true" />
+                  {unseenReplies > 0 ? <span className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full bg-[#F97316]" aria-hidden="true" /> : null}
                 </button>
                 <button
                   type="button"
@@ -343,7 +375,7 @@ export function DashboardApp({ store }: { store: SessionStore }) {
           {tab === "billing" ? <BillingTab /> : null}
         </div>
       </div>
-      <SupportDialog open={supportOpen} onClose={closeSupport} />
+      <SupportDialog open={supportOpen} onClose={closeSupport} page={tab} initialView={supportView} onSeen={markRepliesSeen} />
     </div>
   );
 }
