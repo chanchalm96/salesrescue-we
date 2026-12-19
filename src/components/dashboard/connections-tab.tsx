@@ -61,6 +61,21 @@ export function ConnectionsTab({
   const webhook = `${origin}/api/webhook/order-complete`;
   const orderLink = `${origin}/order/${store.slug}`;
   const previewBody = webhookBody(apiKey);
+  const wooUrl = `${webhook}?key=${apiKey}`;
+  const en = locale === "en";
+  const wooSteps = en
+    ? [
+        "WordPress → WooCommerce → Settings → Advanced → Webhooks → Add webhook",
+        "Name: SalesRescue · Status: Active · Topic: Order created",
+        "Delivery URL: paste the link below · API version: WP REST API Integration v3",
+        "Save. Every new order now shows up here, and a lead that was saved before turns into a recovered order.",
+      ]
+    : [
+        "WordPress → WooCommerce → Settings → Advanced → Webhooks → Add webhook",
+        "Name: SalesRescue · Status: Active · Topic: Order created",
+        "Delivery URL: নিচের লিংকটা বসান · API version: WP REST API Integration v3",
+        "Save করুন। এখন থেকে প্রতিটা নতুন অর্ডার এখানে আসবে, আর আগে সেভ হওয়া লিড উদ্ধার হওয়া অর্ডার হয়ে যাবে।",
+      ];
 
   useEffect(() => {
     if (!confirming) return;
@@ -194,6 +209,21 @@ export function ConnectionsTab({
       </HubCard>
       <HubCard step={copy.step(digits("3"))} title={copy.hookTitle} body={copy.hookBody}>
         <div className="grid gap-3">
+          {store.platform === "woocommerce" || !store.platform ? (
+            <div className="rounded-2xl border border-[#7F54B3]/40 bg-[#7F54B3]/10 p-4">
+              <p className="text-sm font-semibold text-white">
+                {en ? "WooCommerce: no plugin needed" : "WooCommerce: কোনো plugin লাগবে না"}
+              </p>
+              <ol className="mt-2 grid list-decimal gap-1.5 pl-5 text-sm leading-6 text-[#CBD5E1]">
+                {wooSteps.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ol>
+              <div className="mt-3">
+                <CopyBlock caption="woocommerce-delivery-url" value={wooUrl} display={revealed ? undefined : maskSecret(wooUrl, apiKey)} ready={ready} />
+              </div>
+            </div>
+          ) : null}
           <CopyBlock caption="webhook" value={webhook} ready={ready} />
           <CopyBlock caption="webhook-body" value={previewBody} display={revealed ? undefined : maskSecret(previewBody, apiKey)} ready />
           <CopyBlock caption={copy.keyCaption} value={apiKey} display={shownKey} ready actions={revealButton} />

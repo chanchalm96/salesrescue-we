@@ -70,16 +70,20 @@ export function moneyField(value: unknown): number {
   }
   if (typeof value !== "string") return 0;
   const bangla = "০১২৩৪৫৬৭৮৯";
-  let digits = "";
+  let cleaned = "";
   for (const char of value) {
     const index = bangla.indexOf(char);
-    if (index >= 0) digits += String(index);
-    else if (char >= "0" && char <= "9") digits += char;
+    if (index >= 0) cleaned += String(index);
+    else if ((char >= "0" && char <= "9") || char === ".") cleaned += char;
   }
-  if (!digits) return 0;
-  const parsed = Number(digits);
+  // "460.00" or "1,780.50": one or two digits after the last dot are paisa. Any other dot
+  // ("1.500") is a thousands separator.
+  const decimal = /\.(\d{1,2})$/.exec(cleaned);
+  const whole = (decimal ? cleaned.slice(0, decimal.index) : cleaned).replace(/\./g, "");
+  if (!whole && !decimal) return 0;
+  const parsed = Number(`${whole || "0"}${decimal ? `.${decimal[1]}` : ""}`);
   if (!Number.isFinite(parsed)) return 0;
-  return Math.min(10_000_000, parsed);
+  return Math.max(0, Math.min(10_000_000, Math.round(parsed)));
 }
 
 export function appOrigin(request: Request): string {
