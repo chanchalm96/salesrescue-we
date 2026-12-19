@@ -3,7 +3,7 @@
  * Plugin Name:       SalesRescue for WooCommerce
  * Plugin URI:        https://salesrescue.com
  * Description:       Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync in one plugin. Just add your API key.
- * Version:           1.1.0
+ * Version:           1.2.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            SalesRescue
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SALESRESCUE_VERSION', '1.1.0' );
+define( 'SALESRESCUE_VERSION', '1.2.0' );
 define( 'SALESRESCUE_FILE', __FILE__ );
 if ( ! defined( 'SALESRESCUE_API_BASE' ) ) {
 	define( 'SALESRESCUE_API_BASE', 'https://salesrescue.com' );
@@ -90,6 +90,8 @@ final class SalesRescue_WC {
 		add_filter( 'manage_woocommerce_page_wc-orders_columns', array( $this, 'add_column' ), 20 );
 		add_action( 'manage_woocommerce_page_wc-orders_custom_column', array( $this, 'render_column_hpos' ), 20, 2 );
 		add_action( 'admin_head', array( $this, 'admin_css' ) );
+		add_action( 'admin_footer', array( $this, 'live_column_script' ) );
+		add_action( 'wp_ajax_salesrescue_live', array( $this, 'live_column_ajax' ) );
 	}
 
 	/* ------------------------------------------------------------------ settings */
@@ -733,6 +735,13 @@ final class SalesRescue_WC {
 		if ( ! $order ) {
 			return;
 		}
+		echo '<div class="sr-live" data-order="' . esc_attr( $order->get_order_number() ) . '">';
+		$this->render_saved_badge( $order );
+		echo '</div>';
+	}
+
+	/** What was saved on the order at checkout; shown until the live view arrives. */
+	private function render_saved_badge( $order ) {
 		$raw  = $order->get_meta( self::META_RISK );
 		$data = $raw ? json_decode( (string) $raw, true ) : null;
 		if ( ! is_array( $data ) || empty( $data['riskLevel'] ) ) {
@@ -749,6 +758,82 @@ final class SalesRescue_WC {
 		if ( '' !== $trx ) {
 			echo '<span class="sr-sub">TrxID: ' . esc_html( $trx ) . '</span>';
 		}
+	}
+
+	/** True on the WooCommerce orders list (legacy posts screen or HPOS). */
+	private static function on_orders_screen() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		return $screen && in_array( $screen->id, array( 'edit-shop_order', 'woocommerce_page_wc-orders' ), true )
+			&& ( 'woocommerce_page_wc-orders' !== $screen->id || empty( $_GET['action'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	}
+
+	/** After the list loads, ask SalesRescue for the current state of the orders on screen. */
+	public function live_column_script() {
+		if ( '' === self::key() || ! self::on_orders_screen() ) {
+			return;
+		}
+		$nonce = wp_create_nonce( 'salesrescue_live' );
+		?>
+		<script>
+		(function(){var els=document.querySelectorAll('.sr-live[data-order]');if(!els.length)return;
+		var ids=[];els.forEach(function(e){ids.push(e.getAttribute('data-order'));});
+		var body=new URLSearchParams();body.append('action','salesrescue_live');body.append('nonce',<?php echo wp_json_encode( $nonce ); ?>);
+		ids.forEach(function(id){body.append('ids[]',id);});
+		fetch(<?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>,{method:'POST',credentials:'same-origin',body:body})
+		.then(function(r){return r.json();}).then(function(res){if(!res||!res.success)return;var map=res.data||{};
+		els.forEach(function(e){var html=map[e.getAttribute('data-order')];if(html)e.innerHTML=html;});}).catch(function(){});})();
+		</script>
+		<?php
+	}
+
+	public function live_column_ajax() {
+		if ( ! current_user_can( 'edit_shop_orders' ) && ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		check_ajax_referer( 'salesrescue_live', 'nonce' );
+		$ids = isset( $_POST['ids'] ) && is_array( $_POST['ids'] ) ? array_slice( array_map( 'sanitize_text_field', wp_unslash( $_POST['ids'] ) ), 0, 100 ) : array();
+		if ( ! $ids ) {
+			wp_send_json_success( array() );
+		}
+		$result = self::api( 'orders', array( 'orderIds' => array_values( $ids ) ), 6 );
+		if ( empty( $result['ok'] ) || ! isset( $result['orders'] ) || ! is_array( $result['orders'] ) ) {
+			wp_send_json_success( array() );
+		}
+		$out = array();
+		foreach ( $result['orders'] as $id => $row ) {
+			if ( is_array( $row ) ) {
+				$out[ (string) $id ] = self::live_badge_html( $row );
+			}
+		}
+		wp_send_json_success( $out );
+	}
+
+	/** The badge built from SalesRescue's current view of the order. */
+	private static function live_badge_html( $row ) {
+		$cancelled = in_array( (string) ( $row['externalStatus'] ?? '' ), array( 'cancelled', 'refunded', 'failed', 'trash' ), true );
+		$call      = (string) ( $row['callStatus'] ?? '' );
+		$level     = (string) ( $row['riskLevel'] ?? '' );
+		if ( 'blocked' === ( $row['status'] ?? '' ) || 'blocked' === $level ) {
+			$html = '<span class="sr-badge sr-high">' . esc_html( self::t( 'Blocked', 'ব্লক' ) ) . '</span>';
+		} elseif ( 'fake' === $call ) {
+			$html = '<span class="sr-badge sr-high">' . esc_html( self::t( 'Marked fake', 'ফেক চিহ্নিত' ) ) . '</span>';
+		} elseif ( 'confirmed' === $call ) {
+			$html = '<span class="sr-badge sr-low">' . esc_html( self::t( 'Confirmed by call', 'কলে কনফার্ম' ) ) . '</span>';
+		} elseif ( in_array( $level, array( 'low', 'medium', 'high' ), true ) ) {
+			$html = '<span class="sr-badge sr-' . esc_attr( $level ) . '">' . esc_html( self::t( 'Risk ', 'রিস্ক ' ) . self::level_text( $level ) ) . '</span>';
+		} else {
+			$html = '<span class="sr-badge sr-none">—</span>';
+		}
+		if ( isset( $row['successRatio'] ) && null !== $row['successRatio'] ) {
+			$html .= '<span class="sr-sub">' . esc_html( sprintf( self::t( 'Success %d%% · %d orders', 'সাকসেস %d%% · %d অর্ডার' ), (int) $row['successRatio'], (int) ( $row['totalOrders'] ?? 0 ) ) ) . '</span>';
+		}
+		if ( ! empty( $row['advanceTrxId'] ) ) {
+			$html .= '<span class="sr-sub">TrxID: ' . esc_html( (string) $row['advanceTrxId'] ) . '</span>';
+		}
+		if ( $cancelled ) {
+			$html .= '<span class="sr-sub">' . esc_html( self::t( 'Order cancelled', 'অর্ডার বাতিল' ) ) . '</span>';
+		}
+		return $html;
 	}
 }
 
