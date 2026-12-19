@@ -10,7 +10,9 @@ import {
   textField,
   toErrorResponse,
 } from "@/lib/http";
+import { parseAllowedDomains } from "@/lib/allowed-domains";
 import { isMonitorableUrl } from "@/lib/checkout-monitor";
+import { normalizeWaTemplates } from "@/lib/wa-templates";
 import { storePlanLimits } from "@/lib/billing";
 import { getCourierPlan } from "@/lib/courier-access";
 import {
@@ -96,6 +98,36 @@ export async function PATCH(request: Request) {
     if ("followupMinCart" in body) patch.followup_min_cart = intField(body.followupMinCart, 1500, 0, 1000000);
     if ("followupDelayHours" in body) patch.followup_delay_hours = intField(body.followupDelayHours, 8, 1, 72);
     if ("followupTemplateBn" in body) patch.followup_template_bn = optionalText(body.followupTemplateBn, 500);
+    if ("waTemplates" in body) {
+      if (body.waTemplates === null) {
+        patch.wa_templates = null;
+      } else {
+        if (!Array.isArray(body.waTemplates)) throw new HttpError(400, "WhatsApp টেমপ্লেট সঠিক নয়।");
+        const list = normalizeWaTemplates(body.waTemplates);
+        patch.wa_templates = JSON.stringify(list);
+      }
+    }
+    if ("reviewLink" in body) {
+      const raw = optionalText(body.reviewLink, 500);
+      if (raw) {
+        let parsed: URL;
+        try {
+          parsed = new URL(raw);
+        } catch {
+          throw new HttpError(400, "রিভিউ পেজের পূর্ণ লিংক দিন (https://...)।");
+        }
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+          throw new HttpError(400, "রিভিউ পেজের পূর্ণ লিংক দিন (https://...)।");
+        }
+        patch.review_link = parsed.toString();
+      } else {
+        patch.review_link = null;
+      }
+    }
+    if ("allowedDomains" in body) {
+      const list = parseAllowedDomains(optionalText(body.allowedDomains, 1000));
+      patch.allowed_domains = list.length > 0 ? list.join(", ") : null;
+    }
     if ("checkoutUrl" in body) {
       const raw = optionalText(body.checkoutUrl, 500);
       if (raw) {

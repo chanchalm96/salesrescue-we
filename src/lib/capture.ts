@@ -1,5 +1,8 @@
 import "server-only";
 
+import { isOriginAllowed, parseAllowedDomains } from "@/lib/allowed-domains";
+import { hashIp, requestClientIp } from "@/lib/courier-access";
+import { getSql } from "@/lib/db";
 import { draftFromBody } from "@/lib/draft";
 import { HttpError, textField } from "@/lib/http";
 import { upsertLead, type LeadRecord } from "@/lib/leads";
@@ -18,7 +21,27 @@ export async function saveCaptureLead(
 }
 
 /** Public snippet/webhook ingest. `source: "test"` is reserved for the dashboard button. */
-export async function ingestCapture(body: Record<string, unknown>): Promise<{
+const CAPTURES_PER_IP_HOUR = 120;
+
+/** Stops one visitor (or a script) from flooding a shop with fake leads. */
+async function checkCaptureRate(store: StoreRecord, request: Request): Promise<void> {
+  const hour = new Date().toISOString().slice(0, 13);
+  const sql = getSql();
+  const rows = await sql.query(
+    `INSERT INTO public_rate_limits (ip_hash, day_key, count)
+     VALUES ($1, $2, 1)
+     ON CONFLICT (ip_hash, day_key)
+     DO UPDATE SET count = public_rate_limits.count + 1
+     WHERE public_rate_limits.count < $3
+     RETURNING count`,
+    [hashIp(requestClientIp(request)), `cap:${store.id}:${hour}`, CAPTURES_PER_IP_HOUR],
+  );
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new HttpError(429, "অনেক বেশি অনুরোধ। কিছুক্ষণ পরে আবার চেষ্টা করুন।");
+  }
+}
+
+export async function ingestCapture(body: Record<string, unknown>, request?: Request): Promise<{
   store: StoreRecord;
   lead: LeadRecord;
   risk: RiskEvaluation;
@@ -27,6 +50,14 @@ export async function ingestCapture(body: Record<string, unknown>): Promise<{
   if (!apiKey) throw new HttpError(401, "API কী সঠিক নয়।");
   const store = await findStoreByApiKey(apiKey);
   if (!store) throw new HttpError(401, "API কী সঠিক নয়।");
+  if (request) {
+    const allowed = parseAllowedDomains(store.allowedDomains);
+    const origin = request.headers.get("origin") || request.headers.get("referer");
+    if (!isOriginAllowed(allowed, origin)) {
+      throw new HttpError(403, "এই ওয়েবসাইট থেকে লিড নেওয়ার অনুমতি নেই।");
+    }
+    await checkCaptureRate(store, request);
+  }
   let source = textField(body.source, 40) || "snippet";
   if (source === "test") source = "snippet";
   const saved = await saveCaptureLead(store, body, source);

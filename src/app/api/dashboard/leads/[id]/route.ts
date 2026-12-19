@@ -1,8 +1,17 @@
 import { connection } from "next/server";
 import { requireStore } from "@/lib/auth";
 import { getSql, isUniqueViolation } from "@/lib/db";
-import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
-import { deleteLead, findLead, LEAD_STATUSES, updateLeadStatus, type LeadStatus } from "@/lib/leads";
+import { HttpError, json, optionalText, readJson, textField, toErrorResponse } from "@/lib/http";
+import {
+  CALL_STATUSES,
+  deleteLead,
+  findLead,
+  LEAD_STATUSES,
+  updateLeadCall,
+  updateLeadStatus,
+  type CallStatus,
+  type LeadStatus,
+} from "@/lib/leads";
 import { normalizeBdPhone } from "@/lib/phone";
 
 function assertId(id: string) {
@@ -34,6 +43,18 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         if (!isUniqueViolation(error)) throw error;
       }
       const updated = await updateLeadStatus(store.id, id, "blocked");
+      return json({ ok: true, lead: updated });
+    }
+
+    if ("callStatus" in body || "callNote" in body) {
+      let callStatus: CallStatus | undefined;
+      if ("callStatus" in body) {
+        const value = textField(body.callStatus, 20);
+        if (!CALL_STATUSES.includes(value as CallStatus)) throw new HttpError(400, "কলের অবস্থা সঠিক নয়।");
+        callStatus = value as CallStatus;
+      }
+      const callNote = "callNote" in body ? optionalText(body.callNote, 500) : undefined;
+      const updated = await updateLeadCall(store.id, id, { callStatus, callNote });
       return json({ ok: true, lead: updated });
     }
 

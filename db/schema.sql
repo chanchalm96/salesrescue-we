@@ -286,3 +286,67 @@ WITH go AS (
 )
 INSERT INTO platform_settings (key, value, updated_at)
 SELECT 'plans_v2_seeded', 'yes', now() FROM go;
+
+-- Phase 4: call status and note on each lead (set by the shop after a phone call).
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS call_status TEXT NOT NULL DEFAULT 'pending';
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS call_note TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS called_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS leads_store_call_status_idx ON leads (store_id, call_status);
+
+-- Phase 4: shop settings for WhatsApp templates, review link and allowed capture domains.
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS wa_templates JSONB;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS review_link TEXT;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS allowed_domains TEXT;
+
+-- Phase 4: SMS campaigns (win-back and review requests) and who got each one.
+CREATE TABLE IF NOT EXISTS campaigns (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  message TEXT NOT NULL,
+  audience_days INT NOT NULL DEFAULT 90,
+  recipients INT NOT NULL DEFAULT 0,
+  sent INT NOT NULL DEFAULT 0,
+  failed INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS campaigns_store_created_idx ON campaigns (store_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS campaign_sends (
+  id BIGSERIAL PRIMARY KEY,
+  campaign_id UUID NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  store_id UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  phone_normalized TEXT NOT NULL,
+  status TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS campaign_sends_lookup_idx ON campaign_sends (store_id, kind, phone_normalized, created_at DESC);
+
+-- Phase 4: promo codes for monthly payments.
+CREATE TABLE IF NOT EXISTS promo_codes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code TEXT NOT NULL UNIQUE,
+  percent_off INT NOT NULL CHECK (percent_off BETWEEN 1 AND 100),
+  max_uses INT,
+  used_count INT NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS promo_code TEXT;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS discount INT NOT NULL DEFAULT 0;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS invoice_no TEXT;
+
+-- One-time: give the "campaigns" feature to every plan that already has the follow-up SMS
+-- (trial, Growth, Pro). The super admin can change it per plan afterwards.
+WITH go AS (
+  SELECT 1 AS one WHERE NOT EXISTS (SELECT 1 FROM platform_settings WHERE key = 'campaigns_feature_v1')
+), upd AS (
+  UPDATE plans SET features = array_append(features, 'campaigns')
+  WHERE 'followup' = ANY(features) AND NOT ('campaigns' = ANY(features)) AND EXISTS (SELECT 1 FROM go)
+  RETURNING id
+)
+INSERT INTO platform_settings (key, value, updated_at)
+SELECT 'campaigns_feature_v1', 'yes', now() FROM go;

@@ -6,7 +6,8 @@ import { formatLeadWhen } from "@/lib/locale-format";
 import { formatPhone, toWaDigits } from "@/lib/format";
 import { darkField, panel } from "@/components/dashboard/theme";
 import type { LeadView } from "@/lib/view-types";
-import { MessageCircle, Phone, Search, X } from "lucide-react";
+import { DEFAULT_WA_TEMPLATES, normalizeWaTemplates, renderWaTemplate, type WaTemplate } from "@/lib/wa-templates";
+import { ChevronDown, MessageCircle, NotebookPen, Phone, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked";
@@ -57,19 +58,6 @@ async function fetchLeadBundle(status: string, query: string, signal?: AbortSign
   return { leads: list.leads, counts };
 }
 
-/** Customer-facing WhatsApp text: always Bangla, prefilled so the seller only presses send. */
-function recoveryWhatsAppText(storeName: string, lead: LeadView): string {
-  const name = lead.customerName?.trim();
-  const product = lead.productSummary?.trim();
-  const price = lead.cartValue > 0 ? ` (৳${lead.cartValue.toLocaleString("en-IN")})` : "";
-  const what = product ? `${product}${price}` : `অর্ডারটি${price}`;
-  return [
-    `আসসালামু আলাইকুম${name ? ` ${name}` : ""},`,
-    `${storeName || "আমাদের স্টোর"} থেকে বলছি। আপনার ${what} অর্ডারটি শেষ হয়নি।`,
-    "অর্ডারটি কনফার্ম করে দেব? এখানে রিপ্লাই দিলেই হবে।",
-  ].join("\n");
-}
-
 export function LeadsTab({
   storeName = "",
   manualOpen = false,
@@ -81,7 +69,7 @@ export function LeadsTab({
   onManualOpenChange?: (open: boolean) => void;
   onChanged?: () => void;
 }) {
-  const { locale, t, count, taka, message, courier } = useI18n();
+  const { locale, t, tr, count, taka, message, courier } = useI18n();
   const copy = t.leads;
   const [status, setStatus] = useState<FilterId>("");
   const [query, setQuery] = useState("");
@@ -92,6 +80,36 @@ export function LeadsTab({
   const [loading, setLoading] = useState(true);
   const [smsPending, setSmsPending] = useState(false);
   const [deletingId, setDeletingId] = useState("");
+  const [templates, setTemplates] = useState<WaTemplate[]>(DEFAULT_WA_TEMPLATES);
+  const [waMenu, setWaMenu] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<{ settings: { waTemplates?: unknown } }>("/api/dashboard/settings", { signal: controller.signal })
+      .then((data) => setTemplates(normalizeWaTemplates(data.settings.waTemplates)))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!waMenu) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setWaMenu("");
+    }
+    function onDown(event: MouseEvent) {
+      if (!(event.target instanceof Element) || !event.target.closest("[data-wa-menu]")) setWaMenu("");
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onDown);
+    };
+  }, [waMenu]);
+
+  function updateLocal(next: LeadView) {
+    setLeads((list) => list.map((item) => (item.id === next.id ? { ...item, ...next } : item)));
+  }
   const closeManual = useCallback(() => {
     onManualOpenChange?.(false);
   }, [onManualOpenChange]);
@@ -355,19 +373,65 @@ export function LeadsTab({
                   </a>
                 ) : null}
                 {wa ? (
-                  <a
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 text-sm font-semibold text-[#052e16]"
-                    href={
-                      lead.status === "incomplete"
-                        ? `https://wa.me/${wa}?text=${encodeURIComponent(recoveryWhatsAppText(storeName, lead))}`
-                        : `https://wa.me/${wa}`
-                    }
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                    {copy.whatsapp}
-                  </a>
+                  <div className="relative" data-wa-menu>
+                    <button
+                      type="button"
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 text-sm font-semibold text-[#052e16]"
+                      aria-haspopup="menu"
+                      aria-expanded={waMenu === lead.id}
+                      onClick={() => setWaMenu((open) => (open === lead.id ? "" : lead.id))}
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      {copy.whatsapp}
+                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    {waMenu === lead.id ? (
+                      <div
+                        role="menu"
+                        className="absolute left-0 z-20 mt-2 w-72 max-w-[calc(100vw-3rem)] overflow-hidden rounded-2xl border border-white/10 bg-[#0B1F19] p-1.5 shadow-2xl"
+                      >
+                        <p className="px-3 pt-1.5 pb-1 text-xs font-semibold text-[#94A3B8]">{tr("কোন মেসেজ পাঠাবেন?", "Which message?")}</p>
+                        {templates.map((template) => (
+                          <a
+                            key={template.id}
+                            role="menuitem"
+                            className="block rounded-xl px-3 py-2.5 text-sm text-white hover:bg-white/5"
+                            href={`https://wa.me/${wa}?text=${encodeURIComponent(
+                              renderWaTemplate(template.body, {
+                                name: lead.customerName,
+                                product: lead.productSummary,
+                                price: lead.cartValue,
+                                store: storeName,
+                              }),
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={() => setWaMenu("")}
+                          >
+                            <span className="block font-semibold">{template.title}</span>
+                            <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-[#94A3B8]">
+                              {renderWaTemplate(template.body, {
+                                name: lead.customerName,
+                                product: lead.productSummary,
+                                price: lead.cartValue,
+                                store: storeName,
+                              })}
+                            </span>
+                          </a>
+                        ))}
+                        <a
+                          role="menuitem"
+                          className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-[#94A3B8] hover:bg-white/5"
+                          href={`https://wa.me/${wa}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={() => setWaMenu("")}
+                        >
+                          {tr("খালি মেসেজ খুলুন", "Open a blank chat")}
+                        </a>
+                      </div>
+                    ) : null}
+                  </div>
                 ) : null}
                 <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white" onClick={() => void act(lead.id, { status: "recovered" })}>
                   {copy.markRecovered}
@@ -389,10 +453,116 @@ export function LeadsTab({
                   </button>
                 ) : null}
               </div>
+              <CallBox lead={lead} onSaved={updateLocal} />
             </li>
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+const CALL_OPTIONS = [
+  { id: "pending", bn: "কল হয়নি", en: "Not called", on: "bg-white/15 text-white" },
+  { id: "no_answer", bn: "ধরেনি", en: "No answer", on: "bg-[#F59E0B]/20 text-[#FBBF24]" },
+  { id: "callback", bn: "পরে কল", en: "Call back", on: "bg-[#38BDF8]/20 text-[#7DD3FC]" },
+  { id: "confirmed", bn: "কনফার্ম", en: "Confirmed", on: "bg-[#10B981]/20 text-[#34D399]" },
+  { id: "fake", bn: "ফেক", en: "Fake", on: "bg-[#EF4444]/20 text-[#FCA5A5]" },
+] as const;
+
+function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) => void }) {
+  const { tr, message, date } = useI18n();
+  const [noteOpen, setNoteOpen] = useState(Boolean(lead.callNote));
+  const [note, setNote] = useState(lead.callNote ?? "");
+  const [pending, setPending] = useState("");
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  async function save(body: Record<string, unknown>, key: string) {
+    setPending(key);
+    setError("");
+    setSaved(false);
+    try {
+      const result = await api<{ lead: LeadView }>(`/api/dashboard/leads/${lead.id}`, { method: "PATCH", body: JSON.stringify(body) });
+      if (result.lead) onSaved(result.lead);
+      if (key === "note") setSaved(true);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "আপডেট করা যায়নি।");
+    } finally {
+      setPending("");
+    }
+  }
+
+  return (
+    <div className="mt-4 border-t border-white/10 pt-3">
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={tr("কলের অবস্থা", "Call status")}>
+        <span className="mr-1 text-xs font-semibold text-[#94A3B8]">{tr("কলের অবস্থা", "Call")}</span>
+        {CALL_OPTIONS.map((option) => {
+          const active = lead.callStatus === option.id;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={active}
+              disabled={pending !== ""}
+              className={`inline-flex min-h-8 items-center rounded-full px-3 text-xs font-semibold disabled:opacity-60 ${
+                active ? option.on : "border border-white/10 text-[#94A3B8] hover:text-white"
+              }`}
+              onClick={() => {
+                if (!active) void save({ callStatus: option.id }, option.id);
+              }}
+            >
+              {tr(option.bn, option.en)}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          className="ml-auto inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-[#94A3B8] hover:text-white"
+          aria-expanded={noteOpen}
+          onClick={() => setNoteOpen((open) => !open)}
+        >
+          <NotebookPen className="h-3.5 w-3.5" aria-hidden="true" />
+          {lead.callNote ? tr("নোট", "Note") : tr("নোট লিখুন", "Add note")}
+        </button>
+      </div>
+      {lead.calledAt && lead.callStatus !== "pending" ? (
+        <p className="mt-1.5 text-xs text-[#94A3B8]">
+          {tr("শেষ আপডেট", "Last update")}: {date(lead.calledAt)}
+        </p>
+      ) : null}
+      {noteOpen ? (
+        <form
+          className="mt-2 flex flex-col gap-2 sm:flex-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save({ callNote: note }, "note");
+          }}
+        >
+          <label className="sr-only" htmlFor={`note-${lead.id}`}>
+            {tr("কলের নোট", "Call note")}
+          </label>
+          <input
+            id={`note-${lead.id}`}
+            className={`${darkField} min-h-10 flex-1 text-sm`}
+            maxLength={500}
+            placeholder={tr("যেমন: সন্ধ্যা ৭টার পর কল দিতে বলেছে", "e.g. asked to call after 7 pm")}
+            value={note}
+            onChange={(event) => {
+              setNote(event.target.value);
+              setSaved(false);
+            }}
+          />
+          <button
+            type="submit"
+            className="inline-flex min-h-10 items-center justify-center rounded-full border border-white/10 bg-white/5 px-4 text-sm font-semibold text-white disabled:opacity-60"
+            disabled={pending !== "" || note.trim() === (lead.callNote ?? "")}
+          >
+            {pending === "note" ? tr("সেভ হচ্ছে…", "Saving…") : saved ? tr("সেভ হয়েছে", "Saved") : tr("সেভ", "Save")}
+          </button>
+        </form>
+      ) : null}
+      {error ? <p className="mt-2 text-xs text-[#FCA5A5]">{message(error)}</p> : null}
     </div>
   );
 }

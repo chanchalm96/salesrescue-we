@@ -10,7 +10,7 @@ export function OPTIONS() {
 export async function POST(request: Request) {
   await connection();
   try {
-    const saved = await ingestCapture(await readJson(request));
+    const saved = await ingestCapture(await readJson(request), request);
     return corsJson({
       ...customerRiskView(saved.store, saved.risk),
       leadId: saved.lead.id,

@@ -16,6 +16,9 @@ import type { DailyActivityPoint, Funnel30d, PeakHours } from "@/lib/view-types"
 export const LEAD_STATUSES = ["incomplete", "recovered", "ordered", "blocked"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
+export const CALL_STATUSES = ["pending", "no_answer", "callback", "confirmed", "fake"] as const;
+export type CallStatus = (typeof CALL_STATUSES)[number];
+
 export type LeadRecord = {
   id: string;
   storeId: string;
@@ -38,6 +41,9 @@ export type LeadRecord = {
   smsStatus: string;
   smsSentAt: string | null;
   externalOrderId: string | null;
+  callStatus: string;
+  callNote: string | null;
+  calledAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -65,6 +71,9 @@ export function mapLead(row: Record<string, unknown>): LeadRecord {
     smsStatus: String(row.sms_status ?? "pending"),
     smsSentAt: row.sms_sent_at ? String(row.sms_sent_at) : null,
     externalOrderId: asText(row.external_order_id),
+    callStatus: String(row.call_status ?? "pending"),
+    callNote: asText(row.call_note),
+    calledAt: row.called_at ? new Date(String(row.called_at)).toISOString() : null,
     createdAt: String(row.created_at ?? ""),
     updatedAt: String(row.updated_at ?? ""),
   };
@@ -81,7 +90,7 @@ const LEAD_RETURNING = `
   id, store_id, source, customer_name, phone_raw, phone_normalized, address, district,
   is_dhaka, product_summary, cart_value, status, risk_score, risk_level, courier_summary,
   cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id,
-  created_at, updated_at
+  call_status, call_note, called_at, created_at, updated_at
 `;
 
 export async function findOpenTestLead(storeId: string): Promise<LeadRecord | null> {
@@ -301,6 +310,26 @@ export async function updateLeadStatus(storeId: string, id: string, status: Lead
      WHERE store_id = $1 AND id = $2
      RETURNING ${LEAD_RETURNING}`,
     [storeId, id, status],
+  );
+  return leadFrom(rows);
+}
+
+/** Saves what happened on the phone call. Either field may be left out to keep its value. */
+export async function updateLeadCall(
+  storeId: string,
+  id: string,
+  input: { callStatus?: CallStatus; callNote?: string | null },
+): Promise<LeadRecord | null> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `UPDATE leads
+     SET call_status = COALESCE($3, call_status),
+         call_note = CASE WHEN $4::boolean THEN $5 ELSE call_note END,
+         called_at = CASE WHEN $3 IS NOT NULL AND $3 <> 'pending' THEN now() ELSE called_at END,
+         updated_at = now()
+     WHERE store_id = $1 AND id = $2
+     RETURNING ${LEAD_RETURNING}`,
+    [storeId, id, input.callStatus ?? null, input.callNote !== undefined, input.callNote ?? null],
   );
   return leadFrom(rows);
 }

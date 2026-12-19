@@ -3,6 +3,7 @@ import "server-only";
 import { servedStoreSql, storeAccess, storeFeatureSql } from "@/lib/billing";
 import { generateApiKey } from "@/lib/api-key";
 import { courierAccessMode } from "@/lib/courier";
+import { normalizeWaTemplates } from "@/lib/wa-templates";
 import { asBoolean, asNumber, asObject, asText, getSql, isUniqueViolation } from "@/lib/db";
 
 export const PLATFORMS = ["woocommerce", "shopify", "custom", "facebook"] as const;
@@ -56,6 +57,9 @@ export type StoreRecord = {
   paidUntil: string | null;
   suspended: boolean;
   websiteUrl: string | null;
+  waTemplates: unknown;
+  reviewLink: string | null;
+  allowedDomains: string | null;
   createdAt: string;
 };
 
@@ -68,6 +72,7 @@ const STORE_COLUMNS = `
   followup_enabled, followup_min_cart, followup_delay_hours, followup_template_bn,
   checkout_url, checkout_alert_open, checkout_checked_at, checkout_last_error,
   plan_id, paid_until, suspended, website_url, created_at,
+  wa_templates, review_link, allowed_domains,
   (SELECT p.is_trial FROM plans p WHERE p.id = plan_id) AS plan_is_trial,
   (SELECT p.name FROM plans p WHERE p.id = plan_id) AS plan_name
 `;
@@ -114,6 +119,9 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     paidUntil: row.paid_until ? new Date(String(row.paid_until)).toISOString() : null,
     suspended: asBoolean(row.suspended, false),
     websiteUrl: asText(row.website_url),
+    waTemplates: row.wa_templates ?? null,
+    reviewLink: asText(row.review_link),
+    allowedDomains: asText(row.allowed_domains),
     createdAt: String(row.created_at ?? ""),
   };
 }
@@ -188,6 +196,10 @@ export function settingsStore(store: StoreRecord) {
     checkoutAlertOpen: store.checkoutAlertOpen,
     checkoutCheckedAt: store.checkoutCheckedAt,
     checkoutLastError: store.checkoutLastError ?? "",
+    waTemplates: normalizeWaTemplates(store.waTemplates),
+    waTemplatesCustom: Array.isArray(store.waTemplates),
+    reviewLink: store.reviewLink ?? "",
+    allowedDomains: store.allowedDomains ?? "",
   };
 }
 
@@ -263,6 +275,9 @@ const SETTINGS_COLUMNS = {
   checkout_url: "checkout_url",
   checkout_fail_count: "checkout_fail_count",
   checkout_alert_open: "checkout_alert_open",
+  wa_templates: "wa_templates",
+  review_link: "review_link",
+  allowed_domains: "allowed_domains",
 } as const;
 
 export type SettingsPatch = Partial<Record<keyof typeof SETTINGS_COLUMNS, string | number | boolean | null>>;

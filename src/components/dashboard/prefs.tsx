@@ -86,6 +86,8 @@ export function useI18n() {
   return {
     locale,
     t,
+    /** Inline copy for newer screens: Bangla first, English second. */
+    tr: (bn: string, en: string) => (locale === "en" ? en : bn),
     count: (value: number) => formatCountLocale(value, locale),
     taka: (value: number) => formatTakaLocale(value, locale),
     percent: (value: number) => formatPercentLocale(value, locale),
