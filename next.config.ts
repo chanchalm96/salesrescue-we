@@ -13,6 +13,15 @@ const nextConfig: NextConfig = {
     // The service worker must always be fetched fresh so app updates reach phones.
     return [
       {
+        // The Android app for direct download: always fetch the newest build.
+        source: "/downloads/salesrescue.apk",
+        headers: [
+          { key: "Content-Type", value: "application/vnd.android.package-archive" },
+          { key: "Content-Disposition", value: 'attachment; filename="SalesRescue.apk"' },
+          { key: "Cache-Control", value: "no-cache" },
+        ],
+      },
+      {
         source: "/sw.js",
         headers: [
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },

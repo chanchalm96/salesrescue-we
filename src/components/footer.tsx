@@ -31,6 +31,7 @@ export function Footer() {
       links: [
         { href: "/signup", label: t("অ্যাকাউন্ট খুলুন", "Create account") },
         { href: "/login", label: t("লগইন", "Log in") },
+        { href: "/app", label: t("Android অ্যাপ", "Android app") },
       ],
     },
     {

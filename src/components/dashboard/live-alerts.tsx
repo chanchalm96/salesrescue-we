@@ -276,6 +276,20 @@ export function usePush() {
   return { state, error, enable, disable };
 }
 
+/** True on Android phones outside our own installed app. */
+function wantsApk(): boolean {
+  if (!/Android/i.test(navigator.userAgent)) return false;
+  try {
+    if (new URLSearchParams(window.location.search).get("source") === "app" || document.referrer.startsWith("android-app://com.salesrescue.app")) {
+      window.localStorage.setItem("sr-in-app", "1");
+    }
+    if (window.localStorage.getItem("sr-in-app") === "1") return false;
+  } catch {
+    // Storage blocked: fall through to the display-mode check.
+  }
+  return !standalone();
+}
+
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
 function standalone(): boolean {
@@ -286,8 +300,10 @@ function standalone(): boolean {
 export function useInstall() {
   const [ready, setReady] = useState(false);
   const [installed, setInstalled] = useState(false);
+  const [apk, setApk] = useState(false);
   useEffect(() => {
     const sync = () => {
+      setApk(wantsApk());
       setInstalled(standalone());
       setReady(Boolean((window as unknown as { __srInstall?: InstallEvent | null }).__srInstall));
     };
@@ -305,7 +321,7 @@ export function useInstall() {
     setReady(false);
   }
 
-  return { ready: ready && !installed, installed, install };
+  return { ready: ready && !installed && !apk, installed, install, apk };
 }
 
 /** Bell button: chime, phone/desktop notifications and "install app". */
@@ -421,6 +437,15 @@ export function AlertBell() {
             </span>
           </button>
 
+          {app.apk ? (
+            <a
+              href="/app"
+              className="mt-2 flex w-full items-center gap-3 rounded-xl border border-[#10B981]/40 bg-[#10B981]/10 px-3 py-2.5 text-left hover:bg-[#10B981]/20"
+            >
+              <Download className="h-4 w-4 text-[#34D399]" aria-hidden="true" />
+              <span className="flex-1 font-semibold text-white">{bn ? "Android অ্যাপ ডাউনলোড করুন" : "Download the Android app"}</span>
+            </a>
+          ) : null}
           {app.ready ? (
             <button
               type="button"
@@ -454,9 +479,10 @@ export function AppPromo() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value, read after mount
     setHidden(dismissed);
   }, []);
+  const wantApk = app.apk;
   const wantInstall = app.ready;
-  const wantPush = push.state === "off" && (app.installed || !app.ready);
-  if (hidden || (!wantInstall && !wantPush)) return null;
+  const wantPush = !wantApk && push.state === "off" && (app.installed || !app.ready);
+  if (hidden || (!wantApk && !wantInstall && !wantPush)) return null;
   function dismiss() {
     setHidden(true);
     try {
@@ -470,10 +496,14 @@ export function AppPromo() {
       <Image src="/icons/icon-192.png" alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-white">
-          {wantInstall ? (bn ? "SalesRescue অ্যাপ ইনস্টল করুন" : "Install the SalesRescue app") : bn ? "নতুন অর্ডারের নোটিফিকেশন চালু করুন" : "Turn on new order notifications"}
+          {wantApk || wantInstall ? (bn ? "SalesRescue অ্যাপ ইনস্টল করুন" : "Install the SalesRescue app") : bn ? "নতুন অর্ডারের নোটিফিকেশন চালু করুন" : "Turn on new order notifications"}
         </p>
         <p className="mt-0.5 text-xs leading-5 text-[#94A3B8]">
-          {wantInstall
+          {wantApk
+            ? bn
+              ? "Android অ্যাপে অ্যাপ বন্ধ থাকলেও নতুন অর্ডারের খবর পাবেন।"
+              : "With the Android app you hear about new orders even when it is closed."
+            : wantInstall
             ? bn
               ? "হোম স্ক্রিন থেকে এক চাপে খুলবে, অ্যাপের মতো চলবে।"
               : "Opens from your home screen in one tap, like any app."
@@ -481,6 +511,11 @@ export function AppPromo() {
               ? "অ্যাপ বন্ধ থাকলেও নতুন অর্ডার এলে ফোনে জানিয়ে দেবে।"
               : "Get told on your phone even when the app is closed."}
         </p>
+        {wantApk ? (
+          <a href="/app" className="mt-2 inline-flex rounded-full bg-[#10B981] px-4 py-1.5 text-xs font-semibold text-[#041510] hover:bg-[#34D399]">
+            {bn ? "অ্যাপ ডাউনলোড করুন" : "Download the app"}
+          </a>
+        ) : (
         <button
           type="button"
           className="mt-2 rounded-full bg-[#10B981] px-4 py-1.5 text-xs font-semibold text-[#041510] hover:bg-[#34D399] disabled:opacity-60"
@@ -489,6 +524,7 @@ export function AppPromo() {
         >
           {wantInstall ? (bn ? "ইনস্টল করুন" : "Install") : bn ? "চালু করুন" : "Turn on"}
         </button>
+        )}
         {push.error ? <p className="mt-1.5 text-[11px] text-[#FCA5A5]">{push.error}</p> : null}
       </div>
       <button type="button" className="rounded-full p-1 text-[#94A3B8] hover:bg-white/10 hover:text-white" onClick={dismiss} aria-label={bn ? "বন্ধ করুন" : "Close"}>

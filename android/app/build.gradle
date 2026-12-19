@@ -1,0 +1,48 @@
+plugins { id 'com.android.application' }
+
+def keyProps = new Properties()
+def keyFile = file(System.getenv("SR_KEY_PROPS") ?: "../keystore.properties")
+if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+
+android {
+    namespace 'com.salesrescue.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.salesrescue.app'
+        minSdk 21
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        manifestPlaceholders = [
+            hostName: 'salesrescue.com',
+            defaultUrl: 'https://salesrescue.com/dashboard?source=app',
+            launcherName: 'SalesRescue'
+        ]
+        resValue 'string', 'appName', 'SalesRescue'
+        resValue 'string', 'launcherName', 'SalesRescue'
+    }
+    signingConfigs {
+        release {
+            if (keyProps['storeFile']) {
+                storeFile file(keyProps['storeFile'])
+                storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']
+                keyPassword keyProps['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
