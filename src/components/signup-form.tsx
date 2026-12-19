@@ -6,7 +6,6 @@ import { DocTitle } from "@/components/page-prefs";
 import { api } from "@/lib/api-client";
 import { useSiteLocale } from "@/lib/site-prefs";
 import { textField } from "@/lib/ui";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 const platforms: { value: string; label: string; en?: string }[] = [
@@ -25,7 +24,6 @@ export function SignupForm() {
   const [platform, setPlatform] = useState("facebook");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const router = useRouter();
   const locale = useSiteLocale();
   const t = (bn: string, en: string) => (locale === "en" ? en : bn);
 
@@ -38,8 +36,9 @@ export function SignupForm() {
         method: "POST",
         body: JSON.stringify({ storeName, ownerName, email, phone, password, platform }),
       });
-      router.push("/dashboard");
-      router.refresh();
+      // A full page load: the client router can still hold "/dashboard → /login" from before
+      // the login (e.g. right after a logout), which would leave this form stuck on "Logging in…".
+      window.location.replace("/dashboard");
     } catch (caught) {
       setError(translateMessage(caught instanceof Error ? caught.message : "অ্যাকাউন্ট তৈরি করা যায়নি।", locale));
       setPending(false);

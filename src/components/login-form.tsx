@@ -6,7 +6,6 @@ import { DocTitle } from "@/components/page-prefs";
 import { api } from "@/lib/api-client";
 import { useSiteLocale } from "@/lib/site-prefs";
 import { textField } from "@/lib/ui";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 export function LoginForm() {
@@ -14,7 +13,6 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const router = useRouter();
   const locale = useSiteLocale();
   const t = (bn: string, en: string) => (locale === "en" ? en : bn);
 
@@ -27,8 +25,9 @@ export function LoginForm() {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
-      router.push("/dashboard");
-      router.refresh();
+      // A full page load: the client router can still hold "/dashboard → /login" from before
+      // the login (e.g. right after a logout), which would leave this form stuck on "Logging in…".
+      window.location.replace("/dashboard");
     } catch (caught) {
       setError(translateMessage(caught instanceof Error ? caught.message : "লগইন করা যায়নি।", locale));
       setPending(false);

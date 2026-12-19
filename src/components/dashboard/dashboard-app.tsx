@@ -17,7 +17,6 @@ import { api } from "@/lib/api-client";
 import type { SessionStore } from "@/lib/view-types";
 import { Bug, Cable, ClipboardList, Megaphone, CreditCard, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, MoreHorizontal, Plus, Settings, Shield, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 const tabMeta = [
@@ -89,7 +88,6 @@ export function DashboardApp({
     setPropApiKey(store.apiKey);
     setApiKey(store.apiKey);
   }
-  const router = useRouter();
   const copy = t.pages[tab];
   const orderHref = `/order/${store.slug}`;
   const closeSupport = useCallback(() => setSupportOpen(false), []);
@@ -154,8 +152,8 @@ export function DashboardApp({
     setLoggingOut(true);
     await fetch("/api/auth/logout", { method: "POST" });
     // Inside the Android app there is nothing but the panel: go back to the login form.
-    router.push(document.documentElement.hasAttribute("data-in-app") ? "/login" : "/");
-    router.refresh();
+    // A full page load so no cached dashboard state survives the logout.
+    window.location.replace(document.documentElement.hasAttribute("data-in-app") ? "/login" : "/");
   }
 
   function openTab(next: TabId) {
