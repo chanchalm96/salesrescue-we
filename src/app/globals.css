@@ -1150,3 +1150,21 @@ html:not([data-site-theme="dark"]) .hero-shell svg path[fill="#FFFFFF"] {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
 }
+
+/* Super Admin colours that the shop dashboard does not use. */
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#CBD5E1\],
+html[data-sr-theme="light"] .sr-dashboard .text-white\/60 {
+  color: #475569;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-white\/40 {
+  color: #94a3b8;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#6EE7B7\] {
+  color: #047857;
+}
+
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#7DD3FC\] {
+  color: #0369a1;
+}

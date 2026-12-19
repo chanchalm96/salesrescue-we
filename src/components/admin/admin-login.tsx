@@ -4,11 +4,14 @@ import { darkField, panel } from "@/components/dashboard/theme";
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
 import { Copy, KeyRound, ShieldCheck, Smartphone } from "lucide-react";
+import { useAdminT } from "@/components/admin/admin-i18n";
+import { CompactPreferences } from "@/components/dashboard/preferences";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 type Step = "password" | "setup" | "verify" | "recovery";
 
 export function AdminLogin({ initialStep = "password" }: { initialStep?: Step }) {
+  const { t } = useAdminT();
   const [step, setStep] = useState<Step>(initialStep);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
 
@@ -17,13 +20,16 @@ export function AdminLogin({ initialStep = "password" }: { initialStep?: Step })
       <div className={`${panel} grid w-full max-w-sm gap-5 p-6`}>
         <div className="flex items-center gap-3">
           <LogoMark className="h-9 w-9" tone="light" />
-          <div>
+          <div className="min-w-0 flex-1">
             <p className="font-semibold">SalesRescue Super Admin</p>
             <p className="flex items-center gap-1 text-xs text-[#94A3B8]">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              শুধু মূল অ্যাডমিনের জন্য
+              {t("শুধু মূল অ্যাডমিনের জন্য", "Main admin only")}
             </p>
           </div>
+          <span className="flex shrink-0 items-center gap-1.5">
+            <CompactPreferences />
+          </span>
         </div>
         <StepDots step={step} />
         {step === "password" ? <PasswordStep onNext={setStep} /> : null}
@@ -54,6 +60,7 @@ function StepDots({ step }: { step: Step }) {
 }
 
 function useSubmit() {
+  const { t, msg } = useAdminT();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   async function run(task: () => Promise<void>) {
@@ -62,7 +69,7 @@ function useSubmit() {
     try {
       await task();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "আবার চেষ্টা করুন।");
+      setError(err instanceof Error ? msg(err.message) : t("আবার চেষ্টা করুন।", "Please try again."));
     } finally {
       setPending(false);
     }
@@ -80,6 +87,7 @@ function ErrorText({ children }: { children: ReactNode }) {
 }
 
 function PasswordStep({ onNext }: { onNext: (step: Step) => void }) {
+  const { t } = useAdminT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { error, pending, run } = useSubmit();
@@ -99,22 +107,23 @@ function PasswordStep({ onNext }: { onNext: (step: Step) => void }) {
   return (
     <form className="grid gap-4" onSubmit={onSubmit}>
       <label className="grid gap-1.5 text-sm font-medium text-white/80">
-        ইমেইল
+        {t("ইমেইল", "Email")}
         <input className={darkField} type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
       </label>
       <label className="grid gap-1.5 text-sm font-medium text-white/80">
-        পাসওয়ার্ড
+        {t("পাসওয়ার্ড", "Password")}
         <input className={darkField} type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
       </label>
       <ErrorText>{error}</ErrorText>
       <button type="submit" className="glow-btn w-full" disabled={pending}>
-        {pending ? "যাচাই হচ্ছে…" : "পরের ধাপ"}
+        {pending ? t("যাচাই হচ্ছে…", "Checking…") : t("পরের ধাপ", "Next")}
       </button>
     </form>
   );
 }
 
 function CodeInput({ value, onChange, allowRecovery = false }: { value: string; onChange: (value: string) => void; allowRecovery?: boolean }) {
+  const { t } = useAdminT();
   return (
     <input
       className={`${darkField} text-center text-2xl tracking-[0.4em]`}
@@ -124,7 +133,7 @@ function CodeInput({ value, onChange, allowRecovery = false }: { value: string; 
       placeholder="••••••"
       value={value}
       onChange={(event) => onChange(allowRecovery ? event.target.value.toUpperCase() : event.target.value.replace(/\D/g, ""))}
-      aria-label="Authenticator কোড"
+      aria-label={t("Authenticator কোড", "Authenticator code")}
       autoFocus
       required
     />
@@ -132,6 +141,7 @@ function CodeInput({ value, onChange, allowRecovery = false }: { value: string; 
 }
 
 function SetupStep({ onDone, onRestart }: { onDone: (codes: string[]) => void; onRestart: () => void }) {
+  const { t, msg } = useAdminT();
   const [qr, setQr] = useState<{ secret: string; qrSvg: string } | null>(null);
   const [loadError, setLoadError] = useState("");
   const [code, setCode] = useState("");
@@ -142,7 +152,7 @@ function SetupStep({ onDone, onRestart }: { onDone: (codes: string[]) => void; o
   useEffect(() => {
     api<{ secret: string; qrSvg: string }>("/api/super-admin/mfa/setup", { method: "POST" })
       .then(setQr)
-      .catch((err: unknown) => setLoadError(err instanceof Error ? err.message : "QR কোড আনা যায়নি।"));
+      .catch((err: unknown) => setLoadError(err instanceof Error && err.message ? err.message : "QR কোড আনা যায়নি।"));
   }, []);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -156,9 +166,9 @@ function SetupStep({ onDone, onRestart }: { onDone: (codes: string[]) => void; o
   if (loadError) {
     return (
       <div className="grid gap-3">
-        <ErrorText>{loadError}</ErrorText>
+        <ErrorText>{loadError === "QR কোড আনা যায়নি।" ? t(loadError, "Could not load the QR code.") : msg(loadError)}</ErrorText>
         <button type="button" className="text-sm text-[#6EE7B7] underline" onClick={onRestart}>
-          আবার লগইন করুন
+          {t("আবার লগইন করুন", "Log in again")}
         </button>
       </div>
     );
@@ -169,23 +179,23 @@ function SetupStep({ onDone, onRestart }: { onDone: (codes: string[]) => void; o
       <div className="grid gap-1">
         <p className="flex items-center gap-2 font-semibold">
           <Smartphone className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
-          2-ধাপের যাচাই চালু করুন
+          {t("2-ধাপের যাচাই চালু করুন", "Turn on two-step verification")}
         </p>
         <p className="text-sm leading-6 text-[#94A3B8]">
-          ফোনে Google Authenticator বা Microsoft Authenticator খুলে এই QR কোড স্ক্যান করুন। এরপর প্রতিবার লগইনে পাসওয়ার্ডের সাথে অ্যাপের ৬ সংখ্যার কোড লাগবে।
+          {t("ফোনে Google Authenticator বা Microsoft Authenticator খুলে এই QR কোড স্ক্যান করুন। এরপর প্রতিবার লগইনে পাসওয়ার্ডের সাথে অ্যাপের ৬ সংখ্যার কোড লাগবে।", "Open Google Authenticator or Microsoft Authenticator on your phone and scan this QR code. After that, every login needs the app's 6-digit code along with the password.")}
         </p>
       </div>
       <div className="mx-auto grid h-48 w-48 place-items-center rounded-2xl bg-white p-2">
         {qr ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`data:image/svg+xml;utf8,${encodeURIComponent(qr.qrSvg)}`} alt="Authenticator QR কোড" className="h-full w-full" />
+          <img src={`data:image/svg+xml;utf8,${encodeURIComponent(qr.qrSvg)}`} alt={t("Authenticator QR কোড", "Authenticator QR code")} className="h-full w-full" />
         ) : (
-          <span className="text-sm text-[#475569]">লোড হচ্ছে…</span>
+          <span className="text-sm text-[#475569]">{t("লোড হচ্ছে…", "Loading…")}</span>
         )}
       </div>
       {qr ? (
         <div className="grid gap-1 text-xs text-[#94A3B8]">
-          স্ক্যান না হলে এই কোড অ্যাপে হাতে লিখুন:
+          {t("স্ক্যান না হলে এই কোড অ্যাপে হাতে লিখুন:", "If scanning fails, type this code into the app:")}
           <button
             type="button"
             className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 font-mono text-[13px] text-white"
@@ -197,23 +207,24 @@ function SetupStep({ onDone, onRestart }: { onDone: (codes: string[]) => void; o
             <span className="break-all text-left">{qr.secret.replace(/(.{4})/g, "$1 ").trim()}</span>
             <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
           </button>
-          {copied ? <span className="text-[#6EE7B7]">কপি হয়েছে</span> : null}
+          {copied ? <span className="text-[#6EE7B7]">{t("কপি হয়েছে", "Copied")}</span> : null}
         </div>
       ) : null}
       <label className="grid gap-1.5 text-sm font-medium text-white/80">
-        অ্যাপে দেখানো ৬ সংখ্যার কোড
+        {t("অ্যাপে দেখানো ৬ সংখ্যার কোড", "6-digit code shown in the app")}
         <CodeInput value={code} onChange={setCode} />
       </label>
       <RememberDevice checked={remember} onChange={setRemember} />
       <ErrorText>{error}</ErrorText>
       <button type="submit" className="glow-btn w-full" disabled={pending || !qr || code.length !== 6}>
-        {pending ? "যাচাই হচ্ছে…" : "চালু করুন"}
+        {pending ? t("যাচাই হচ্ছে…", "Checking…") : t("চালু করুন", "Turn on")}
       </button>
     </form>
   );
 }
 
 function VerifyStep({ onRestart }: { onRestart: () => void }) {
+  const { t } = useAdminT();
   const [code, setCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
   const [remember, setRemember] = useState(true);
@@ -232,19 +243,19 @@ function VerifyStep({ onRestart }: { onRestart: () => void }) {
       <div className="grid gap-1">
         <p className="flex items-center gap-2 font-semibold">
           <KeyRound className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
-          {useRecovery ? "রিকভারি কোড দিন" : "Authenticator কোড দিন"}
+          {useRecovery ? t("রিকভারি কোড দিন", "Enter a recovery code") : t("Authenticator কোড দিন", "Enter the Authenticator code")}
         </p>
         <p className="text-sm leading-6 text-[#94A3B8]">
           {useRecovery
-            ? "ফোন হাতে না থাকলে, সেটআপের সময় রাখা রিকভারি কোডগুলোর একটা দিন। প্রতিটা কোড একবারই চলে।"
-            : "ফোনের Authenticator অ্যাপে SalesRescue-এর পাশে এখন যে ৬ সংখ্যার কোড দেখাচ্ছে, সেটা দিন।"}
+            ? t("ফোন হাতে না থাকলে, সেটআপের সময় রাখা রিকভারি কোডগুলোর একটা দিন। প্রতিটা কোড একবারই চলে।", "No phone with you? Enter one of the recovery codes you saved at setup. Each code works once.")
+            : t("ফোনের Authenticator অ্যাপে SalesRescue-এর পাশে এখন যে ৬ সংখ্যার কোড দেখাচ্ছে, সেটা দিন।", "Enter the 6-digit code shown next to SalesRescue in your Authenticator app.")}
         </p>
       </div>
       <CodeInput value={code} onChange={setCode} allowRecovery={useRecovery} />
       <RememberDevice checked={remember} onChange={setRemember} />
       <ErrorText>{error}</ErrorText>
       <button type="submit" className="glow-btn w-full" disabled={pending || (!useRecovery && code.length !== 6)}>
-        {pending ? "যাচাই হচ্ছে…" : "ঢুকুন"}
+        {pending ? t("যাচাই হচ্ছে…", "Checking…") : t("ঢুকুন", "Log in")}
       </button>
       <div className="flex items-center justify-between text-sm">
         <button
@@ -255,10 +266,10 @@ function VerifyStep({ onRestart }: { onRestart: () => void }) {
             setCode("");
           }}
         >
-          {useRecovery ? "অ্যাপের কোড দেব" : "ফোন নেই? রিকভারি কোড"}
+          {useRecovery ? t("অ্যাপের কোড দেব", "Use the app code") : t("ফোন নেই? রিকভারি কোড", "No phone? Recovery code")}
         </button>
         <button type="button" className="text-[#94A3B8] underline-offset-4 hover:underline" onClick={onRestart}>
-          শুরু থেকে
+          {t("শুরু থেকে", "Start over")}
         </button>
       </div>
     </form>
@@ -266,26 +277,28 @@ function VerifyStep({ onRestart }: { onRestart: () => void }) {
 }
 
 function RememberDevice({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+  const { t } = useAdminT();
   return (
     <label className="flex items-start gap-2 text-sm text-white/80">
       <input type="checkbox" className="mt-1 h-4 w-4 accent-[#10B981]" checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span>
-        এই ডিভাইস ৩০ দিন মনে রাখুন
-        <span className="block text-xs text-[#94A3B8]">নিজের ফোন বা ল্যাপটপ হলে টিক রাখুন। অন্যের বা অফিসের শেয়ার করা কম্পিউটারে টিক তুলে দিন।</span>
+        {t("এই ডিভাইস ৩০ দিন মনে রাখুন", "Remember this device for 30 days")}
+        <span className="block text-xs text-[#94A3B8]">{t("নিজের ফোন বা ল্যাপটপ হলে টিক রাখুন। অন্যের বা অফিসের শেয়ার করা কম্পিউটারে টিক তুলে দিন।", "Keep it ticked on your own phone or laptop. Untick it on a shared or office computer.")}</span>
       </span>
     </label>
   );
 }
 
-export function RecoveryCodes({ codes, onContinue, continueLabel = "প্যানেলে যান" }: { codes: string[]; onContinue: () => void; continueLabel?: string }) {
+export function RecoveryCodes({ codes, onContinue, continueLabel }: { codes: string[]; onContinue: () => void; continueLabel?: string }) {
+  const { t } = useAdminT();
   const [saved, setSaved] = useState(false);
   const text = codes.join("\n");
   return (
     <div className="grid gap-4">
       <div className="grid gap-1">
-        <p className="font-semibold">রিকভারি কোডগুলো এখনই রেখে দিন</p>
+        <p className="font-semibold">{t("রিকভারি কোডগুলো এখনই রেখে দিন", "Save your recovery codes now")}</p>
         <p className="text-sm leading-6 text-[#94A3B8]">
-          ফোন হারালে বা বদলালে এগুলো দিয়ে ঢুকতে পারবেন। প্রতিটা কোড একবারই চলে। এগুলো আর কখনো দেখানো হবে না।
+          {t("ফোন হারালে বা বদলালে এগুলো দিয়ে ঢুকতে পারবেন। প্রতিটা কোড একবারই চলে। এগুলো আর কখনো দেখানো হবে না।", "If you lose or change your phone, you can log in with these. Each code works once. They will never be shown again.")}
         </p>
       </div>
       <ul className="grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-3 font-mono text-sm">
@@ -297,22 +310,22 @@ export function RecoveryCodes({ codes, onContinue, continueLabel = "প্যা
       </ul>
       <div className="flex gap-2">
         <button type="button" className="flex-1 rounded-full border border-white/15 px-3 py-2 text-sm hover:bg-white/5" onClick={() => void navigator.clipboard?.writeText(text)}>
-          কপি করুন
+          {t("কপি করুন", "Copy")}
         </button>
         <a
           className="flex-1 rounded-full border border-white/15 px-3 py-2 text-center text-sm hover:bg-white/5"
           href={`data:text/plain;charset=utf-8,${encodeURIComponent(`SalesRescue Super Admin recovery codes\n\n${text}\n`)}`}
           download="salesrescue-recovery-codes.txt"
         >
-          ফাইল নামান
+          {t("ফাইল নামান", "Download file")}
         </a>
       </div>
       <label className="flex items-start gap-2 text-sm text-white/80">
         <input type="checkbox" className="mt-1" checked={saved} onChange={(event) => setSaved(event.target.checked)} />
-        কোডগুলো নিরাপদ জায়গায় রেখেছি
+        {t("কোডগুলো নিরাপদ জায়গায় রেখেছি", "I've saved the codes somewhere safe")}
       </label>
       <button type="button" className="glow-btn w-full" disabled={!saved} onClick={onContinue}>
-        {continueLabel}
+        {continueLabel ?? t("প্যানেলে যান", "Go to the panel")}
       </button>
     </div>
   );

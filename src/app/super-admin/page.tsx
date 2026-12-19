@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function SuperAdminPage() {
   return (
-    <Suspense fallback={<main className="min-h-screen bg-[#080C0B]" />}>
+    <Suspense fallback={<main className="sr-dashboard min-h-screen bg-[#080C0B]" />}>
       <AdminGate />
     </Suspense>
   );
@@ -23,7 +23,7 @@ async function AdminGate() {
   const session = await getAdminSession().catch(() => null);
   const step = !session ? "password" : session.mfaDone ? null : session.hasTotp ? "verify" : "setup";
   return (
-    <main id="main" className="min-h-screen bg-[#080C0B] text-white">
+    <main id="main" className="sr-dashboard min-h-screen bg-[#080C0B] text-white">
       {session && step === null ? <AdminApp email={session.admin.email} /> : <AdminLogin initialStep={step ?? "password"} />}
     </main>
   );

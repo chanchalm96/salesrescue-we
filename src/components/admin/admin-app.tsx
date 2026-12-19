@@ -5,7 +5,8 @@ import { RecoveryCodes } from "@/components/admin/admin-login";
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
 import { courierLimitText, FEATURE_LABELS, FEATURE_ORDER, leadLimitText } from "@/lib/plan-copy";
-import { formatFullDate, formatTakaLocale, toBanglaDigits } from "@/lib/locale-format";
+import { useAdminT } from "@/components/admin/admin-i18n";
+import { CompactPreferences, DashboardPreferences } from "@/components/dashboard/preferences";
 import {
   CheckCircle2,
   CreditCard,
@@ -91,11 +92,13 @@ type Overview = {
 };
 type DemoRequest = { id: string; name: string; storeLink: string; dailyOrders: number; whatsapp: string; createdAt: string };
 
-const taka = (value: number) => formatTakaLocale(value, "bn");
-const num = (value: number) => toBanglaDigits(String(value));
-const date = (iso: string | null) => (iso ? formatFullDate(iso, "bn") : "—");
 
-const accessLabel: Record<Access, string> = { active: "চালু", grace: "গ্রেস পিরিয়ড", locked: "বন্ধ / বকেয়া", suspended: "সাসপেন্ড" };
+const accessLabel: Record<Access, [string, string]> = {
+  active: ["চালু", "Active"],
+  grace: ["গ্রেস পিরিয়ড", "Grace period"],
+  locked: ["বন্ধ / বকেয়া", "Locked / overdue"],
+  suspended: ["সাসপেন্ড", "Suspended"],
+};
 const accessTone: Record<Access, string> = {
   active: "bg-[#10B981]/15 text-[#34D399]",
   grace: "bg-[#F59E0B]/15 text-[#FCD34D]",
@@ -104,17 +107,17 @@ const accessTone: Record<Access, string> = {
 };
 
 const tabs = [
-  { id: "overview", label: "ওভারভিউ", icon: LayoutDashboard, group: "business", subtitle: "সব দোকান, আয় আর অপেক্ষায় থাকা কাজ এক নজরে" },
-  { id: "stores", label: "দোকান", icon: Store, group: "business", subtitle: "দোকান যোগ করুন, প্যাকেজ ও মেয়াদ সেট করুন, ড্যাশবোর্ডে ঢুকুন" },
-  { id: "payments", label: "পেমেন্ট", icon: CreditCard, group: "business", subtitle: "bKash/Nagad TrxID যাচাই করে অনুমোদন দিন" },
-  { id: "plans", label: "প্যাকেজ", icon: Package, group: "business", subtitle: "মাসিক প্যাকেজের নাম, দাম আর বিবরণ" },
-  { id: "audit", label: "অডিট লগ", icon: ScrollText, group: "system", subtitle: "কে কখন কী করেছে, সব রেকর্ড" },
-  { id: "settings", label: "সেটিংস", icon: Settings, group: "system", subtitle: "পেমেন্ট নম্বর, পাসওয়ার্ড আর 2-ধাপের যাচাই" },
+  { id: "overview", label: "ওভারভিউ", labelEn: "Overview", icon: LayoutDashboard, group: "business", subtitle: "সব দোকান, আয় আর অপেক্ষায় থাকা কাজ এক নজরে", subtitleEn: "All shops, revenue and pending work at a glance" },
+  { id: "stores", label: "দোকান", labelEn: "Shops", icon: Store, group: "business", subtitle: "দোকান যোগ করুন, প্যাকেজ ও মেয়াদ সেট করুন, ড্যাশবোর্ডে ঢুকুন", subtitleEn: "Add shops, set plans and expiry, open their dashboard" },
+  { id: "payments", label: "পেমেন্ট", labelEn: "Payments", icon: CreditCard, group: "business", subtitle: "bKash/Nagad TrxID যাচাই করে অনুমোদন দিন", subtitleEn: "Check bKash/Nagad TrxIDs and approve" },
+  { id: "plans", label: "প্যাকেজ", labelEn: "Plans", icon: Package, group: "business", subtitle: "মাসিক প্যাকেজের নাম, দাম আর বিবরণ", subtitleEn: "Monthly plan names, prices and details" },
+  { id: "audit", label: "অডিট লগ", labelEn: "Audit log", icon: ScrollText, group: "system", subtitle: "কে কখন কী করেছে, সব রেকর্ড", subtitleEn: "Who did what and when" },
+  { id: "settings", label: "সেটিংস", labelEn: "Settings", icon: Settings, group: "system", subtitle: "পেমেন্ট নম্বর, পাসওয়ার্ড আর 2-ধাপের যাচাই", subtitleEn: "Payment numbers, password and two-step verification" },
 ] as const;
 type TabId = (typeof tabs)[number]["id"];
 const groups = [
-  { id: "business", label: "ব্যবসা" },
-  { id: "system", label: "সিস্টেম" },
+  { id: "business", label: "ব্যবসা", labelEn: "Business" },
+  { id: "system", label: "সিস্টেম", labelEn: "System" },
 ] as const;
 
 function AdminBrand({ compact = false }: { compact?: boolean }) {
@@ -130,6 +133,7 @@ function AdminBrand({ compact = false }: { compact?: boolean }) {
 }
 
 export function AdminApp({ email }: { email: string }) {
+  const { t, num } = useAdminT();
   const [tab, setTab] = useState<TabId>("overview");
   const [pendingCount, setPendingCount] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -157,19 +161,19 @@ export function AdminApp({ email }: { email: string }) {
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold text-white">মূল অ্যাডমিন</span>
+              <span className="block truncate text-sm font-semibold text-white">{t("মূল অ্যাডমিন", "Main admin")}</span>
               <span className="block truncate text-[11px] text-[#94A3B8]">{email}</span>
             </span>
           </div>
           <span className="mt-3 inline-flex items-center gap-1 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-1 text-[11px] font-semibold text-[#6EE7B7]">
             <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-            2FA চালু
+            {t("2FA চালু", "2FA on")}
           </span>
         </div>
-        <nav className="mt-2 px-3 pb-3" aria-label="অ্যাডমিন মেনু">
+        <nav className="mt-2 px-3 pb-3" aria-label={t("অ্যাডমিন মেনু", "Admin menu")}>
           {groups.map((group) => (
             <div key={group.id}>
-              <p className="px-3 pt-4 pb-1 text-[11px] font-semibold text-white/35">{group.label}</p>
+              <p className="px-3 pt-4 pb-1 text-[11px] font-semibold text-white/35">{t(group.label, group.labelEn)}</p>
               <div className="grid gap-1">
                 {tabs
                   .filter((item) => item.group === group.id)
@@ -188,7 +192,7 @@ export function AdminApp({ email }: { email: string }) {
                         }`}
                       >
                         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span className="min-w-0 flex-1">{item.label}</span>
+                        <span className="min-w-0 flex-1">{t(item.label, item.labelEn)}</span>
                         {count > 0 ? (
                           <span className={`rounded-full px-1.5 py-0.5 font-numeric text-[11px] font-bold ${selected ? "bg-[#041510] text-[#FDBA74]" : "bg-[#F97316] text-white"}`}>
                             {num(count)}
@@ -202,9 +206,12 @@ export function AdminApp({ email }: { email: string }) {
           ))}
         </nav>
         <div className="mt-auto grid gap-2 border-t border-white/10 p-3">
+          <div className="px-1 pb-1">
+            <DashboardPreferences stacked />
+          </div>
           <a href="/" target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-white/70 hover:bg-white/5">
             <House className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
-            হোমপেজ
+            {t("হোমপেজ", "Homepage")}
           </a>
           <button
             type="button"
@@ -213,7 +220,7 @@ export function AdminApp({ email }: { email: string }) {
             disabled={loggingOut}
           >
             <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {loggingOut ? "বের হচ্ছি…" : "লগআউট"}
+            {loggingOut ? t("বের হচ্ছি…", "Logging out…") : t("লগআউট", "Log out")}
           </button>
         </div>
       </aside>
@@ -222,18 +229,21 @@ export function AdminApp({ email }: { email: string }) {
         <div className="sticky top-0 z-40 border-b border-white/10 bg-[#080C0B]/95 backdrop-blur lg:hidden">
           <div className="flex items-center gap-2 px-4 py-2.5">
             <AdminBrand compact />
+            <span className="ml-auto flex items-center gap-1.5">
+              <CompactPreferences />
+            </span>
             <button
               type="button"
-              className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 disabled:opacity-60"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 disabled:opacity-60"
               onClick={() => void logout()}
               disabled={loggingOut}
-              aria-label="লগআউট"
-              title="লগআউট"
+              aria-label={t("লগআউট", "Log out")}
+              title={t("লগআউট", "Log out")}
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          <nav className="flex gap-2 overflow-x-auto px-4 pb-3" aria-label="অ্যাডমিন মেনু">
+          <nav className="flex gap-2 overflow-x-auto px-4 pb-3" aria-label={t("অ্যাডমিন মেনু", "Admin menu")}>
             {tabs.map((item) => {
               const Icon = item.icon;
               const selected = tab === item.id;
@@ -249,7 +259,7 @@ export function AdminApp({ email }: { email: string }) {
                   }`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
-                  {item.label}
+                  {t(item.label, item.labelEn)}
                   {count > 0 ? <span className="rounded-full bg-[#F97316] px-1.5 text-[11px] text-white">{num(count)}</span> : null}
                 </button>
               );
@@ -262,10 +272,10 @@ export function AdminApp({ email }: { email: string }) {
               Super Admin
             </button>
             <span className="px-1.5 text-white/25">/</span>
-            <span className="text-white/80">{current.label}</span>
+            <span className="text-white/80">{t(current.label, current.labelEn)}</span>
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">{current.label}</h1>
-          <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{current.subtitle}</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">{t(current.label, current.labelEn)}</h1>
+          <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{t(current.subtitle, current.subtitleEn)}</p>
         </div>
         <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 lg:px-8">
           {tab === "overview" ? <OverviewPanel onPending={setPendingCount} onGo={setTab} /> : null}
@@ -299,7 +309,8 @@ function useLoad<T>(url: string) {
 }
 
 function Loading({ error }: { error: string }) {
-  return <p className={`text-sm ${error ? "text-[#FCA5A5]" : "text-[#94A3B8]"}`}>{error || "লোড হচ্ছে…"}</p>;
+  const { t, msg } = useAdminT();
+  return <p className={`text-sm ${error ? "text-[#FCA5A5]" : "text-[#94A3B8]"}`}>{error ? msg(error) : t("লোড হচ্ছে…", "Loading…")}</p>;
 }
 
 function Stat({ label, value, note, tone = "text-white" }: { label: string; value: string; note?: string; tone?: string }) {
@@ -313,6 +324,7 @@ function Stat({ label, value, note, tone = "text-white" }: { label: string; valu
 }
 
 function OverviewPanel({ onPending, onGo }: { onPending: (n: number) => void; onGo: (tab: TabId) => void }) {
+  const { t, num, taka, date } = useAdminT();
   const { data, error, reload } = useLoad<{ overview: Overview; pending: Payment[]; demoRequests: DemoRequest[] }>("/api/super-admin/overview");
   useEffect(() => {
     if (data) onPending(data.overview.pendingPayments);
@@ -322,27 +334,27 @@ function OverviewPanel({ onPending, onGo }: { onPending: (n: number) => void; on
   return (
     <div className="grid gap-4">
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="মোট দোকান" value={num(o.stores)} note={`চালু ${num(o.active)} · গ্রেস ${num(o.grace)} · বন্ধ ${num(o.locked)}`} />
-        <Stat label="মাসিক আয় (চালু দোকান)" value={taka(o.monthlyRevenue)} tone="text-[#34D399]" />
-        <Stat label="গত ৩০ দিনে আদায়" value={taka(o.collected30d)} />
+        <Stat label={t("মোট দোকান", "Total shops")} value={num(o.stores)} note={t(`চালু ${num(o.active)} · গ্রেস ${num(o.grace)} · বন্ধ ${num(o.locked)}`, `Active ${num(o.active)} · grace ${num(o.grace)} · locked ${num(o.locked)}`)} />
+        <Stat label={t("মাসিক আয় (চালু দোকান)", "Monthly revenue (active shops)")} value={taka(o.monthlyRevenue)} tone="text-[#34D399]" />
+        <Stat label={t("গত ৩০ দিনে আদায়", "Collected in the last 30 days")} value={taka(o.collected30d)} />
         <Stat
-          label="যাচাই বাকি পেমেন্ট"
+          label={t("যাচাই বাকি পেমেন্ট", "Payments to check")}
           value={num(o.pendingPayments)}
           note={o.pendingAmount > 0 ? taka(o.pendingAmount) : undefined}
           tone={o.pendingPayments > 0 ? "text-[#FCD34D]" : "text-white"}
         />
-        <Stat label="সব দোকানে লিড (৩০ দিন)" value={num(o.leads30d)} />
-        <Stat label="উদ্ধার করা বিক্রি (৩০ দিন)" value={taka(o.recoveredValue30d)} />
-        <Stat label="ডেমো অনুরোধ (৭ দিন)" value={num(o.demoRequests7d)} />
-        <Stat label="সাসপেন্ড" value={num(o.suspended)} />
+        <Stat label={t("সব দোকানে লিড (৩০ দিন)", "Leads across shops (30 days)")} value={num(o.leads30d)} />
+        <Stat label={t("উদ্ধার করা বিক্রি (৩০ দিন)", "Recovered sales (30 days)")} value={taka(o.recoveredValue30d)} />
+        <Stat label={t("ডেমো অনুরোধ (৭ দিন)", "Demo requests (7 days)")} value={num(o.demoRequests7d)} />
+        <Stat label={t("সাসপেন্ড", "Suspended")} value={num(o.suspended)} />
       </section>
 
       {data.pending.length > 0 ? (
         <section className={`${panel} p-4 sm:p-5`}>
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold">যাচাই বাকি পেমেন্ট</h2>
+            <h2 className="text-sm font-semibold">{t("যাচাই বাকি পেমেন্ট", "Payments to check")}</h2>
             <button type="button" className="text-sm font-semibold text-emerald" onClick={() => onGo("payments")}>
-              সব দেখুন
+              {t("সব দেখুন", "See all")}
             </button>
           </div>
           <PaymentList payments={data.pending} onChanged={reload} />
@@ -350,9 +362,9 @@ function OverviewPanel({ onPending, onGo }: { onPending: (n: number) => void; on
       ) : null}
 
       <section className={`${panel} p-4 sm:p-5`}>
-        <h2 className="text-sm font-semibold">ফ্রি ডেমো অনুরোধ</h2>
+        <h2 className="text-sm font-semibold">{t("ফ্রি ডেমো অনুরোধ", "Free demo requests")}</h2>
         {data.demoRequests.length === 0 ? (
-          <p className="mt-3 text-sm text-[#94A3B8]">এখনো কোনো অনুরোধ নেই।</p>
+          <p className="mt-3 text-sm text-[#94A3B8]">{t("এখনো কোনো অনুরোধ নেই।", "No requests yet.")}</p>
         ) : (
           <ul className="mt-3 grid gap-2">
             {data.demoRequests.map((item) => (
@@ -360,7 +372,7 @@ function OverviewPanel({ onPending, onGo }: { onPending: (n: number) => void; on
                 <span className="min-w-0">
                   <span className="font-semibold">{item.name}</span>
                   <span className="text-[#94A3B8]">
-                    {" "}· {item.storeLink} · দিনে {num(item.dailyOrders)} অর্ডার · {date(item.createdAt)}
+                    {" "}· {item.storeLink} · {t(`দিনে ${num(item.dailyOrders)} অর্ডার`, `${num(item.dailyOrders)} orders a day`)} · {date(item.createdAt)}
                   </span>
                 </span>
                 <a
@@ -381,12 +393,13 @@ function OverviewPanel({ onPending, onGo }: { onPending: (n: number) => void; on
 }
 
 function PaymentList({ payments, onChanged }: { payments: Payment[]; onChanged: () => void }) {
+  const { t, msg, num, taka, date } = useAdminT();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   async function review(id: string, action: "approve" | "reject") {
     let note: string | null = null;
     if (action === "reject") {
-      note = window.prompt("বাতিলের কারণ (দোকান মালিক দেখবেন):", "TrxID মেলেনি");
+      note = window.prompt(t("বাতিলের কারণ (দোকান মালিক দেখবেন):", "Reason for rejecting (the shop owner will see it):"), t("TrxID মেলেনি", "TrxID did not match"));
       if (note === null) return;
     }
     setBusy(id);
@@ -395,7 +408,7 @@ function PaymentList({ payments, onChanged }: { payments: Payment[]; onChanged: 
       await api(`/api/super-admin/payments/${id}`, { method: "PATCH", body: JSON.stringify({ action, note }) });
       onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "হয়নি।");
+      setError(err instanceof Error ? msg(err.message) : t("হয়নি।", "That didn't work."));
     } finally {
       setBusy("");
     }
@@ -409,11 +422,11 @@ function PaymentList({ payments, onChanged }: { payments: Payment[]; onChanged: 
             <span className="min-w-0">
               <span className="font-semibold">{item.storeName}</span>
               <span className="text-[#94A3B8]">
-                {" "}· <span className="font-numeric text-white">{taka(item.amount)}</span> · {item.planName ?? ""} · {num(item.months)} মাস ·{" "}
-                {item.method === "bkash" ? "bKash" : "Nagad"} · TrxID <span className="font-numeric text-white">{item.trxId}</span> · প্রেরক{" "}
+                {" "}· <span className="font-numeric text-white">{taka(item.amount)}</span> · {item.planName ?? ""} · {t(`${num(item.months)} মাস`, `${num(item.months)} mo`)} ·{" "}
+                {item.method === "bkash" ? "bKash" : "Nagad"} · TrxID <span className="font-numeric text-white">{item.trxId}</span> · {t("প্রেরক", "Sender")}{" "}
                 <span className="font-numeric">{item.senderPhone}</span> · {date(item.createdAt)}
               </span>
-              {item.note ? <span className="block text-xs text-[#94A3B8]">নোট: {item.note}</span> : null}
+              {item.note ? <span className="block text-xs text-[#94A3B8]">{t("নোট", "Note")}: {item.note}</span> : null}
             </span>
             {item.status === "pending" ? (
               <span className="flex shrink-0 gap-2">
@@ -424,7 +437,7 @@ function PaymentList({ payments, onChanged }: { payments: Payment[]; onChanged: 
                   className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[#10B981] px-3 font-semibold text-[#041510]"
                 >
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  অনুমোদন
+                  {t("অনুমোদন", "Approve")}
                 </button>
                 <button
                   type="button"
@@ -433,12 +446,12 @@ function PaymentList({ payments, onChanged }: { payments: Payment[]; onChanged: 
                   className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[#EF4444]/40 px-3 font-semibold text-[#FCA5A5]"
                 >
                   <XCircle className="h-4 w-4" aria-hidden="true" />
-                  বাতিল
+                  {t("বাতিল", "Reject")}
                 </button>
               </span>
             ) : (
               <span className={`shrink-0 font-semibold ${item.status === "approved" ? "text-[#34D399]" : "text-[#FCA5A5]"}`}>
-                {item.status === "approved" ? "অনুমোদিত" : "বাতিল"}
+                {item.status === "approved" ? t("অনুমোদিত", "Approved") : t("বাতিল", "Rejected")}
               </span>
             )}
           </li>
@@ -449,6 +462,7 @@ function PaymentList({ payments, onChanged }: { payments: Payment[]; onChanged: 
 }
 
 function PaymentsPanel({ onPending }: { onPending: (n: number) => void }) {
+  const { t } = useAdminT();
   const [status, setStatus] = useState<"pending" | "approved" | "rejected" | "">("pending");
   const { data, error, reload } = useLoad<{ payments: Payment[] }>(`/api/super-admin/payments${status ? `?status=${status}` : ""}`);
   useEffect(() => {
@@ -459,19 +473,19 @@ function PaymentsPanel({ onPending }: { onPending: (n: number) => void }) {
       <div className="flex flex-wrap gap-2">
         {(
           [
-            ["pending", "যাচাই বাকি"],
-            ["approved", "অনুমোদিত"],
-            ["rejected", "বাতিল"],
-            ["", "সব"],
+            ["pending", "যাচাই বাকি", "To check"],
+            ["approved", "অনুমোদিত", "Approved"],
+            ["rejected", "বাতিল", "Rejected"],
+            ["", "সব", "All"],
           ] as const
-        ).map(([value, label]) => (
+        ).map(([value, label, labelEn]) => (
           <button
             key={value || "all"}
             type="button"
             onClick={() => setStatus(value)}
             className={`min-h-9 rounded-full px-3 text-sm font-semibold ${status === value ? "bg-white text-[#041510]" : "bg-white/5 text-white/80"}`}
           >
-            {label}
+            {t(label, labelEn)}
           </button>
         ))}
       </div>
@@ -480,7 +494,7 @@ function PaymentsPanel({ onPending }: { onPending: (n: number) => void }) {
           <Loading error={error} />
         </div>
       ) : data.payments.length === 0 ? (
-        <p className="mt-3 text-sm text-[#94A3B8]">কোনো পেমেন্ট নেই।</p>
+        <p className="mt-3 text-sm text-[#94A3B8]">{t("কোনো পেমেন্ট নেই।", "No payments.")}</p>
       ) : (
         <PaymentList payments={data.payments} onChanged={reload} />
       )}
@@ -489,6 +503,7 @@ function PaymentsPanel({ onPending }: { onPending: (n: number) => void }) {
 }
 
 function StoresPanel() {
+  const { t, msg, num, taka, date } = useAdminT();
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const { data, error, reload } = useLoad<{ stores: StoreRow[]; plans: Plan[] }>(`/api/super-admin/stores?q=${encodeURIComponent(search)}`);
@@ -497,13 +512,13 @@ function StoresPanel() {
   const [notice, setNotice] = useState("");
 
   async function loginAs(store: StoreRow) {
-    const reason = window.prompt(`"${store.name}" দোকানের ড্যাশবোর্ডে কেন ঢুকছেন? (অডিট লগে থাকবে)`, "সাপোর্ট");
+    const reason = window.prompt(t(`"${store.name}" দোকানের ড্যাশবোর্ডে কেন ঢুকছেন? (অডিট লগে থাকবে)`, `Why are you opening "${store.name}"'s dashboard? (Saved in the audit log)`), t("সাপোর্ট", "Support"));
     if (reason === null) return;
     try {
       await api(`/api/super-admin/stores/${store.id}/login-as`, { method: "POST", body: JSON.stringify({ reason }) });
       window.open("/dashboard", "_blank", "noopener");
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "খোলা যায়নি।");
+      setNotice(err instanceof Error ? msg(err.message) : t("খোলা যায়নি।", "Could not open."));
     }
   }
 
@@ -518,18 +533,18 @@ function StoresPanel() {
           }}
         >
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-white/40" aria-hidden="true" />
-          <input className={`${darkField} pl-9`} placeholder="নাম, ইমেইল, ফোন বা ওয়েবসাইট" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <input className={`${darkField} pl-9`} placeholder={t("নাম, ইমেইল, ফোন বা ওয়েবসাইট", "Name, email, phone or website")} value={query} onChange={(event) => setQuery(event.target.value)} />
         </form>
         <button type="button" className="glow-btn gap-1.5" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          নতুন দোকান যোগ করুন
+          {t("নতুন দোকান যোগ করুন", "Add a new shop")}
         </button>
       </div>
       {notice ? <p className="text-sm text-[#34D399]">{notice}</p> : null}
       {!data ? (
         <Loading error={error} />
       ) : data.stores.length === 0 ? (
-        <p className="text-sm text-[#94A3B8]">কোনো দোকান পাওয়া যায়নি।</p>
+        <p className="text-sm text-[#94A3B8]">{t("কোনো দোকান পাওয়া যায়নি।", "No shops found.")}</p>
       ) : (
         <ul className="grid gap-3">
           {data.stores.map((store) => (
@@ -549,22 +564,22 @@ function StoresPanel() {
                   ) : null}
                 </div>
                 <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${accessTone[store.access]}`}>
-                  {accessLabel[store.access]}
+                  {t(...accessLabel[store.access])}
                 </span>
               </div>
               <p className="text-sm text-[#94A3B8]">
-                প্যাকেজ: <span className="text-white">{store.planName ?? "নেই"}</span>
-                {store.planName ? ` (${taka(store.planPrice)}/মাস)` : ""} · মেয়াদ: <span className="text-white">{date(store.paidUntil)}</span> · ৩০ দিনে লিড{" "}
-                {num(store.leads30d)}, উদ্ধার {num(store.recovered30d)}
-                {store.pendingPayments > 0 ? <span className="text-[#FCD34D]"> · যাচাই বাকি পেমেন্ট {num(store.pendingPayments)}</span> : null}
+                {t("প্যাকেজ", "Plan")}: <span className="text-white">{store.planName ?? t("নেই", "None")}</span>
+                {store.planName ? ` (${taka(store.planPrice)}${t("/মাস", "/mo")})` : ""} · {t("মেয়াদ", "Paid until")}: <span className="text-white">{date(store.paidUntil)}</span> ·{" "}
+                {t(`৩০ দিনে লিড ${num(store.leads30d)}, উদ্ধার ${num(store.recovered30d)}`, `${num(store.leads30d)} leads in 30 days, ${num(store.recovered30d)} recovered`)}
+                {store.pendingPayments > 0 ? <span className="text-[#FCD34D]"> · {t("যাচাই বাকি পেমেন্ট", "Payments to check")} {num(store.pendingPayments)}</span> : null}
               </p>
-              {store.adminNote ? <p className="text-xs text-[#94A3B8]">নোট: {store.adminNote}</p> : null}
+              {store.adminNote ? <p className="text-xs text-[#94A3B8]">{t("নোট", "Note")}: {store.adminNote}</p> : null}
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="min-h-9 rounded-full bg-white/10 px-3 text-sm font-semibold" onClick={() => setEditing(store)}>
-                  এডিট / প্যাকেজ
+                  {t("এডিট / প্যাকেজ", "Edit / plan")}
                 </button>
                 <button type="button" className="inline-flex min-h-9 items-center gap-1 rounded-full bg-white/10 px-3 text-sm font-semibold" onClick={() => void loginAs(store)}>
-                  দোকানের ড্যাশবোর্ড খুলুন
+                  {t("দোকানের ড্যাশবোর্ড খুলুন", "Open shop dashboard")}
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
@@ -600,6 +615,7 @@ function StoresPanel() {
 }
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const { t } = useAdminT();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -612,7 +628,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
       <div className={`${panel} max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-b-none p-5 sm:rounded-b-[1.25rem]`}>
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="বন্ধ করুন" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10">
+          <button type="button" onClick={onClose} aria-label={t("বন্ধ করুন", "Close")} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
@@ -648,6 +664,7 @@ function StoreForm({
   onClose: () => void;
   onSaved: (notice: string) => void;
 }) {
+  const { t, msg, num, taka } = useAdminT();
   const editing = Boolean(store);
   const [form, setForm] = useState({
     storeName: store?.name ?? "",
@@ -688,7 +705,7 @@ function StoreForm({
         else if (form.paidUntil !== toDateInput(store.paidUntil)) body.paidUntil = form.paidUntil ? `${form.paidUntil}T23:59:59+06:00` : null;
         if (form.password) body.password = form.password;
         await api(`/api/super-admin/stores/${store.id}`, { method: "PATCH", body: JSON.stringify(body) });
-        onSaved(`${form.storeName} আপডেট হয়েছে।`);
+        onSaved(t(`${form.storeName} আপডেট হয়েছে।`, `${form.storeName} updated.`));
       } else {
         await api("/api/super-admin/stores", {
           method: "POST",
@@ -704,10 +721,10 @@ function StoreForm({
             freeMonths: form.freeMonths,
           }),
         });
-        onSaved(`${form.storeName} যোগ হয়েছে। মালিককে লগইনের ইমেইল আর পাসওয়ার্ড পাঠিয়ে দিন।`);
+        onSaved(t(`${form.storeName} যোগ হয়েছে। মালিককে লগইনের ইমেইল আর পাসওয়ার্ড পাঠিয়ে দিন।`, `${form.storeName} added. Send the owner their login email and password.`));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "সেভ হয়নি।");
+      setError(err instanceof Error ? msg(err.message) : t("সেভ হয়নি।", "Could not save."));
       setPending(false);
     }
   }
@@ -720,42 +737,42 @@ function StoreForm({
   }
 
   return (
-    <Modal title={editing ? `${store?.name} এডিট` : "নতুন দোকান যোগ করুন"} onClose={onClose}>
+    <Modal title={editing ? t(`${store?.name} এডিট`, `Edit ${store?.name}`) : t("নতুন দোকান যোগ করুন", "Add a new shop")} onClose={onClose}>
       <form className="grid gap-3" onSubmit={(event) => void onSubmit(event)}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="দোকানের নাম">
+          <Field label={t("দোকানের নাম", "Shop name")}>
             <input className={darkField} value={form.storeName} onChange={(event) => set("storeName", event.target.value)} required />
           </Field>
-          <Field label="মালিকের নাম">
+          <Field label={t("মালিকের নাম", "Owner name")}>
             <input className={darkField} value={form.ownerName} onChange={(event) => set("ownerName", event.target.value)} required />
           </Field>
-          <Field label="লগইন ইমেইল">
+          <Field label={t("লগইন ইমেইল", "Login email")}>
             <input className={darkField} type="email" value={form.email} onChange={(event) => set("email", event.target.value)} required />
           </Field>
-          <Field label="ফোন">
+          <Field label={t("ফোন", "Phone")}>
             <input className={darkField} inputMode="tel" value={form.phone} onChange={(event) => set("phone", event.target.value)} />
           </Field>
         </div>
-        <Field label="ওয়েবসাইট">
+        <Field label={t("ওয়েবসাইট", "Website")}>
           <input className={darkField} placeholder="https://shop.com" value={form.websiteUrl} onChange={(event) => set("websiteUrl", event.target.value)} />
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
           {!editing ? (
-            <Field label="প্ল্যাটফর্ম">
+            <Field label={t("প্ল্যাটফর্ম", "Platform")}>
               <select className={darkField} value={form.platform} onChange={(event) => set("platform", event.target.value)}>
                 <option value="woocommerce">WooCommerce</option>
                 <option value="shopify">Shopify</option>
-                <option value="facebook">Facebook পেজ</option>
-                <option value="custom">কাস্টম ওয়েবসাইট</option>
+                <option value="facebook">{t("Facebook পেজ", "Facebook page")}</option>
+                <option value="custom">{t("কাস্টম ওয়েবসাইট", "Custom website")}</option>
               </select>
             </Field>
           ) : null}
-          <Field label="মাসিক প্যাকেজ">
+          <Field label={t("মাসিক প্যাকেজ", "Monthly plan")}>
             <select className={darkField} value={form.planId} onChange={(event) => set("planId", event.target.value)}>
-              <option value="">প্যাকেজ নেই</option>
+              <option value="">{t("প্যাকেজ নেই", "No plan")}</option>
               {plans.map((plan) => (
                 <option key={plan.id} value={plan.id}>
-                  {plan.name} — {taka(plan.priceMonthly)}/মাস{plan.isActive ? "" : " (বন্ধ)"}
+                  {plan.name} — {taka(plan.priceMonthly)}{t("/মাস", "/mo")}{plan.isActive ? "" : t(" (বন্ধ)", " (off)")}
                 </option>
               ))}
             </select>
@@ -764,36 +781,36 @@ function StoreForm({
 
         {editing ? (
           <div className="grid gap-3 rounded-2xl border border-white/10 p-3 sm:grid-cols-2">
-            <Field label="মেয়াদ শেষের তারিখ">
+            <Field label={t("মেয়াদ শেষের তারিখ", "Expiry date")}>
               <input className={darkField} type="date" value={form.paidUntil} onChange={(event) => set("paidUntil", event.target.value)} disabled={form.extendMonths > 0} />
             </Field>
-            <Field label="অথবা মেয়াদ বাড়ান" hint="ক্যাশে টাকা পেলে এখান থেকে মাস যোগ করুন">
+            <Field label={t("অথবা মেয়াদ বাড়ান", "Or extend")} hint={t("ক্যাশে টাকা পেলে এখান থেকে মাস যোগ করুন", "Got paid in cash? Add months here")}>
               <select className={darkField} value={form.extendMonths} onChange={(event) => set("extendMonths", Number(event.target.value))}>
                 {[0, 1, 2, 3, 6, 12].map((value) => (
                   <option key={value} value={value}>
-                    {value === 0 ? "বাড়াব না" : `+${num(value)} মাস`}
+                    {value === 0 ? t("বাড়াব না", "Don't extend") : t(`+${num(value)} মাস`, `+${num(value)} mo`)}
                   </option>
                 ))}
               </select>
             </Field>
             <label className="flex items-center gap-2 text-sm sm:col-span-2">
               <input type="checkbox" className="h-4 w-4 accent-[#EF4444]" checked={form.suspended} onChange={(event) => set("suspended", event.target.checked)} />
-              দোকান সাসপেন্ড করুন (লগইন থাকবে, সব ফিচার বন্ধ, সব ডিভাইস থেকে লগআউট)
+              {t("দোকান সাসপেন্ড করুন (লগইন থাকবে, সব ফিচার বন্ধ, সব ডিভাইস থেকে লগআউট)", "Suspend shop (login stays, all features off, logged out everywhere)")}
             </label>
           </div>
         ) : (
-          <Field label="ফ্রি / আগাম পরিশোধিত মাস" hint="০ দিলে দোকান পেমেন্ট না করা পর্যন্ত ফিচার বন্ধ থাকবে">
+          <Field label={t("ফ্রি / আগাম পরিশোধিত মাস", "Free / prepaid months")} hint={t("০ দিলে দোকান পেমেন্ট না করা পর্যন্ত ফিচার বন্ধ থাকবে", "With 0, features stay off until the shop pays")}>
             <select className={darkField} value={form.freeMonths} onChange={(event) => set("freeMonths", Number(event.target.value))}>
               {[0, 1, 2, 3, 6, 12].map((value) => (
                 <option key={value} value={value}>
-                  {num(value)} মাস
+                  {t(`${num(value)} মাস`, `${num(value)} mo`)}
                 </option>
               ))}
             </select>
           </Field>
         )}
 
-        <Field label={editing ? "নতুন পাসওয়ার্ড (খালি রাখলে বদলাবে না)" : "লগইন পাসওয়ার্ড"}>
+        <Field label={editing ? t("নতুন পাসওয়ার্ড (খালি রাখলে বদলাবে না)", "New password (leave empty to keep)") : t("লগইন পাসওয়ার্ড", "Login password")}>
           <div className="flex gap-2">
             <input
               className={darkField}
@@ -804,12 +821,12 @@ function StoreForm({
               autoComplete="new-password"
             />
             <button type="button" onClick={randomPassword} className="shrink-0 rounded-xl border border-white/10 px-3 text-sm">
-              বানিয়ে দিন
+              {t("বানিয়ে দিন", "Generate")}
             </button>
           </div>
         </Field>
         {editing ? (
-          <Field label="অ্যাডমিন নোট (শুধু আপনি দেখবেন)">
+          <Field label={t("অ্যাডমিন নোট (শুধু আপনি দেখবেন)", "Admin note (only you see it)")}>
             <textarea className={`${darkField} min-h-20 py-2`} value={form.adminNote} onChange={(event) => set("adminNote", event.target.value)} />
           </Field>
         ) : null}
@@ -819,7 +836,7 @@ function StoreForm({
           </p>
         ) : null}
         <button type="submit" className="glow-btn w-full" disabled={pending}>
-          {pending ? "সেভ হচ্ছে…" : editing ? "সেভ করুন" : "দোকান যোগ করুন"}
+          {pending ? t("সেভ হচ্ছে…", "Saving…") : editing ? t("সেভ করুন", "Save") : t("দোকান যোগ করুন", "Add shop")}
         </button>
       </form>
     </Modal>
@@ -827,6 +844,7 @@ function StoreForm({
 }
 
 function PlansPanel() {
+  const { t, bn, taka } = useAdminT();
   const { data, error, reload } = useLoad<{ plans: Plan[] }>("/api/super-admin/plans");
   const [editing, setEditing] = useState<Plan | "new" | null>(null);
   if (!data) return <Loading error={error} />;
@@ -835,7 +853,7 @@ function PlansPanel() {
       <div className="flex justify-end">
         <button type="button" className="glow-btn gap-1.5" onClick={() => setEditing("new")}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          নতুন প্যাকেজ
+          {t("নতুন প্যাকেজ", "New plan")}
         </button>
       </div>
       <ul className="grid gap-3 sm:grid-cols-2">
@@ -844,30 +862,30 @@ function PlansPanel() {
             <div className="flex items-start justify-between gap-2">
               <p className="font-semibold">
                 {plan.name}
-                {plan.isPopular ? <span className="ml-2 rounded-full bg-[#10B981] px-2 py-0.5 text-[11px] font-bold text-[#04130D]">জনপ্রিয়</span> : null}
+                {plan.isPopular ? <span className="ml-2 rounded-full bg-[#10B981] px-2 py-0.5 text-[11px] font-bold text-[#04130D]">{t("জনপ্রিয়", "Popular")}</span> : null}
               </p>
               <span
                 className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${plan.isTrial ? "bg-[#38BDF8]/15 text-[#7DD3FC]" : plan.isActive ? "bg-[#10B981]/15 text-[#34D399]" : "bg-white/10 text-white/60"}`}
               >
-                {plan.isTrial ? "ট্রায়াল (সাইনআপে নিজে থেকে)" : plan.isActive ? "চালু" : "বন্ধ"}
+                {plan.isTrial ? t("ট্রায়াল (সাইনআপে নিজে থেকে)", "Trial (automatic on sign-up)") : plan.isActive ? t("চালু", "On sale") : t("বন্ধ", "Off")}
               </span>
             </div>
             <p className="font-numeric text-xl font-semibold">
-              {plan.isTrial ? "ফ্রি" : taka(plan.priceMonthly)}
-              {plan.isTrial ? null : <span className="text-sm font-normal text-[#94A3B8]"> / মাস</span>}
+              {plan.isTrial ? t("ফ্রি", "Free") : taka(plan.priceMonthly)}
+              {plan.isTrial ? null : <span className="text-sm font-normal text-[#94A3B8]">{t(" / মাস", " / mo")}</span>}
             </p>
             <ul className="grid gap-0.5 text-xs leading-5 text-[#CBD5E1]">
-              <li>• {leadLimitText(plan, true, plan.isTrial)}</li>
-              <li>• {courierLimitText(plan, true)}</li>
+              <li>• {leadLimitText(plan, bn, plan.isTrial)}</li>
+              <li>• {courierLimitText(plan, bn)}</li>
               {FEATURE_ORDER.map((feature) => (
                 <li key={feature} className={plan.features.includes(feature) ? "" : "text-[#64748B] line-through"}>
-                  • {FEATURE_LABELS[feature].bn}
+                  • {t(FEATURE_LABELS[feature].bn, FEATURE_LABELS[feature].en)}
                 </li>
               ))}
             </ul>
             {plan.description ? <p className="text-sm text-[#94A3B8]">{plan.description}</p> : null}
             <button type="button" className="justify-self-start text-sm font-semibold text-emerald" onClick={() => setEditing(plan)}>
-              এডিট
+              {t("এডিট", "Edit")}
             </button>
           </li>
         ))}
@@ -887,6 +905,7 @@ function PlansPanel() {
 }
 
 function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () => void; onSaved: () => void }) {
+  const { t, msg } = useAdminT();
   const [form, setForm] = useState({
     name: plan?.name ?? "",
     priceMonthly: plan?.priceMonthly ?? 0,
@@ -912,34 +931,34 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
       });
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "সেভ হয়নি।");
+      setError(err instanceof Error ? msg(err.message) : t("সেভ হয়নি।", "Could not save."));
       setPending(false);
     }
   }
   return (
-    <Modal title={plan ? "প্যাকেজ এডিট" : "নতুন প্যাকেজ"} onClose={onClose}>
+    <Modal title={plan ? t("প্যাকেজ এডিট", "Edit plan") : t("নতুন প্যাকেজ", "New plan")} onClose={onClose}>
       <form className="grid gap-3" onSubmit={(event) => void onSubmit(event)}>
-        <Field label="নাম">
+        <Field label={t("নাম", "Name")}>
           <input className={darkField} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="মাসিক দাম (৳)">
+          <Field label={t("মাসিক দাম (৳)", "Monthly price (৳)")}>
             <input className={darkField} inputMode="numeric" value={form.priceMonthly} onChange={(event) => setForm({ ...form, priceMonthly: Number(event.target.value) || 0 })} />
           </Field>
-          <Field label="ক্রম (ছোট সংখ্যা আগে)">
+          <Field label={t("ক্রম (ছোট সংখ্যা আগে)", "Order (smaller first)")}>
             <input className={darkField} inputMode="numeric" value={form.sortOrder} onChange={(event) => setForm({ ...form, sortOrder: Number(event.target.value) || 0 })} />
           </Field>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={trial ? "ট্রায়ালে মোট লিড (খালি = আনলিমিটেড)" : "মাসে লিড সীমা (খালি = আনলিমিটেড)"}>
+          <Field label={trial ? t("ট্রায়ালে মোট লিড (খালি = আনলিমিটেড)", "Total leads in the trial (empty = unlimited)") : t("মাসে লিড সীমা (খালি = আনলিমিটেড)", "Monthly lead limit (empty = unlimited)")}>
             <input className={darkField} inputMode="numeric" value={form.leadLimit} onChange={(event) => setForm({ ...form, leadLimit: event.target.value.replace(/[^0-9]/g, "") })} />
           </Field>
-          <Field label="দিনে কুরিয়ার চেক">
+          <Field label={t("দিনে কুরিয়ার চেক", "Courier checks a day")}>
             <input className={darkField} inputMode="numeric" value={form.courierChecksDay} onChange={(event) => setForm({ ...form, courierChecksDay: Number(event.target.value) || 0 })} />
           </Field>
         </div>
         <fieldset className="grid gap-2">
-          <legend className="mb-1 text-sm font-medium text-white/80">ফিচার</legend>
+          <legend className="mb-1 text-sm font-medium text-white/80">{t("ফিচার", "Features")}</legend>
           {FEATURE_ORDER.map((feature) => (
             <label key={feature} className="flex items-center gap-2 text-sm">
               <input
@@ -953,30 +972,30 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
                   })
                 }
               />
-              {FEATURE_LABELS[feature].bn}
+              {t(FEATURE_LABELS[feature].bn, FEATURE_LABELS[feature].en)}
             </label>
           ))}
         </fieldset>
-        <Field label="বিবরণ (দোকান মালিক দেখবেন)">
+        <Field label={t("বিবরণ (দোকান মালিক দেখবেন)", "Description (shop owners see it)")}>
           <textarea className={`${darkField} min-h-20 py-2`} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
         </Field>
         {trial ? (
-          <p className="text-sm text-[#94A3B8]">নতুন দোকান নিজে সাইনআপ করলে এই প্যাকেজ ১৪ দিনের জন্য নিজে থেকে পায়। এটা কেনা যায় না।</p>
+          <p className="text-sm text-[#94A3B8]">{t("নতুন দোকান নিজে সাইনআপ করলে এই প্যাকেজ ১৪ দিনের জন্য নিজে থেকে পায়। এটা কেনা যায় না।", "New shops get this plan for 14 days when they sign up themselves. It cannot be bought.")}</p>
         ) : (
           <>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="h-4 w-4 accent-[#10B981]" checked={form.isActive} onChange={(event) => setForm({ ...form, isActive: event.target.checked })} />
-              দোকানগুলো এই প্যাকেজ কিনতে পারবে
+              {t("দোকানগুলো এই প্যাকেজ কিনতে পারবে", "Shops can buy this plan")}
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="h-4 w-4 accent-[#10B981]" checked={form.isPopular} onChange={(event) => setForm({ ...form, isPopular: event.target.checked })} />
-              &ldquo;সবচেয়ে জনপ্রিয়&rdquo; ব্যাজ দেখাও
+              {t("“সবচেয়ে জনপ্রিয়” ব্যাজ দেখাও", "Show the “Most popular” badge")}
             </label>
           </>
         )}
         {error ? <p className="text-sm text-[#FCA5A5]">{error}</p> : null}
         <button type="submit" className="glow-btn w-full" disabled={pending}>
-          {pending ? "সেভ হচ্ছে…" : "সেভ করুন"}
+          {pending ? t("সেভ হচ্ছে…", "Saving…") : t("সেভ করুন", "Save")}
         </button>
       </form>
     </Modal>
@@ -984,6 +1003,7 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
 }
 
 function SettingsPanel({ email }: { email: string }) {
+  const { t, msg } = useAdminT();
   const { data, error } = useLoad<{ payment: { bkashNumber: string; nagadNumber: string; instructions: string } }>("/api/super-admin/settings");
   const [payment, setPayment] = useState<{ bkashNumber: string; nagadNumber: string; instructions: string } | null>(null);
   const [notice, setNotice] = useState("");
@@ -1001,9 +1021,9 @@ function SettingsPanel({ email }: { email: string }) {
     try {
       const result = await api<{ payment: typeof current }>("/api/super-admin/settings", { method: "PATCH", body: JSON.stringify(current) });
       setPayment(result.payment);
-      setNotice("সেভ হয়েছে। দোকানগুলো এখন এই নম্বরে টাকা পাঠাতে পারবে।");
+      setNotice(t("সেভ হয়েছে। দোকানগুলো এখন এই নম্বরে টাকা পাঠাতে পারবে।", "Saved. Shops can now send money to these numbers."));
     } catch (err) {
-      setFail(err instanceof Error ? err.message : "সেভ হয়নি।");
+      setFail(err instanceof Error ? msg(err.message) : t("সেভ হয়নি।", "Could not save."));
     }
   }
 
@@ -1014,27 +1034,27 @@ function SettingsPanel({ email }: { email: string }) {
     try {
       await api("/api/super-admin/password", { method: "POST", body: JSON.stringify(pw) });
       setPw({ current: "", next: "" });
-      setPwNotice("পাসওয়ার্ড বদলানো হয়েছে।");
+      setPwNotice(t("পাসওয়ার্ড বদলানো হয়েছে।", "Password changed."));
     } catch (err) {
-      setPwFail(err instanceof Error ? err.message : "হয়নি।");
+      setPwFail(err instanceof Error ? msg(err.message) : t("হয়নি।", "That didn't work."));
     }
   }
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <form className={`${panel} grid gap-3 p-5`} onSubmit={(event) => void savePayment(event)}>
-        <h2 className="font-semibold">পেমেন্ট নেওয়ার নম্বর</h2>
-        <p className="text-sm text-[#94A3B8]">দোকান মালিকরা বিল ও প্যাকেজ পেজে এই নম্বর দেখে Send Money করবেন।</p>
-        <Field label="bKash নম্বর">
+        <h2 className="font-semibold">{t("পেমেন্ট নেওয়ার নম্বর", "Numbers for receiving payments")}</h2>
+        <p className="text-sm text-[#94A3B8]">{t("দোকান মালিকরা বিল ও প্যাকেজ পেজে এই নম্বর দেখে Send Money করবেন।", "Shop owners see these numbers on their billing page and Send Money to them.")}</p>
+        <Field label={t("bKash নম্বর", "bKash number")}>
           <input className={darkField} inputMode="tel" value={current.bkashNumber} onChange={(event) => setPayment({ ...current, bkashNumber: event.target.value })} />
         </Field>
-        <Field label="Nagad নম্বর">
+        <Field label={t("Nagad নম্বর", "Nagad number")}>
           <input className={darkField} inputMode="tel" value={current.nagadNumber} onChange={(event) => setPayment({ ...current, nagadNumber: event.target.value })} />
         </Field>
-        <Field label="নির্দেশনা (ঐচ্ছিক)">
+        <Field label={t("নির্দেশনা (ঐচ্ছিক)", "Instructions (optional)")}>
           <textarea
             className={`${darkField} min-h-20 py-2`}
-            placeholder="যেমন: রেফারেন্সে দোকানের নাম লিখুন"
+            placeholder={t("যেমন: রেফারেন্সে দোকানের নাম লিখুন", "e.g. Put your shop name in the reference")}
             value={current.instructions}
             onChange={(event) => setPayment({ ...current, instructions: event.target.value })}
           />
@@ -1042,22 +1062,22 @@ function SettingsPanel({ email }: { email: string }) {
         {notice ? <p className="text-sm text-[#34D399]">{notice}</p> : null}
         {fail ? <p className="text-sm text-[#FCA5A5]">{fail}</p> : null}
         <button type="submit" className="glow-btn">
-          সেভ করুন
+          {t("সেভ করুন", "Save")}
         </button>
       </form>
       <form className={`${panel} grid content-start gap-3 p-5`} onSubmit={(event) => void changePassword(event)}>
-        <h2 className="font-semibold">অ্যাডমিন পাসওয়ার্ড</h2>
+        <h2 className="font-semibold">{t("অ্যাডমিন পাসওয়ার্ড", "Admin password")}</h2>
         <p className="text-sm text-[#94A3B8]">{email}</p>
-        <Field label="বর্তমান পাসওয়ার্ড">
+        <Field label={t("বর্তমান পাসওয়ার্ড", "Current password")}>
           <input className={darkField} type="password" autoComplete="current-password" value={pw.current} onChange={(event) => setPw({ ...pw, current: event.target.value })} required />
         </Field>
-        <Field label="নতুন পাসওয়ার্ড (অন্তত ১০ অক্ষর)">
+        <Field label={t("নতুন পাসওয়ার্ড (অন্তত ১০ অক্ষর)", "New password (at least 10 characters)")}>
           <input className={darkField} type="password" autoComplete="new-password" minLength={10} value={pw.next} onChange={(event) => setPw({ ...pw, next: event.target.value })} required />
         </Field>
         {pwNotice ? <p className="text-sm text-[#34D399]">{pwNotice}</p> : null}
         {pwFail ? <p className="text-sm text-[#FCA5A5]">{pwFail}</p> : null}
         <button type="submit" className="glow-btn">
-          পাসওয়ার্ড বদলান
+          {t("পাসওয়ার্ড বদলান", "Change password")}
         </button>
       </form>
       <TwoFactorCard />
@@ -1066,14 +1086,15 @@ function SettingsPanel({ email }: { email: string }) {
 }
 
 function TwoFactorCard() {
+  const { t, msg, num, date } = useAdminT();
   const { data, reload } = useLoad<{ left: number }>("/api/super-admin/recovery-codes");
   const devices = useLoad<{ devices: { id: string; userAgent: string; createdAt: string; lastUsedAt: string | null }[] }>("/api/super-admin/devices");
   const [deviceNote, setDeviceNote] = useState("");
 
   async function forgetDevices() {
-    if (!window.confirm("সব মনে রাখা ডিভাইস ভুলে যাবে? প্রতিটাতে পরের লগইনে আবার কোড লাগবে।")) return;
+    if (!window.confirm(t("সব মনে রাখা ডিভাইস ভুলে যাবে? প্রতিটাতে পরের লগইনে আবার কোড লাগবে।", "Forget all remembered devices? Each will need a code at the next login."))) return;
     await api("/api/super-admin/devices", { method: "DELETE" });
-    setDeviceNote("সব ডিভাইস ভুলে যাওয়া হয়েছে।");
+    setDeviceNote(t("সব ডিভাইস ভুলে যাওয়া হয়েছে।", "All devices forgotten."));
     void devices.reload();
   }
   const [code, setCode] = useState("");
@@ -1088,7 +1109,7 @@ function TwoFactorCard() {
       setCodes(result.recoveryCodes);
       setCode("");
     } catch (err) {
-      setFail(err instanceof Error ? err.message : "হয়নি।");
+      setFail(err instanceof Error ? msg(err.message) : t("হয়নি।", "That didn't work."));
     }
   }
 
@@ -1097,7 +1118,7 @@ function TwoFactorCard() {
       <div className={`${panel} p-5 lg:col-span-2`}>
         <RecoveryCodes
           codes={codes}
-          continueLabel="ঠিক আছে"
+          continueLabel={t("ঠিক আছে", "OK")}
           onContinue={() => {
             setCodes(null);
             void reload();
@@ -1112,12 +1133,15 @@ function TwoFactorCard() {
     <form className={`${panel} grid content-start gap-3 p-5 lg:col-span-2`} onSubmit={(event) => void regenerate(event)}>
       <h2 className="flex items-center gap-2 font-semibold">
         <ShieldCheck className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
-        2-ধাপের যাচাই (চালু আছে)
+        {t("2-ধাপের যাচাই (চালু আছে)", "Two-step verification (on)")}
       </h2>
       <p className="text-sm leading-6 text-[#94A3B8]">
-        নতুন ডিভাইসে লগইনে পাসওয়ার্ডের সাথে Authenticator অ্যাপের কোড লাগে। “মনে রাখুন” দেওয়া ডিভাইসে ৩০ দিন শুধু পাসওয়ার্ডেই ঢোকা যায়। ৩০ মিনিট কিছু না করলে নিজে থেকে লগআউট হয়।
-        {left !== null ? ` রিকভারি কোড বাকি: ${num(left)}টা।` : ""}
-        {left !== null && left <= 2 ? " নতুন কোড বানিয়ে নিন।" : ""}
+        {t(
+          "নতুন ডিভাইসে লগইনে পাসওয়ার্ডের সাথে Authenticator অ্যাপের কোড লাগে। “মনে রাখুন” দেওয়া ডিভাইসে ৩০ দিন শুধু পাসওয়ার্ডেই ঢোকা যায়। ৩০ মিনিট কিছু না করলে নিজে থেকে লগআউট হয়।",
+          "New devices need the Authenticator app code along with the password. A remembered device needs only the password for 30 days. After 30 idle minutes you are logged out.",
+        )}
+        {left !== null ? t(` রিকভারি কোড বাকি: ${num(left)}টা।`, ` Recovery codes left: ${num(left)}.`) : ""}
+        {left !== null && left <= 2 ? t(" নতুন কোড বানিয়ে নিন।", " Make new codes.") : ""}
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <input
@@ -1125,26 +1149,26 @@ function TwoFactorCard() {
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={6}
-          placeholder="অ্যাপের ৬ সংখ্যার কোড"
+          placeholder={t("অ্যাপের ৬ সংখ্যার কোড", "6-digit code from the app")}
           value={code}
           onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
-          aria-label="Authenticator কোড"
+          aria-label={t("Authenticator কোড", "Authenticator code")}
         />
         <button type="submit" className="rounded-full border border-white/15 px-4 py-2 text-sm font-semibold hover:bg-white/5" disabled={code.length !== 6}>
-          নতুন রিকভারি কোড বানান
+          {t("নতুন রিকভারি কোড বানান", "Make new recovery codes")}
         </button>
       </div>
       {fail ? <p className="text-sm text-[#FCA5A5]">{fail}</p> : null}
       <div className="mt-2 grid gap-2 border-t border-white/10 pt-4">
-        <p className="text-sm font-semibold">মনে রাখা ডিভাইস ({num(devices.data?.devices.length ?? 0)}টা)</p>
+        <p className="text-sm font-semibold">{t(`মনে রাখা ডিভাইস (${num(devices.data?.devices.length ?? 0)}টা)`, `Remembered devices (${num(devices.data?.devices.length ?? 0)})`)}</p>
         {(devices.data?.devices ?? []).map((device) => (
           <p key={device.id} className="text-xs text-[#94A3B8]">
-            {deviceName(device.userAgent)} · যোগ হয়েছে {formatFullDate(device.createdAt, "bn")}
+            {deviceName(device.userAgent)} · {t("যোগ হয়েছে", "added")} {date(device.createdAt)}
           </p>
         ))}
         {devices.data?.devices.length ? (
           <button type="button" className="justify-self-start rounded-full border border-[#EF4444]/40 px-4 py-2 text-sm text-[#FCA5A5] hover:bg-[#EF4444]/10" onClick={() => void forgetDevices()}>
-            সব ডিভাইস ভুলে যান
+            {t("সব ডিভাইস ভুলে যান", "Forget all devices")}
           </button>
         ) : null}
         {deviceNote ? <p className="text-sm text-[#34D399]">{deviceNote}</p> : null}
@@ -1170,37 +1194,37 @@ type AuditLog = {
   createdAt: string;
 };
 
-const auditLabels: Record<string, string> = {
-  "admin.login": "অ্যাডমিন লগইন",
-  "admin.login_recovery_code": "রিকভারি কোডে লগইন",
-  "admin.login_failed": "ভুল পাসওয়ার্ডে লগইনের চেষ্টা",
-  "admin.mfa_failed": "ভুল 2FA কোড",
-  "admin.mfa_enabled": "2FA চালু",
-  "admin.login_trusted_device": "মনে রাখা ডিভাইস থেকে লগইন",
-  "admin.device_trusted": "ডিভাইস ৩০ দিনের জন্য মনে রাখা",
-  "admin.devices_forgotten": "সব ডিভাইস ভুলে যাওয়া",
-  "admin.mfa_reset": "2FA রিসেট (স্ক্রিপ্ট দিয়ে)",
-  "admin.recovery_codes_reset": "নতুন রিকভারি কোড",
-  "admin.password_changed": "অ্যাডমিন পাসওয়ার্ড বদল",
-  "admin.logout": "লগআউট",
-  "store.create": "দোকান যোগ",
-  "store.update": "দোকানের তথ্য বদল",
-  "store.suspend": "দোকান সাসপেন্ড",
-  "store.activate": "দোকান চালু",
-  "store.login_as": "দোকানে ঢোকা (Login as Shop)",
-  "payment.approve": "পেমেন্ট অনুমোদন",
-  "payment.reject": "পেমেন্ট বাতিল",
-  "plan.create": "প্যাকেজ তৈরি",
-  "plan.update": "প্যাকেজ বদল",
-  "settings.payment_update": "পেমেন্ট নম্বর বদল",
+const auditLabels: Record<string, [string, string]> = {
+  "admin.login": ["অ্যাডমিন লগইন", "Admin login"],
+  "admin.login_recovery_code": ["রিকভারি কোডে লগইন", "Login with a recovery code"],
+  "admin.login_failed": ["ভুল পাসওয়ার্ডে লগইনের চেষ্টা", "Login attempt with a wrong password"],
+  "admin.mfa_failed": ["ভুল 2FA কোড", "Wrong 2FA code"],
+  "admin.mfa_enabled": ["2FA চালু", "2FA turned on"],
+  "admin.login_trusted_device": ["মনে রাখা ডিভাইস থেকে লগইন", "Login from a remembered device"],
+  "admin.device_trusted": ["ডিভাইস ৩০ দিনের জন্য মনে রাখা", "Device remembered for 30 days"],
+  "admin.devices_forgotten": ["সব ডিভাইস ভুলে যাওয়া", "All devices forgotten"],
+  "admin.mfa_reset": ["2FA রিসেট (স্ক্রিপ্ট দিয়ে)", "2FA reset (by script)"],
+  "admin.recovery_codes_reset": ["নতুন রিকভারি কোড", "New recovery codes"],
+  "admin.password_changed": ["অ্যাডমিন পাসওয়ার্ড বদল", "Admin password changed"],
+  "admin.logout": ["লগআউট", "Log out"],
+  "store.create": ["দোকান যোগ", "Shop added"],
+  "store.update": ["দোকানের তথ্য বদল", "Shop details changed"],
+  "store.suspend": ["দোকান সাসপেন্ড", "Shop suspended"],
+  "store.activate": ["দোকান চালু", "Shop activated"],
+  "store.login_as": ["দোকানে ঢোকা (Login as Shop)", "Opened shop (Login as Shop)"],
+  "payment.approve": ["পেমেন্ট অনুমোদন", "Payment approved"],
+  "payment.reject": ["পেমেন্ট বাতিল", "Payment rejected"],
+  "plan.create": ["প্যাকেজ তৈরি", "Plan created"],
+  "plan.update": ["প্যাকেজ বদল", "Plan changed"],
+  "settings.payment_update": ["পেমেন্ট নম্বর বদল", "Payment numbers changed"],
 };
 
 const auditFilters = [
-  { id: "", label: "সব" },
-  { id: "admin.", label: "লগইন ও নিরাপত্তা" },
-  { id: "store.", label: "দোকান" },
-  { id: "payment.", label: "পেমেন্ট" },
-  { id: "plan.", label: "প্যাকেজ" },
+  { id: "", label: "সব", labelEn: "All" },
+  { id: "admin.", label: "লগইন ও নিরাপত্তা", labelEn: "Login & security" },
+  { id: "store.", label: "দোকান", labelEn: "Shops" },
+  { id: "payment.", label: "পেমেন্ট", labelEn: "Payments" },
+  { id: "plan.", label: "প্যাকেজ", labelEn: "Plans" },
 ] as const;
 
 function detailText(details: Record<string, unknown>): string {
@@ -1211,11 +1235,12 @@ function detailText(details: Record<string, unknown>): string {
 }
 
 function AuditPanel() {
+  const { t, bn, date } = useAdminT();
   const [filter, setFilter] = useState("");
   const { data, error } = useLoad<{ logs: AuditLog[] }>(`/api/super-admin/audit${filter ? `?action=${filter}` : ""}`);
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="অডিট লগ ফিল্টার">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("অডিট লগ ফিল্টার", "Audit log filter")}>
         {auditFilters.map((item) => (
           <button
             key={item.id}
@@ -1224,14 +1249,14 @@ function AuditPanel() {
             aria-pressed={filter === item.id}
             className={`rounded-full px-3 py-1.5 text-sm ${filter === item.id ? "bg-white text-[#080C0B]" : "bg-white/5 text-white/80 hover:bg-white/10"}`}
           >
-            {item.label}
+            {t(item.label, item.labelEn)}
           </button>
         ))}
       </div>
       {!data ? (
         <Loading error={error} />
       ) : data.logs.length === 0 ? (
-        <p className="text-sm text-[#94A3B8]">এখনো কিছু নেই।</p>
+        <p className="text-sm text-[#94A3B8]">{t("এখনো কিছু নেই।", "Nothing yet.")}</p>
       ) : (
         <ol className={`${panel} divide-y divide-white/5`}>
           {data.logs.map((log) => {
@@ -1240,13 +1265,13 @@ function AuditPanel() {
             return (
               <li key={log.id} className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:gap-4">
                 <time className="text-xs text-[#94A3B8]" dateTime={log.createdAt}>
-                  {formatFullDate(log.createdAt, "bn")}
+                  {date(log.createdAt)}
                   <br />
-                  {new Date(log.createdAt).toLocaleTimeString("bn-BD", { timeZone: "Asia/Dhaka", hour: "numeric", minute: "2-digit" })}
+                  {new Date(log.createdAt).toLocaleTimeString(bn ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", hour: "numeric", minute: "2-digit" })}
                 </time>
                 <div className="min-w-0">
                   <p className={`text-sm font-semibold ${warn ? "text-[#FCA5A5]" : "text-white"}`}>
-                    {auditLabels[log.action] ?? log.action}
+                    {auditLabels[log.action] ? t(...auditLabels[log.action]) : log.action}
                     {log.storeName ? <span className="font-normal text-[#94A3B8]"> · {log.storeName}</span> : null}
                   </p>
                   <p className="text-xs text-[#94A3B8]">{log.actorLabel ?? log.actorType}</p>
