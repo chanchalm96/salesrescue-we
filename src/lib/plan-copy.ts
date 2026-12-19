@@ -1,15 +1,16 @@
 /** Plan wording shared by the homepage, the shop's billing tab and the Super Admin plan form. */
 
-export type PlanFeatureKey = "followup" | "checkout_monitor" | "loss_report" | "telegram_reports";
+export type PlanFeatureKey = "followup" | "checkout_monitor" | "loss_report" | "telegram_reports" | "campaigns";
 
 export const FEATURE_LABELS: Record<PlanFeatureKey, { bn: string; en: string }> = {
   followup: { bn: "২-ধাপের স্মার্ট ফলো-আপ SMS", en: "Two-step smart follow-up SMS" },
   loss_report: { bn: "লস রিপোর্ট (কোথায় টাকা হারাচ্ছেন)", en: "Loss report (where money leaks)" },
   checkout_monitor: { bn: "চেকআউট ডাউন অ্যালার্ট", en: "Checkout-down alert" },
   telegram_reports: { bn: "সাপ্তাহিক Telegram রিপোর্ট", en: "Weekly Telegram report" },
+  campaigns: { bn: "পুরনো কাস্টমার ফেরানো ও রিভিউ SMS", en: "Win-back and review SMS campaigns" },
 };
 
-export const FEATURE_ORDER: PlanFeatureKey[] = ["followup", "loss_report", "checkout_monitor", "telegram_reports"];
+export const FEATURE_ORDER: PlanFeatureKey[] = ["followup", "loss_report", "campaigns", "checkout_monitor", "telegram_reports"];
 
 export type PlanSummary = {
   leadLimit: number | null;

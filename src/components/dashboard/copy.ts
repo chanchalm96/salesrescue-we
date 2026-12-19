@@ -8,11 +8,12 @@ export type DashboardCopy = {
   light: string;
   nav: string;
   groups: { home: string; recovery: string; system: string };
-  tabs: { overview: string; leads: string; risk: string; connections: string; settings: string; billing: string };
+  tabs: { overview: string; leads: string; risk: string; campaigns: string; connections: string; settings: string; billing: string };
   pages: {
     overview: { title: string; subtitle: string };
     leads: { title: string; subtitle: string };
     risk: { title: string; subtitle: string };
+    campaigns: { title: string; subtitle: string };
     connections: { title: string; subtitle: string };
     settings: { title: string; subtitle: string };
     billing: { title: string; subtitle: string };
@@ -406,6 +407,7 @@ const bn: DashboardCopy = {
     overview: "ওভারভিউ",
     leads: "লিড ও অর্ডার",
     risk: "রিস্ক গার্ড ও ব্ল্যাকলিস্ট",
+    campaigns: "ক্যাম্পেইন",
     connections: "কানেকশন হাব",
     settings: "সেটিংস",
     billing: "বিল ও প্যাকেজ",
@@ -414,6 +416,7 @@ const bn: DashboardCopy = {
     overview: { title: "ওভারভিউ", subtitle: "আসল স্টোর হিসাব — খালি থাকলে সংখ্যা ০" },
     leads: { title: "লিড ও অর্ডার", subtitle: "অসম্পূর্ণ লিড, উদ্ধার ও কনফার্ম করা অর্ডার" },
     risk: { title: "রিস্ক গার্ড ও ব্ল্যাকলিস্ট", subtitle: "রেশিও না থাকলে আনভেরিফায়েড। নকল স্কোর নেই" },
+    campaigns: { title: "ক্যাম্পেইন", subtitle: "পুরনো কাস্টমারকে ফিরিয়ে আনা আর রিভিউ চাওয়ার SMS" },
     connections: { title: "কানেকশন হাব", subtitle: "স্নিপেট, ফেসবুক অর্ডার লিংক ও ওয়েবহুক" },
     settings: { title: "সেটিংস", subtitle: "স্টোর, আংশিক COD, কুরিয়ার, SMS ও টেলিগ্রাম" },
     billing: { title: "বিল ও প্যাকেজ", subtitle: "আপনার প্যাকেজ, মেয়াদ আর bKash/Nagad পেমেন্ট" },
@@ -715,6 +718,7 @@ const en: DashboardCopy = {
     overview: "Overview",
     leads: "Leads & orders",
     risk: "Risk Guard & blacklist",
+    campaigns: "Campaigns",
     connections: "Connection hub",
     settings: "Settings",
     billing: "Billing & plan",
@@ -723,6 +727,7 @@ const en: DashboardCopy = {
     overview: { title: "Overview", subtitle: "Real store totals — empty stores stay at 0" },
     leads: { title: "Leads & orders", subtitle: "Incomplete leads, recoveries, and confirmed orders" },
     risk: { title: "Risk Guard & blacklist", subtitle: "No ratio means Unverified. No fake scores" },
+    campaigns: { title: "Campaigns", subtitle: "Win back past customers and ask for reviews by SMS" },
     connections: { title: "Connection hub", subtitle: "Snippet, Facebook order link, and webhook" },
     settings: { title: "Settings", subtitle: "Store, partial COD, courier, SMS, and Telegram" },
     billing: { title: "Billing & plan", subtitle: "Your plan, paid period and bKash/Nagad payments" },

@@ -260,3 +260,26 @@ export async function processRecoverySms(storeId?: string) {
     results,
   };
 }
+
+/** Sends one SMS through the shop's own SMS company. Throws "SKIP_UNCONFIGURED" when none is set. */
+export async function sendStoreSms(
+  sender: { smsProvider: string; smsApiKey: string | null; smsSenderId: string | null; name: string },
+  phone: string,
+  message: string,
+): Promise<void> {
+  await dispatch(
+    {
+      step: 1,
+      leadId: "",
+      phone,
+      customerName: null,
+      cartValue: 0,
+      storeName: sender.name,
+      provider: sender.smsProvider,
+      apiKey: sender.smsApiKey,
+      senderId: sender.smsSenderId,
+      template: null,
+    },
+    message,
+  );
+}

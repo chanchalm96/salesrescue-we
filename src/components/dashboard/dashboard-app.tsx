@@ -1,6 +1,7 @@
 "use client";
 
 import { AccessBanner, BillingTab } from "@/components/dashboard/billing-tab";
+import { CampaignsTab } from "@/components/dashboard/campaigns-tab";
 import { ConnectionsTab } from "@/components/dashboard/connections-tab";
 import { LeadsTab } from "@/components/dashboard/leads-tab";
 import { OverviewTab, type OverviewPayload } from "@/components/dashboard/overview-tab";
@@ -12,7 +13,7 @@ import { SupportDialog } from "@/components/dashboard/support-panel";
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
 import type { SessionStore } from "@/lib/view-types";
-import { Cable, ClipboardList, CreditCard, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, Plus, Settings, Shield } from "lucide-react";
+import { Cable, ClipboardList, Megaphone, CreditCard, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, Plus, Settings, Shield } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -21,6 +22,7 @@ const tabMeta = [
   { id: "overview", icon: LayoutDashboard, group: "home" },
   { id: "leads", icon: ClipboardList, group: "recovery" },
   { id: "risk", icon: Shield, group: "recovery" },
+  { id: "campaigns", icon: Megaphone, group: "recovery" },
   { id: "connections", icon: Cable, group: "system" },
   { id: "settings", icon: Settings, group: "system" },
   { id: "billing", icon: CreditCard, group: "system" },
@@ -324,6 +326,9 @@ export function DashboardApp({ store }: { store: SessionStore }) {
           {tab === "risk" ? (
             <RiskTab dhakaAdvance={store.dhakaAdvance} outsideDhakaAdvance={store.outsideDhakaAdvance} />
           ) : null}
+          {tab === "campaigns" ? (
+            <CampaignsTab storeName={store.name} onBilling={() => openTab("billing")} onSettings={() => openSettings()} />
+          ) : null}
           {tab === "connections" ? (
             <ConnectionsTab
               store={{ ...store, apiKey }}
@@ -396,7 +401,7 @@ function HeaderAction({
   onNewLead: () => void;
 }) {
   const { t } = useI18n();
-  if (tab === "billing") return null;
+  if (tab === "billing" || tab === "campaigns") return null;
   if (tab === "leads" || tab === "risk") {
     return (
       <button type="button" className="glow-btn shrink-0 gap-1.5 whitespace-nowrap" onClick={onNewLead}>

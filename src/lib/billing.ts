@@ -62,7 +62,7 @@ export function billableMonths(months: number): number {
 /** Length of the free trial a self-signed-up shop gets. */
 export const TRIAL_DAYS = 14;
 
-export const PLAN_FEATURES = ["followup", "checkout_monitor", "loss_report", "telegram_reports"] as const;
+export const PLAN_FEATURES = ["followup", "checkout_monitor", "loss_report", "telegram_reports", "campaigns"] as const;
 export type PlanFeature = (typeof PLAN_FEATURES)[number];
 
 export type Plan = {
