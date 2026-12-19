@@ -1,3 +1,5 @@
+import type { WaTemplate } from "@/lib/wa-templates";
+
 export type SessionStore = {
   id: string;
   name: string;
@@ -132,6 +134,10 @@ export type StoreSettings = {
   checkoutAlertOpen: boolean;
   checkoutCheckedAt: string | null;
   checkoutLastError: string;
+  waTemplates: WaTemplate[];
+  waTemplatesCustom?: boolean;
+  reviewLink: string;
+  allowedDomains: string;
 };
 
 export type BlacklistEntry = {

@@ -8,7 +8,8 @@ import { DEFAULT_FOLLOWUP_TEMPLATE, DEFAULT_SMS_TEMPLATE } from "@/lib/sms-templ
 import { darkField, panel } from "@/components/dashboard/theme";
 import { formatLeadWhen } from "@/lib/locale-format";
 import type { StoreSettings } from "@/lib/view-types";
-import { Activity, MessageSquare, Send, Store, Truck, Wallet } from "lucide-react";
+import { DEFAULT_WA_TEMPLATES, WA_BODY_MAX, WA_PLACEHOLDERS, WA_TEMPLATE_LIMIT, WA_TITLE_MAX, type WaTemplate } from "@/lib/wa-templates";
+import { Activity, Globe, MessageCircle, MessageSquare, Plus, Send, Star, Store, Trash2, Truck, Wallet } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "telegram" | null; jump?: number }) {
@@ -297,6 +298,66 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
         </p>
       </Section>
 
+      <Section
+        id="settings-whatsapp"
+        icon={<MessageCircle className="h-5 w-5" aria-hidden="true" />}
+        title={bn ? "WhatsApp মেসেজ টেমপ্লেট" : "WhatsApp message templates"}
+        subtitle={
+          bn
+            ? "লিড তালিকায় WhatsApp বোতাম চাপলে এই মেসেজগুলো থেকে বাছতে পারবেন। কাস্টমারের নাম, পণ্য আর দাম নিজে থেকে বসে যাবে।"
+            : "Pick one of these when you press WhatsApp on a lead. Name, product and price are filled in for you."
+        }
+      >
+        <WaTemplateEditor bn={bn} templates={settings.waTemplates} onChange={(next) => update("waTemplates", next)} />
+      </Section>
+
+      <Section
+        id="settings-review"
+        icon={<Star className="h-5 w-5" aria-hidden="true" />}
+        title={bn ? "রিভিউ লিংক" : "Review link"}
+        subtitle={
+          bn
+            ? "ক্যাম্পেইন পেজ থেকে ডেলিভারি পাওয়া কাস্টমারদের রিভিউ চাওয়ার SMS-এ এই লিংক যাবে।"
+            : "Used in the review-request SMS you send from Campaigns to customers who got their order."
+        }
+      >
+        <Field label={bn ? "Facebook পেজ বা Google রিভিউ লিংক" : "Facebook page or Google review link"}>
+          <input
+            className={darkField}
+            type="url"
+            inputMode="url"
+            placeholder="https://facebook.com/yourpage/reviews"
+            value={settings.reviewLink}
+            onChange={(event) => update("reviewLink", event.target.value)}
+          />
+        </Field>
+      </Section>
+
+      <Section
+        id="settings-domains"
+        icon={<Globe className="h-5 w-5" aria-hidden="true" />}
+        title={bn ? "কোন ওয়েবসাইট থেকে লিড আসবে" : "Websites allowed to send leads"}
+        subtitle={
+          bn
+            ? "আপনার API কী অন্য কেউ ব্যবহার করে ভুয়া লিড পাঠাতে পারবে না। খালি রাখলে যেকোনো সাইট থেকে আসবে।"
+            : "Stops anyone else from using your API key to send fake leads. Leave empty to accept any site."
+        }
+      >
+        <Field label={bn ? "ওয়েবসাইট (কমা দিয়ে আলাদা করুন)" : "Websites (separate with commas)"}>
+          <input
+            className={darkField}
+            placeholder="yourshop.com, shop.yourshop.com"
+            value={settings.allowedDomains}
+            onChange={(event) => update("allowedDomains", event.target.value)}
+          />
+        </Field>
+        <p className="text-sm leading-6 text-[#94A3B8]">
+          {bn
+            ? "সাবডোমেইন নিজে থেকে চলবে (yourshop.com দিলে www.yourshop.com-ও চলবে)। WooCommerce/Shopify ওয়েবহুকে এর প্রভাব নেই।"
+            : "Subdomains are included (yourshop.com also allows www.yourshop.com). WooCommerce/Shopify webhooks are not affected."}
+        </p>
+      </Section>
+
       <Section id="settings-telegram" icon={<Send className="h-5 w-5" aria-hidden="true" />} title={copy.tgTitle} subtitle={copy.tgSub}>
         <Field label={copy.tgToken}>
           <input className={darkField} value={settings.telegramBotToken} onChange={(event) => update("telegramBotToken", event.target.value)} />
@@ -363,6 +424,89 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       {label}
       {children}
     </label>
+  );
+}
+
+function WaTemplateEditor({
+  bn,
+  templates,
+  onChange,
+}: {
+  bn: boolean;
+  templates: WaTemplate[];
+  onChange: (next: WaTemplate[]) => void;
+}) {
+  function patch(index: number, change: Partial<WaTemplate>) {
+    onChange(templates.map((item, i) => (i === index ? { ...item, ...change } : item)));
+  }
+  return (
+    <div className="grid gap-3">
+      <p className="text-sm leading-6 text-[#94A3B8]">
+        {bn ? "যেকোনো জায়গায় বসাতে পারেন: " : "You can use: "}
+        {WA_PLACEHOLDERS.map((item, index) => (
+          <span key={item.key}>
+            {index > 0 ? ", " : ""}
+            <code className="rounded bg-white/10 px-1 font-numeric text-white">{item.key}</code> ({bn ? item.bn : item.en})
+          </span>
+        ))}
+      </p>
+      {templates.map((template, index) => (
+        <div key={template.id} className="grid gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+          <div className="flex items-center gap-2">
+            <label className="sr-only" htmlFor={`wa-title-${template.id}`}>
+              {bn ? "টেমপ্লেটের নাম" : "Template name"}
+            </label>
+            <input
+              id={`wa-title-${template.id}`}
+              className={`${darkField} min-h-10 flex-1 font-semibold`}
+              maxLength={WA_TITLE_MAX}
+              value={template.title}
+              onChange={(event) => patch(index, { title: event.target.value })}
+            />
+            <button
+              type="button"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 text-[#94A3B8] hover:text-[#FCA5A5] disabled:opacity-40"
+              aria-label={bn ? "টেমপ্লেট মুছুন" : "Delete template"}
+              disabled={templates.length <= 1}
+              onClick={() => onChange(templates.filter((_, i) => i !== index))}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <label className="sr-only" htmlFor={`wa-body-${template.id}`}>
+            {bn ? "মেসেজ" : "Message"}
+          </label>
+          <textarea
+            id={`wa-body-${template.id}`}
+            className={`${darkField} min-h-28 py-2.5 text-sm leading-6`}
+            maxLength={WA_BODY_MAX}
+            value={template.body}
+            onChange={(event) => patch(index, { body: event.target.value })}
+          />
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-4 text-sm font-semibold text-white disabled:opacity-40"
+          disabled={templates.length >= WA_TEMPLATE_LIMIT}
+          onClick={() =>
+            onChange([...templates, { id: `t${Date.now().toString(36)}`, title: bn ? "নতুন মেসেজ" : "New message", body: "আসসালামু আলাইকুম {name},\n" }])
+          }
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          {bn ? "নতুন টেমপ্লেট" : "Add template"}
+        </button>
+        <button
+          type="button"
+          className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold text-[#94A3B8] hover:text-white"
+          onClick={() => onChange(DEFAULT_WA_TEMPLATES)}
+        >
+          {bn ? "আগের মেসেজগুলো ফিরিয়ে আনুন" : "Restore the default messages"}
+        </button>
+      </div>
+      <p className="text-xs leading-5 text-[#94A3B8]">{bn ? "পরিবর্তন রাখতে নিচের সেভ বোতাম চাপুন।" : "Press Save below to keep your changes."}</p>
+    </div>
   );
 }
 
