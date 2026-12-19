@@ -275,25 +275,27 @@ final class SalesRescue_WC {
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row"><label for="sr-key">API key</label></th>
-						<td><input id="sr-key" type="password" autocomplete="off" class="regular-text code" name="<?php echo esc_attr( self::OPTION ); ?>[api_key]" value="<?php echo esc_attr( $s['api_key'] ); ?>" placeholder="sr_live_..." />
-						<p class="description"><?php echo esc_html( self::t( 'The API key from Connections in your panel. Keep it secret.', 'কানেকশন হাবের API key। এটা গোপন রাখুন।' ) ); ?></p></td>
+						<td class="sr-cell"><input id="sr-key" type="password" autocomplete="off" class="regular-text code" name="<?php echo esc_attr( self::OPTION ); ?>[api_key]" value="<?php echo esc_attr( $s['api_key'] ); ?>" placeholder="sr_live_..." />
+						<p class="description"><?php echo esc_html( self::t( 'The API key from Connections in your panel. Keep it secret.', 'কানেকশন হাবের API key। এটা গোপন রাখুন।' ) ); ?></p>
+						<?php $this->guide( self::t( 'Where to find your API key', 'API key কোথায় পাবেন' ), array( array( 'Log in to your SalesRescue panel.', 'আপনার SalesRescue প্যানেলে লগইন করুন।' ), array( 'Open Connection hub from the left menu.', 'বাঁ দিকের মেনু থেকে কানেকশন হাব খুলুন।' ), array( 'In the purple WordPress plugin card, click Copy next to API key.', 'বেগুনি WordPress plugin কার্ডে API key-র পাশে কপি চাপুন।' ), array( 'Paste it here and click Save. You\'ll see a green Connected message.', 'এখানে পেস্ট করে Save চাপুন। সবুজ "যুক্ত আছে" দেখাবে।' ) ), array( SALESRESCUE_API_BASE . '/dashboard', self::t( 'Open SalesRescue panel ↗', 'SalesRescue প্যানেল খুলুন ↗' ) ) ); ?></td>
 					</tr>
 					<?php
-					$this->toggle( $s, 'capture', self::t( 'Abandoned checkout capture', 'অসম্পূর্ণ অর্ডার ধরা' ), self::t( 'When a customer types a phone number and leaves, it shows up as a lead in your panel and gets a Bangla SMS at the right time.', 'চেকআউটে কাস্টমার নম্বর লিখে চলে গেলে লিড হিসেবে প্যানেলে আসবে, আর ঠিক সময়ে বাংলা SMS যাবে।' ) );
+					$this->toggle( $s, 'capture', self::t( 'Abandoned checkout capture', 'অসম্পূর্ণ অর্ডার ধরা' ), self::t( 'When a customer types a phone number and leaves, it shows up as a lead in your panel and gets a Bangla SMS at the right time.', 'চেকআউটে কাস্টমার নম্বর লিখে চলে গেলে লিড হিসেবে প্যানেলে আসবে, আর ঠিক সময়ে বাংলা SMS যাবে।' ), array( array( 'A customer types a phone number at checkout and leaves without ordering.', 'কাস্টমার চেকআউটে ফোন নম্বর লিখে অর্ডার না করে চলে যায়।' ), array( 'Within seconds it shows in your panel under Leads & orders.', 'কয়েক সেকেন্ডে প্যানেলের লিড ও অর্ডার-এ চলে আসে।' ), array( 'A recovery SMS goes out on its own (set up SMS in panel Settings).', 'রিকভারি SMS নিজে থেকেই যায় (প্যানেলের সেটিংস-এ SMS সেট করুন)।' ), array( 'If they order later, the lead turns Recovered and no more SMS is sent.', 'পরে অর্ডার করলে লিড "রিকভারড" হয়, আর SMS যায় না।' ) ) );
 					?>
 					<tr>
 						<th scope="row"><?php echo esc_html( self::t( 'Where', 'কোন পেজে' ) ); ?></th>
-						<td>
+						<td class="sr-cell">
 							<label><input type="radio" name="<?php echo esc_attr( self::OPTION ); ?>[capture_scope]" value="checkout" <?php checked( $s['capture_scope'], 'checkout' ); ?> /> <?php echo esc_html( self::t( 'Checkout page only (recommended)', 'শুধু চেকআউট পেজ (সুপারিশকৃত)' ) ); ?></label><br />
 							<label><input type="radio" name="<?php echo esc_attr( self::OPTION ); ?>[capture_scope]" value="all" <?php checked( $s['capture_scope'], 'all' ); ?> /> <?php echo esc_html( self::t( 'All pages (if a landing page has an order form)', 'সব পেজ (ল্যান্ডিং পেজে অর্ডার ফর্ম থাকলে)' ) ); ?></label>
+							<?php $this->guide( self::t( 'Which one to pick', 'কোনটা বেছে নেবেন' ), array( array( 'Checkout page only: best for most WooCommerce shops.', 'শুধু চেকআউট পেজ: বেশিরভাগ WooCommerce শপের জন্য এটাই ভালো।' ), array( 'All pages: pick this if you take orders from a landing page form (Elementor, etc.).', 'সব পেজ: ল্যান্ডিং পেজের ফর্ম (Elementor ইত্যাদি) থেকে অর্ডার নিলে এটা বেছে নিন।' ) ) ); ?>
 						</td>
 					</tr>
 					<?php
-					$this->toggle( $s, 'risk', self::t( 'Courier risk check before the order', 'অর্ডারের আগে কুরিয়ার রিস্ক চেক' ), self::t( 'Checks the phone number\'s courier delivery ratio when the order is placed. The result shows in the order note and the orders list.', 'অর্ডার দেওয়ার সময় নম্বরটার কুরিয়ার ডেলিভারি রেশিও দেখে নেবে। ফল অর্ডার নোট আর অর্ডার তালিকায় দেখাবে।' ) );
-					$this->toggle( $s, 'risk_cod_only', self::t( 'Cash on delivery orders only', 'শুধু ক্যাশ অন ডেলিভারি অর্ডারে' ), self::t( 'Prepaid orders are not checked.', 'অনলাইনে টাকা দেওয়া অর্ডার চেক করবে না।' ) );
-					$this->toggle( $s, 'block', self::t( 'Block listed numbers', 'ব্লকলিস্টের নম্বর আটকানো' ), self::t( 'Numbers you blocked in your panel can\'t place orders.', 'প্যানেলে যে নম্বর ব্লক করেছেন, সেটা দিয়ে অর্ডার নেওয়া যাবে না।' ) );
-					$this->toggle( $s, 'advance', self::t( 'Advance delivery charge for risky numbers', 'ঝুঁকির নম্বরে অগ্রিম ডেলিভারি চার্জ' ), self::t( 'If the ratio is low, the customer is asked to send an advance by bKash/Nagad and enter the TrxID. The amount and numbers come from your panel settings.', 'রেশিও কম হলে কাস্টমারকে bKash/Nagad-এ অগ্রিম পাঠিয়ে TrxID দিতে বলবে। পরিমাণ আর নম্বর প্যানেলের সেটিংস থেকে আসে।' ) );
-					$this->toggle( $s, 'order_sync', self::t( 'Order sync', 'অর্ডার সিঙ্ক' ), self::t( 'New orders and status changes (Completed, Cancelled, Refunded…) go to your panel. Customers who ordered get no recovery SMS.', 'নতুন অর্ডার আর অর্ডারের অবস্থা (Completed, Cancelled, Refunded…) প্যানেলে যাবে। অর্ডার হলে সেই কাস্টমারকে আর রিকভারি SMS যাবে না।' ) );
+					$this->toggle( $s, 'risk', self::t( 'Courier risk check before the order', 'অর্ডারের আগে কুরিয়ার রিস্ক চেক' ), self::t( 'Checks the phone number\'s courier delivery ratio when the order is placed. The result shows in the order note and the orders list.', 'অর্ডার দেওয়ার সময় নম্বরটার কুরিয়ার ডেলিভারি রেশিও দেখে নেবে। ফল অর্ডার নোট আর অর্ডার তালিকায় দেখাবে।' ), array( array( 'The customer clicks Place order.', 'কাস্টমার Place order চাপে।' ), array( 'We check the number\'s courier delivery history in about a second.', 'প্রায় এক সেকেন্ডে নম্বরটার কুরিয়ার ডেলিভারি হিস্ট্রি দেখা হয়।' ), array( 'The result appears in the order note and in the SalesRescue column of the Orders list.', 'ফল অর্ডার নোটে আর Orders তালিকার SalesRescue কলামে দেখায়।' ), array( 'Use it to decide which orders to call and confirm before shipping.', 'কোন অর্ডারে পাঠানোর আগে কল করে কনফার্ম করবেন, সেটা বুঝতে এটা কাজে লাগান।' ) ) );
+					$this->toggle( $s, 'risk_cod_only', self::t( 'Cash on delivery orders only', 'শুধু ক্যাশ অন ডেলিভারি অর্ডারে' ), self::t( 'Prepaid orders are not checked.', 'অনলাইনে টাকা দেওয়া অর্ডার চেক করবে না।' ), array( array( 'On (recommended): only cash on delivery orders are checked.', 'চালু (সুপারিশকৃত): শুধু ক্যাশ অন ডেলিভারি অর্ডার চেক হবে।' ), array( 'Off: prepaid orders are checked too.', 'বন্ধ: অগ্রিম টাকা দেওয়া অর্ডারও চেক হবে।' ) ) );
+					$this->toggle( $s, 'block', self::t( 'Block listed numbers', 'ব্লকলিস্টের নম্বর আটকানো' ), self::t( 'Numbers you blocked in your panel can\'t place orders.', 'প্যানেলে যে নম্বর ব্লক করেছেন, সেটা দিয়ে অর্ডার নেওয়া যাবে না।' ), array( array( 'In your panel, open Risk Guard & blacklist and add the number.', 'প্যানেলে রিস্ক গার্ড ও ব্ল্যাকলিস্ট খুলে নম্বরটা যোগ করুন।' ), array( 'At checkout that number sees a polite message and can\'t order.', 'চেকআউটে সেই নম্বর একটা ভদ্র মেসেজ দেখবে আর অর্ডার করতে পারবে না।' ), array( 'Remove it from the list to allow orders again.', 'আবার অর্ডার নিতে চাইলে তালিকা থেকে সরিয়ে দিন।' ) ) );
+					$this->toggle( $s, 'advance', self::t( 'Advance delivery charge for risky numbers', 'ঝুঁকির নম্বরে অগ্রিম ডেলিভারি চার্জ' ), self::t( 'If the ratio is low, the customer is asked to send an advance by bKash/Nagad and enter the TrxID. The amount and numbers come from your panel settings.', 'রেশিও কম হলে কাস্টমারকে bKash/Nagad-এ অগ্রিম পাঠিয়ে TrxID দিতে বলবে। পরিমাণ আর নম্বর প্যানেলের সেটিংস থেকে আসে।' ), array( array( 'In panel Settings, turn on partial COD and add your bKash/Nagad number and amount.', 'প্যানেলের সেটিংস-এ আংশিক COD চালু করে bKash/Nagad নম্বর আর টাকার পরিমাণ দিন।' ), array( 'A risky number sees the amount and your number at checkout.', 'ঝুঁকির নম্বর চেকআউটে টাকার পরিমাণ আর আপনার নম্বর দেখবে।' ), array( 'The customer sends money, types the TrxID and places the order.', 'কাস্টমার টাকা পাঠিয়ে TrxID লিখে অর্ডার দেয়।' ), array( 'The TrxID is saved in the order note. Check it in your bKash/Nagad app before shipping.', 'TrxID অর্ডার নোটে সেভ থাকে। পাঠানোর আগে আপনার bKash/Nagad অ্যাপে মিলিয়ে নিন।' ) ) );
+					$this->toggle( $s, 'order_sync', self::t( 'Order sync', 'অর্ডার সিঙ্ক' ), self::t( 'New orders and status changes (Completed, Cancelled, Refunded…) go to your panel. Customers who ordered get no recovery SMS.', 'নতুন অর্ডার আর অর্ডারের অবস্থা (Completed, Cancelled, Refunded…) প্যানেলে যাবে। অর্ডার হলে সেই কাস্টমারকে আর রিকভারি SMS যাবে না।' ), array( array( 'Every new order is sent to your panel.', 'প্রতিটা নতুন অর্ডার প্যানেলে চলে যায়।' ), array( 'Status changes (Completed, Cancelled, Refunded) update it there too.', 'অবস্থা বদলালে (Completed, Cancelled, Refunded) সেখানেও বদলায়।' ), array( 'Customers who ordered get no recovery SMS, and your reports stay correct.', 'যারা অর্ডার করেছে তারা রিকভারি SMS পায় না, আর রিপোর্ট ঠিক থাকে।' ) ) );
 					?>
 				</table>
 				<?php submit_button( self::t( 'Save changes', 'সেভ করুন' ) ); ?>
@@ -303,13 +305,36 @@ final class SalesRescue_WC {
 		<?php
 	}
 
-	private function toggle( $s, $key, $label, $help ) {
+	private function toggle( $s, $key, $label, $help, $steps = array() ) {
 		?>
 		<tr>
 			<th scope="row"><?php echo esc_html( $label ); ?></th>
-			<td><label><input type="checkbox" name="<?php echo esc_attr( self::OPTION . '[' . $key . ']' ); ?>" value="1" <?php checked( $s[ $key ], 'yes' ); ?> /> <?php echo esc_html( self::t( 'On', 'চালু' ) ); ?></label>
-			<p class="description"><?php echo esc_html( $help ); ?></p></td>
+			<td class="sr-cell"><label><input type="checkbox" name="<?php echo esc_attr( self::OPTION . '[' . $key . ']' ); ?>" value="1" <?php checked( $s[ $key ], 'yes' ); ?> /> <?php echo esc_html( self::t( 'On', 'চালু' ) ); ?></label>
+			<p class="description"><?php echo esc_html( $help ); ?></p>
+			<?php
+			if ( $steps ) {
+				$this->guide( self::t( 'How it works', 'কীভাবে কাজ করে' ), $steps );
+			}
+			?>
+			</td>
 		</tr>
+		<?php
+	}
+
+	/** A short step-by-step guide shown beside a setting. Each step is array( English, Bangla ). */
+	private function guide( $title, $steps, $link = null ) {
+		?>
+		<aside class="sr-guide">
+			<p class="sr-guide-title"><span class="dashicons dashicons-lightbulb" aria-hidden="true"></span> <?php echo esc_html( $title ); ?></p>
+			<ol>
+				<?php foreach ( $steps as $step ) : ?>
+					<li><?php echo esc_html( self::t( $step[0], $step[1] ) ); ?></li>
+				<?php endforeach; ?>
+			</ol>
+			<?php if ( $link ) : ?>
+				<a class="button button-small" href="<?php echo esc_url( $link[0] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $link[1] ); ?></a>
+			<?php endif; ?>
+		</aside>
 		<?php
 	}
 
@@ -323,6 +348,18 @@ final class SalesRescue_WC {
 		.sr-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;line-height:18px;white-space:nowrap}
 		.sr-low{background:#d1fae5;color:#065f46}.sr-medium{background:#fef3c7;color:#92400e}.sr-high{background:#fee2e2;color:#991b1b}.sr-none{background:#f0f0f1;color:#50575e}
 		.sr-sub{display:block;color:#646970;font-size:11px;margin-top:2px}
+		.sr-wrap .form-table{max-width:1180px}
+		.sr-wrap .sr-cell{position:relative}
+		.sr-guide{background:#f6f7f7;border:1px solid #e0e0e0;border-radius:8px;padding:10px 14px;margin-top:10px;max-width:520px}
+		.sr-guide-title{margin:0 0 4px!important;font-weight:600;color:#1d2327}
+		.sr-guide-title .dashicons{color:#dba617;font-size:18px;width:18px;height:18px;vertical-align:-3px}
+		.sr-guide ol{margin:4px 0 4px 18px;color:#50575e;font-size:13px}
+		.sr-guide li{margin:2px 0}
+		.sr-guide .button{margin-top:6px}
+		@media (min-width:1100px){
+		.sr-wrap .sr-cell{display:grid;grid-template-columns:minmax(0,1fr) 380px;column-gap:28px;align-items:start}
+		.sr-wrap .sr-cell>.sr-guide{grid-column:2;grid-row:1 / span 6;margin-top:0}
+		}
 		</style>';
 	}
 

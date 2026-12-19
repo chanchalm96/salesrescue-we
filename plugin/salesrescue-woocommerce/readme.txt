@@ -28,6 +28,7 @@ SalesRescue সাড়া না দিলে অর্ডার কখনো 
 == Changelog ==
 
 = 1.1.0 =
+* Step-by-step guide beside every setting.
 * English by default; Bangla when WordPress is set to Bangla.
 * Connection is checked automatically when you save the API key.
 
