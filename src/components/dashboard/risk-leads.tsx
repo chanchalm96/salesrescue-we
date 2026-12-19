@@ -1,5 +1,6 @@
 "use client";
 
+import { CourierDetailDialog } from "@/components/dashboard/courier-detail";
 import { useI18n } from "@/components/dashboard/prefs";
 import { panel } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
@@ -7,7 +8,7 @@ import { formatLeadWhen } from "@/lib/locale-format";
 import { toWaNumber } from "@/lib/phone";
 import type { LeadView } from "@/lib/view-types";
 import { AlertTriangle, Ban, CheckCircle2, MessageCircle, Phone, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Props = {
   /** Bumped by the parent when the block list changes, so blocked numbers refresh here too. */
@@ -33,6 +34,8 @@ export function RiskyLeads({ reloadKey, onChanged, onBlocked, onSettings }: Prop
   const { locale, tr, count, taka } = useI18n();
   const [leads, setLeads] = useState<LeadView[] | null>(null);
   const [busy, setBusy] = useState("");
+  const [courierLead, setCourierLead] = useState<LeadView | null>(null);
+  const closeCourier = useCallback(() => setCourierLead(null), []);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
 
@@ -65,6 +68,15 @@ export function RiskyLeads({ reloadKey, onChanged, onBlocked, onSettings }: Prop
 
   return (
     <section className={`${panel} p-5 sm:p-6`}>
+      {courierLead ? (
+        <CourierDetailDialog
+          phone={courierLead.phoneNormalized || courierLead.phoneRaw || ""}
+          name={courierLead.customerName}
+          summary={courierLead.courierSummary}
+          isDhaka={courierLead.isDhaka}
+          onClose={closeCourier}
+        />
+      ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F59E0B]/15 text-[#FBBF24]">
@@ -122,9 +134,14 @@ export function RiskyLeads({ reloadKey, onChanged, onBlocked, onSettings }: Prop
                     {blocked ? (
                       <span className="rounded-full bg-[#EF4444]/15 px-2.5 py-1 text-[#FCA5A5]">{tr("ব্লক করা হয়েছে", "Blocked")}</span>
                     ) : (
-                      <span className="rounded-full bg-[#F59E0B]/15 px-2.5 py-1 text-[#FBBF24]">
+                      <button
+                        type="button"
+                        className="rounded-full bg-[#F59E0B]/15 px-2.5 py-1 text-[#FBBF24] underline-offset-2 hover:underline"
+                        onClick={() => setCourierLead(lead)}
+                        title={tr("কুরিয়ার রেকর্ড দেখুন", "See courier record")}
+                      >
                         {ratio === null ? tr("রেশিও নেই", "No ratio") : tr(`রেশিও ${count(ratio)}%`, `Ratio ${count(ratio)}%`)}
-                      </span>
+                      </button>
                     )}
                     {lead.advanceRequired > 0 ? (
                       <span className="rounded-full bg-white/10 px-2.5 py-1 text-white">

@@ -1,5 +1,6 @@
 "use client";
 
+import { CourierDetailDialog } from "@/components/dashboard/courier-detail";
 import { useI18n } from "@/components/dashboard/prefs";
 import { api } from "@/lib/api-client";
 import { formatLeadWhen } from "@/lib/locale-format";
@@ -114,6 +115,8 @@ export function LeadsTab({
   const [profilePhone, setProfilePhone] = useState("");
   const closeProfile = useCallback(() => setProfilePhone(""), []);
   const [wooLead, setWooLead] = useState<LeadView | null>(null);
+  const [courierLead, setCourierLead] = useState<LeadView | null>(null);
+  const closeCourier = useCallback(() => setCourierLead(null), []);
   const closeWoo = useCallback(() => setWooLead(null), []);
 
   useEffect(() => {
@@ -398,6 +401,15 @@ export function LeadsTab({
       ) : null}
 
       {profilePhone ? <CustomerPanel phone={profilePhone} onClose={closeProfile} /> : null}
+      {courierLead ? (
+        <CourierDetailDialog
+          phone={courierLead.phoneNormalized || courierLead.phoneRaw || ""}
+          name={courierLead.customerName}
+          summary={courierLead.courierSummary}
+          isDhaka={courierLead.isDhaka}
+          onClose={closeCourier}
+        />
+      ) : null}
       {wooLead ? (
         <WooOrderDialog
           lead={wooLead}
@@ -504,9 +516,14 @@ export function LeadsTab({
                   <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${statusStyle[lead.status] ?? "bg-white/10 text-white"}`}>
                     {statusLabel[lead.status] ?? lead.status}
                   </span>
-                  <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${risk.className}`}>
+                  <button
+                    type="button"
+                    className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold underline-offset-2 hover:underline ${risk.className}`}
+                    onClick={() => setCourierLead(lead)}
+                    title={tr("কুরিয়ার রেকর্ড দেখুন", "See courier record")}
+                  >
                     {risk.label}
-                  </span>
+                  </button>
                 </div>
               </div>
               <p className="mt-3 text-sm text-white">
