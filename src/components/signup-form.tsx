@@ -95,6 +95,17 @@ export function SignupForm() {
         <button className="glow-btn w-full disabled:opacity-60" type="submit" disabled={pending}>
           {pending ? t("তৈরি হচ্ছে…", "Creating…") : t("ফ্রি ট্রায়াল শুরু করুন", "Start free trial")}
         </button>
+        <p className="text-xs leading-6 text-muted">
+          {t("অ্যাকাউন্ট খুলে আপনি আমাদের ", "By creating an account you agree to our ")}
+          <a className="font-semibold text-ink underline underline-offset-2" href="/terms">
+            {t("শর্তাবলি", "Terms")}
+          </a>
+          {t(" ও ", " and ")}
+          <a className="font-semibold text-ink underline underline-offset-2" href="/privacy">
+            {t("প্রাইভেসি পলিসি", "Privacy Policy")}
+          </a>
+          {t(" মেনে নিচ্ছেন।", ".")}
+        </p>
         <p className="text-sm text-muted">
           {t("আগেই অ্যাকাউন্ট আছে?", "Already have an account?")}{" "}
           <a className="font-semibold text-emerald" href="/login">

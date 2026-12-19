@@ -33,11 +33,19 @@ export function Footer() {
         { href: "/login", label: t("লগইন", "Log in") },
       ],
     },
+    {
+      title: t("আইনি", "Legal"),
+      links: [
+        { href: "/privacy", label: t("প্রাইভেসি পলিসি", "Privacy Policy") },
+        { href: "/terms", label: t("ব্যবহারের শর্তাবলি", "Terms of Service") },
+        { href: "/data-deletion", label: t("তথ্য মুছে ফেলা", "Data Deletion") },
+      ],
+    },
   ];
 
   return (
     <footer className="border-t border-line bg-ivory px-4 pb-28 pt-14 sm:px-6 md:pb-10">
-      <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+      <div className="mx-auto grid max-w-6xl gap-10 sm:grid-cols-2 md:grid-cols-[1.4fr_repeat(4,1fr)]">
         <div>
           <Link href="/" className="inline-flex items-center gap-2">
             <LogoMark className="h-8 w-8" tone={dark ? "light" : "ink"} />
