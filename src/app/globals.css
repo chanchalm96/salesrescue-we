@@ -413,6 +413,24 @@ html[data-sr-locale="en"] .sr-dashboard .sr-lang-en {
   box-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
 }
 
+/* Native dropdown lists: tell the browser the panel is dark so the open list is dark too,
+   and give options explicit colours for browsers that ignore color-scheme on <option>. */
+.sr-dashboard {
+  color-scheme: dark;
+}
+
+.sr-dashboard select option,
+.sr-dashboard select optgroup {
+  background-color: #101614;
+  color: #f8fafc;
+}
+
+html[data-sr-theme="light"] .sr-dashboard select option,
+html[data-sr-theme="light"] .sr-dashboard select optgroup {
+  background-color: #ffffff;
+  color: #111827;
+}
+
 html[data-sr-theme="light"] .sr-dashboard {
   --sr-gauge-track: #d7dee6;
   --sr-gauge-idle: #64748b;
