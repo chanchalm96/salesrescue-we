@@ -57,6 +57,10 @@ export const privacyPolicy: LegalDoc = {
           en: "Facebook Messenger (if a shop connects its page): page name and ID, the page access token (stored encrypted), and the text and name in customer messages. Message text is used only to find the phone number, address and product to make a lead, and is not kept beyond 48 hours.",
         },
         {
+          bn: "নোটিফিকেশন (দোকান চালু করলে): ফোন বা কম্পিউটারের ব্রাউজারের দেওয়া নোটিফিকেশন ঠিকানা আর তার এনক্রিপশন কী। এগুলো শুধু নতুন অর্ডারের খবর পাঠাতে ব্যবহার হয়, বন্ধ করলেই মুছে যায়।",
+          en: "Notifications (if a shop turns them on): the notification address and encryption keys the phone or computer browser gives us. Used only to send new-order alerts, and deleted when turned off.",
+        },
+        {
           bn: "পেমেন্টের তথ্য: প্যাকেজ, মাস, টাকার অঙ্ক, bKash বা Nagad-এর TrxID আর পাঠানো নম্বর। কার্ড বা পিন আমরা কখনো নিই না।",
           en: "Payment details: plan, months, amount, bKash or Nagad TrxID and sender number. We never take card details or PINs.",
         },
@@ -88,6 +92,7 @@ export const privacyPolicy: LegalDoc = {
         { bn: "BD Courier: কুরিয়ার রিস্ক চেকের জন্য শুধু মোবাইল নম্বর।", en: "BD Courier: only the mobile number, for the courier risk check." },
         { bn: "Telegram: দোকান চালু করলে শুধু সেই দোকানের সাপ্তাহিক সারাংশ।", en: "Telegram: only the shop's weekly summary, if the shop turns it on." },
         { bn: "Meta (Facebook): দোকান Messenger যুক্ত করলে, অটো-রিপ্লাই পাঠাতে আর কাস্টমারের নাম জানতে।", en: "Meta (Facebook): if a shop connects Messenger, to send the auto-reply and read the customer's name." },
+        { bn: "Google বা ব্রাউজারের নোটিফিকেশন সার্ভিস: নোটিফিকেশন চালু থাকলে, এনক্রিপ্ট করা নতুন অর্ডারের খবর ফোনে পৌঁছাতে।", en: "Google or the browser's push service: if notifications are on, to deliver encrypted new-order alerts to the phone." },
       ],
     },
     {
@@ -262,6 +267,7 @@ export const dataDeletion: LegalDoc = {
       list: [
         { bn: "ইমেইল: support@salesrescue.com, বিষয়ে লিখুন \"Delete my account\"।", en: "Email: support@salesrescue.com with the subject \"Delete my account\"." },
         { bn: "অথবা WhatsApp: +88 01830 848339।", en: "Or WhatsApp: +88 01830 848339." },
+        { bn: "অথবা ড্যাশবোর্ড বা অ্যাপের সেটিংস → \"অ্যাকাউন্ট মুছে ফেলা\" থেকে এক চাপে অনুরোধ পাঠান।", en: "Or send the request in one tap from Settings → \"Delete account\" in the dashboard or app." },
         { bn: "দোকানের নাম আর লগইন ইমেইল লিখুন।", en: "Include the shop name and login email." },
       ],
     },

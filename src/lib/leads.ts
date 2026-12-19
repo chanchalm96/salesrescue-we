@@ -1,6 +1,7 @@
 import "server-only";
 
 import { asNumber, asObject, asText, getSql } from "@/lib/db";
+import { announceNewLead } from "@/lib/push";
 import {
   HOUR_BUCKETS,
   WEEKDAYS,
@@ -348,6 +349,7 @@ export async function upsertLead(
   );
   const lead = leadFrom(rows);
   if (!lead) throw new Error("lead insert failed");
+  announceNewLead(lead);
   return { lead, risk };
 }
 

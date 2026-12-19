@@ -1513,7 +1513,7 @@ type AdminReport = {
   storeId: string;
   storeName: string;
   storeEmail: string;
-  kind: "bug" | "question" | "idea";
+  kind: "bug" | "question" | "idea" | "deletion";
   subject: string;
   message: string;
   page: string | null;
@@ -1601,7 +1601,7 @@ function ReportCard({ report, onChanged }: { report: AdminReport; onChanged: () 
   const [reply, setReply] = useState(report.adminReply ?? "");
   const [pending, setPending] = useState("");
   const [notice, setNotice] = useState("");
-  const kindLabel = report.kind === "bug" ? t("সমস্যা", "Problem") : report.kind === "idea" ? t("আইডিয়া", "Idea") : t("প্রশ্ন", "Question");
+  const kindLabel = report.kind === "bug" ? t("সমস্যা", "Problem") : report.kind === "idea" ? t("আইডিয়া", "Idea") : report.kind === "deletion" ? t("অ্যাকাউন্ট মুছুন", "Delete account") : t("প্রশ্ন", "Question");
   const statusLabel = report.status === "resolved" ? t("সমাধান", "Resolved") : report.status === "in_progress" ? t("কাজ চলছে", "In progress") : t("নতুন", "New");
   const when = new Date(report.createdAt).toLocaleString(t("bn-BD", "en-GB"), { timeZone: "Asia/Dhaka", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const page = report.page && pageLabels[report.page] ? t(...pageLabels[report.page]) : report.page;
@@ -1638,7 +1638,7 @@ function ReportCard({ report, onChanged }: { report: AdminReport; onChanged: () 
           <h3 className="mt-1 text-base font-semibold text-white">{report.subject}</h3>
         </div>
         <div className="flex shrink-0 gap-1.5">
-          <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-white">{kindLabel}</span>
+          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${report.kind === "deletion" ? "bg-[#EF4444]/20 text-[#FCA5A5]" : "bg-white/10 text-white"}`}>{kindLabel}</span>
           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${reportStatusStyle[report.status]}`}>{statusLabel}</span>
         </div>
       </div>

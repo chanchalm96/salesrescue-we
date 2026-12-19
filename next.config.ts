@@ -9,6 +9,18 @@ const nextConfig: NextConfig = {
     // setting ("Turbopack workerThreads fix for Hostinger build").
     turbopackPluginRuntimeStrategy: "workerThreads",
   },
+  async headers() {
+    // The service worker must always be fetched fresh so app updates reach phones.
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     // One address for search engines: www.salesrescue.com -> salesrescue.com.
     return [

@@ -1,3 +1,4 @@
+import { installCaptureScript } from "@/components/dashboard/pref-keys";
 import type { Metadata, Viewport } from "next";
 import { Hind_Siliguri, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
@@ -57,6 +58,7 @@ export const viewport: Viewport = {
   themeColor: "#FAF9F6",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -64,6 +66,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="bn" className={`${hind.variable} ${jakarta.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full bg-ivory font-sans text-ink">
         <script dangerouslySetInnerHTML={{ __html: siteBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: installCaptureScript }} />
         <SkipLink />
         {children}
       </body>

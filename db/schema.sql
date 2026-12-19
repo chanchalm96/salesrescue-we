@@ -432,3 +432,23 @@ ALTER TABLE leads ADD COLUMN IF NOT EXISTS wc_order_requested_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS leads_wc_queue_idx ON leads (store_id, wc_order_requested_at) WHERE wc_order_state = 'queued';
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS auto_wc_order BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS plugin_site_url TEXT;
+
+-- Phone/desktop push notifications for new leads (installable app).
+CREATE TABLE IF NOT EXISTS app_secrets (
+  name TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  user_agent TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_sent_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS push_subscriptions_store_idx ON push_subscriptions (store_id);

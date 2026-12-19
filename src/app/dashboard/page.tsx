@@ -2,12 +2,14 @@ import { DashboardApp } from "@/components/dashboard/dashboard-app";
 import { AppConfigError, getCurrentStore } from "@/lib/auth";
 import { DatabaseConfigError } from "@/lib/db";
 import { sessionStore } from "@/lib/stores";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 export const instant = false;
+
+export const viewport: Viewport = { themeColor: "#080C0B" };
 
 export const metadata: Metadata = {
   title: "ড্যাশবোর্ড — SalesRescue",

@@ -1,6 +1,6 @@
 import { getSql } from "@/lib/db";
 
-export const REPORT_KINDS = ["bug", "question", "idea"] as const;
+export const REPORT_KINDS = ["bug", "question", "idea", "deletion"] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 export const REPORT_STATUSES = ["open", "in_progress", "resolved"] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];

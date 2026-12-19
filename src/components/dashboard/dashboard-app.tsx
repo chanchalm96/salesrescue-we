@@ -8,14 +8,14 @@ import { LeadsTab } from "@/components/dashboard/leads-tab";
 import { OverviewTab, type OverviewPayload } from "@/components/dashboard/overview-tab";
 import { CompactPreferences, DashboardPreferences } from "@/components/dashboard/preferences";
 import { useI18n } from "@/components/dashboard/prefs";
-import { AlertBell, LiveToasts, notifyNewLeads, useLiveLeads, useTitleCount, type LiveLead } from "@/components/dashboard/live-alerts";
+import { AlertBell, AppPromo, LiveToasts, notifyNewLeads, useLiveLeads, useTitleCount, type LiveLead } from "@/components/dashboard/live-alerts";
 import { RiskTab } from "@/components/dashboard/risk-tab";
 import { SettingsTab } from "@/components/dashboard/settings-tab";
 import { SupportDialog, type SupportView } from "@/components/dashboard/support-panel";
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
 import type { SessionStore } from "@/lib/view-types";
-import { Bug, Cable, ClipboardList, Megaphone, CreditCard, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, Plus, Settings, Shield } from "lucide-react";
+import { Bug, Cable, ClipboardList, Megaphone, CreditCard, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, MoreHorizontal, Plus, Settings, Shield, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -313,33 +313,6 @@ export function DashboardApp({
                 </button>
               </div>
             </div>
-            <div className="flex gap-2 overflow-x-auto px-4 pb-3" role="tablist" aria-label={t.nav}>
-              {tabMeta.map((item) => {
-                const selected = tab === item.id;
-                const Icon = item.icon;
-                const count = item.id === "leads" ? incomplete : item.id === "risk" ? highRisk : 0;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold ${
-                      selected ? "bg-[#10B981] text-[#041510] shadow-[0_0_18px_rgba(16,185,129,0.35)]" : "bg-white/5 text-white/75"
-                    }`}
-                    onClick={() => openTab(item.id)}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                    {t.tabs[item.id]}
-                    {overview && count > 0 ? (
-                      <span className={`sr-on-fill rounded-full px-1.5 font-numeric text-[11px] text-white ${item.id === "risk" ? "bg-[#EF4444]" : "bg-[#F97316]"}`}>
-                        {formatBadge(count)}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
           </div>
         </div>
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between px-4 py-4 sm:px-6 lg:px-8">
@@ -363,7 +336,7 @@ export function DashboardApp({
           </div>
         </div>
 
-        <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full min-w-0 max-w-6xl px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:pb-6">
           {store.impersonating ? (
             <div
               role="status"
@@ -379,6 +352,7 @@ export function DashboardApp({
               </button>
             </div>
           ) : null}
+          <AppPromo />
           <AnnouncementBar />
           {tab !== "billing" && store.access ? <AccessBanner access={store.access} onBilling={() => openTab("billing")} /> : null}
           {tab === "overview" ? (
@@ -421,6 +395,12 @@ export function DashboardApp({
           {tab === "billing" ? <BillingTab /> : null}
         </div>
       </div>
+      <MobileNav
+        tab={tab}
+        leadsCount={overview ? incomplete : 0}
+        riskCount={overview ? highRisk : 0}
+        onSelect={openTab}
+      />
       <LiveToasts
         items={toasts}
         onDismiss={dismissToast}
@@ -510,5 +490,122 @@ function HeaderAction({
     <button type="button" className="glow-btn shrink-0 whitespace-nowrap" onClick={onConnections}>
       {t.connectionHub}
     </button>
+  );
+}
+
+/** Phone and tablet: app-style tab bar at the bottom, with the rarer pages under "More". */
+function MobileNav({
+  tab,
+  leadsCount,
+  riskCount,
+  onSelect,
+}: {
+  tab: TabId;
+  leadsCount: number;
+  riskCount: number;
+  onSelect: (tab: TabId) => void;
+}) {
+  const { t, tr, count } = useI18n();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const primary: { id: TabId; label: string; icon: (typeof tabMeta)[number]["icon"]; badge: number; alert?: boolean }[] = [
+    { id: "overview", label: tr("হোম", "Home"), icon: LayoutDashboard, badge: 0 },
+    { id: "leads", label: tr("লিড", "Leads"), icon: ClipboardList, badge: leadsCount },
+    { id: "risk", label: tr("ঝুঁকি", "Risk"), icon: Shield, badge: riskCount, alert: true },
+    { id: "campaigns", label: tr("ক্যাম্পেইন", "Campaigns"), icon: Megaphone, badge: 0 },
+  ];
+  const more: TabId[] = ["connections", "settings", "billing"];
+  const inMore = more.includes(tab);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const close = (event: KeyboardEvent) => event.key === "Escape" && setMoreOpen(false);
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [moreOpen]);
+
+  function pick(next: TabId) {
+    setMoreOpen(false);
+    onSelect(next);
+    window.scrollTo({ top: 0 });
+  }
+
+  return (
+    <>
+      {moreOpen ? (
+        <div className="fixed inset-0 z-[55] bg-black/50 lg:hidden" onClick={() => setMoreOpen(false)} aria-hidden="true" />
+      ) : null}
+      {moreOpen ? (
+        <div
+          role="dialog"
+          aria-label={tr("আরও", "More")}
+          className="notice-pop fixed right-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 z-[56] rounded-2xl border border-white/10 bg-[#101614] p-2 shadow-2xl lg:hidden"
+        >
+          <div className="flex items-center justify-between px-2 py-1">
+            <span className="text-xs font-semibold text-[#94A3B8]">{tr("আরও", "More")}</span>
+            <button type="button" className="rounded-full p-1.5 text-[#94A3B8] hover:bg-white/10" onClick={() => setMoreOpen(false)} aria-label={tr("বন্ধ করুন", "Close")}>
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          {more.map((id) => {
+            const meta = tabMeta.find((item) => item.id === id)!;
+            const Icon = meta.icon;
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold ${tab === id ? "bg-[#10B981]/15 text-[#34D399]" : "text-white hover:bg-white/5"}`}
+                onClick={() => pick(id)}
+              >
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                {t.tabs[id]}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      <nav
+        aria-label={t.nav}
+        className="fixed right-0 bottom-0 left-0 z-40 border-t border-white/10 bg-[#0B100E] pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      >
+        <div className="mx-auto grid max-w-xl grid-cols-5">
+          {primary.map((item) => {
+            const selected = tab === item.id;
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={selected ? "page" : undefined}
+                className={`relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold ${selected ? "text-[#34D399]" : "text-white/60"}`}
+                onClick={() => pick(item.id)}
+              >
+                <span className={`flex h-8 w-14 items-center justify-center rounded-full ${selected ? "bg-[#10B981]/15" : ""}`}>
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                {item.label}
+                {item.badge > 0 ? (
+                  <span
+                    className={`sr-on-fill absolute top-1 left-1/2 ml-2 min-w-5 rounded-full px-1 text-center font-numeric text-[10px] leading-5 text-white ${item.alert ? "bg-[#EF4444]" : "bg-[#F97316]"}`}
+                  >
+                    {count(item.badge)}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold ${inMore || moreOpen ? "text-[#34D399]" : "text-white/60"}`}
+            onClick={() => setMoreOpen((value) => !value)}
+          >
+            <span className={`flex h-8 w-14 items-center justify-center rounded-full ${inMore ? "bg-[#10B981]/15" : ""}`}>
+              <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+            </span>
+            {tr("আরও", "More")}
+          </button>
+        </div>
+      </nav>
+    </>
   );
 }

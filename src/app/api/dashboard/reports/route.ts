@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     const token = process.env.ADMIN_TELEGRAM_BOT_TOKEN ?? "";
     const chatId = process.env.ADMIN_TELEGRAM_CHAT_ID ?? "";
     if (token && chatId) {
-      const label = kind === "bug" ? "সমস্যা" : kind === "idea" ? "পরামর্শ" : "প্রশ্ন";
+      const label = kind === "bug" ? "সমস্যা" : kind === "idea" ? "পরামর্শ" : kind === "deletion" ? "⚠️ অ্যাকাউন্ট মুছে ফেলার" : "প্রশ্ন";
       await sendTelegramMessage(
         token,
         chatId,

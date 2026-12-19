@@ -1,6 +1,7 @@
 "use client";
 
-import { Bell, BellOff, BellRing, Volume2, VolumeX, X } from "lucide-react";
+import { Bell, BellOff, BellRing, Download, Volume2, VolumeX, X } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/dashboard/prefs";
 
@@ -133,13 +134,33 @@ export function useTitleCount(unseen: number) {
   }, [unseen]);
 }
 
+const PUSH_KEY = "sr-dashboard-push:v1";
+
+function pushIsOn(): boolean {
+  try {
+    return window.localStorage.getItem(PUSH_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+function rememberPush(on: boolean) {
+  try {
+    if (on) window.localStorage.setItem(PUSH_KEY, "on");
+    else window.localStorage.removeItem(PUSH_KEY);
+  } catch {
+    // Private mode: nothing to remember.
+  }
+}
+
 export function notifyNewLeads(leads: LiveLead[], text: (lead: LiveLead) => { title: string; body: string }) {
   if (readSound()) chime();
-  if (typeof Notification === "undefined" || Notification.permission !== "granted" || !document.hidden) return;
+  // With push on, the service worker already shows the notification for hidden tabs.
+  if (pushIsOn() || typeof Notification === "undefined" || Notification.permission !== "granted" || !document.hidden) return;
   try {
     const lead = leads[0];
     const { title, body } = text(lead);
-    const note = new Notification(title, { body, tag: "salesrescue-lead", icon: "/icon.svg" });
+    const note = new Notification(title, { body, tag: "salesrescue-lead", icon: "/icons/icon-192.png" });
     note.onclick = () => {
       window.focus();
       note.close();
@@ -149,19 +170,157 @@ export function notifyNewLeads(leads: LiveLead[], text: (lead: LiveLead) => { ti
   }
 }
 
-/** Bell button: turns the chime and desktop pop-ups on or off. */
+function pushSupported(): boolean {
+  return typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && typeof Notification !== "undefined";
+}
+
+function base64ToBytes(value: string): Uint8Array<ArrayBuffer> {
+  const padded = (value + "=".repeat((4 - (value.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(padded);
+  const bytes = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let index = 0; index < raw.length; index += 1) bytes[index] = raw.charCodeAt(index);
+  return bytes;
+}
+
+async function registration(): Promise<ServiceWorkerRegistration> {
+  const existing = await navigator.serviceWorker.getRegistration("/");
+  if (!existing) await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+  return navigator.serviceWorker.ready;
+}
+
+type PushState = "unsupported" | "denied" | "off" | "on" | "working";
+
+/** Phone/desktop notifications that arrive even when the app or browser is closed. */
+export function usePush() {
+  const [state, setState] = useState<PushState>("off");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    async function check() {
+      if (!pushSupported()) return setState("unsupported");
+      if (Notification.permission === "denied") return setState("denied");
+      try {
+        const reg = await navigator.serviceWorker.getRegistration("/");
+        const sub = reg ? await reg.pushManager.getSubscription() : null;
+        if (!sub) {
+          rememberPush(false);
+          if (alive) setState("off");
+          return;
+        }
+        const response = await fetch(`/api/dashboard/push?endpoint=${encodeURIComponent(sub.endpoint)}`, { cache: "no-store" });
+        const body = (await response.json().catch(() => ({}))) as { subscribed?: boolean };
+        rememberPush(Boolean(body.subscribed));
+        if (alive) setState(body.subscribed ? "on" : "off");
+      } catch {
+        if (alive) setState("off");
+      }
+    }
+    void check();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function enable(bn: boolean) {
+    setError("");
+    if (!pushSupported()) return setState("unsupported");
+    setState("working");
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setState(permission === "denied" ? "denied" : "off");
+        return;
+      }
+      const reg = await registration();
+      const keyResponse = await fetch("/api/dashboard/push", { cache: "no-store" });
+      const { publicKey } = (await keyResponse.json()) as { publicKey?: string };
+      if (!publicKey) throw new Error("key");
+      let sub = await reg.pushManager.getSubscription();
+      sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToBytes(publicKey) });
+      const saved = await fetch("/api/dashboard/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subscription: sub.toJSON(), test: true }),
+      });
+      if (!saved.ok) throw new Error("save");
+      rememberPush(true);
+      setState("on");
+    } catch {
+      setError(bn ? "চালু করা যায়নি। একটু পরে আবার চেষ্টা করুন।" : "Could not turn it on. Please try again shortly.");
+      setState("off");
+    }
+  }
+
+  async function disable() {
+    setError("");
+    setState("working");
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      const sub = reg ? await reg.pushManager.getSubscription() : null;
+      if (sub) {
+        await fetch("/api/dashboard/push", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+        });
+        await sub.unsubscribe();
+      }
+    } catch {
+      // Turning off should always look done to the owner.
+    }
+    rememberPush(false);
+    setState("off");
+  }
+
+  return { state, error, enable, disable };
+}
+
+type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+
+function standalone(): boolean {
+  return window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+}
+
+/** Chrome's "install this app" offer, if the browser made one. */
+export function useInstall() {
+  const [ready, setReady] = useState(false);
+  const [installed, setInstalled] = useState(false);
+  useEffect(() => {
+    const sync = () => {
+      setInstalled(standalone());
+      setReady(Boolean((window as unknown as { __srInstall?: InstallEvent | null }).__srInstall));
+    };
+    sync();
+    window.addEventListener("sr-install-ready", sync);
+    return () => window.removeEventListener("sr-install-ready", sync);
+  }, []);
+
+  async function install() {
+    const event = (window as unknown as { __srInstall?: InstallEvent | null }).__srInstall;
+    if (!event) return;
+    await event.prompt();
+    await event.userChoice.catch(() => undefined);
+    (window as unknown as { __srInstall?: InstallEvent | null }).__srInstall = null;
+    setReady(false);
+  }
+
+  return { ready: ready && !installed, installed, install };
+}
+
+/** Bell button: chime, phone/desktop notifications and "install app". */
 export function AlertBell() {
   const { locale } = useI18n();
   const bn = locale === "bn";
   const [open, setOpen] = useState(false);
   const [sound, setSound] = useState(true);
-  const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
+  const push = usePush();
+  const app = useInstall();
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only values, read after mount
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value, read after mount
     setSound(readSound());
-    setPermission(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
   }, []);
 
   useEffect(() => {
@@ -188,80 +347,153 @@ export function AlertBell() {
     if (next) chime();
   }
 
-  async function askDesktop() {
-    if (typeof Notification === "undefined") return;
-    const result = await Notification.requestPermission();
-    setPermission(result);
-  }
-
-  const Icon = permission === "granted" ? BellRing : sound ? Bell : BellOff;
+  const Icon = push.state === "on" ? BellRing : sound ? Bell : BellOff;
   const label = bn ? "নতুন অর্ডারের নোটিফিকেশন" : "New order alerts";
+  const on = push.state === "on";
 
   return (
     <div ref={box} className="relative">
       <button
         type="button"
-        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-[#34D399] hover:bg-white/10"
+        className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-[#34D399] hover:bg-white/10"
         onClick={() => setOpen((value) => !value)}
         aria-label={label}
         aria-expanded={open}
         title={label}
       >
         <Icon className="h-4 w-4" aria-hidden="true" />
+        {push.state === "off" ? <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#F97316]" aria-hidden="true" /> : null}
       </button>
       {open ? (
-        <div className="fixed top-16 right-4 left-4 z-50 rounded-2xl sm:absolute sm:top-auto sm:right-0 sm:left-auto sm:mt-2 sm:w-72 border border-white/10 bg-[#101614] p-4 text-sm shadow-2xl">
+        <div className="fixed top-16 right-4 left-4 z-50 rounded-2xl border border-white/10 bg-[#101614] p-4 text-sm shadow-2xl sm:absolute sm:top-auto sm:right-0 sm:left-auto sm:mt-2 sm:w-80">
           <p className="font-semibold text-white">{label}</p>
           <p className="mt-1 text-xs leading-5 text-[#94A3B8]">
-            {bn
-              ? "প্যানেল খোলা থাকলে নতুন লিড এলে রিফ্রেশ ছাড়াই জানিয়ে দেবে।"
-              : "While the panel is open, new leads show up without a refresh."}
+            {bn ? "নতুন লিড এলে রিফ্রেশ ছাড়াই জানিয়ে দেবে।" : "New leads show up without a refresh."}
           </p>
+
+          <div className="mt-3 rounded-xl border border-white/10 px-3 py-2.5">
+            <div className="flex items-center gap-3">
+              <BellRing className={`h-4 w-4 ${on ? "text-[#34D399]" : "text-[#94A3B8]"}`} aria-hidden="true" />
+              <span className="flex-1 text-white">{bn ? "ফোন ও কম্পিউটারে নোটিফিকেশন" : "Phone & computer notifications"}</span>
+              {on ? <span className="rounded-full bg-[#10B981]/15 px-2 py-0.5 text-[11px] font-semibold text-[#34D399]">{bn ? "চালু" : "On"}</span> : null}
+            </div>
+            <p className="mt-1.5 text-[11px] leading-4 text-[#94A3B8]">
+              {push.state === "denied"
+                ? bn
+                  ? "ব্রাউজারে বন্ধ করা আছে। ঠিকানার বারের তালার আইকন থেকে Notifications চালু করে আবার চেষ্টা করুন।"
+                  : "Blocked in the browser. Allow Notifications from the lock icon in the address bar, then try again."
+                : push.state === "unsupported"
+                  ? bn
+                    ? "এই ব্রাউজারে চলে না। ফোনে Chrome দিয়ে খুলুন।"
+                    : "Not supported in this browser. Open it in Chrome on your phone."
+                  : bn
+                    ? "প্যানেল বা অ্যাপ বন্ধ থাকলেও, ফোন লক থাকলেও নতুন অর্ডারের খবর আসবে।"
+                    : "Arrives even when the panel is closed or the phone is locked."}
+            </p>
+            {push.state === "off" || push.state === "working" ? (
+              <button
+                type="button"
+                className="mt-2 w-full rounded-full bg-[#10B981] px-3 py-2 text-xs font-semibold text-[#041510] hover:bg-[#34D399] disabled:opacity-60"
+                onClick={() => void push.enable(bn)}
+                disabled={push.state === "working"}
+              >
+                {push.state === "working" ? (bn ? "চালু হচ্ছে…" : "Turning on…") : bn ? "চালু করুন" : "Turn on"}
+              </button>
+            ) : null}
+            {on ? (
+              <button type="button" className="mt-2 text-[11px] font-semibold text-[#94A3B8] underline-offset-2 hover:text-white hover:underline" onClick={() => void push.disable()}>
+                {bn ? "এই ডিভাইসে বন্ধ করুন" : "Turn off on this device"}
+              </button>
+            ) : null}
+            {push.error ? <p className="mt-1.5 text-[11px] text-[#FCA5A5]">{push.error}</p> : null}
+          </div>
+
           <button
             type="button"
-            className="mt-3 flex w-full items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5 text-left hover:bg-white/5"
+            className="mt-2 flex w-full items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5 text-left hover:bg-white/5"
             onClick={toggleSound}
             aria-pressed={sound}
           >
             {sound ? <Volume2 className="h-4 w-4 text-[#34D399]" aria-hidden="true" /> : <VolumeX className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />}
-            <span className="flex-1 text-white">{bn ? "শব্দ" : "Sound"}</span>
+            <span className="flex-1 text-white">{bn ? "শব্দ (প্যানেল খোলা থাকলে)" : "Sound (while the panel is open)"}</span>
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${sound ? "bg-[#10B981]/15 text-[#34D399]" : "bg-white/10 text-[#94A3B8]"}`}>
               {sound ? (bn ? "চালু" : "On") : bn ? "বন্ধ" : "Off"}
             </span>
           </button>
-          <div className="mt-2 rounded-xl border border-white/10 px-3 py-2.5">
-            <div className="flex items-center gap-3">
-              <BellRing className={`h-4 w-4 ${permission === "granted" ? "text-[#34D399]" : "text-[#94A3B8]"}`} aria-hidden="true" />
-              <span className="flex-1 text-white">{bn ? "ডেস্কটপ নোটিফিকেশন" : "Desktop pop-ups"}</span>
-              {permission === "granted" ? (
-                <span className="rounded-full bg-[#10B981]/15 px-2 py-0.5 text-[11px] font-semibold text-[#34D399]">{bn ? "চালু" : "On"}</span>
-              ) : null}
-            </div>
-            {permission === "default" ? (
-              <button type="button" className="mt-2 w-full rounded-full bg-[#10B981] px-3 py-1.5 text-xs font-semibold text-[#041510] hover:bg-[#34D399]" onClick={() => void askDesktop()}>
-                {bn ? "চালু করুন" : "Turn on"}
-              </button>
-            ) : null}
-            <p className="mt-1.5 text-[11px] leading-4 text-[#94A3B8]">
-              {permission === "granted"
-                ? bn
-                  ? "অন্য ট্যাব বা সফটওয়্যারে থাকলেও স্ক্রিনের কোণায় দেখাবে।"
-                  : "Shows in the corner of your screen even when you are in another tab."
-                : permission === "denied"
-                  ? bn
-                    ? "ব্রাউজারে বন্ধ করা আছে। ঠিকানার বারের তালার আইকন থেকে Notifications চালু করুন।"
-                    : "Blocked in the browser. Allow Notifications from the lock icon in the address bar."
-                  : permission === "unsupported"
-                    ? bn
-                      ? "এই ব্রাউজারে ডেস্কটপ নোটিফিকেশন চলে না।"
-                      : "This browser does not support desktop pop-ups."
-                    : bn
-                      ? "অন্য ট্যাবে থাকলেও স্ক্রিনের কোণায় দেখাবে।"
-                      : "Shows in the corner of your screen even from another tab."}
-            </p>
-          </div>
+
+          {app.ready ? (
+            <button
+              type="button"
+              className="mt-2 flex w-full items-center gap-3 rounded-xl border border-[#10B981]/40 bg-[#10B981]/10 px-3 py-2.5 text-left hover:bg-[#10B981]/20"
+              onClick={() => void app.install()}
+            >
+              <Download className="h-4 w-4 text-[#34D399]" aria-hidden="true" />
+              <span className="flex-1 font-semibold text-white">{bn ? "অ্যাপ হিসেবে ইনস্টল করুন" : "Install as an app"}</span>
+            </button>
+          ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** One-time card on phones: install the app and turn on notifications. */
+export function AppPromo() {
+  const { locale } = useI18n();
+  const bn = locale === "bn";
+  const app = useInstall();
+  const push = usePush();
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    let dismissed = false;
+    try {
+      dismissed = window.localStorage.getItem("sr-dashboard-app-promo:v1") === "x";
+    } catch {
+      dismissed = false;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value, read after mount
+    setHidden(dismissed);
+  }, []);
+  const wantInstall = app.ready;
+  const wantPush = push.state === "off" && (app.installed || !app.ready);
+  if (hidden || (!wantInstall && !wantPush)) return null;
+  function dismiss() {
+    setHidden(true);
+    try {
+      window.localStorage.setItem("sr-dashboard-app-promo:v1", "x");
+    } catch {
+      // Private mode: it shows again next time.
+    }
+  }
+  return (
+    <div className="notice-pop mb-4 flex items-start gap-3 rounded-2xl border border-[#10B981]/35 bg-[#10B981]/10 p-4 lg:hidden">
+      <Image src="/icons/icon-192.png" alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-white">
+          {wantInstall ? (bn ? "SalesRescue অ্যাপ ইনস্টল করুন" : "Install the SalesRescue app") : bn ? "নতুন অর্ডারের নোটিফিকেশন চালু করুন" : "Turn on new order notifications"}
+        </p>
+        <p className="mt-0.5 text-xs leading-5 text-[#94A3B8]">
+          {wantInstall
+            ? bn
+              ? "হোম স্ক্রিন থেকে এক চাপে খুলবে, অ্যাপের মতো চলবে।"
+              : "Opens from your home screen in one tap, like any app."
+            : bn
+              ? "অ্যাপ বন্ধ থাকলেও নতুন অর্ডার এলে ফোনে জানিয়ে দেবে।"
+              : "Get told on your phone even when the app is closed."}
+        </p>
+        <button
+          type="button"
+          className="mt-2 rounded-full bg-[#10B981] px-4 py-1.5 text-xs font-semibold text-[#041510] hover:bg-[#34D399] disabled:opacity-60"
+          onClick={() => void (wantInstall ? app.install() : push.enable(bn))}
+          disabled={push.state === "working"}
+        >
+          {wantInstall ? (bn ? "ইনস্টল করুন" : "Install") : bn ? "চালু করুন" : "Turn on"}
+        </button>
+        {push.error ? <p className="mt-1.5 text-[11px] text-[#FCA5A5]">{push.error}</p> : null}
+      </div>
+      <button type="button" className="rounded-full p-1 text-[#94A3B8] hover:bg-white/10 hover:text-white" onClick={dismiss} aria-label={bn ? "বন্ধ করুন" : "Close"}>
+        <X className="h-4 w-4" aria-hidden="true" />
+      </button>
     </div>
   );
 }
@@ -287,7 +519,7 @@ export function LiveToasts({
 
   if (!items.length) return null;
   return (
-    <div className="pointer-events-none fixed right-4 bottom-4 left-4 z-[60] flex flex-col items-end gap-2 sm:left-auto sm:w-96" aria-live="polite">
+    <div className="pointer-events-none fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-[60] lg:bottom-4 flex flex-col items-end gap-2 sm:left-auto sm:w-96" aria-live="polite">
       {items.map(({ key, lead, more }) => {
         const incomplete = lead.status === "incomplete";
         const heading = incomplete
