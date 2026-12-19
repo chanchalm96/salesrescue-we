@@ -51,6 +51,7 @@ export type LeadRecord = {
   smsStatus: string;
   smsSentAt: string | null;
   externalOrderId: string | null;
+  externalStatus: string | null;
   callStatus: string;
   callNote: string | null;
   calledAt: string | null;
@@ -86,6 +87,7 @@ export function mapLead(row: Record<string, unknown>): LeadRecord {
     smsStatus: String(row.sms_status ?? "pending"),
     smsSentAt: row.sms_sent_at ? String(row.sms_sent_at) : null,
     externalOrderId: asText(row.external_order_id),
+    externalStatus: asText(row.external_status),
     callStatus: String(row.call_status ?? "pending"),
     callNote: asText(row.call_note),
     calledAt: row.called_at ? new Date(String(row.called_at)).toISOString() : null,
@@ -107,7 +109,7 @@ function leadFrom(rows: unknown): LeadRecord | null {
 const LEAD_RETURNING = `
   id, store_id, source, customer_name, phone_raw, phone_normalized, address, district,
   is_dhaka, product_summary, cart_value, status, risk_score, risk_level, courier_summary,
-  cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id,
+  cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id, external_status,
   call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at
 `;
 
@@ -366,8 +368,40 @@ export async function listLeads(
   return (Array.isArray(rows) ? rows : []).map((row) => mapLead(row as Record<string, unknown>));
 }
 
+/** WooCommerce statuses that mean the order will not ship. */
+const CANCELLED_EXTERNAL = `('cancelled', 'refunded', 'failed', 'trash')`;
+
 const RISK_PENDING_SQL = `risk_level = 'high' AND call_status = 'pending' AND status <> 'blocked'
+  AND COALESCE(external_status, '') NOT IN ${CANCELLED_EXTERNAL}
   AND source IS DISTINCT FROM 'test' AND created_at >= now() - interval '30 days'`;
+
+/**
+ * After the owner changes the risk threshold, re-rate recent orders nobody has called yet,
+ * using the courier ratio saved with each one. Same rule as decidePartialCod.
+ */
+export async function rerateOpenRiskLeads(storeId: string, threshold: number): Promise<number> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `UPDATE leads SET risk_level = rated.level, updated_at = now()
+     FROM (
+       SELECT id,
+         CASE
+           WHEN (courier_summary->>'successRatio') IS NULL THEN 'medium'
+           WHEN (courier_summary->>'successRatio')::numeric < $2 THEN 'high'
+           WHEN (courier_summary->>'successRatio')::numeric >= 80 THEN 'low'
+           ELSE 'medium'
+         END AS level
+       FROM leads
+       WHERE store_id = $1 AND risk_level IN ('low', 'medium', 'high') AND call_status = 'pending'
+         AND status <> 'blocked' AND created_at >= now() - interval '30 days'
+         AND jsonb_typeof(courier_summary->'successRatio') IN ('number', 'null')
+     ) AS rated
+     WHERE leads.id = rated.id AND leads.risk_level <> rated.level
+     RETURNING leads.id`,
+    [storeId, threshold],
+  );
+  return Array.isArray(rows) ? rows.length : 0;
+}
 
 /** High-risk and blocked attempts from the last 30 days, newest first, for the Risk Guard tab. */
 export async function listRiskyLeads(storeId: string): Promise<LeadRecord[]> {
@@ -377,7 +411,7 @@ export async function listRiskyLeads(storeId: string): Promise<LeadRecord[]> {
      FROM leads
      WHERE store_id = $1 AND risk_level IN ('high', 'blocked')
        AND source IS DISTINCT FROM 'test' AND created_at >= now() - interval '30 days'
-     ORDER BY (call_status = 'pending' AND status <> 'blocked') DESC, created_at DESC
+     ORDER BY (${RISK_PENDING_SQL}) DESC, created_at DESC
      LIMIT 50`,
     [storeId],
   );

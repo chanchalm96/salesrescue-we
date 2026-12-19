@@ -58,6 +58,7 @@ export type LeadView = {
   advanceRequired: number;
   advanceTrxId: string | null;
   smsStatus: string;
+  externalStatus?: string | null;
   callStatus: string;
   callNote: string | null;
   calledAt: string | null;

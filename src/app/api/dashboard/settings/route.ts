@@ -15,6 +15,7 @@ import { isMonitorableUrl } from "@/lib/checkout-monitor";
 import { normalizeWaTemplates } from "@/lib/wa-templates";
 import { storePlanLimits } from "@/lib/billing";
 import { getCourierPlan } from "@/lib/courier-access";
+import { rerateOpenRiskLeads } from "@/lib/leads";
 import {
   COURIER_PROVIDERS,
   PLATFORMS,
@@ -152,6 +153,9 @@ export async function PATCH(request: Request) {
 
     const updated = await updateStoreSettings(store.id, patch);
     if (!updated) throw new HttpError(404, "স্টোর পাওয়া যায়নি।");
+    if (typeof patch.risk_threshold === "number" && patch.risk_threshold !== store.riskThreshold) {
+      await rerateOpenRiskLeads(store.id, patch.risk_threshold);
+    }
     const courierPlan = await getCourierPlan(updated);
     return json({ ok: true, settings: settingsStore(updated), courierPlan });
   } catch (error) {

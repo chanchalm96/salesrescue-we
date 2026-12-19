@@ -17,6 +17,12 @@ type Props = {
   onSettings: () => void;
 };
 
+const CANCELLED = new Set(["cancelled", "refunded", "failed", "trash"]);
+
+function isCancelled(lead: LeadView): boolean {
+  return CANCELLED.has(lead.externalStatus ?? "");
+}
+
 function ratioOf(lead: LeadView): number | null {
   const value = lead.courierSummary.successRatio;
   return typeof value === "number" ? value : null;
@@ -55,7 +61,7 @@ export function RiskyLeads({ reloadKey, onChanged, onBlocked, onSettings }: Prop
     }
   }
 
-  const pending = (leads ?? []).filter((lead) => lead.status !== "blocked" && lead.callStatus === "pending").length;
+  const pending = (leads ?? []).filter((lead) => lead.status !== "blocked" && lead.riskLevel === "high" && lead.callStatus === "pending" && !isCancelled(lead)).length;
 
   return (
     <section className={`${panel} p-5 sm:p-6`}>
@@ -96,7 +102,8 @@ export function RiskyLeads({ reloadKey, onChanged, onBlocked, onSettings }: Prop
             const wa = phone ? toWaNumber(phone) : null;
             const ratio = ratioOf(lead);
             const blocked = lead.status === "blocked" || lead.riskLevel === "blocked";
-            const done = lead.callStatus === "confirmed" || lead.callStatus === "fake";
+            const cancelled = isCancelled(lead);
+            const done = cancelled || lead.callStatus === "confirmed" || lead.callStatus === "fake";
             return (
               <li key={lead.id} className={`rounded-2xl border px-4 py-3 ${blocked ? "border-[#EF4444]/30 bg-[#EF4444]/[0.06]" : done ? "border-white/10 bg-white/[0.02]" : "border-[#F59E0B]/35 bg-[#F59E0B]/[0.06]"}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -125,6 +132,11 @@ export function RiskyLeads({ reloadKey, onChanged, onBlocked, onSettings }: Prop
                         {lead.advanceTrxId ? ` · TrxID ${lead.advanceTrxId}` : ""}
                       </span>
                     ) : null}
+                    {cancelled ? (
+                      <span className="rounded-full bg-white/10 px-2.5 py-1 text-white">
+                        {lead.externalStatus === "refunded" ? tr("রিফান্ড হয়েছে", "Refunded") : tr("বাতিল", "Cancelled")}
+                      </span>
+                    ) : null}
                     {lead.callStatus === "confirmed" ? (
                       <span className="rounded-full bg-[#10B981]/15 px-2.5 py-1 text-[#34D399]">{tr("কনফার্ম", "Confirmed")}</span>
                     ) : lead.callStatus === "fake" ? (
@@ -134,22 +146,22 @@ export function RiskyLeads({ reloadKey, onChanged, onBlocked, onSettings }: Prop
                 </div>
                 {!blocked ? (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {phone ? (
+                    {phone && !cancelled ? (
                       <a className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#10B981] px-3.5 text-sm font-semibold text-[#04110C]" href={`tel:${phone}`}>
                         <Phone className="h-4 w-4" aria-hidden="true" />
                         {tr("কল", "Call")}
                       </a>
                     ) : null}
-                    {wa ? (
+                    {wa && !cancelled ? (
                       <a className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#25D366]/90 px-3.5 text-sm font-semibold text-[#04110C]" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer">
                         <MessageCircle className="h-4 w-4" aria-hidden="true" />
                         WhatsApp
                       </a>
                     ) : null}
-                    <button type="button" disabled={busy === lead.id} onClick={() => act(lead, { callStatus: "confirmed" })} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-sm font-semibold text-white hover:bg-white/15 disabled:opacity-50">
+                    {!cancelled ? <button type="button" disabled={busy === lead.id} onClick={() => act(lead, { callStatus: "confirmed" })} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-sm font-semibold text-white hover:bg-white/15 disabled:opacity-50">
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                       {tr("কনফার্ম হয়েছে", "Confirmed")}
-                    </button>
+                    </button> : null}
                     <button type="button" disabled={busy === lead.id} onClick={() => act(lead, { callStatus: "fake" })} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-sm font-semibold text-white hover:bg-white/15 disabled:opacity-50">
                       <XCircle className="h-4 w-4" aria-hidden="true" />
                       {tr("ফেক", "Fake")}
