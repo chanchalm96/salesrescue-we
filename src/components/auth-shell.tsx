@@ -40,7 +40,7 @@ export function AuthShell({
   return (
     <SiteShell>
     <main id="main" className="min-h-screen bg-[#F6F4EE] lg:grid lg:grid-cols-2">
-      <section className="hero-shell relative overflow-hidden text-ivory lg:min-h-screen">
+      <section className="sr-app-hide hero-shell relative overflow-hidden text-ivory lg:min-h-screen">
         <div className="hero-grid pointer-events-none absolute inset-0" aria-hidden="true" />
         <div className="pointer-events-none absolute -left-16 top-8 h-64 w-64 rounded-full bg-[#10B981]/20 blur-3xl" aria-hidden="true" />
         <div className="pointer-events-none absolute right-0 bottom-0 h-56 w-56 rounded-full bg-[#F59E0B]/10 blur-3xl" aria-hidden="true" />
@@ -79,8 +79,16 @@ export function AuthShell({
           </div>
         </div>
       </section>
-      <section className="flex items-center px-4 py-8 sm:px-8 lg:px-12 lg:py-10">
+      <section className="sr-app-auth flex items-center px-4 py-8 sm:px-8 lg:px-12 lg:py-10">
         <div className="mx-auto w-full max-w-md">
+          <div className="sr-app-only mb-8 items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2">
+              <LogoMark className="sr-logo-ink h-9 w-9 shrink-0" />
+              <LogoMark className="sr-logo-light h-9 w-9 shrink-0" tone="light" />
+              <span className="font-numeric text-[15px] font-semibold tracking-tight text-ink">SalesRescue</span>
+            </span>
+            <PagePrefs />
+          </div>
           <h1 className="text-3xl font-semibold tracking-tight text-ink">{title}</h1>
           <p className="mt-2 text-base leading-7 text-muted">{subtitle}</p>
           <div className={`${card} mt-6 p-5 sm:p-7`}>{children}</div>

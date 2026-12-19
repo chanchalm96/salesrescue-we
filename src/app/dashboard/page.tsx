@@ -42,7 +42,7 @@ async function DashboardGate({ searchParams }: { searchParams: SearchParams }) {
     }
     throw error;
   }
-  if (!store) redirect("/login");
+  if (!store) redirect(first(params.source) === "app" ? "/login?source=app" : "/login");
   return (
     <main id="main">
       <DashboardApp store={sessionStore(store)} initialTab={first(params.tab)} messengerNotice={first(params.messenger)?.slice(0, 20) ?? null} />

@@ -279,14 +279,8 @@ export function usePush() {
 /** True on Android phones outside our own installed app. */
 function wantsApk(): boolean {
   if (!/Android/i.test(navigator.userAgent)) return false;
-  try {
-    if (new URLSearchParams(window.location.search).get("source") === "app" || document.referrer.startsWith("android-app://com.salesrescue.app")) {
-      window.localStorage.setItem("sr-in-app", "1");
-    }
-    if (window.localStorage.getItem("sr-in-app") === "1") return false;
-  } catch {
-    // Storage blocked: fall through to the display-mode check.
-  }
+  // Set by installCaptureScript when the page runs inside our Android app.
+  if (document.documentElement.hasAttribute("data-in-app")) return false;
   return !standalone();
 }
 

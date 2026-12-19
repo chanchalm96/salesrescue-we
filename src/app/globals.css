@@ -1187,3 +1187,13 @@ html[data-sr-theme="light"] .sr-dashboard .text-\[\#6EE7B7\] {
 html[data-sr-theme="light"] .sr-dashboard .text-\[\#7DD3FC\] {
   color: #0369a1;
 }
+
+/* Inside the Android app: show only the login/signup form, no marketing panel. */
+.sr-app-only { display: none; }
+html[data-in-app] .sr-app-hide { display: none; }
+html[data-in-app] .sr-app-only { display: flex; }
+html[data-in-app] .sr-app-auth { min-height: 100svh; padding-top: max(1.5rem, env(safe-area-inset-top)); }
+html[data-in-app] main:has(> .sr-app-auth) { display: block; }
+.sr-logo-light { display: none; }
+html[data-site-theme="dark"] .sr-logo-ink { display: none; }
+html[data-site-theme="dark"] .sr-logo-light { display: block; }
