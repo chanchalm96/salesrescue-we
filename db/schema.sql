@@ -452,3 +452,6 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 );
 
 CREATE INDEX IF NOT EXISTS push_subscriptions_store_idx ON push_subscriptions (store_id);
+
+-- Website shops that also sell from a Facebook page see the Messenger setup too.
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS also_facebook BOOLEAN NOT NULL DEFAULT false;

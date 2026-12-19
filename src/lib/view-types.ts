@@ -20,6 +20,7 @@ export type SessionStore = {
   /** The WordPress plugin is connected, so orders can be created in WooCommerce. */
   wooOrders?: boolean;
   autoWcOrder?: boolean;
+  alsoFacebook?: boolean;
   access: StoreAccessView;
 };
 

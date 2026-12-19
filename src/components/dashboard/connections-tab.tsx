@@ -8,7 +8,8 @@ import { maskApiKey, maskSecret } from "@/lib/api-key-mask";
 import { TEST_LEAD_PHONE } from "@/lib/test-lead";
 import type { SessionStore } from "@/lib/view-types";
 import { formatLeadWhen } from "@/lib/locale-format";
-import { Check, CheckCircle2, Copy, Download, ExternalLink, Eye, EyeOff, RefreshCw, Send, Trash2 } from "lucide-react";
+import { INTEGRATIONS } from "@/lib/integrations";
+import { Check, CheckCircle2, ChevronDown, ClipboardPaste, Code2, Copy, Download, ExternalLink, Eye, EyeOff, RefreshCw, Send, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
@@ -33,7 +34,7 @@ export function ConnectionsTab({
   onOpenLeads?: () => void;
   onActivity?: () => void;
 }) {
-  const { locale, t, digits, message } = useI18n();
+  const { locale, t, tr, digits, message } = useI18n();
   const router = useRouter();
   const origin = useSyncExternalStore(subscribeOrigin, () => window.location.origin, () => "");
   const copy = t.connections;
@@ -49,6 +50,10 @@ export function ConnectionsTab({
   const [testNotice, setTestNotice] = useState<"" | "pass" | "blocked" | "deleted">("");
   const [testLeadId, setTestLeadId] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [platform, setPlatform] = useState(normalPlatform(store.platform));
+  const [alsoFacebook, setAlsoFacebook] = useState(Boolean(store.alsoFacebook));
+  const [prefSaving, setPrefSaving] = useState(false);
+  const [prefError, setPrefError] = useState("");
   const [seenKey, setSeenKey] = useState(store.apiKey);
   if (seenKey !== store.apiKey) {
     setSeenKey(store.apiKey);
@@ -90,6 +95,24 @@ export function ConnectionsTab({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [confirming]);
+
+  async function savePrefs(patch: { platform?: Platform; alsoFacebook?: boolean }) {
+    const before = { platform, alsoFacebook };
+    if (patch.platform) setPlatform(patch.platform);
+    if (patch.alsoFacebook !== undefined) setAlsoFacebook(patch.alsoFacebook);
+    setPrefSaving(true);
+    setPrefError("");
+    try {
+      await api("/api/dashboard/settings", { method: "PATCH", body: JSON.stringify(patch) });
+      router.refresh();
+    } catch (caught) {
+      setPlatform(before.platform);
+      setAlsoFacebook(before.alsoFacebook);
+      setPrefError(caught instanceof Error ? caught.message : "সেভ করা যায়নি।");
+    } finally {
+      setPrefSaving(false);
+    }
+  }
 
   async function regenerate() {
     setRotating(true);
@@ -155,88 +178,10 @@ export function ConnectionsTab({
     </button>
   );
 
-  return (
-    <div className="grid gap-4">
-      <section className={`${panel} p-5 ring-1 ring-[#10B981]/45 sm:p-6`}>
-        <p className="font-numeric text-xs font-semibold tracking-wide text-[#34D399]">{copy.testTitle}</p>
-        <h2 className="mt-1 text-lg font-semibold text-white">{copy.testAction}</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">{copy.testBody(TEST_LEAD_PHONE)}</p>
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <button type="button" className="glow-btn gap-1.5" onClick={() => void sendTest()} disabled={testing || deleting}>
-            <Send className="h-4 w-4" aria-hidden="true" />
-            {testing ? copy.testing : copy.testAction}
-          </button>
-          {testLeadId ? (
-            <button type="button" className="inline-flex min-h-12 items-center justify-center rounded-full border border-white/10 bg-white/5 px-4 text-sm font-semibold text-white" onClick={() => onOpenLeads?.()}>
-              {copy.viewLeads}
-            </button>
-          ) : null}
-          {testLeadId ? (
-            <button
-              type="button"
-              className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 text-sm font-semibold text-[#FCA5A5] disabled:opacity-50"
-              onClick={() => void deleteTest()}
-              disabled={deleting || testing}
-            >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-              {deleting ? t.leads.deleting : copy.deleteTest}
-            </button>
-          ) : null}
-        </div>
-        {testMessage ? (
-          <p role="status" className="notice-pop mt-4 rounded-2xl border border-[#10B981]/30 bg-[#10B981]/10 px-4 py-3 text-sm leading-6 text-[#34D399]">
-            {testMessage}
-          </p>
-        ) : null}
-        {testError ? (
-          <p role="alert" className="mt-4 rounded-2xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-sm leading-6 text-[#FCA5A5]">
-            {message(testError)}
-          </p>
-        ) : null}
-      </section>
-
-      {store.platform === "facebook" ? <MessengerCard notice={messengerNotice} /> : null}
-      {store.platform === "woocommerce" || !store.platform ? <PluginCard autoWcOrder={Boolean(store.autoWcOrder)} keyBlock={<CopyBlock caption={copy.keyCaption} value={apiKey} display={shownKey} ready actions={revealButton} />} /> : null}
-
-      {store.platform !== "facebook" ? <MessengerCard notice={messengerNotice} /> : null}
-
-      <HubCard step={copy.step(digits("1"))} title={copy.snippetTitle} body={copy.snippetBody}>
-        <CopyBlock caption="snippet.js" value={snippet} display={revealed ? undefined : maskSecret(snippet, apiKey)} ready={ready} />
-      </HubCard>
-      <HubCard step={copy.step(digits("2"))} title={copy.orderTitle} body={copy.orderBody}>
-        <CopyBlock caption="order-link" value={orderLink} ready={ready} />
-        <a
-          className={`glow-btn mt-3 ${ready ? "" : "pointer-events-none opacity-50"}`}
-          href={ready ? orderLink : undefined}
-          target="_blank"
-          rel="noreferrer"
-          aria-disabled={!ready}
-        >
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          {copy.preview}
-        </a>
-      </HubCard>
-      <HubCard step={copy.step(digits("3"))} title={copy.hookTitle} body={copy.hookBody}>
-        <div className="grid gap-3">
-          {store.platform === "woocommerce" || !store.platform ? (
-            <div className="rounded-2xl border border-[#7F54B3]/40 bg-[#7F54B3]/10 p-4">
-              <p className="text-sm font-semibold text-white">
-                {en ? "WooCommerce: no plugin needed" : "WooCommerce: কোনো plugin লাগবে না"}
-              </p>
-              <ol className="mt-2 grid list-decimal gap-1.5 pl-5 text-sm leading-6 text-[#CBD5E1]">
-                {wooSteps.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ol>
-              <div className="mt-3">
-                <CopyBlock caption="woocommerce-delivery-url" value={wooUrl} display={revealed ? undefined : maskSecret(wooUrl, apiKey)} ready={ready} />
-              </div>
-            </div>
-          ) : null}
-          <CopyBlock caption="webhook" value={webhook} ready={ready} />
-          <CopyBlock caption="webhook-body" value={previewBody} display={revealed ? undefined : maskSecret(previewBody, apiKey)} ready />
-          <CopyBlock caption={copy.keyCaption} value={apiKey} display={shownKey} ready actions={revealButton} />
-          <p className="text-xs leading-5 text-[#94A3B8]">{copy.copyHint}</p>
+  const keyBlock = <CopyBlock caption={copy.keyCaption} value={apiKey} display={shownKey} ready actions={revealButton} />;
+  const snippetBlock = <CopyBlock caption="snippet.js" value={snippet} display={revealed ? undefined : maskSecret(snippet, apiKey)} ready={ready} />;
+  const rotateTools = (
+    <>
           {confirming ? (
             <div className="rounded-2xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4">
               <p id="rotate-warn" className="text-sm leading-6 text-[#FBBF24]">
@@ -288,8 +233,159 @@ export function ConnectionsTab({
               {message(rotateError)}
             </p>
           ) : null}
+    </>
+  );
+  const keyTools = (
+    <div className="grid gap-3">
+      <CopyBlock caption="webhook" value={webhook} ready={ready} />
+      <CopyBlock caption="webhook-body" value={previewBody} display={revealed ? undefined : maskSecret(previewBody, apiKey)} ready />
+      {keyBlock}
+      <p className="text-xs leading-5 text-[#94A3B8]">{copy.copyHint}</p>
+      {rotateTools}
+    </div>
+  );
+  const shopifyThemeSteps = en
+    ? ["Shopify admin → Online Store → Themes → ⋯ → Edit code", "Open layout/theme.liquid", "Paste the line below just above </head>, then Save"]
+    : ["Shopify admin → Online Store → Themes → ⋯ → Edit code", "layout/theme.liquid ফাইলটা খুলুন", "নিচের লাইনটা </head>-এর ঠিক উপরে বসিয়ে Save করুন"];
+  const shopifyHookSteps = en
+    ? [
+        "Shopify admin → Settings → Notifications → Webhooks → Create webhook",
+        "Event: Order creation · Format: JSON · URL: the link below · Save",
+        "Create two more with the same link: Checkout creation and Checkout update",
+      ]
+    : [
+        "Shopify admin → Settings → Notifications → Webhooks → Create webhook",
+        "Event: Order creation · Format: JSON · URL: নিচের লিংক · Save",
+        "একই লিংক দিয়ে আরও দুটো বানান: Checkout creation আর Checkout update",
+      ];
+
+  return (
+    <div className="grid gap-4">
+      <PlatformPicker
+        platform={platform}
+        alsoFacebook={alsoFacebook}
+        saving={prefSaving}
+        error={prefError ? message(prefError) : ""}
+        onPlatform={(value) => void savePrefs({ platform: value })}
+        onAlsoFacebook={(value) => void savePrefs({ alsoFacebook: value })}
+      />
+      <section className={`${panel} p-5 ring-1 ring-[#10B981]/45 sm:p-6`}>
+        <p className="font-numeric text-xs font-semibold tracking-wide text-[#34D399]">{copy.testTitle}</p>
+        <h2 className="mt-1 text-lg font-semibold text-white">{copy.testAction}</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">{copy.testBody(TEST_LEAD_PHONE)}</p>
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <button type="button" className="glow-btn gap-1.5" onClick={() => void sendTest()} disabled={testing || deleting}>
+            <Send className="h-4 w-4" aria-hidden="true" />
+            {testing ? copy.testing : copy.testAction}
+          </button>
+          {testLeadId ? (
+            <button type="button" className="inline-flex min-h-12 items-center justify-center rounded-full border border-white/10 bg-white/5 px-4 text-sm font-semibold text-white" onClick={() => onOpenLeads?.()}>
+              {copy.viewLeads}
+            </button>
+          ) : null}
+          {testLeadId ? (
+            <button
+              type="button"
+              className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 text-sm font-semibold text-[#FCA5A5] disabled:opacity-50"
+              onClick={() => void deleteTest()}
+              disabled={deleting || testing}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              {deleting ? t.leads.deleting : copy.deleteTest}
+            </button>
+          ) : null}
         </div>
-      </HubCard>
+        {testMessage ? (
+          <p role="status" className="notice-pop mt-4 rounded-2xl border border-[#10B981]/30 bg-[#10B981]/10 px-4 py-3 text-sm leading-6 text-[#34D399]">
+            {testMessage}
+          </p>
+        ) : null}
+        {testError ? (
+          <p role="alert" className="mt-4 rounded-2xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-sm leading-6 text-[#FCA5A5]">
+            {message(testError)}
+          </p>
+        ) : null}
+      </section>
+
+
+      {platform === "woocommerce" ? (
+        <>
+          <PluginCard autoWcOrder={Boolean(store.autoWcOrder)} keyBlock={keyBlock} />
+          <details className={`${panel} group p-5 sm:p-6`}>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-white">
+              {tr("প্লাগইন ছাড়া সংযোগ (ডেভেলপারদের জন্য)", "Connect without the plugin (for developers)")}
+              <ChevronDown className="h-4 w-4 shrink-0 text-[#94A3B8] transition group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+              {tr("প্লাগইন চালু থাকলে এগুলো লাগবে না। প্লাগইন বসাতে না পারলে এই পথে সংযোগ দিন।", "Not needed while the plugin is active. Use this only if you can't install the plugin.")}
+            </p>
+            <div className="mt-4 grid gap-3">
+              {snippetBlock}
+              <div className="rounded-2xl border border-[#7F54B3]/40 bg-[#7F54B3]/10 p-4">
+                <p className="text-sm font-semibold text-white">{tr("WooCommerce Webhook", "WooCommerce webhook")}</p>
+                <Steps lines={wooSteps} />
+                <div className="mt-3">
+                  <CopyBlock caption="woocommerce-delivery-url" value={wooUrl} display={revealed ? undefined : maskSecret(wooUrl, apiKey)} ready={ready} />
+                </div>
+              </div>
+              {keyTools}
+            </div>
+          </details>
+        </>
+      ) : null}
+
+      {platform === "shopify" ? (
+        <>
+          <HubCard step={copy.step(digits("1"))} title={tr("Shopify থিমে স্ক্রিপ্ট বসান", "Add the script to your Shopify theme")} body={tr("প্রোডাক্ট পেজের COD অর্ডার ফর্মে নম্বর দিলেই অসম্পূর্ণ লিড সেভ হবে।", "A number typed into a COD order form on your product page is saved as an incomplete lead.")}>
+            <Steps lines={shopifyThemeSteps} />
+            <div className="mt-3">{snippetBlock}</div>
+          </HubCard>
+          <HubCard step={copy.step(digits("2"))} title={tr("Shopify Webhook (অর্ডার ও অসম্পূর্ণ চেকআউট)", "Shopify webhooks (orders and abandoned checkouts)")} body={tr("Shopify চেকআউট পেজে বাইরের স্ক্রিপ্ট চলতে দেয় না। তাই চেকআউটে নম্বর দিয়ে কেনা না করলে সেটা এই Webhook দিয়ে আসবে, আর অর্ডার হলে লিড নিজে থেকে উদ্ধার হওয়া দেখাবে।", "Shopify doesn't run outside scripts on its checkout page, so abandoned checkouts arrive through these webhooks, and placed orders mark the lead as recovered.")}>
+            <Steps lines={shopifyHookSteps} />
+            <div className="mt-3 grid gap-3">
+              <CopyBlock caption="shopify-webhook-url" value={wooUrl} display={revealed ? undefined : maskSecret(wooUrl, apiKey)} ready={ready} />
+              {keyBlock}
+              {rotateTools}
+            </div>
+          </HubCard>
+        </>
+      ) : null}
+
+      {platform === "custom" ? (
+        <>
+          <HubCard step={copy.step(digits("1"))} title={copy.snippetTitle} body={copy.snippetBody}>
+            {snippetBlock}
+          </HubCard>
+          <HubCard step={copy.step(digits("2"))} title={copy.hookTitle} body={copy.hookBody}>
+            {keyTools}
+          </HubCard>
+        </>
+      ) : null}
+
+      {platform === "facebook" || alsoFacebook ? (
+        <>
+          <MessengerCard notice={messengerNotice} />
+          <HubCard step={tr("Facebook পেজ", "Facebook page")} title={copy.orderTitle} body={copy.orderBody}>
+            <CopyBlock caption="order-link" value={orderLink} ready={ready} />
+            <a
+              className={`glow-btn mt-3 ${ready ? "" : "pointer-events-none opacity-50"}`}
+              href={ready ? orderLink : undefined}
+              target="_blank"
+              rel="noreferrer"
+              aria-disabled={!ready}
+            >
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              {copy.preview}
+            </a>
+          </HubCard>
+          <HubCard step={tr("Facebook পেজ", "Facebook page")} title={tr("ইনবক্সের মেসেজ থেকে লিড", "Leads from inbox messages")} body={tr("কাস্টমার ইনবক্সে নাম, নম্বর, ঠিকানা লিখলে মেসেজটা কপি করুন। তারপর \"লিড\" ট্যাবে \"নতুন লিড যোগ করুন\" চেপে \"কাস্টমারের মেসেজ\" ঘরে পেস্ট করুন। নম্বর আর জেলা নিজে থেকে বের হবে, সাথে ঝুঁকিও চেক হবে।", "When a buyer sends their name, number and address in the inbox, copy the message, then on the Leads tab tap \"Add a lead\" and paste it into \"Customer's message\". The number and district are read for you and the risk is checked.")}>
+            <button type="button" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-4 text-sm font-semibold text-white" onClick={() => onOpenLeads?.()}>
+              <ClipboardPaste className="h-4 w-4" aria-hidden="true" />
+              {tr("লিড ট্যাবে যান", "Open the Leads tab")}
+            </button>
+          </HubCard>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -457,5 +553,129 @@ function PluginCard({ keyBlock, autoWcOrder }: { keyBlock: ReactNode; autoWcOrde
         {status?.latest ? <span className="font-normal opacity-80">v{status.latest}</span> : null}
       </a>
     </section>
+  );
+}
+
+const PLATFORM_LIST = ["facebook", "woocommerce", "shopify", "custom"] as const;
+type Platform = (typeof PLATFORM_LIST)[number];
+
+function normalPlatform(value: string | null | undefined): Platform {
+  return (PLATFORM_LIST as readonly string[]).includes(value ?? "") ? (value as Platform) : "woocommerce";
+}
+
+function PlatformMark({ platform }: { platform: Platform }) {
+  if (platform === "custom") {
+    return (
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0EA5E9]/15 text-[#38BDF8]">
+        <Code2 className="h-5 w-5" aria-hidden="true" />
+      </span>
+    );
+  }
+  const name = platform === "facebook" ? "Facebook Page" : platform === "shopify" ? "Shopify" : "WooCommerce";
+  const mark = INTEGRATIONS.find((item) => item.name === name);
+  if (!mark) return null;
+  return (
+    <span className="sr-on-fill flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white" style={{ backgroundColor: mark.color }}>
+      {mark.path ? (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
+          <path d={mark.path} />
+        </svg>
+      ) : (
+        <span className="font-numeric text-base font-bold">{mark.initials}</span>
+      )}
+    </span>
+  );
+}
+
+/** "Where do you sell?" — the setup below follows the answer. */
+function PlatformPicker({
+  platform,
+  alsoFacebook,
+  saving,
+  error,
+  onPlatform,
+  onAlsoFacebook,
+}: {
+  platform: Platform;
+  alsoFacebook: boolean;
+  saving: boolean;
+  error: string;
+  onPlatform: (value: Platform) => void;
+  onAlsoFacebook: (value: boolean) => void;
+}) {
+  const { tr } = useI18n();
+  const labels: Record<Platform, [string, string, string, string]> = {
+    facebook: ["Facebook পেজ", "Facebook page", "ওয়েবসাইট নেই, পেজ আর ইনবক্সে বিক্রি", "No website, selling on the page and inbox"],
+    woocommerce: ["WordPress / WooCommerce", "WordPress / WooCommerce", "একটা প্লাগইনেই সব", "One plugin does it all"],
+    shopify: ["Shopify", "Shopify", "থিমে স্ক্রিপ্ট আর Webhook", "Theme script and webhooks"],
+    custom: ["কাস্টম ওয়েবসাইট", "Custom website", "স্ক্রিপ্ট, Webhook আর API", "Script, webhook and API"],
+  };
+  return (
+    <section className={`${panel} p-5 sm:p-6`} aria-labelledby="platform-pick">
+      <h2 id="platform-pick" className="text-lg font-semibold text-white">
+        {tr("আপনি কোথায় বিক্রি করেন?", "Where do you sell?")}
+      </h2>
+      <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
+        {tr("যেটা বাছবেন, নিচে শুধু সেটার সেটআপ দেখাবে। পরে যখন খুশি বদলাতে পারবেন।", "Only the setup for your choice is shown below. You can change it any time.")}
+      </p>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-labelledby="platform-pick">
+        {PLATFORM_LIST.map((value) => {
+          const active = value === platform;
+          const [bn, en, hintBn, hintEn] = labels[value];
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              disabled={saving && !active}
+              onClick={() => (active ? null : onPlatform(value))}
+              className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#34D399] disabled:opacity-60 ${
+                active ? "border-[#10B981]/60 bg-[#10B981]/10" : "border-white/10 bg-white/[0.03] hover:border-white/20"
+              }`}
+            >
+              <PlatformMark platform={value} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-white">{tr(bn, en)}</span>
+                <span className="block text-xs leading-5 text-[#94A3B8]">{tr(hintBn, hintEn)}</span>
+              </span>
+              {active ? <CheckCircle2 className="h-5 w-5 shrink-0 text-[#34D399]" aria-hidden="true" /> : null}
+            </button>
+          );
+        })}
+      </div>
+      {platform !== "facebook" ? (
+        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-5 w-5 shrink-0 accent-[#10B981]"
+            checked={alsoFacebook}
+            disabled={saving}
+            onChange={(event) => onAlsoFacebook(event.target.checked)}
+          />
+          <span>
+            <span className="block text-sm font-semibold text-white">{tr("আমার Facebook পেজেও বিক্রি হয়", "I also sell on my Facebook page")}</span>
+            <span className="block text-xs leading-5 text-[#94A3B8]">
+              {tr("টিক দিলে নিচে Messenger অটো লিড আর পেজের অর্ডার লিংকও দেখাবে।", "Shows Messenger auto-leads and the page order link below too.")}
+            </span>
+          </span>
+        </label>
+      ) : null}
+      {error ? (
+        <p role="alert" className="mt-3 rounded-2xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-sm leading-6 text-[#FCA5A5]">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function Steps({ lines }: { lines: string[] }) {
+  return (
+    <ol className="mt-2 grid list-decimal gap-1.5 pl-5 text-sm leading-6 text-[#CBD5E1]">
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ol>
   );
 }

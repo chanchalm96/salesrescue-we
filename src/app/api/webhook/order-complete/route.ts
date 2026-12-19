@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { draftFromBody } from "@/lib/draft";
 import { corsJson, HttpError, moneyField, textField, toErrorResponse } from "@/lib/http";
+import { saveCaptureLead } from "@/lib/capture";
 import { markRecoveredByPhone } from "@/lib/leads";
 import { findStoreByApiKey } from "@/lib/stores";
 
@@ -31,6 +32,42 @@ function fromWooOrder(body: Record<string, unknown>): Record<string, unknown> {
   };
 }
 
+type ShopifyAddress = { phone?: unknown; first_name?: unknown; last_name?: unknown; address1?: unknown; city?: unknown };
+
+/** Shopify "Order creation" webhook body. */
+function isShopifyOrder(body: Record<string, unknown>): boolean {
+  return "order_number" in body && Array.isArray(body.line_items);
+}
+
+/** Shopify "Checkout creation/update" webhook body: a buyer who has not paid yet. */
+function isShopifyCheckout(body: Record<string, unknown>): boolean {
+  return !("order_number" in body) && Array.isArray(body.line_items) && ("abandoned_checkout_url" in body || "token" in body);
+}
+
+/** Turns a Shopify order or checkout into our webhook fields. */
+function fromShopify(body: Record<string, unknown>): Record<string, unknown> {
+  const shipping = (body.shipping_address ?? {}) as ShopifyAddress;
+  const billing = (body.billing_address ?? {}) as ShopifyAddress;
+  const customer = (body.customer ?? {}) as ShopifyAddress;
+  const phone =
+    textField(body.phone, 40) || textField(shipping.phone, 40) || textField(billing.phone, 40) || textField(customer.phone, 40);
+  const person = shipping.first_name || shipping.last_name ? shipping : billing.first_name || billing.last_name ? billing : customer;
+  const name = [textField(person.first_name, 60), textField(person.last_name, 60)].filter(Boolean).join(" ");
+  const address = [textField(shipping.address1, 200), textField(shipping.city, 80)].filter(Boolean).join(", ");
+  const items = (body.line_items as Array<{ title?: unknown; quantity?: unknown }>)
+    .map((line) => `${textField(line?.title, 80)} × ${Number(line?.quantity) || 1}`)
+    .join(", ");
+  return {
+    phone,
+    customerName: name || undefined,
+    address: address || undefined,
+    district: textField(shipping.city, 80) || undefined,
+    product: items.slice(0, 300) || undefined,
+    externalOrderId: textField(body.order_number ?? body.name, 80) || undefined,
+    cartValue: body.total_price,
+  };
+}
+
 export async function POST(request: Request) {
   await connection();
   const raw = await request.text();
@@ -53,6 +90,10 @@ export async function POST(request: Request) {
   }
 
   const woo = isWooOrder(body);
+  const shopifyOrder = !woo && isShopifyOrder(body);
+  const shopifyCheckout = !woo && !shopifyOrder && isShopifyCheckout(body);
+  // Shopify, like WooCommerce, turns a webhook off after repeated 4xx answers: skip quietly instead.
+  const quiet = woo || shopifyOrder || shopifyCheckout;
   try {
     const apiKey = queryKey || textField(body.apiKey, 160);
     if (!apiKey) throw new HttpError(401, "API কী সঠিক নয়।");
@@ -63,14 +104,25 @@ export async function POST(request: Request) {
       const status = textField(body.status, 40);
       if (WOO_SKIP_STATUSES.has(status)) return corsJson({ ok: true, skipped: "status", status });
     }
-    const fields = woo ? fromWooOrder(body) : body;
+    if (shopifyOrder && body.cancelled_at) return corsJson({ ok: true, skipped: "status" });
+    if (shopifyCheckout) {
+      if (body.completed_at) return corsJson({ ok: true, skipped: "completed" });
+      try {
+        const saved = await saveCaptureLead(store, fromShopify(body), "shopify");
+        return corsJson({ ok: true, leadId: saved.lead.id, status: saved.lead.status });
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 400) return corsJson({ ok: true, skipped: "phone" });
+        throw error;
+      }
+    }
+    const fields = woo ? fromWooOrder(body) : shopifyOrder ? fromShopify(body) : body;
     let draft;
     try {
       draft = draftFromBody(fields, "webhook", "ordered");
     } catch (error) {
       // A WooCommerce order without a Bangladeshi phone is not an error for WooCommerce: answering
       // 4xx would make it switch the webhook off after a few deliveries.
-      if (woo) return corsJson({ ok: true, skipped: "phone" });
+      if (quiet) return corsJson({ ok: true, skipped: "phone" });
       throw error;
     }
     const cartValue = fields.cartValue == null && fields.amount == null ? null : moneyField(fields.cartValue ?? fields.amount);
