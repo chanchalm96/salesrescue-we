@@ -182,6 +182,23 @@ function base64ToBytes(value: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+/** Rejects with "timeout" when a browser promise never settles (seen in the Android app 1.0.0). */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error("timeout")), ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        window.clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+}
+
 async function registration(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration("/");
   if (!existing) await navigator.serviceWorker.register("/sw.js", { scope: "/" });
@@ -227,17 +244,34 @@ export function usePush() {
     if (!pushSupported()) return setState("unsupported");
     setState("working");
     try {
-      const permission = await Notification.requestPermission();
+      let permission: NotificationPermission;
+      try {
+        permission = await withTimeout(Notification.requestPermission(), 20000);
+      } catch {
+        // No answer at all: the Android app 1.0.0 could not show the permission dialog.
+        const inApp = document.documentElement.hasAttribute("data-in-app");
+        setError(
+          inApp
+            ? bn
+              ? "অনুমতির জানালা খোলা যায়নি। salesrescue.com/app থেকে অ্যাপের নতুন ভার্সন (১.০.১) ইনস্টল করে আবার চেষ্টা করুন।"
+              : "The permission dialog didn't open. Install the new app version (1.0.1) from salesrescue.com/app and try again."
+            : bn
+              ? "অনুমতির জানালা খোলা যায়নি। পেজটা রিফ্রেশ করে আবার চেষ্টা করুন।"
+              : "The permission dialog didn't open. Refresh the page and try again.",
+        );
+        setState("off");
+        return;
+      }
       if (permission !== "granted") {
         setState(permission === "denied" ? "denied" : "off");
         return;
       }
-      const reg = await registration();
+      const reg = await withTimeout(registration(), 15000);
       const keyResponse = await fetch("/api/dashboard/push", { cache: "no-store" });
       const { publicKey } = (await keyResponse.json()) as { publicKey?: string };
       if (!publicKey) throw new Error("key");
       let sub = await reg.pushManager.getSubscription();
-      sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToBytes(publicKey) });
+      sub ??= await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToBytes(publicKey) }), 20000);
       const saved = await fetch("/api/dashboard/push", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
