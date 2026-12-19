@@ -1,6 +1,7 @@
 "use client";
 
 import { CourierPlanBadge } from "@/components/dashboard/courier-plan";
+import { RiskyLeads } from "@/components/dashboard/risk-leads";
 import { TrustGauge, type GaugeMode } from "@/components/dashboard/trust-gauge";
 import { useI18n } from "@/components/dashboard/prefs";
 import { api } from "@/lib/api-client";
@@ -37,9 +38,13 @@ type RiskPayload = {
 export function RiskTab({
   dhakaAdvance,
   outsideDhakaAdvance,
+  onChanged = () => undefined,
+  onSettings = () => undefined,
 }: {
   dhakaAdvance: number;
   outsideDhakaAdvance: number;
+  onChanged?: () => void;
+  onSettings?: () => void;
 }) {
   const { t, count, taka, percent, message, courier } = useI18n();
   const copy = t.risk;
@@ -50,6 +55,7 @@ export function RiskTab({
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [courierPlan, setCourierPlan] = useState<CourierPlan | null>(null);
+  const [listVersion, setListVersion] = useState(0);
 
   function gaugeMode(payload: RiskPayload | null): GaugeMode {
     if (!payload) return { kind: "idle" };
@@ -88,6 +94,7 @@ export function RiskTab({
   async function loadList() {
     const data = await api<{ entries: BlacklistEntry[] }>("/api/dashboard/blacklist");
     setEntries(data.entries);
+    setListVersion((value) => value + 1);
   }
 
   useEffect(() => {
@@ -249,6 +256,15 @@ export function RiskTab({
           </div>
         ) : null}
       </section>
+
+      <RiskyLeads
+        reloadKey={listVersion}
+        onChanged={onChanged}
+        onBlocked={() => {
+          void loadList().catch(() => undefined);
+        }}
+        onSettings={onSettings}
+      />
 
       <section className={`${panel} p-5 sm:p-6`}>
         <div className="flex items-start gap-3">

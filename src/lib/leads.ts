@@ -366,6 +366,24 @@ export async function listLeads(
   return (Array.isArray(rows) ? rows : []).map((row) => mapLead(row as Record<string, unknown>));
 }
 
+const RISK_PENDING_SQL = `risk_level = 'high' AND call_status = 'pending' AND status <> 'blocked'
+  AND source IS DISTINCT FROM 'test' AND created_at >= now() - interval '30 days'`;
+
+/** High-risk and blocked attempts from the last 30 days, newest first, for the Risk Guard tab. */
+export async function listRiskyLeads(storeId: string): Promise<LeadRecord[]> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT ${LEAD_RETURNING}
+     FROM leads
+     WHERE store_id = $1 AND risk_level IN ('high', 'blocked')
+       AND source IS DISTINCT FROM 'test' AND created_at >= now() - interval '30 days'
+     ORDER BY (call_status = 'pending' AND status <> 'blocked') DESC, created_at DESC
+     LIMIT 50`,
+    [storeId],
+  );
+  return (Array.isArray(rows) ? rows : []).map((row) => mapLead(row as Record<string, unknown>));
+}
+
 export async function findLead(storeId: string, id: string): Promise<LeadRecord | null> {
   const sql = getSql();
   const rows = await sql.query(
@@ -440,6 +458,8 @@ export type OverviewStats = {
   recoveredValue: number;
   ordered: number;
   highRisk: number;
+  /** High-risk orders from the last 30 days nobody has called yet: the Risk Guard badge. */
+  riskPending: number;
   smsSent: number;
 };
 
@@ -453,6 +473,7 @@ export async function overviewStats(storeId: string, days: number | null): Promi
        COALESCE(SUM(cart_value) FILTER (WHERE status = 'recovered'), 0)::int AS recovered_value,
        COUNT(*) FILTER (WHERE status = 'ordered')::int AS ordered,
        COUNT(*) FILTER (WHERE risk_level IN ('high', 'blocked'))::int AS high_risk,
+       COUNT(*) FILTER (WHERE ${RISK_PENDING_SQL})::int AS risk_pending,
        COUNT(*) FILTER (WHERE sms_status = 'sent')::int AS sms_sent
      FROM leads
      WHERE store_id = $1
@@ -467,6 +488,7 @@ export async function overviewStats(storeId: string, days: number | null): Promi
     recoveredValue: asNumber(row.recovered_value, 0),
     ordered: asNumber(row.ordered, 0),
     highRisk: asNumber(row.high_risk, 0),
+    riskPending: asNumber(row.risk_pending, 0),
     smsSent: asNumber(row.sms_sent, 0),
   };
 }

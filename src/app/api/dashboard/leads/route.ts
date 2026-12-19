@@ -8,6 +8,7 @@ import {
   dueCallbackCount,
   LEAD_STATUSES,
   listLeads,
+  listRiskyLeads,
   upsertLead,
   type CallStatus,
   type LeadStatus,
@@ -18,6 +19,9 @@ export async function GET(request: Request) {
   try {
     const store = await requireStore();
     const url = new URL(request.url);
+    if (url.searchParams.get("risk") === "1") {
+      return json({ ok: true, leads: await listRiskyLeads(store.id) });
+    }
     const status = textField(url.searchParams.get("status"), 40);
     if (status && !LEAD_STATUSES.includes(status as LeadStatus)) {
       throw new HttpError(400, "স্ট্যাটাস সঠিক নয়।");

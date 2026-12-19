@@ -74,6 +74,7 @@ export type OverviewStats = {
   recoveredValue: number;
   ordered: number;
   highRisk: number;
+  riskPending: number;
   smsSent: number;
 };
 

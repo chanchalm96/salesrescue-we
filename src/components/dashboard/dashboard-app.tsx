@@ -147,7 +147,7 @@ export function DashboardApp({ store }: { store: SessionStore }) {
   }
 
   const incomplete = overview?.all.incomplete ?? 0;
-  const highRisk = overview?.all.highRisk ?? 0;
+  const highRisk = overview?.all.riskPending ?? 0;
 
   return (
     <div lang={locale} className="sr-dashboard min-h-screen bg-[#080C0B] text-white lg:flex">
@@ -358,7 +358,7 @@ export function DashboardApp({ store }: { store: SessionStore }) {
             />
           ) : null}
           {tab === "risk" ? (
-            <RiskTab dhakaAdvance={store.dhakaAdvance} outsideDhakaAdvance={store.outsideDhakaAdvance} />
+            <RiskTab dhakaAdvance={store.dhakaAdvance} outsideDhakaAdvance={store.outsideDhakaAdvance} onChanged={() => setRefreshKey((value) => value + 1)} onSettings={() => openSettings()} />
           ) : null}
           {tab === "campaigns" ? (
             <CampaignsTab storeName={store.name} onBilling={() => openTab("billing")} onSettings={() => openSettings()} />
