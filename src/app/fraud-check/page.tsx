@@ -5,7 +5,7 @@ import { DocTitle } from "@/components/page-prefs";
 import { SiteShell } from "@/components/site-shell";
 import type { Metadata } from "next";
 
-const title = "ফ্রি কুরিয়ার ফ্রড চেকার — SalesRescue.com";
+const title = "ফ্রি কুরিয়ার ফ্রড চেকার — SalesRescue";
 const description =
   "লগইন ছাড়াই বাংলাদেশি মোবাইল নম্বরের কুরিয়ার ডেলিভারি হিস্ট্রি দেখুন। দিনে ৫টি ফ্রি চেক। পার্সেল না থাকলে রেশিও দেখানো হয় না।";
 
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 export default function FraudCheckPage() {
   return (
     <SiteShell>
-      <DocTitle bn={title} en="Free courier fraud checker — SalesRescue.com" />
+      <DocTitle bn={title} en="Free courier fraud checker — SalesRescue" />
       <Navbar />
       <main id="main" className="hero-shell relative min-h-screen overflow-hidden text-ivory">
         <div className="hero-grid pointer-events-none absolute inset-x-0 top-0 h-[42rem]" aria-hidden="true" />

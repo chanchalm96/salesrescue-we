@@ -6,8 +6,8 @@ import { SiteShell } from "@/components/site-shell";
 import { termsOfService } from "@/lib/legal";
 import type { Metadata } from "next";
 
-const title = "ব্যবহারের শর্তাবলি — SalesRescue.com";
-const description = "SalesRescue.com ব্যবহারের নিয়ম: ফ্রি ট্রায়াল, প্যাকেজ, পেমেন্ট, রিফান্ড আর দায়িত্ব।";
+const title = "ব্যবহারের শর্তাবলি — SalesRescue";
+const description = "SalesRescue ব্যবহারের নিয়ম: ফ্রি ট্রায়াল, প্যাকেজ, পেমেন্ট, রিফান্ড আর দায়িত্ব।";
 
 export const metadata: Metadata = {
   title,
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <SiteShell>
-      <DocTitle bn={title} en="Terms of Service — SalesRescue.com" />
+      <DocTitle bn={title} en="Terms of Service — SalesRescue" />
       <Navbar />
       <LegalPage doc={termsOfService} />
       <Footer />

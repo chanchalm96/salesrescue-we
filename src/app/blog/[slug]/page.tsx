@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!post) return {};
   const url = `/blog/${post.slug}`;
   return {
-    title: `${post.title} | SalesRescue.com`,
+    title: `${post.title} | SalesRescue`,
     description: post.description,
     keywords: post.keywords,
     alternates: { canonical: url },
@@ -90,7 +90,7 @@ export default async function BlogPostPage({ params }: Params) {
   return (
     <SiteShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
-      <DocTitle bn={`${post.title} | SalesRescue.com`} en={`${post.titleEn} | SalesRescue.com`} />
+      <DocTitle bn={`${post.title} | SalesRescue`} en={`${post.titleEn} | SalesRescue`} />
       <Navbar />
       <main id="main" className="bg-ivory px-4 pb-20 pt-28 sm:px-6 sm:pt-36">
         <article className="mx-auto max-w-2xl" lang="bn">

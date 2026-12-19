@@ -48,7 +48,7 @@ export function AuthShell({
           <div className="flex items-center justify-between gap-3">
             <Link href="/" className="inline-flex w-fit items-center gap-2">
               <LogoMark className="h-9 w-9 shrink-0" tone="light" />
-              <span className="font-numeric text-[15px] font-semibold tracking-tight">SalesRescue.com</span>
+              <span className="font-numeric text-[15px] font-semibold tracking-tight">SalesRescue</span>
             </Link>
             <PagePrefs />
           </div>

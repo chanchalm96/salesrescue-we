@@ -2,7 +2,7 @@ import { NotFoundBody } from "@/components/not-found-body";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "পেজ পাওয়া যায়নি — SalesRescue.com",
+  title: "পেজ পাওয়া যায়নি — SalesRescue",
   robots: { index: false },
 };
 

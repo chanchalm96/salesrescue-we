@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { MARK_DATA_URL } from "@/lib/mark-svg";
 
-export const alt = "SalesRescue.com — Abandoned order recovery and COD return protection for Bangladesh";
+export const alt = "SalesRescue — Abandoned order recovery and COD return protection for Bangladesh";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

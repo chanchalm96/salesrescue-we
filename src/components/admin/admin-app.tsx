@@ -125,7 +125,7 @@ function AdminBrand({ compact = false }: { compact?: boolean }) {
     <span className="flex min-w-0 items-center gap-2">
       <LogoMark className={`shrink-0 ${compact ? "h-8 w-8" : "h-9 w-9"}`} tone="light" />
       <span className="min-w-0">
-        <span className="block truncate font-numeric text-sm font-semibold tracking-tight">SalesRescue.com</span>
+        <span className="block truncate font-numeric text-sm font-semibold tracking-tight">SalesRescue</span>
         <span className="mt-0.5 block font-numeric text-[10px] font-semibold tracking-[0.18em] text-[#FBBF24]">SUPER · ADMIN</span>
       </span>
     </span>

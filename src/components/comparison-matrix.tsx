@@ -17,7 +17,7 @@ const columns = [
   },
   {
     id: "sr",
-    title: ["SalesRescue.com (সব একসাথে)", "SalesRescue.com (all in one)"],
+    title: ["SalesRescue (সব একসাথে)", "SalesRescue (all in one)"],
     summary: ["রিকভারি, রেশিও গার্ড ও আংশিক COD — এক ড্যাশবোর্ডে, বাংলাদেশি টাকায়।", "Recovery, ratio guard and partial COD in one dashboard, billed in taka."],
   },
 ] as const;
@@ -111,7 +111,7 @@ export function ComparisonMatrix() {
           titleId="why-one-title"
           title={
             <>
-              {t("আলাদা ৩–৪টা টুলের বদলে কেন একটাই", "Why one")} <span className="font-numeric">SalesRescue.com</span>
+              {t("আলাদা ৩–৪টা টুলের বদলে কেন একটাই", "Why one")} <span className="font-numeric">SalesRescue</span>
               {t("?", " instead of 3–4 separate tools?")}
             </>
           }
@@ -127,7 +127,7 @@ export function ComparisonMatrix() {
         <div className="mt-8 hidden overflow-hidden rounded-[1.4rem] border border-[#0B2A20] bg-[#041510] text-ivory shadow-[0_24px_60px_rgba(4,21,16,0.18)] lg:block">
           <table className="w-full table-fixed border-collapse text-left text-sm">
             <caption className="sr-only">
-              {t("SalesRescue.com বনাম শুধু ফ্রড চেকার ও বিদেশি কার্ট রিকভারি", "SalesRescue.com vs. a fraud checker alone and foreign cart recovery")}
+              {t("SalesRescue বনাম শুধু ফ্রড চেকার ও বিদেশি কার্ট রিকভারি", "SalesRescue vs. a fraud checker alone and foreign cart recovery")}
             </caption>
             <thead>
               <tr>

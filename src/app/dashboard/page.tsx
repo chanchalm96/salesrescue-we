@@ -10,7 +10,7 @@ import { Suspense } from "react";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "ড্যাশবোর্ড — SalesRescue.com",
+  title: "ড্যাশবোর্ড — SalesRescue",
   robots: { index: false, follow: false },
 };
 

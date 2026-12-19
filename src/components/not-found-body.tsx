@@ -11,7 +11,7 @@ export function NotFoundBody() {
   const t = useT();
   return (
     <SiteShell>
-      <DocTitle bn="পেজ পাওয়া যায়নি — SalesRescue.com" en="Page not found — SalesRescue.com" />
+      <DocTitle bn="পেজ পাওয়া যায়নি — SalesRescue" en="Page not found — SalesRescue" />
       <Navbar />
       <main id="main" className="mx-auto flex min-h-screen w-full max-w-xl flex-col items-center justify-center px-5 text-center">
         <p className="font-numeric text-6xl font-bold text-emerald">404</p>

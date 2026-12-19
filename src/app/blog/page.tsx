@@ -7,7 +7,7 @@ import { blogPosts } from "@/lib/blog";
 import { jsonLdScript, SITE_NAME, SITE_URL } from "@/lib/seo";
 import type { Metadata } from "next";
 
-const title = "ব্লগ — ফেক অর্ডার, COD রিটার্ন ও কুরিয়ার টিপস | SalesRescue.com";
+const title = "ব্লগ — ফেক অর্ডার, COD রিটার্ন ও কুরিয়ার টিপস | SalesRescue";
 const description =
   "বাংলাদেশের অনলাইন বিক্রেতাদের জন্য ফেক অর্ডার কমানো, COD রিটার্ন ঠেকানো, কুরিয়ার ডেলিভারি রেশিও আর অসম্পূর্ণ অর্ডার রিকভারি নিয়ে বাংলা লেখা।";
 
@@ -36,7 +36,7 @@ export default function BlogIndexPage() {
   return (
     <SiteShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
-      <DocTitle bn={title} en="Blog — fake orders, COD returns and courier tips | SalesRescue.com" />
+      <DocTitle bn={title} en="Blog — fake orders, COD returns and courier tips | SalesRescue" />
       <Navbar />
       <main id="main" className="bg-ivory px-4 pb-20 pt-28 sm:px-6 sm:pt-36">
         <div className="mx-auto max-w-6xl">

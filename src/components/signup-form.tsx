@@ -51,7 +51,7 @@ export function SignupForm() {
       title={t("১৪ দিন ফ্রি শুরু করুন", "Start your 14-day free trial")}
       subtitle={t("কোনো কার্ড বা আগাম টাকা লাগবে না। সব ফিচার চালু থাকবে, ১৪ দিন পর পছন্দের প্যাকেজ বেছে নেবেন।", "No card or advance payment. Every feature is on; pick a plan after 14 days.")}
     >
-      <DocTitle bn="অ্যাকাউন্ট খুলুন — SalesRescue.com" en="Create account — SalesRescue.com" />
+      <DocTitle bn="অ্যাকাউন্ট খুলুন — SalesRescue" en="Create account — SalesRescue" />
       <form className="grid gap-4" onSubmit={onSubmit}>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
           {t("স্টোরের নাম", "Store name")}

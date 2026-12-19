@@ -1,9 +1,9 @@
 import { faqs } from "@/lib/content";
 
 export const SITE_URL = "https://salesrescue.com";
-export const SITE_NAME = "SalesRescue.com";
-export const SITE_TITLE = "SalesRescue.com — অসম্পূর্ণ অর্ডার রিকভারি ও COD রিটার্ন সুরক্ষা";
-export const SITE_TITLE_EN = "SalesRescue.com — Abandoned order recovery and COD return protection";
+export const SITE_NAME = "SalesRescue";
+export const SITE_TITLE = "SalesRescue — অসম্পূর্ণ অর্ডার রিকভারি ও COD রিটার্ন সুরক্ষা";
+export const SITE_TITLE_EN = "SalesRescue — Abandoned order recovery and COD return protection";
 export const SITE_DESCRIPTION =
   "বাংলাদেশের অনলাইন স্টোর ও F-Commerce-এর জন্য অসম্পূর্ণ চেকআউট রিকভারি, ৫ কুরিয়ারের ডেলিভারি রেশিও চেক এবং স্মার্ট আংশিক COD। WooCommerce, Shopify, কাস্টম ওয়েবসাইট ও Facebook পেজ।";
 

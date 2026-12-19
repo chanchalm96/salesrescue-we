@@ -40,7 +40,7 @@ export function LoginForm() {
       title={t("লগইন", "Log in")}
       subtitle={t("আপনার স্টোর ড্যাশবোর্ডে ঢুকতে ইমেইল ও পাসওয়ার্ড দিন।", "Enter your email and password to open your store dashboard.")}
     >
-      <DocTitle bn="লগইন — SalesRescue.com" en="Log in — SalesRescue.com" />
+      <DocTitle bn="লগইন — SalesRescue" en="Log in — SalesRescue" />
       <form className="grid gap-4" onSubmit={onSubmit}>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
           {t("ইমেইল", "Email")}

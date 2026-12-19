@@ -11,7 +11,7 @@ import { Suspense } from "react";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "অর্ডার — SalesRescue.com",
+  title: "অর্ডার — SalesRescue",
   robots: { index: false, follow: false },
 };
 

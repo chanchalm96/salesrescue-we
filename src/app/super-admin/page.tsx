@@ -6,7 +6,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 export const metadata: Metadata = {
-  title: "Super Admin — SalesRescue.com",
+  title: "Super Admin — SalesRescue",
   robots: { index: false, follow: false, nocache: true },
 };
 

@@ -31,8 +31,8 @@ export function OrderChrome({
   return (
     <SiteShell>
       <DocTitle
-        bn={`${typeof title === "string" ? title : "অর্ডার"} — SalesRescue.com`}
-        en={`${typeof title === "string" ? title : "Order"} — SalesRescue.com`}
+        bn={`${typeof title === "string" ? title : "অর্ডার"} — SalesRescue`}
+        en={`${typeof title === "string" ? title : "Order"} — SalesRescue`}
       />
       <main id="main" className="min-h-screen bg-[#F6F4EE]">
         <header className="hero-shell relative overflow-hidden text-ivory">
@@ -42,7 +42,7 @@ export function OrderChrome({
             <div className="flex items-center justify-between gap-3">
               <Link href="/" className="inline-flex items-center gap-2 font-numeric text-sm font-semibold">
                 <LogoMark className="h-8 w-8" tone="light" />
-                SalesRescue.com
+                SalesRescue
               </Link>
               <PagePrefs />
             </div>
@@ -67,7 +67,7 @@ export function FallbackCard({ body }: { body: Copy }) {
     <section className={`${card} p-5`}>
       <p className="text-base leading-7 text-muted">{c(body)}</p>
       <Link className="mt-5 inline-flex font-semibold text-emerald" href="/">
-        SalesRescue.com
+        SalesRescue
       </Link>
     </section>
   );
