@@ -388,7 +388,7 @@ export function LeadsTab({
                     {waMenu === lead.id ? (
                       <div
                         role="menu"
-                        className="absolute left-0 z-20 mt-2 w-72 max-w-[calc(100vw-3rem)] overflow-hidden rounded-2xl border border-white/10 bg-[#0B1F19] p-1.5 shadow-2xl"
+                        className="absolute left-0 z-20 mt-2 w-72 max-w-[calc(100vw-3rem)] overflow-hidden rounded-2xl border border-white/10 bg-[#101614] p-1.5 shadow-2xl"
                       >
                         <p className="px-3 pt-1.5 pb-1 text-xs font-semibold text-[#94A3B8]">{tr("কোন মেসেজ পাঠাবেন?", "Which message?")}</p>
                         {templates.map((template) => (
@@ -471,7 +471,8 @@ const CALL_OPTIONS = [
 ] as const;
 
 function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) => void }) {
-  const { tr, message, date } = useI18n();
+  const { tr, message, locale } = useI18n();
+  const date = (iso: string) => formatLeadWhen(iso, locale);
   const [noteOpen, setNoteOpen] = useState(Boolean(lead.callNote));
   const [note, setNote] = useState(lead.callNote ?? "");
   const [pending, setPending] = useState("");

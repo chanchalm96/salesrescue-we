@@ -3,6 +3,7 @@
 import { useI18n } from "@/components/dashboard/prefs";
 import { darkField, panel, quietBtn } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
+import { formatLeadWhen } from "@/lib/locale-format";
 import {
   CAMPAIGN_MAX_RECIPIENTS,
   CAMPAIGN_MESSAGE_MAX,
@@ -47,7 +48,8 @@ function smsParts(text: string): number {
 }
 
 export function CampaignsTab({ storeName, onBilling, onSettings }: { storeName: string; onBilling: () => void; onSettings: () => void }) {
-  const { tr, count, date, message } = useI18n();
+  const { tr, count, message, locale } = useI18n();
+  const date = (iso: string) => formatLeadWhen(iso, locale);
   const [days, setDays] = useState<Record<CampaignKind, number>>({
     winback: CAMPAIGN_RULES.winback.defaultDays,
     review: CAMPAIGN_RULES.review.defaultDays,
@@ -297,7 +299,7 @@ function CampaignCard({
             </>
           ) : null}
         </p>
-        <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+        <div className="rounded-xl border border-white/10 bg-white/5 p-3">
           <p className="text-xs font-semibold text-[#94A3B8]">
             {tr("কাস্টমার যা পাবেন", "What customers get")} · {tr(`${digits(String(parts))}টি SMS`, `${parts} SMS ${parts > 1 ? "parts" : "part"}`)}
           </p>

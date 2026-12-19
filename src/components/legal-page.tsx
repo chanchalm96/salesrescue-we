@@ -13,7 +13,7 @@ const LINKS = [
 export function LegalPage({ doc }: { doc: LegalDoc }) {
   const t = useT();
   const locale = useSiteLocale();
-  const updated = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "bn-BD", { day: "numeric", month: "long", year: "numeric" }).format(
+  const updated = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "bn-BD", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Dhaka" }).format(
     new Date(`${doc.updated}T00:00:00+06:00`),
   );
 
