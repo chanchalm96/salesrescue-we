@@ -25,6 +25,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
+  // Stops Chrome's "Translate this page?" bar: the site already has its own Bangla/English switch.
+  other: { google: "notranslate" },
   applicationName: SITE_NAME,
   keywords: SITE_KEYWORDS,
   authors: [{ name: SITE_NAME, url: SITE_URL }],
@@ -63,7 +65,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="bn" className={`${hind.variable} ${jakarta.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="bn" translate="no" className={`notranslate ${hind.variable} ${jakarta.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full bg-ivory font-sans text-ink">
         <script dangerouslySetInnerHTML={{ __html: siteBootScript }} />
         <script dangerouslySetInnerHTML={{ __html: installCaptureScript }} />

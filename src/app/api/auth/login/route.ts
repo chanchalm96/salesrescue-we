@@ -8,10 +8,11 @@ export async function POST(request: Request) {
   await connection();
   try {
     const body = await readJson(request);
-    const email = textField(body.email, 160).toLowerCase();
+    // "email" holds either the email or the mobile number.
+    const identifier = textField(body.email, 160).trim();
     const password = typeof body.password === "string" ? body.password : "";
-    if (!email || !password) throw new HttpError(400, "ইমেইল ও পাসওয়ার্ড দিন।");
-    const store = await loginStore(email, password);
+    if (!identifier || !password) throw new HttpError(400, "ইমেইল/মোবাইল নম্বর ও পাসওয়ার্ড দিন।");
+    const store = await loginStore(identifier, password);
     const token = await createSession(store.id);
     const jar = await cookies();
     jar.set(SESSION_COOKIE, token, sessionCookieOptions());

@@ -7,7 +7,8 @@ import { getSql, isUniqueViolation } from "@/lib/db";
 import { HttpError } from "@/lib/http";
 import { DEFAULT_SMS_TEMPLATE } from "@/lib/sms-template";
 import { generateApiKey } from "@/lib/api-key";
-import { findStoreByEmail, findStoreById, mapStore, type StoreRecord } from "@/lib/stores";
+import { findStoreByEmail, findStoreById, findStoresByPhone, mapStore, type StoreRecord } from "@/lib/stores";
+import { normalizeBdPhone } from "@/lib/phone";
 
 export const SESSION_COOKIE = "sr_session";
 const SESSION_DAYS = 30;
@@ -179,10 +180,19 @@ export async function registerStore(input: {
   throw lastError instanceof Error ? lastError : new HttpError(500, "স্টোর ঠিকানা তৈরি করা যায়নি।");
 }
 
-export async function loginStore(email: string, password: string): Promise<StoreRecord> {
-  const store = await findStoreByEmail(email);
-  if (!store || !verifyPassword(password, store.passwordHash)) {
-    throw new HttpError(401, "ইমেইল বা পাসওয়ার্ড সঠিক নয়।");
+/** Logs in with the shop's email, or with its mobile number. */
+export async function loginStore(identifier: string, password: string): Promise<StoreRecord> {
+  if (identifier.includes("@")) {
+    const store = await findStoreByEmail(identifier.toLowerCase());
+    if (store && verifyPassword(password, store.passwordHash)) return store;
+    throw new HttpError(401, "ইমেইল/মোবাইল নম্বর বা পাসওয়ার্ড সঠিক নয়।");
   }
-  return store;
+  const phone = normalizeBdPhone(identifier);
+  if (phone.ok) {
+    // One number can own more than one shop: the password decides which.
+    for (const store of await findStoresByPhone(phone.phone)) {
+      if (verifyPassword(password, store.passwordHash)) return store;
+    }
+  }
+  throw new HttpError(401, "ইমেইল/মোবাইল নম্বর বা পাসওয়ার্ড সঠিক নয়।");
 }

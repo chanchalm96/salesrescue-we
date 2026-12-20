@@ -344,6 +344,8 @@ const errorEn: Record<string, string> = {
   "এই স্টোরের অর্ডার পেজ পাওয়া যায়নি।": "This store's order page was not found.",
   "এই ইমেইলে আগেই অ্যাকাউন্ট আছে। লগইন করুন।": "An account with this email already exists. Please log in.",
   "ইমেইল বা পাসওয়ার্ড সঠিক নয়।": "Incorrect email or password.",
+  "ইমেইল/মোবাইল নম্বর বা পাসওয়ার্ড সঠিক নয়।": "Incorrect email/mobile number or password.",
+  "ইমেইল/মোবাইল নম্বর ও পাসওয়ার্ড দিন।": "Enter your email or mobile number and password.",
   "ইমেইল ও পাসওয়ার্ড দিন।": "Enter your email and password.",
   "অ্যাকাউন্ট তৈরি হয়েছে, কিন্তু স্টোর পড়া যায়নি।": "Account created, but the store could not be loaded.",
   "অনুরোধটি সম্পন্ন হয়নি।": "The request could not be completed.",

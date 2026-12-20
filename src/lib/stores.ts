@@ -229,6 +229,20 @@ export async function findStoreByEmail(email: string): Promise<StoreRecord | nul
   return rowFrom(rows);
 }
 
+/** Shops whose mobile number matches (last 10 digits, so 017…, +88017… and 88017… all match). */
+export async function findStoresByPhone(phone: string): Promise<StoreRecord[]> {
+  const digits = phone.replace(/\D/g, "").slice(-10);
+  if (digits.length !== 10) return [];
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT ${STORE_COLUMNS} FROM stores
+     WHERE phone IS NOT NULL AND right(regexp_replace(phone, '\\D', '', 'g'), 10) = $1
+     ORDER BY created_at DESC LIMIT 5`,
+    [digits],
+  );
+  return (Array.isArray(rows) ? rows : []).map((row) => mapStore(row as Record<string, unknown>));
+}
+
 export async function findStoreByApiKey(apiKey: string): Promise<StoreRecord | null> {
   const sql = getSql();
   const rows = await sql.query(`SELECT ${STORE_COLUMNS} FROM stores WHERE api_key = $1 LIMIT 1`, [apiKey]);

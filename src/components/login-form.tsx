@@ -38,16 +38,21 @@ export function LoginForm() {
   return (
     <AuthShell
       title={t("লগইন", "Log in")}
-      subtitle={t("আপনার স্টোর ড্যাশবোর্ডে ঢুকতে ইমেইল ও পাসওয়ার্ড দিন।", "Enter your email and password to open your store dashboard.")}
+      subtitle={t("আপনার স্টোর ড্যাশবোর্ডে ঢুকতে ইমেইল বা মোবাইল নম্বর আর পাসওয়ার্ড দিন।", "Enter your email or mobile number and password to open your store dashboard.")}
     >
       <DocTitle bn="লগইন — SalesRescue" en="Log in — SalesRescue" />
       <form className="grid gap-4" onSubmit={onSubmit}>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
-          {t("ইমেইল", "Email")}
+          {t("ইমেইল বা মোবাইল নম্বর", "Email or mobile number")}
           <input
             className={textField}
-            type="email"
-            autoComplete="email"
+            type="text"
+            inputMode="email"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder={t("you@gmail.com বা 017…", "you@gmail.com or 017…")}
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
