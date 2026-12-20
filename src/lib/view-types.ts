@@ -21,6 +21,8 @@ export type SessionStore = {
   wooOrders?: boolean;
   autoWcOrder?: boolean;
   alsoFacebook?: boolean;
+  /** A courier account (Steadfast) is connected, so leads can be booked from the panel. */
+  courierBooking?: string | null;
   access: StoreAccessView;
 };
 
@@ -75,6 +77,12 @@ export type LeadView = {
   wcOrderState?: string | null;
   wcOrderNumber?: string | null;
   wcOrderError?: string | null;
+  courierProvider?: string | null;
+  courierConsignmentId?: string | null;
+  courierTrackingCode?: string | null;
+  courierStatus?: string | null;
+  courierCod?: number | null;
+  courierError?: string | null;
 };
 
 export type OverviewStats = {

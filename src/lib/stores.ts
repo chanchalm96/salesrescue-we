@@ -66,6 +66,8 @@ export type StoreRecord = {
   /** The WordPress site the plugin last reported (where orders are pushed). */
   pluginSiteUrl: string | null;
   pluginVersion: string | null;
+  /** The courier whose account is connected for booking parcels ("steadfast"), or null. */
+  courierBooking: string | null;
   createdAt: string;
 };
 
@@ -78,7 +80,7 @@ const STORE_COLUMNS = `
   followup_enabled, followup_min_cart, followup_delay_hours, followup_template_bn,
   checkout_url, checkout_alert_open, checkout_checked_at, checkout_last_error,
   plan_id, paid_until, suspended, website_url, created_at,
-  wa_templates, review_link, allowed_domains, auto_wc_order, also_facebook, plugin_site_url, plugin_version,
+  wa_templates, review_link, allowed_domains, auto_wc_order, also_facebook, plugin_site_url, plugin_version, courier_booking_provider,
   (SELECT p.is_trial FROM plans p WHERE p.id = plan_id) AS plan_is_trial,
   (SELECT p.name FROM plans p WHERE p.id = plan_id) AS plan_name
 `;
@@ -132,6 +134,7 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     alsoFacebook: asBoolean(row.also_facebook, false),
     pluginSiteUrl: asText(row.plugin_site_url),
     pluginVersion: asText(row.plugin_version),
+    courierBooking: asText(row.courier_booking_provider),
     createdAt: String(row.created_at ?? ""),
   };
 }
@@ -173,6 +176,7 @@ export function sessionStore(store: StoreRecord) {
     wooOrders: Boolean(store.pluginVersion),
     autoWcOrder: store.autoWcOrder,
     alsoFacebook: store.alsoFacebook,
+    courierBooking: store.courierBooking,
     access: { ...storeAccess(store), trial: store.onTrial, planName: store.planName },
   };
 }

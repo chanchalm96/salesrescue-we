@@ -488,3 +488,17 @@ CREATE TABLE IF NOT EXISTS email_log (
   sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (store_id, kind, ref)
 );
+
+-- Courier booking (Steadfast first): the shop's own courier account, and each lead's parcel.
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS courier_booking_provider TEXT;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS courier_booking_keys TEXT;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS courier_webhook_token TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_provider TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_consignment_id TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_tracking_code TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_status TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_cod INT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_error TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_booked_at TIMESTAMPTZ;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_status_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS leads_courier_cid_idx ON leads (store_id, courier_consignment_id) WHERE courier_consignment_id IS NOT NULL;

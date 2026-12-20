@@ -299,6 +299,20 @@ export type DashboardCopy = {
 };
 
 const errorEn: Record<string, string> = {
+  "কুরিয়ার অ্যাকাউন্ট যুক্ত নেই। কানেকশন হাবে Steadfast-এর API Key বসান।": "No courier account is connected. Add your Steadfast API Key in the connections hub.",
+  "এই লিড আগেই কুরিয়ারে পাঠানো হয়েছে।": "This lead was already sent to the courier.",
+  "ব্লক করা লিড কুরিয়ারে পাঠানো যায় না।": "A blocked lead can't be sent to the courier.",
+  "লিডে পুরো ঠিকানা নেই। আগে ঠিকানা বসান।": "The lead has no full address. Add the address first.",
+  "সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।": "Enter a valid 11-digit mobile number.",
+  "পুরো ঠিকানা দিন (এলাকা, থানা, জেলা)।": "Enter the full address (area, thana, district).",
+  "COD টাকার পরিমাণ ঠিক নেই।": "The COD amount isn't valid.",
+  "এই লিড এখন কুরিয়ারে পাঠানো হচ্ছে। একটু পর রিফ্রেশ করুন।": "This lead is being sent to the courier right now. Refresh in a moment.",
+  "Steadfast-এর সার্ভারে পৌঁছানো যায়নি। একটু পরে আবার চেষ্টা করুন।": "Couldn't reach Steadfast. Try again in a moment.",
+  "Steadfast আপনার API Key বা Secret Key গ্রহণ করেনি। কানেকশন হাবে আবার বসান।": "Steadfast didn't accept your API Key or Secret Key. Enter them again in the connections hub.",
+  "Steadfast অর্ডার নিয়েছে কিনা বোঝা যায়নি। Steadfast প্যানেলে একবার দেখে নিন।": "Couldn't tell whether Steadfast took the order. Check your Steadfast panel.",
+  "Steadfast-এর API Key আর Secret Key দুটোই দিন।": "Enter both the Steadfast API Key and Secret Key.",
+  "কুরিয়ারে পাঠানো যায়নি।": "Couldn't send to the courier.",
+  "ব্যালান্স আনা যায়নি।": "Couldn't load the balance.",
   "কলের অবস্থা সঠিক নয়।": "That call status isn't valid.",
   "WhatsApp টেমপ্লেট সঠিক নয়।": "Those WhatsApp templates aren't valid.",
   "রিভিউ পেজের পূর্ণ লিংক দিন (https://...)।": "Enter the full review page link (https://...).",

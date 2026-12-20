@@ -1,5 +1,6 @@
 "use client";
 
+import { CourierCard } from "@/components/dashboard/courier-card";
 import { MessengerCard } from "@/components/dashboard/messenger-card";
 import { useI18n } from "@/components/dashboard/prefs";
 import { panel } from "@/components/dashboard/theme";
@@ -308,6 +309,7 @@ export function ConnectionsTab({
         ) : null}
       </section>
 
+      <CourierCard onOpenLeads={onOpenLeads} />
 
       {platform === "woocommerce" ? (
         <>

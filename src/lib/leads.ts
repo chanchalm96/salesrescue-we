@@ -30,8 +30,8 @@ export const PLACED_STATUS_SQL = `CASE
 
 /** WooCommerce statuses that mean the order will not ship. */
 const CANCELLED_EXTERNAL = `('cancelled', 'refunded', 'failed', 'trash')`;
-/** SQL: this order was not cancelled/refunded on the shop's site. */
-const NOT_CANCELLED_SQL = `COALESCE(external_status, '') NOT IN ${CANCELLED_EXTERNAL}`;
+/** SQL: this order was not cancelled/refunded on the shop's site, and the courier didn't return it. */
+const NOT_CANCELLED_SQL = `COALESCE(external_status, '') NOT IN ${CANCELLED_EXTERNAL} AND courier_status IS DISTINCT FROM 'cancelled'`;
 
 export const CALL_STATUSES = ["pending", "no_answer", "callback", "confirmed", "fake"] as const;
 export type CallStatus = (typeof CALL_STATUSES)[number];
@@ -68,6 +68,12 @@ export type LeadRecord = {
   wcOrderState: string | null;
   wcOrderNumber: string | null;
   wcOrderError: string | null;
+  courierProvider: string | null;
+  courierConsignmentId: string | null;
+  courierTrackingCode: string | null;
+  courierStatus: string | null;
+  courierCod: number | null;
+  courierError: string | null;
   /** Separate visits to checkout with this number (updates within 10 minutes count as one). */
   attemptCount: number;
   /** Earlier orders from the same number at this shop (only filled by the leads list). */
@@ -134,6 +140,12 @@ export function mapLead(row: Record<string, unknown>): LeadRecord {
     wcOrderState: asText(row.wc_order_state),
     wcOrderNumber: asText(row.wc_order_number),
     wcOrderError: asText(row.wc_order_error),
+    courierProvider: asText(row.courier_provider),
+    courierConsignmentId: asText(row.courier_consignment_id),
+    courierTrackingCode: asText(row.courier_tracking_code),
+    courierStatus: asText(row.courier_status),
+    courierCod: row.courier_cod === null || row.courier_cod === undefined ? null : asNumber(row.courier_cod, 0),
+    courierError: asText(row.courier_error),
     attemptCount: asNumber(row.attempt_count, 1),
     priorOrders: asNumber(row.prior_orders, 0),
     createdAt: String(row.created_at ?? ""),
@@ -153,7 +165,8 @@ const LEAD_RETURNING = `
   is_dhaka, product_summary, cart_value, status, risk_score, risk_level, courier_summary,
   cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id, external_status,
   call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at,
-  cart_items, shipping_cost, wc_order_state, wc_order_number, wc_order_error
+  cart_items, shipping_cost, wc_order_state, wc_order_number, wc_order_error,
+  courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_cod, courier_error
 `;
 
 export async function findOpenTestLead(storeId: string): Promise<LeadRecord | null> {
@@ -418,6 +431,7 @@ export async function listLeads(
         WHERE p.store_id = leads.store_id AND p.phone_normalized = leads.phone_normalized
           AND p.id <> leads.id AND p.status IN ('ordered', 'recovered')
           AND COALESCE(p.external_status, '') NOT IN ${CANCELLED_EXTERNAL}
+          AND p.courier_status IS DISTINCT FROM 'cancelled'
           AND p.source IS DISTINCT FROM 'test') AS prior_orders
      FROM leads
      WHERE ($4::text IS NULL OR call_status = $4)

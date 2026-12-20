@@ -1,0 +1,324 @@
+"use client";
+
+import { useI18n } from "@/components/dashboard/prefs";
+import { darkField, panel } from "@/components/dashboard/theme";
+import { api } from "@/lib/api-client";
+import type { LeadView } from "@/lib/view-types";
+import { ExternalLink, Truck, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+export const STEADFAST_COLOR = "#0F9D8A";
+
+type Tr = (bn: string, en: string) => string;
+
+const GREEN = "bg-[#10B981]/15 text-[#34D399]";
+const RED = "bg-[#EF4444]/15 text-[#FCA5A5]";
+const AMBER = "bg-[#F59E0B]/15 text-[#FBBF24]";
+const TEAL = "bg-[#0F9D8A]/20 text-[#5EEAD4]";
+
+/** The chip on a lead for its parcel's courier status. */
+export function courierStatusBadge(status: string | null | undefined, tr: Tr): { label: string; className: string } {
+  switch (status ?? "") {
+    case "booking":
+      return { label: tr("কুরিয়ারে যাচ্ছে…", "Booking…"), className: TEAL };
+    case "in_review":
+      return { label: tr("Steadfast: রিভিউতে", "Steadfast: in review"), className: TEAL };
+    case "pending":
+      return { label: tr("Steadfast: পথে আছে", "Steadfast: on the way"), className: TEAL };
+    case "hold":
+      return { label: tr("Steadfast: হোল্ডে", "Steadfast: on hold"), className: AMBER };
+    case "delivered_approval_pending":
+    case "delivered":
+      return { label: tr("Steadfast: ডেলিভারি হয়েছে", "Steadfast: delivered"), className: GREEN };
+    case "partial_delivered_approval_pending":
+    case "partial_delivered":
+      return { label: tr("Steadfast: আংশিক ডেলিভারি", "Steadfast: partly delivered"), className: AMBER };
+    case "cancelled_approval_pending":
+    case "cancelled":
+      return { label: tr("Steadfast: ফেরত/বাতিল", "Steadfast: returned"), className: RED };
+    default:
+      return { label: tr("Steadfast-এ পাঠানো", "Sent to Steadfast"), className: TEAL };
+  }
+}
+
+export function trackingUrl(code: string): string {
+  return `https://steadfast.com.bd/t/${encodeURIComponent(code)}`;
+}
+
+/** What the rider collects: products + delivery − advance already paid. */
+export function leadCod(lead: LeadView): number {
+  const items = lead.cartItems ?? [];
+  const itemsTotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const total = itemsTotal > 0 ? itemsTotal + (lead.shippingCost ?? 0) : lead.cartValue;
+  const advance = lead.advanceTrxId && lead.advanceRequired > 0 ? lead.advanceRequired : 0;
+  return Math.max(0, Math.round(total - advance));
+}
+
+/** "Send to courier": shows what Steadfast will get, lets the owner fix it, then books. */
+export function CourierBookDialog({ lead, onClose, onDone }: { lead: LeadView; onClose: () => void; onDone: (lead: LeadView | null) => void }) {
+  const { tr, taka, message } = useI18n();
+  const [name, setName] = useState(lead.customerName ?? "");
+  const [phone, setPhone] = useState(lead.phoneNormalized ?? lead.phoneRaw ?? "");
+  const [address, setAddress] = useState(lead.address ?? "");
+  const [cod, setCod] = useState(String(leadCod(lead)));
+  const [note, setNote] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(lead.courierError ?? "");
+  const [booked, setBooked] = useState<LeadView | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const advance = lead.advanceTrxId && lead.advanceRequired > 0 ? lead.advanceRequired : 0;
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  const addressShort = address.trim().length < 8;
+
+  async function book() {
+    setPending(true);
+    setError("");
+    try {
+      const body = await api<{ lead: LeadView | null }>(`/api/dashboard/leads/${lead.id}/courier`, {
+        method: "POST",
+        body: JSON.stringify({ name, phone, address, cod: cod === "" ? undefined : Number(cod), note }),
+      });
+      setBooked(body.lead);
+      onDone(body.lead);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "কুরিয়ারে পাঠানো যায়নি।");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="courier-book-title"
+        className={`${panel} max-h-[92vh] w-full max-w-lg overflow-y-auto p-5`}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="courier-book-title" className="text-lg font-semibold text-white">
+              {tr("Steadfast-এ পার্সেল বুক করুন", "Book the parcel with Steadfast")}
+            </h2>
+            <p className="mt-1 text-sm text-[#94A3B8]">
+              {tr("তথ্যগুলো একবার মিলিয়ে নিন। দরকার হলে এখানেই ঠিক করুন।", "Check the details once and fix anything here.")}
+            </p>
+          </div>
+          <button ref={closeRef} type="button" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 text-[#94A3B8]" onClick={onClose} aria-label={tr("বন্ধ করুন", "Close")}>
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {booked ? (
+          <div role="status" className="mt-4 rounded-2xl border border-[#10B981]/30 bg-[#10B981]/10 p-4 text-sm leading-6 text-[#34D399]">
+            <p className="font-semibold">{tr("পার্সেল বুক হয়েছে ✓", "Parcel booked ✓")}</p>
+            <p className="mt-1 text-white">
+              {tr("Consignment ID", "Consignment ID")}: <span className="font-numeric">{booked.courierConsignmentId}</span>
+            </p>
+            {booked.courierTrackingCode ? (
+              <a className="mt-2 inline-flex items-center gap-1.5 font-semibold underline" href={trackingUrl(booked.courierTrackingCode)} target="_blank" rel="noreferrer">
+                {tr("ট্র্যাকিং দেখুন", "Track the parcel")} <span className="font-numeric">{booked.courierTrackingCode}</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            ) : null}
+            <p className="mt-2 text-[#94A3B8]">
+              {tr("ডেলিভারি বা ফেরত হলে এখানে নিজে থেকে আপডেট হবে।", "Delivery or return will update here on its own.")}
+            </p>
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-3">
+            <label className="grid gap-1 text-sm font-semibold text-white">
+              {tr("কাস্টমারের নাম", "Customer name")}
+              <input className={darkField} value={name} maxLength={100} onChange={(event) => setName(event.target.value)} />
+            </label>
+            <label className="grid gap-1 text-sm font-semibold text-white">
+              {tr("মোবাইল নম্বর", "Mobile number")}
+              <input className={`${darkField} font-numeric`} inputMode="tel" value={phone} maxLength={20} onChange={(event) => setPhone(event.target.value)} />
+            </label>
+            <label className="grid gap-1 text-sm font-semibold text-white">
+              {tr("পুরো ঠিকানা", "Full address")}
+              <textarea className={`${darkField} min-h-20`} value={address} maxLength={250} onChange={(event) => setAddress(event.target.value)} placeholder={tr("বাসা/রোড, এলাকা, থানা, জেলা", "House/road, area, thana, district")} />
+              {addressShort ? (
+                <span className="text-xs font-normal text-[#FBBF24]">{tr("ঠিকানা অসম্পূর্ণ। এলাকা, থানা আর জেলা লিখুন, নইলে পার্সেল ফেরত আসতে পারে।", "The address looks incomplete. Add area, thana and district, or the parcel may come back.")}</span>
+              ) : null}
+            </label>
+            <label className="grid gap-1 text-sm font-semibold text-white">
+              {tr("কাস্টমারের কাছ থেকে আদায় (COD, ৳)", "Collect from customer (COD, ৳)")}
+              <input className={`${darkField} font-numeric`} inputMode="numeric" value={cod} onChange={(event) => setCod(event.target.value.replace(/[^\d]/g, ""))} />
+              <span className="text-xs font-normal text-[#94A3B8]">
+                {advance > 0
+                  ? tr(`অগ্রিম ${taka(advance)} বাদ দিয়ে হিসাব করা হয়েছে।`, `The ${taka(advance)} advance is already taken off.`)
+                  : tr("পুরো টাকা আগে নিয়ে থাকলে 0 দিন।", "Put 0 if the customer already paid in full.")}
+              </span>
+            </label>
+            <label className="grid gap-1 text-sm font-semibold text-white">
+              {tr("রাইডারের জন্য নোট (ঐচ্ছিক)", "Note for the rider (optional)")}
+              <input className={darkField} value={note} maxLength={250} onChange={(event) => setNote(event.target.value)} placeholder={tr("যেমন: বিকেলে ডেলিভারি দিন", "e.g. deliver in the afternoon")} />
+            </label>
+          </div>
+        )}
+
+        {error && !booked ? (
+          <p role="alert" className="mt-4 rounded-2xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-sm leading-6 text-[#FCA5A5]">
+            {message(error)}
+          </p>
+        ) : null}
+
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          {booked ? (
+            <button type="button" className="glow-btn sm:col-span-2" onClick={onClose}>
+              {tr("ঠিক আছে", "Done")}
+            </button>
+          ) : (
+            <>
+              <button type="button" className="glow-btn gap-1.5" disabled={pending || !phone.trim() || addressShort} onClick={() => void book()}>
+                <Truck className="h-4 w-4" aria-hidden="true" />
+                {pending ? tr("বুক করা হচ্ছে…", "Booking…") : tr("Steadfast-এ বুক করুন", "Book with Steadfast")}
+              </button>
+              <button type="button" className="min-h-11 rounded-full border border-white/10 px-4 text-sm font-semibold text-white" onClick={onClose}>
+                {tr("বাতিল", "Cancel")}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type BulkResult = { id: string; ok: boolean; error?: string };
+
+/** Above the leads list: "N confirmed leads are waiting — send them all". */
+export function CourierBulkBar({ refreshKey, onBooked }: { refreshKey: number; onBooked: () => void }) {
+  const { tr, count, message } = useI18n();
+  const [waiting, setWaiting] = useState(0);
+  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<{ booked: number; failed: BulkResult[]; remaining: number } | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<{ connected: boolean; waiting: number }>("/api/dashboard/courier", { signal: controller.signal })
+      .then((data) => setWaiting(data.connected ? data.waiting : 0))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [refreshKey]);
+
+  async function sendAll() {
+    setPending(true);
+    setError("");
+    try {
+      const body = await api<{ booked: number; results: BulkResult[]; remaining: number }>("/api/dashboard/courier/bulk", { method: "POST", body: "{}" });
+      setResult({ booked: body.booked, failed: body.results.filter((item) => !item.ok), remaining: body.remaining });
+      setConfirming(false);
+      onBooked();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "পাঠানো যায়নি।");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (!waiting && !result) return null;
+  return (
+    <section className={`${panel} p-4`} style={{ borderColor: `${STEADFAST_COLOR}66` }}>
+      {waiting > 0 ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-center gap-2 text-sm font-semibold text-white">
+            <Truck className="h-4 w-4 shrink-0 text-[#5EEAD4]" aria-hidden="true" />
+            {tr(`${count(waiting)}টা কনফার্ম লিড কুরিয়ারে পাঠানো বাকি`, `${waiting} confirmed ${waiting === 1 ? "lead is" : "leads are"} waiting for the courier`)}
+          </p>
+          {confirming ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-semibold text-white disabled:opacity-60" style={{ background: STEADFAST_COLOR }} disabled={pending} onClick={() => void sendAll()}>
+                {pending ? tr("পাঠানো হচ্ছে…", "Sending…") : tr(`হ্যাঁ, ${count(Math.min(waiting, 30))}টা পাঠান`, `Yes, send ${Math.min(waiting, 30)}`)}
+              </button>
+              <button type="button" className="min-h-11 rounded-full border border-white/10 px-4 text-sm font-semibold text-white" disabled={pending} onClick={() => setConfirming(false)}>
+                {tr("না", "No")}
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white" style={{ background: STEADFAST_COLOR }} onClick={() => setConfirming(true)}>
+              <Truck className="h-4 w-4" aria-hidden="true" />
+              {tr("সব Steadfast-এ পাঠান", "Send all to Steadfast")}
+            </button>
+          )}
+        </div>
+      ) : null}
+      {confirming ? (
+        <p className="mt-2 text-xs leading-5 text-[#94A3B8]">
+          {tr("লিডে যে নাম, নম্বর, ঠিকানা আর টাকা আছে সেটাই যাবে। ঠিকানা অসম্পূর্ণ লিডগুলো বাদ থাকবে।", "Each lead goes with the name, number, address and amount it has. Leads with an incomplete address are skipped.")}
+        </p>
+      ) : null}
+      {result ? (
+        <div role="status" className="mt-3 rounded-2xl border border-white/10 p-3 text-sm leading-6">
+          <p className="font-semibold text-[#34D399]">{tr(`${count(result.booked)}টা পার্সেল বুক হয়েছে।`, `${result.booked} parcels booked.`)}</p>
+          {result.failed.length ? (
+            <p className="text-[#FBBF24]">
+              {tr(`${count(result.failed.length)}টা যায়নি: `, `${result.failed.length} not sent: `)}
+              {message(result.failed[0]?.error ?? "")}
+              {result.failed.length > 1 ? tr(" (বাকিগুলোর কারণ লিডে দেখুন)", " (see each lead for the reason)") : ""}
+            </p>
+          ) : null}
+          {result.remaining > 0 ? <p className="text-[#94A3B8]">{tr("আরও লিড বাকি আছে, আবার চাপুন।", "More are waiting; press again.")}</p> : null}
+        </div>
+      ) : null}
+      {error ? (
+        <p role="alert" className="mt-3 text-sm text-[#FCA5A5]">
+          {message(error)}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+export function CourierChip({ lead }: { lead: LeadView }) {
+  const { tr } = useI18n();
+  if (lead.courierConsignmentId || lead.courierStatus === "booking") {
+    const badge = courierStatusBadge(lead.courierStatus, tr);
+    const inner = (
+      <>
+        <Truck className="h-3.5 w-3.5" aria-hidden="true" />
+        {badge.label}
+      </>
+    );
+    return lead.courierTrackingCode ? (
+      <a
+        className={`inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold underline-offset-2 hover:underline ${badge.className}`}
+        href={trackingUrl(lead.courierTrackingCode)}
+        target="_blank"
+        rel="noreferrer"
+        title={tr(`ট্র্যাকিং: ${lead.courierTrackingCode}`, `Tracking: ${lead.courierTrackingCode}`)}
+      >
+        {inner}
+      </a>
+    ) : (
+      <span className={`inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold ${badge.className}`}>{inner}</span>
+    );
+  }
+  if (lead.courierError) {
+    return (
+      <span className={`inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold ${RED}`} title={lead.courierError}>
+        <Truck className="h-3.5 w-3.5" aria-hidden="true" />
+        {tr("কুরিয়ারে যায়নি", "Courier booking failed")}
+      </span>
+    );
+  }
+  return null;
+}

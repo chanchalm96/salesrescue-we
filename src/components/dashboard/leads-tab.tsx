@@ -2,6 +2,7 @@
 
 import { OrderLinkBar } from "@/components/dashboard/order-link-bar";
 import { CourierDetailDialog } from "@/components/dashboard/courier-detail";
+import { CourierBookDialog, CourierBulkBar, CourierChip, STEADFAST_COLOR } from "@/components/dashboard/courier-ship";
 import { useI18n } from "@/components/dashboard/prefs";
 import { api } from "@/lib/api-client";
 import { formatLeadWhen } from "@/lib/locale-format";
@@ -10,7 +11,7 @@ import { darkField, panel } from "@/components/dashboard/theme";
 import type { LeadView } from "@/lib/view-types";
 import { DISTRICT_BN, parseCustomerMessage } from "@/lib/message-parse";
 import { DEFAULT_WA_TEMPLATES, normalizeWaTemplates, renderWaTemplate, type WaTemplate } from "@/lib/wa-templates";
-import { BellRing, ChevronDown, ClipboardPaste, ShoppingCart, Flame, History, MessageCircle, NotebookPen, Phone, RotateCcw, Search, X } from "lucide-react";
+import { BellRing, ChevronDown, ClipboardPaste, ShoppingCart, Truck, Flame, History, MessageCircle, NotebookPen, Phone, RotateCcw, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked" | "closed";
@@ -114,6 +115,7 @@ function wooStatusBadge(status: string | null | undefined, tr: (bn: string, en: 
 export function LeadsTab({
   storeName = "",
   wooOrders = false,
+  courierBooking = false,
   manualOpen = false,
   onManualOpenChange,
   onChanged,
@@ -124,6 +126,8 @@ export function LeadsTab({
   /** Shown as the page order link bar when the shop sells on a Facebook page. */
   orderSlug?: string;
   wooOrders?: boolean;
+  /** A courier account is connected: show "Send to courier". */
+  courierBooking?: boolean;
   manualOpen?: boolean;
   onManualOpenChange?: (open: boolean) => void;
   onChanged?: () => void;
@@ -154,6 +158,9 @@ export function LeadsTab({
   const [courierLead, setCourierLead] = useState<LeadView | null>(null);
   const closeCourier = useCallback(() => setCourierLead(null), []);
   const closeWoo = useCallback(() => setWooLead(null), []);
+  const [shipLead, setShipLead] = useState<LeadView | null>(null);
+  const closeShip = useCallback(() => setShipLead(null), []);
+  const [courierTick, setCourierTick] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -278,7 +285,7 @@ export function LeadsTab({
     seenTick.current = liveTick;
     const active = document.activeElement;
     const typing = active instanceof HTMLElement && active.matches("input, textarea, select, [contenteditable=true]");
-    const busy = typing || Boolean(query) || Boolean(wooLead || courierLead || profilePhone || manualOpen || waMenu);
+    const busy = typing || Boolean(query) || Boolean(wooLead || courierLead || shipLead || profilePhone || manualOpen || waMenu);
     if (busy) {
       setWaiting((value) => value + added);
       return;
@@ -291,7 +298,7 @@ export function LeadsTab({
         setDueCallbacks(data.dueCallbacks);
       })
       .catch(() => undefined);
-  }, [liveTick, status, query, call, wooLead, courierLead, profilePhone, manualOpen, waMenu]);
+  }, [liveTick, status, query, call, wooLead, courierLead, shipLead, profilePhone, manualOpen, waMenu]);
 
   async function act(id: string, body: Record<string, unknown>) {
     setNotice("");
@@ -497,6 +504,18 @@ export function LeadsTab({
         />
       ) : null}
 
+      {shipLead ? (
+        <CourierBookDialog
+          lead={shipLead}
+          onClose={closeShip}
+          onDone={(updated) => {
+            if (updated) updateLocal(updated);
+            setCourierTick((value) => value + 1);
+          }}
+        />
+      ) : null}
+      {courierBooking ? <CourierBulkBar refreshKey={courierTick + liveTick} onBooked={() => void load()} /> : null}
+
       {manualOpen ? (
         <ManualLead
           onClose={closeManual}
@@ -587,6 +606,7 @@ export function LeadsTab({
                       {tr("Woo অর্ডার হয়নি", "Woo order failed")}
                     </span>
                   ) : null}
+                  <CourierChip lead={lead} />
                   {lead.source === "test" ? (
                     <span className="inline-flex min-h-7 items-center rounded-full bg-[#F59E0B]/15 px-2.5 text-xs font-semibold text-[#FBBF24]">
                       {copy.testBadge}
@@ -696,6 +716,17 @@ export function LeadsTab({
                       </div>
                     ) : null}
                   </div>
+                ) : null}
+                {courierBooking && !wooCancelled && lead.status !== "blocked" && lead.status !== "closed" && !lead.courierConsignmentId && lead.courierStatus !== "booking" ? (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-white"
+                    style={{ background: STEADFAST_COLOR, color: "#ffffff" }}
+                    onClick={() => setShipLead(lead)}
+                  >
+                    <Truck className="h-4 w-4" aria-hidden="true" />
+                    {lead.courierError ? tr("আবার কুরিয়ারে পাঠান", "Send to courier again") : tr("কুরিয়ারে পাঠান", "Send to courier")}
+                  </button>
                 ) : null}
                 {wooOrders && !wooCancelled && lead.status !== "blocked" && lead.status !== "closed" && lead.wcOrderState !== "created" ? (
                   <button

@@ -49,8 +49,8 @@ async function storeHistory(storeId: string, phone: string, excludeLeadId?: stri
   const rows = await sql.query(
     `SELECT
        COUNT(*) FILTER (WHERE status <> 'incomplete')::int AS total,
-       COUNT(*) FILTER (WHERE status IN ('ordered', 'recovered'))::int AS delivered,
-       COUNT(*) FILTER (WHERE status = 'blocked')::int AS cancelled
+       COUNT(*) FILTER (WHERE status IN ('ordered', 'recovered') AND courier_status IS DISTINCT FROM 'cancelled')::int AS delivered,
+       COUNT(*) FILTER (WHERE status = 'blocked' OR courier_status = 'cancelled')::int AS cancelled
      FROM leads
      WHERE store_id = $1
        AND phone_normalized = $2

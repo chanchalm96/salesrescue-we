@@ -1,0 +1,241 @@
+"use client";
+
+import { STEADFAST_COLOR } from "@/components/dashboard/courier-ship";
+import { useI18n } from "@/components/dashboard/prefs";
+import { darkField, panel } from "@/components/dashboard/theme";
+import { api } from "@/lib/api-client";
+import { Check, CheckCircle2, ChevronDown, Copy, Eye, EyeOff, Truck } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+type Settings = {
+  connected: boolean;
+  provider: string | null;
+  balance: number | null;
+  balanceError: string | null;
+  webhookUrl: string;
+  webhookToken: string | null;
+  apiKeyHint: string | null;
+  waiting: number;
+};
+
+function CopyField({ label, value }: { label: string; value: string }) {
+  const { tr } = useI18n();
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return (
+    <div className="grid gap-1">
+      <span className="text-xs font-semibold text-[#94A3B8]">{label}</span>
+      <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 p-2">
+        <code className="font-numeric min-w-0 flex-1 truncate text-xs text-white">{value}</code>
+        <button type="button" className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-white/10 px-3 text-xs font-semibold text-white" onClick={() => void copy()}>
+          {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+          {copied ? tr("কপি হয়েছে", "Copied") : tr("কপি", "Copy")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Connections hub: connect the shop's Steadfast account so leads can be booked from the panel. */
+export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
+  const { tr, taka, count, message } = useI18n();
+  const router = useRouter();
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [apiKey, setApiKey] = useState("");
+  const [secretKey, setSecretKey] = useState("");
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [confirmOff, setConfirmOff] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<Settings>("/api/dashboard/courier?balance=1", { signal: controller.signal })
+      .then(setSettings)
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  async function connect() {
+    setBusy("connect");
+    setError("");
+    setNotice("");
+    try {
+      const next = await api<Settings>("/api/dashboard/courier", { method: "POST", body: JSON.stringify({ apiKey, secretKey }) });
+      setSettings(next);
+      setApiKey("");
+      setSecretKey("");
+      setEditing(false);
+      setNotice(tr("Steadfast যুক্ত হয়েছে। এখন লিডে \"কুরিয়ারে পাঠান\" বোতাম দেখাবে।", "Steadfast is connected. Leads now show \"Send to courier\"."));
+      router.refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "যুক্ত করা যায়নি।");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function disconnect() {
+    setBusy("disconnect");
+    setError("");
+    setNotice("");
+    try {
+      const next = await api<Settings>("/api/dashboard/courier", { method: "POST", body: JSON.stringify({ action: "disconnect" }) });
+      setSettings(next);
+      setConfirmOff(false);
+      router.refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "কাজটি হয়নি।");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const connected = Boolean(settings?.connected);
+  const showForm = !connected || editing;
+
+  return (
+    <section className={`${panel} p-5 sm:p-6`} style={{ borderColor: `${STEADFAST_COLOR}66` }} aria-labelledby="courier-card-title">
+      <div className="flex items-start gap-3">
+        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: STEADFAST_COLOR }}>
+          <Truck className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold tracking-wide text-[#5EEAD4]">{tr("কুরিয়ার বুকিং", "Courier booking")}</p>
+          <h2 id="courier-card-title" className="mt-0.5 text-lg font-semibold text-white">
+            {tr("Steadfast অ্যাকাউন্ট যুক্ত করুন", "Connect your Steadfast account")}
+          </h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-[#94A3B8]">
+            {tr(
+              "কল করে কনফার্ম করার পর লিড থেকে এক ক্লিকে পার্সেল বুক হবে। Steadfast-এর সাইটে আবার টাইপ করতে হবে না। ডেলিভারি বা ফেরতের খবর এখানে নিজে থেকে আসবে।",
+              "After a call confirms the order, book the parcel from the lead in one click, without typing it again on Steadfast. Delivery and returns update here on their own.",
+            )}
+          </p>
+        </div>
+      </div>
+
+      {connected && settings ? (
+        <div className="mt-4 rounded-2xl border border-[#10B981]/30 bg-[#10B981]/10 p-4 text-sm">
+          <p className="flex flex-wrap items-center gap-2 font-semibold text-[#34D399]">
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            {tr("Steadfast যুক্ত আছে", "Steadfast is connected")}
+            {settings.apiKeyHint ? <span className="font-numeric text-xs font-normal text-[#94A3B8]">API Key {settings.apiKeyHint}</span> : null}
+          </p>
+          {settings.balance !== null ? (
+            <p className="mt-1 text-white">
+              {tr("Steadfast ব্যালান্স", "Steadfast balance")}: <span className="font-numeric font-semibold">{taka(settings.balance)}</span>
+            </p>
+          ) : null}
+          {settings.balanceError ? <p className="mt-1 text-[#FBBF24]">{message(settings.balanceError)}</p> : null}
+          {settings.waiting > 0 ? (
+            <button type="button" className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white" style={{ background: STEADFAST_COLOR }} onClick={() => onOpenLeads?.()}>
+              <Truck className="h-4 w-4" aria-hidden="true" />
+              {tr(`${count(settings.waiting)}টা কনফার্ম লিড পাঠানো বাকি · লিডে যান`, `${settings.waiting} confirmed leads waiting · open Leads`)}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {showForm ? (
+        <div className="mt-4 grid gap-3">
+          <ol className="grid list-decimal gap-1 pl-5 text-sm leading-6 text-[#CBD5E1]">
+            <li>{tr("steadfast.com.bd-তে লগইন করুন।", "Log in at steadfast.com.bd.")}</li>
+            <li>{tr("বাম মেনু থেকে API-তে যান। সেখানে API Key আর Secret Key পাবেন (না থাকলে Generate চাপুন)।", "Open API in the left menu to find your API Key and Secret Key (press Generate if there are none).")}</li>
+            <li>{tr("দুটো কপি করে নিচে বসিয়ে \"যুক্ত করুন\" চাপুন।", "Copy both below and press \"Connect\".")}</li>
+          </ol>
+          <label className="grid gap-1 text-sm font-semibold text-white">
+            API Key
+            <input className={`${darkField} font-numeric`} type={show ? "text" : "password"} autoComplete="off" value={apiKey} onChange={(event) => setApiKey(event.target.value)} />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold text-white">
+            Secret Key
+            <input className={`${darkField} font-numeric`} type={show ? "text" : "password"} autoComplete="off" value={secretKey} onChange={(event) => setSecretKey(event.target.value)} />
+          </label>
+          <button type="button" className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-[#94A3B8]" onClick={() => setShow((value) => !value)}>
+            {show ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
+            {show ? tr("লুকান", "Hide") : tr("দেখান", "Show")}
+          </button>
+          <p className="text-xs leading-5 text-[#94A3B8]">{tr("Key দুটো গোপন অবস্থায় (encrypted) রাখা হয়। কারও সাথে শেয়ার করবেন না।", "Both keys are stored encrypted. Don't share them with anyone.")}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: STEADFAST_COLOR }} disabled={busy !== "" || apiKey.trim().length < 8 || secretKey.trim().length < 8} onClick={() => void connect()}>
+              {busy === "connect" ? tr("যাচাই করা হচ্ছে…", "Checking…") : tr("যুক্ত করুন", "Connect")}
+            </button>
+            {editing ? (
+              <button type="button" className="min-h-11 rounded-full border border-white/10 px-4 text-sm font-semibold text-white" onClick={() => setEditing(false)}>
+                {tr("বাতিল", "Cancel")}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {connected && settings?.webhookToken ? (
+        <details className="group mt-4 rounded-2xl border border-white/10 p-4">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-white">
+            {tr("ডেলিভারির খবর সাথে সাথে পেতে (Webhook, প্রস্তাবিত)", "Get delivery updates instantly (webhook, recommended)")}
+            <ChevronDown className="h-4 w-4 shrink-0 text-[#94A3B8] transition group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+            {tr(
+              "এটা না দিলেও প্যানেল খোলা থাকলে কিছুক্ষণ পরপর স্ট্যাটাস আপডেট হবে। দিলে ডেলিভারি বা ফেরত হওয়ামাত্র খবর আসবে, ফোনে notification-ও যাবে।",
+              "Without it, statuses still update every so often while the panel is open. With it, deliveries and returns arrive the moment they happen, with a phone notification.",
+            )}
+          </p>
+          <ol className="mt-2 grid list-decimal gap-1 pl-5 text-sm leading-6 text-[#CBD5E1]">
+            <li>{tr("Steadfast প্যানেলে API → Webhook-এ যান।", "In Steadfast, open API → Webhook.")}</li>
+            <li>{tr("Callback URL-এ নিচের লিংক, আর Auth Token-এ নিচের টোকেন বসান।", "Paste the link below as the Callback URL and the token as the Auth Token.")}</li>
+            <li>{tr("Save চাপুন।", "Press Save.")}</li>
+          </ol>
+          <div className="mt-3 grid gap-3">
+            <CopyField label="Callback URL" value={settings.webhookUrl} />
+            <CopyField label="Auth Token" value={settings.webhookToken} />
+          </div>
+        </details>
+      ) : null}
+
+      {connected && !editing ? (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" className="min-h-10 rounded-full border border-white/10 px-4 text-sm font-semibold text-white" onClick={() => setEditing(true)}>
+            {tr("Key বদলান", "Change keys")}
+          </button>
+          {confirmOff ? (
+            <>
+              <button type="button" className="min-h-10 rounded-full border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 text-sm font-semibold text-[#FCA5A5] disabled:opacity-60" disabled={busy !== ""} onClick={() => void disconnect()}>
+                {busy === "disconnect" ? tr("সরানো হচ্ছে…", "Removing…") : tr("হ্যাঁ, সংযোগ সরান", "Yes, disconnect")}
+              </button>
+              <button type="button" className="min-h-10 rounded-full border border-white/10 px-4 text-sm font-semibold text-white" onClick={() => setConfirmOff(false)}>
+                {tr("না", "No")}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="min-h-10 rounded-full border border-[#EF4444]/40 px-4 text-sm font-semibold text-[#FCA5A5]" onClick={() => setConfirmOff(true)}>
+              {tr("সংযোগ সরান", "Disconnect")}
+            </button>
+          )}
+        </div>
+      ) : null}
+
+      {notice ? (
+        <p role="status" className="mt-4 rounded-2xl border border-[#10B981]/30 bg-[#10B981]/10 px-4 py-3 text-sm leading-6 text-[#34D399]">
+          {notice}
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="mt-4 rounded-2xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-sm leading-6 text-[#FCA5A5]">
+          {message(error)}
+        </p>
+      ) : null}
+    </section>
+  );
+}
