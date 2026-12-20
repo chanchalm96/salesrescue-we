@@ -52,7 +52,7 @@ export function AuthShell({
             </Link>
             <PagePrefs />
           </div>
-          <div className="mt-8 lg:mt-auto lg:mb-8 lg:max-w-xl">
+          <div className="mt-8 w-full lg:mx-auto lg:my-auto lg:max-w-xl lg:pb-16">
             <p className="inline-flex rounded-full border border-white/15 bg-white/10 px-3 py-1 text-sm font-medium">{t("স্টোর ড্যাশবোর্ড", "Store dashboard")}</p>
             <h2 className="mt-4 text-2xl font-semibold leading-snug tracking-tight text-balance text-white sm:text-4xl sm:leading-[1.2]">
               {t("অসম্পূর্ণ অর্ডার ফিরিয়ে আনুন,", "Recover abandoned orders,")}{" "}
