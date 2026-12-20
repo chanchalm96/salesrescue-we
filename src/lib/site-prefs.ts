@@ -1,6 +1,7 @@
 "use client";
 
 import { setDashboardLocale, useDashboardLocale } from "@/components/dashboard/prefs";
+import { APP_THEME_KEY, inApp } from "@/components/dashboard/pref-keys";
 import { SITE_THEME_KEY } from "@/lib/site-pref-keys";
 import type { DashboardLocale } from "@/lib/locale-format";
 import { useCallback, useSyncExternalStore } from "react";
@@ -26,7 +27,7 @@ function subscribe(onChange: () => void) {
 
 function readTheme(): SiteTheme {
   try {
-    return localStorage.getItem(SITE_THEME_KEY) === "dark" ? "dark" : "light";
+    return localStorage.getItem(inApp() ? APP_THEME_KEY : SITE_THEME_KEY) === "dark" ? "dark" : "light";
   } catch {
     return "light";
   }
@@ -38,7 +39,7 @@ export function applySiteTheme() {
 
 export function setSiteTheme(theme: SiteTheme) {
   try {
-    localStorage.setItem(SITE_THEME_KEY, theme);
+    localStorage.setItem(inApp() ? APP_THEME_KEY : SITE_THEME_KEY, theme);
   } catch {
     /* private mode or blocked storage */
   }

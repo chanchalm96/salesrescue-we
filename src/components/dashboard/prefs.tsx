@@ -1,7 +1,7 @@
 "use client";
 
 import { copy, localizeCourierLabel, translateMessage } from "@/components/dashboard/copy";
-import { LOCALE_KEY, THEME_KEY } from "@/components/dashboard/pref-keys";
+import { APP_THEME_KEY, inApp, LOCALE_KEY, THEME_KEY } from "@/components/dashboard/pref-keys";
 import {
   formatCountLocale,
   formatIndexLocale,
@@ -28,9 +28,11 @@ function subscribe(onChange: () => void) {
 
 function readTheme(): DashboardTheme {
   try {
+    // In the app light is the default; in the browser the dashboard defaults to dark.
+    if (inApp()) return localStorage.getItem(APP_THEME_KEY) === "dark" ? "dark" : "light";
     return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
   } catch {
-    return "dark";
+    return inApp() ? "light" : "dark";
   }
 }
 
@@ -54,7 +56,7 @@ export function applyDashboardPreferences() {
 
 export function setDashboardTheme(theme: DashboardTheme) {
   try {
-    localStorage.setItem(THEME_KEY, theme);
+    localStorage.setItem(inApp() ? APP_THEME_KEY : THEME_KEY, theme);
   } catch {
     /* private mode or blocked storage */
   }
