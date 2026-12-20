@@ -5,6 +5,7 @@ import { hashPassword, hashSessionToken } from "@/lib/auth";
 import { hashIp, requestClientIp } from "@/lib/courier-access";
 import { getSql } from "@/lib/db";
 import { HttpError } from "@/lib/http";
+import { resetCodeEmail } from "@/lib/email-templates";
 import { mailConfigured, sendMail } from "@/lib/mailer";
 import { dhakaTodayKey } from "@/lib/overview-series";
 import { normalizeBdPhone } from "@/lib/phone";
@@ -95,22 +96,12 @@ export async function requestPasswordReset(request: Request, raw: string): Promi
     `INSERT INTO password_resets (identifier, code_hash, expires_at) VALUES ($1, $2, now() + ($3::int * interval '1 minute'))`,
     [id.key, codeHash(id.key, code), CODE_MINUTES],
   );
-  const storeName = stores[0].name;
   try {
     if (id.channel === "email" && id.email) {
-      await sendMail({
-        to: id.email,
-        subject: `SalesRescue কোড: ${code}`,
-        text: `${storeName} — পাসওয়ার্ড রিসেট কোড: ${code}\n\nকোডটা ${CODE_MINUTES} মিনিট কাজ করবে। আপনি না চাইলে এই ইমেইল উপেক্ষা করুন, কিছুই বদলাবে না।\n\nYour SalesRescue password reset code is ${code}. It expires in ${CODE_MINUTES} minutes.`,
-        html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#0f172a">
-<h2 style="margin:0 0 8px">SalesRescue</h2>
-<p style="margin:0 0 16px;color:#475569">${escapeHtml(storeName)} — পাসওয়ার্ড রিসেট</p>
-<p style="font-size:32px;letter-spacing:8px;font-weight:bold;margin:0 0 16px">${code}</p>
-<p style="color:#475569;margin:0 0 8px">কোডটা ${CODE_MINUTES} মিনিট কাজ করবে। আপনি না চাইলে এই ইমেইল উপেক্ষা করুন, কিছুই বদলাবে না।</p>
-<p style="color:#94a3b8;font-size:12px;margin:0">Your password reset code. It expires in ${CODE_MINUTES} minutes.</p></div>`,
-      });
+      const mail = resetCodeEmail({ code, minutes: CODE_MINUTES, storeName: stores[0].name, ownerName: stores[0].ownerName });
+      await sendMail({ to: id.email, ...mail });
     } else if (id.phone && sms) {
-      const message = `SalesRescue কোড: ${code}। ${CODE_MINUTES} মিনিট কাজ করবে। কাউকে বলবেন না।`;
+      const message = `SalesRescue কোড: ${code}। ১০ মিনিট কাজ করবে। কাউকে বলবেন না।`;
       if (sms.provider === "greenweb") await sendGreenweb(sms.apiKey, id.phone, message);
       else await sendBulkSmsBd(sms.apiKey, sms.senderId, id.phone, message);
     }
@@ -157,6 +148,3 @@ export async function completePasswordReset(raw: string, code: string, password:
   return stores[0];
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
-}
