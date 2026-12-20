@@ -373,6 +373,7 @@ export function DashboardApp({
               onManualOpenChange={setLeadOpen}
               onChanged={() => setRefreshKey((value) => value + 1)}
               liveTick={liveTick}
+              orderSlug={store.platform === "facebook" || store.alsoFacebook ? store.slug : ""}
             />
           ) : null}
           {tab === "risk" ? (

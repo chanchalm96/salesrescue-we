@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderLinkBar } from "@/components/dashboard/order-link-bar";
 import { CourierDetailDialog } from "@/components/dashboard/courier-detail";
 import { useI18n } from "@/components/dashboard/prefs";
 import { api } from "@/lib/api-client";
@@ -88,8 +89,11 @@ export function LeadsTab({
   onManualOpenChange,
   onChanged,
   liveTick = 0,
+  orderSlug = "",
 }: {
   storeName?: string;
+  /** Shown as the page order link bar when the shop sells on a Facebook page. */
+  orderSlug?: string;
   wooOrders?: boolean;
   manualOpen?: boolean;
   onManualOpenChange?: (open: boolean) => void;
@@ -299,6 +303,7 @@ export function LeadsTab({
 
   return (
     <div className="grid min-w-0 gap-4">
+      {orderSlug ? <OrderLinkBar slug={orderSlug} /> : null}
       {waiting > 0 ? (
         <button
           type="button"
