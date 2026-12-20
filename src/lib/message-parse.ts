@@ -116,7 +116,7 @@ function parsePrice(value: string): number | null {
 }
 
 const CHAT_WORDS =
-  /[?？!]|\b(vai|bhai|bro|apu|ache|koto|dam|price|order|lagbe|chai|hello|hi|ok|thanks|plz|please|kivabe|deliver|delivery|available)\b|ভাই|আপু|আছে|কত|দাম|অর্ডার|লাগবে|চাই|দিন|হবে|কিভাবে|ডেলিভারি|ধন্যবাদ/iu;
+  /[?？!]|\b(vai|bhai|bro|apu|ache|koto|dam|price|order|lagbe|chai|hello|hi|ok|thanks|plz|please|kivabe|deliver|delivery|available|amar|my|number|phone|mobile|call|nambar|nombor)\b|আমার|নাম্বার|নম্বর|ফোন|মোবাইল|কল|ভাই|আপু|আছে|কত|দাম|অর্ডার|লাগবে|চাই|দিন|হবে|কিভাবে|ডেলিভারি|ধন্যবাদ/iu;
 
 function looksLikeName(line: string): boolean {
   if (line.length > 40 || /[0-9০-৯@/]/.test(line) || CHAT_WORDS.test(line)) return false;
@@ -158,7 +158,11 @@ function splitAtLabels(line: string): string[] {
 function addressPart(line: string): string {
   const parts = line.split(/[,،]/).map((part) => part.trim()).filter(Boolean);
   const index = parts.findIndex((part) => findDistrict(part) !== null && phoneCandidates(part).length === 0);
-  return index >= 0 ? parts.slice(index).join(", ") : line;
+  if (index >= 0) return parts.slice(index).join(", ");
+  // No commas: "Rahim 017… Mirpur 10 Dhaka" → what comes after the number.
+  const match = [...line.matchAll(/(?:\+?\s*(?:88|৮৮))?[\s\-]*[0০][\s\-]*[1১](?:[\s\-.]*[0-9০-৯]){9}/gu)].pop();
+  const after = match ? line.slice((match.index ?? 0) + match[0].length).replace(/^[\s,.\-:]+/, "").trim() : "";
+  return after && findDistrict(after) !== null ? after : line;
 }
 
 export function parseCustomerMessage(text: string): ParsedMessage {
@@ -212,6 +216,20 @@ export function parseCustomerMessage(text: string): ParsedMessage {
     const phoneLine = lines.findIndex((line) => phoneCandidates(line).length > 0);
     const candidate = phoneLine > 0 ? lines[phoneLine - 1] : null;
     if (candidate && looksLikeName(candidate)) name = cleanName(candidate);
+  }
+  if (!name) {
+    // One line, no label: "রহিম, 017…, মিরপুর" or "Rahim 017…" → the short part just before the number.
+    const phoneLine = lines.find((line) => phoneCandidates(line).length > 0);
+    if (phoneLine) {
+      const parts = phoneLine.split(/[,،;|]/).map((part) => part.trim()).filter(Boolean);
+      const at = parts.findIndex((part) => phoneCandidates(part).length > 0);
+      let candidate = at > 0 ? parts[at - 1] : null;
+      if (at === 0) {
+        const start = parts[0].search(/(?:\+?\s*(?:88|৮৮))?[\s\-]*[0০][\s\-]*[1১](?:[\s\-.]*[0-9০-৯]){9}/u);
+        candidate = start > 0 ? parts[0].slice(0, start).trim() : null;
+      }
+      if (candidate && looksLikeName(candidate)) name = cleanName(candidate);
+    }
   }
 
   return {
