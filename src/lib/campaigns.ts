@@ -203,7 +203,7 @@ function campaignTemplate(store: StoreRecord, kind: CampaignKind, message: strin
 export type ManualRecipient = { phone: string; name: string | null; text: string };
 
 /**
- * A WhatsApp or imo campaign: records the campaign and returns each customer with their
+ * A WhatsApp or Messenger campaign: records the campaign and returns each customer with their
  * ready-made message. Nothing is sent here; the owner taps each one and markManualSend counts it.
  */
 export async function startManualCampaign(
@@ -247,7 +247,7 @@ export async function startManualCampaign(
   };
 }
 
-/** Counts one tap on "send" in a WhatsApp/imo campaign. Tapping the same customer twice counts once. */
+/** Counts one tap on "send" in a WhatsApp/Messenger campaign. Tapping the same customer twice counts once. */
 export async function markManualSend(store: StoreRecord, campaignId: string, phone: string): Promise<{ sent: number }> {
   const sql = getSql();
   const rows = await sql.query(

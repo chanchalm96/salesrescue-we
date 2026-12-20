@@ -14,7 +14,7 @@ import {
   type CampaignKind,
 } from "@/lib/campaign-copy";
 import { toWaDigits } from "@/lib/format";
-import { Check, Copy, HeartHandshake, Lock, MessageCircle, MessageSquare, Phone, Star } from "lucide-react";
+import { Check, Copy, HeartHandshake, Lock, MessageCircle, MessageSquare, MessagesSquare, Star } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 type CampaignRow = {
@@ -97,8 +97,8 @@ export function CampaignsTab({ storeName, onBilling, onSettings }: { storeName: 
         <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-white/80 sm:flex-row sm:items-center sm:justify-between">
           <p>
             {tr(
-              "SMS পাঠাতে আগে সেটিংসে আপনার SMS কোম্পানি (যেমন Greenweb বা BulkSMSBD) আর API কী দিন। খরচ আপনার SMS অ্যাকাউন্ট থেকে কাটবে। WhatsApp বা imo দিয়ে পাঠাতে এসব লাগবে না।",
-              "To send SMS, first add your SMS company (such as Greenweb or BulkSMSBD) and API key in Settings. The cost comes from your SMS account. WhatsApp and imo need none of this.",
+              "SMS পাঠাতে আগে সেটিংসে আপনার SMS কোম্পানি (যেমন Greenweb বা BulkSMSBD) আর API কী দিন। খরচ আপনার SMS অ্যাকাউন্ট থেকে কাটবে। WhatsApp বা Messenger দিয়ে পাঠাতে এসব লাগবে না।",
+              "To send SMS, first add your SMS company (such as Greenweb or BulkSMSBD) and API key in Settings. The cost comes from your SMS account. WhatsApp and Messenger need none of this.",
             )}
           </p>
           <button type="button" className={`${quietBtn} shrink-0`} onClick={onSettings}>
@@ -159,7 +159,7 @@ export function CampaignsTab({ storeName, onBilling, onSettings }: { storeName: 
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-white">
                     {row.kind === "review" ? tr("রিভিউ চাওয়া", "Review request") : tr("পুরনো কাস্টমার", "Win-back")}
-                    <span className="font-normal text-[#94A3B8]"> · {row.channel === "whatsapp" ? "WhatsApp" : row.channel === "imo" ? "imo" : "SMS"}</span>
+                    <span className="font-normal text-[#94A3B8]"> · {CHANNEL_NAMES[row.channel ?? "sms"] ?? "SMS"}</span>
                     <span className="font-normal text-[#94A3B8]"> · {date(row.createdAt)}</span>
                   </p>
                   <p className="mt-0.5 truncate text-xs text-[#94A3B8]">{row.message}</p>
@@ -225,7 +225,7 @@ function CampaignCard({
   const preview = renderCampaignMessage(text, { name: tr("রহিম", "Rahim"), store: storeName, link: reviewLink || "https://…" });
   const parts = smsParts(preview);
   const [channel, setChannel] = useState<CampaignChannel>("sms");
-  const [manual, setManual] = useState<{ id: string; channel: "whatsapp" | "imo"; recipients: ManualRecipient[] } | null>(null);
+  const [manual, setManual] = useState<{ id: string; channel: ManualChannel; recipients: ManualRecipient[] } | null>(null);
   const canSend = channel === "sms" ? allowed && smsReady : allowed;
   const blocked = !canSend || willSend === 0 || (kind === "review" && missingLink);
 
@@ -340,7 +340,7 @@ function CampaignCard({
             <p className="text-xs leading-5 font-normal text-[#94A3B8]">
               {channel === "whatsapp"
                 ? tr("খরচ নেই। প্রত্যেক কাস্টমারের পাশে বোতাম আসবে, চাপলে WhatsApp-এ তার চ্যাট মেসেজসহ খুলবে, আপনি শুধু Send চাপবেন।", "Free. Each customer gets a button that opens their WhatsApp chat with the message ready; you just tap Send.")
-                : tr("খরচ নেই। বোতাম চাপলে imo খুলবে মেসেজসহ, তালিকা থেকে কাস্টমারকে বেছে Send চাপবেন। কাস্টমারের নম্বর আপনার imo-তে থাকতে হবে।", "Free. The button opens imo with the message ready; pick the customer and tap Send. Their number must be in your imo.")}
+                : tr("খরচ নেই। বোতাম চাপলে মেসেজ কপি হবে আর আপনার পেজের ইনবক্স খুলবে। কাস্টমারের নাম দিয়ে খুঁজে পেস্ট করে Send চাপবেন। শুধু যারা আগে আপনার পেজে মেসেজ করেছেন তাদের পাঠানো যায়, আর অনেক দিন আগের চ্যাটে Facebook উত্তর দিতে নাও দিতে পারে।", "Free. The button copies the message and opens your Page inbox. Search the customer by name, paste and tap Send. It only works for people who have messaged your Page before, and Facebook may not let you reply to very old chats.")}
             </p>
           ) : null}
         </div>
@@ -441,19 +441,18 @@ type ManualRecipient = { phone: string; name: string | null; text: string };
 const CHANNELS: { value: CampaignChannel; label: string; color: string; icon: typeof MessageSquare }[] = [
   { value: "sms", label: "SMS", color: "#0F766E", icon: MessageSquare },
   { value: "whatsapp", label: "WhatsApp", color: "#16A34A", icon: MessageCircle },
-  { value: "imo", label: "imo", color: "#0B6BCB", icon: Phone },
+  { value: "messenger", label: "Messenger", color: "#0866FF", icon: MessagesSquare },
 ];
 
-function isAndroid(): boolean {
-  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
-}
+type ManualChannel = Exclude<CampaignChannel, "sms">;
 
-/** Opens imo's share screen with the text filled in (Android only). */
-function imoIntent(text: string): string {
-  return `intent:#Intent;action=android.intent.action.SEND;type=text/plain;S.android.intent.extra.TEXT=${encodeURIComponent(text)};package=com.imo.android.imoim;end`;
-}
+/** History labels, including channels no longer offered (old imo campaigns). */
+const CHANNEL_NAMES: Record<string, string> = { sms: "SMS", whatsapp: "WhatsApp", messenger: "Messenger", imo: "imo" };
 
-/** A WhatsApp/imo campaign: one row per customer, tap to open the chat; taps are counted. */
+/** The Page inbox in Meta Business Suite (opens the app on phones that have it). */
+const PAGE_INBOX_URL = "https://business.facebook.com/latest/inbox/all";
+
+/** A WhatsApp/Messenger campaign: one row per customer, tap to open the chat; taps are counted. */
 function ManualList({
   campaignId,
   channel,
@@ -461,7 +460,7 @@ function ManualList({
   onSent,
 }: {
   campaignId: string;
-  channel: "whatsapp" | "imo";
+  channel: ManualChannel;
   recipients: ManualRecipient[];
   onSent: () => void;
 }) {
@@ -501,7 +500,7 @@ function ManualList({
           const btnClass = `inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold ${
             sent ? "border border-white/10 bg-white/5 text-[#34D399]" : "sr-on-fill text-white"
           }`;
-          const style = sent ? undefined : { backgroundColor: channel === "whatsapp" ? "#16A34A" : "#0B6BCB" };
+          const style = sent ? undefined : { backgroundColor: channel === "whatsapp" ? "#16A34A" : "#0866FF" };
           return (
             <li key={person.phone} className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-2.5">
               <div className="min-w-0 flex-1">
@@ -529,28 +528,26 @@ function ManualList({
                   {sent ? tr("আবার", "Again") : tr("পাঠান", "Send")}
                 </a>
               ) : (
-                <button
-                  type="button"
+                <a
                   className={btnClass}
                   style={style}
+                  href={PAGE_INBOX_URL}
+                  target="_blank"
+                  rel="noreferrer"
                   onClick={() => {
                     copy(person.text, `text-${person.phone}`);
                     mark(person.phone);
-                    if (channel === "imo" && isAndroid()) {
-                      window.location.href = imoIntent(person.text);
-                    } else {
-                      setHint(
-                        tr(
-                          "মেসেজ কপি হয়েছে। ফোনে imo খুলে কাস্টমারের চ্যাটে পেস্ট করুন। imo সরাসরি খোলে শুধু Android ফোনে।",
-                          "Message copied. Open imo on your phone and paste it in the customer's chat. imo opens directly only on Android phones.",
-                        ),
-                      );
-                    }
+                    setHint(
+                      tr(
+                        `মেসেজ কপি হয়েছে। ইনবক্সে "${label}" খুঁজে চ্যাটে পেস্ট করে Send চাপুন।`,
+                        `Message copied. In the inbox, find "${label}", paste it in the chat and tap Send.`,
+                      ),
+                    );
                   }}
                 >
-                  {sent ? <Check className="h-4 w-4" aria-hidden="true" /> : <Phone className="h-4 w-4" aria-hidden="true" />}
+                  {sent ? <Check className="h-4 w-4" aria-hidden="true" /> : <MessagesSquare className="h-4 w-4" aria-hidden="true" />}
                   {sent ? tr("আবার", "Again") : tr("পাঠান", "Send")}
-                </button>
+                </a>
               )}
             </li>
           );

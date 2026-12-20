@@ -4,7 +4,7 @@ import { markManualSend } from "@/lib/campaigns";
 import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { normalizeBdPhone } from "@/lib/phone";
 
-/** One tap on "send" in a WhatsApp/imo campaign. */
+/** One tap on "send" in a WhatsApp/Messenger campaign. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   await connection();
   try {
