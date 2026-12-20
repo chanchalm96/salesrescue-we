@@ -57,6 +57,9 @@ export function Pricing() {
                 <Bullet on>{t("অসম্পূর্ণ অর্ডারে অটো বাংলা SMS", "Automatic Bangla SMS on abandoned orders")}</Bullet>
                 <Bullet on>{t("আংশিক COD ও ব্লকলিস্ট", "Partial COD and blocklist")}</Bullet>
                 <Bullet on>{t("কল ট্র্যাকিং, কলব্যাক রিমাইন্ডার ও WhatsApp টেমপ্লেট", "Call tracking, callback reminders and WhatsApp templates")}</Bullet>
+                <Bullet on>{t("Steadfast-এ এক ক্লিকে পার্সেল বুকিং ও ডেলিভারি ট্র্যাকিং", "One-click Steadfast parcel booking and delivery tracking")}</Bullet>
+                <Bullet on>{t("Android অ্যাপ, নতুন অর্ডারে সাথে সাথে নোটিফিকেশন", "Android app with instant new-order notifications")}</Bullet>
+                <Bullet on>{t("Messenger থেকে অটো লিড (শীঘ্রই)", "Auto leads from Messenger (soon)")}</Bullet>
                 {FEATURE_ORDER.map((feature) => (
                   <Bullet key={feature} on={plan.features.includes(feature)}>
                     {bn ? FEATURE_LABELS[feature].bn : FEATURE_LABELS[feature].en}

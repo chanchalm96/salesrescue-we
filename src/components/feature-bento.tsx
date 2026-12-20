@@ -167,6 +167,24 @@ export function FeatureBento() {
 
 const EXTRAS = [
   {
+    bn: "Steadfast-এ এক ক্লিকে পার্সেল বুকিং",
+    en: "One-click Steadfast booking",
+    bnText: "কল করে কনফার্ম হলে লিড থেকেই পার্সেল বুক, আবার টাইপ করতে হয় না। ডেলিভারি বা ফেরতের খবর নিজে থেকে আসে।",
+    enText: "Book the parcel straight from a confirmed lead, no retyping. Delivery and return updates arrive on their own.",
+  },
+  {
+    bn: "মোবাইল অ্যাপ ও লাইভ নোটিফিকেশন",
+    en: "Mobile app and live notifications",
+    bnText: "Android অ্যাপে নতুন বা অসম্পূর্ণ অর্ডার এলেই ফোনে খবর, অ্যাপ বন্ধ থাকলেও।",
+    enText: "The Android app alerts your phone the moment a new or abandoned order arrives, even when it's closed.",
+  },
+  {
+    bn: "Messenger থেকে অটো লিড (শীঘ্রই)",
+    en: "Auto leads from Messenger (soon)",
+    bnText: "পেজের ইনবক্সে কাস্টমার নাম, নম্বর, ঠিকানা লিখলেই নিজে থেকে লিড হয়ে আসবে, ঝুঁকিও চেক হবে।",
+    enText: "When a buyer sends their name, number and address to your page inbox, it becomes a lead with a risk check.",
+  },
+  {
     bn: "কল টিমের জন্য লিড লিস্ট",
     en: "A lead list built for calling",
     bnText: "কাকে আগে কল করবেন, কে ধরেনি, কাকে পরে কল দিতে হবে, সব এক জায়গায়, সময় হলে রিমাইন্ডার।",

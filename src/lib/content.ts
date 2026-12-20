@@ -210,6 +210,14 @@ export const faqs = [
     q: "কোন কোন কুরিয়ারের ডেটা চেক করা যাবে?",
     a: "পাঁচটি কুরিয়ার: Steadfast, Pathao, RedX, Paperfly এবং Carrybee। এই পেজের নমুনা ড্যাশবোর্ড একটি সিমুলেশন — এখানে আসল কুরিয়ার API কল হয় না।",
   },
+  {
+    q: "অর্ডার কি সরাসরি কুরিয়ারে পাঠানো যায়?",
+    a: "হ্যাঁ। কানেকশন হাবে নিজের Steadfast অ্যাকাউন্টের API Key বসালে প্রতিটা লিডে \"কুরিয়ারে পাঠান\" বোতাম আসে। নাম, নম্বর, ঠিকানা আর COD টাকা আগে থেকে ভরা থাকে, চাইলে কনফার্ম হওয়া সব লিড একসাথে পাঠানো যায়। ডেলিভারি বা ফেরতের খবর প্যানেলে নিজে থেকে আসে। Pathao ও RedX পরে যোগ হবে।",
+  },
+  {
+    q: "মোবাইল অ্যাপ আছে?",
+    a: "হ্যাঁ, Android অ্যাপ আছে। salesrescue.com/app থেকে নামিয়ে লগইন করলেই নতুন বা অসম্পূর্ণ অর্ডার এলে ফোনে notification যায়, অ্যাপ বন্ধ থাকলেও।",
+  },
 ] as const;
 
 export const faqsEn = [
@@ -232,6 +240,14 @@ export const faqsEn = [
   {
     q: "Which couriers can be checked?",
     a: "Five couriers: Steadfast, Pathao, RedX, Paperfly and Carrybee. The live demo on this page is a simulation; no real courier API is called here.",
+  },
+  {
+    q: "Can I send orders straight to the courier?",
+    a: "Yes. Add your own Steadfast API key in Connections and every lead gets a \"Send to courier\" button, with the name, number, address and COD amount filled in. You can also send all confirmed leads at once. Delivery and return updates arrive in the panel on their own. Pathao and RedX come later.",
+  },
+  {
+    q: "Is there a mobile app?",
+    a: "Yes, an Android app. Download it from salesrescue.com/app and log in, and your phone is notified whenever a new or abandoned order arrives, even when the app is closed.",
   },
 ] as const;
 

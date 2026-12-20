@@ -11,6 +11,7 @@ const FEATURES = [
   { bn: "ব্লকলিস্টের নম্বর আটকানো", en: "Block listed numbers", noteBn: "ফেক কাস্টমার অর্ডারই দিতে পারবে না", noteEn: "Fake buyers can't place the order" },
   { bn: "ঝুঁকির নম্বরে অগ্রিম TrxID", en: "Advance TrxID for risky numbers", noteBn: "চেকআউটেই bKash/Nagad অগ্রিম", noteEn: "bKash/Nagad advance right at checkout" },
   { bn: "অর্ডার সিঙ্ক", en: "Order sync", noteBn: "অর্ডার হলে আর রিকভারি SMS যায় না", noteEn: "No recovery SMS once they order" },
+  { bn: "লিড থেকে এক চাপে Woo অর্ডার", en: "One-tap Woo order from a lead", noteBn: "কল করে কনফার্ম হলেই সাইটে অর্ডার তৈরি", noteEn: "The order is created on your site once a call confirms it" },
   { bn: "অর্ডার তালিকায় রিস্ক ব্যাজ", en: "Risk badge in your orders list", noteBn: "প্যানেলের সাথে নিজে থেকে আপডেট", noteEn: "Updates itself from your panel" },
 ];
 
