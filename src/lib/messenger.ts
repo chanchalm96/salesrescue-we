@@ -347,7 +347,15 @@ async function handleMessage(pageId: string, psid: string, mid: string | null, t
   );
   await sql.query(`UPDATE messenger_pages SET last_message_at = now() WHERE page_id = $1 AND active`, [pageId]);
   const thread = threads[0] as { buffer: string; customer_name: string | null; lead_id: string | null; replied_at: string | null };
-  const parsed = parseCustomerMessage(thread.buffer);
+  let parsed = parseCustomerMessage(thread.buffer);
+  // A new number in the same chat is a new order: read that message alone, not the older chat.
+  const latest = parseCustomerMessage(text);
+  const newNumber = Boolean(latest.phone && parsed.phone && latest.phone !== parsed.phone);
+  if (newNumber) {
+    parsed = latest;
+    // Start the chat over from this message, so later details attach to the new order.
+    await sql.query(`UPDATE messenger_threads SET buffer = $3 WHERE page_id = $1 AND psid = $2`, [pageId, psid, text.slice(0, BUFFER_LIMIT)]);
+  }
   if (!parsed.phone) return false;
 
   const token = openToken(page.access_token);
@@ -372,7 +380,7 @@ async function handleMessage(pageId: string, psid: string, mid: string | null, t
     }
   }
 
-  let customerName = parsed.name ?? thread.customer_name;
+  let customerName = parsed.name ?? (newNumber ? null : thread.customer_name);
   if (!customerName) {
     customerName = await graph<{ first_name?: string; last_name?: string; name?: string }>(psid, {
       params: { fields: "first_name,last_name", access_token: token },
