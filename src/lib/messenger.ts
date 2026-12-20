@@ -17,7 +17,7 @@ import { findStoreById } from "@/lib/stores";
 
 export const GRAPH_VERSION = process.env.META_GRAPH_VERSION || "v24.0";
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
-export const MESSENGER_SCOPES = ["pages_show_list", "pages_messaging", "pages_manage_metadata"];
+export const MESSENGER_SCOPES = ["pages_show_list", "pages_messaging", "pages_manage_metadata", "business_management"];
 const BUFFER_LIMIT = 3000;
 /** A chat quiet for this long starts fresh: a new message later is a new order. */
 const THREAD_RESET_HOURS = 48;
@@ -135,12 +135,40 @@ export async function pagesFromCode(code: string, redirectUri: string): Promise<
       fb_exchange_token: short.access_token,
     },
   });
-  const accounts = await graph<{ data?: { id: string; name: string; access_token?: string }[] }>("me/accounts", {
-    params: { fields: "id,name,access_token", limit: "100", access_token: long.access_token },
+  type RawPage = { id: string; name?: string; access_token?: string };
+  const token = long.access_token;
+  const found = new Map<string, RawPage>();
+  const add = (list: RawPage[] | undefined) => {
+    for (const page of list ?? []) if (page.id && page.access_token && !found.has(page.id)) found.set(page.id, page);
+  };
+  const accounts = await graph<{ data?: RawPage[] }>("me/accounts", {
+    params: { fields: "id,name,access_token", limit: "100", access_token: token },
   });
-  return (accounts.data ?? [])
-    .filter((page) => page.id && page.access_token)
-    .map((page) => ({ id: String(page.id), name: String(page.name ?? ""), token: String(page.access_token) }));
+  add(accounts.data);
+  if (found.size === 0) {
+    // Pages owned by a Meta Business portfolio are not always in me/accounts; ask the businesses.
+    const businesses = await graph<{ data?: { owned_pages?: { data?: RawPage[] }; client_pages?: { data?: RawPage[] } }[] }>(
+      "me/businesses",
+      { params: { fields: "owned_pages.limit(100){id,name,access_token},client_pages.limit(100){id,name,access_token}", limit: "50", access_token: token } },
+    ).catch((error: unknown) => {
+      console.error("messenger businesses", error instanceof Error ? error.message : error);
+      return { data: [] };
+    });
+    for (const business of businesses.data ?? []) {
+      add(business.owned_pages?.data);
+      add(business.client_pages?.data);
+    }
+  }
+  if (found.size === 0) {
+    const granted = await graph<{ data?: { permission: string; status: string }[] }>("me/permissions", { params: { access_token: token } }).catch(
+      () => ({ data: [] }),
+    );
+    console.error(
+      "messenger nopages; permissions:",
+      (granted.data ?? []).map((item) => `${item.permission}=${item.status}`).join(", ") || "none",
+    );
+  }
+  return [...found.values()].map((page) => ({ id: String(page.id), name: String(page.name ?? ""), token: String(page.access_token) }));
 }
 
 // ── Stored pages ──
