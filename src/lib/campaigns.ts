@@ -6,6 +6,7 @@ import {
   CAMPAIGN_MESSAGE_MAX,
   CAMPAIGN_RULES,
   renderCampaignMessage,
+  type CampaignChannel,
   type CampaignKind,
 } from "@/lib/campaign-copy";
 import { asNumber, asText, getSql } from "@/lib/db";
@@ -18,6 +19,7 @@ const CAMPAIGNS_PER_DAY = 3;
 export type CampaignRow = {
   id: string;
   kind: string;
+  channel: string;
   message: string;
   audienceDays: number;
   recipients: number;
@@ -84,7 +86,7 @@ export async function countAudience(storeId: string, kind: CampaignKind, days: n
 export async function listCampaigns(storeId: string): Promise<CampaignRow[]> {
   const sql = getSql();
   const rows = await sql.query(
-    `SELECT id, kind, message, audience_days, recipients, sent, failed, created_at
+    `SELECT id, kind, channel, message, audience_days, recipients, sent, failed, created_at
      FROM campaigns WHERE store_id = $1 ORDER BY created_at DESC LIMIT 20`,
     [storeId],
   );
@@ -93,6 +95,7 @@ export async function listCampaigns(storeId: string): Promise<CampaignRow[]> {
     return {
       id: String(row.id),
       kind: String(row.kind),
+      channel: String(row.channel ?? "sms"),
       message: String(row.message ?? ""),
       audienceDays: asNumber(row.audience_days, 0),
       recipients: asNumber(row.recipients, 0),
@@ -176,6 +179,7 @@ export async function sendCampaign(
   return {
     id: campaignId,
     kind: input.kind,
+    channel: "sms",
     message: template,
     audienceDays: input.days,
     recipients: audience.length,
@@ -183,4 +187,84 @@ export async function sendCampaign(
     failed,
     createdAt: new Date().toISOString(),
   };
+}
+
+/** Shared checks for a campaign message, whatever the channel. */
+function campaignTemplate(store: StoreRecord, kind: CampaignKind, message: string): string {
+  const template = message.trim().slice(0, CAMPAIGN_MESSAGE_MAX);
+  if (template.length < 10) throw new HttpError(400, "মেসেজ লিখুন।");
+  if (kind === "review") {
+    if (!store.reviewLink) throw new HttpError(400, "আগে সেটিংসে রিভিউ লিংক দিন।");
+    if (!template.includes("{link}")) throw new HttpError(400, "মেসেজে {link} রাখুন, সেখানে রিভিউ লিংক বসবে।");
+  }
+  return template;
+}
+
+export type ManualRecipient = { phone: string; name: string | null; text: string };
+
+/**
+ * A WhatsApp or imo campaign: records the campaign and returns each customer with their
+ * ready-made message. Nothing is sent here; the owner taps each one and markManualSend counts it.
+ */
+export async function startManualCampaign(
+  store: StoreRecord,
+  input: { kind: CampaignKind; days: number; message: string; channel: Exclude<CampaignChannel, "sms"> },
+): Promise<{ campaign: CampaignRow; recipients: ManualRecipient[] }> {
+  if (!storeIsServed(store)) throw new HttpError(402, LOCKED_MESSAGE);
+  if (!(await campaignsAllowed(store))) throw new HttpError(402, UPGRADE_MESSAGE);
+  const template = campaignTemplate(store, input.kind, input.message);
+  const sql = getSql();
+  const rows = await sql.query(audienceSql(true), audienceParams(store.id, input.kind, input.days));
+  const recipients = (Array.isArray(rows) ? rows : []).map((raw) => {
+    const row = raw as Record<string, unknown>;
+    const name = asText(row.customer_name);
+    return {
+      phone: String(row.phone_normalized),
+      name,
+      text: renderCampaignMessage(template, { name, store: store.name, link: store.reviewLink }),
+    };
+  });
+  if (recipients.length === 0) throw new HttpError(400, "এই সময়ের মধ্যে পাঠানোর মতো কোনো কাস্টমার নেই।");
+  const created = await sql.query(
+    `INSERT INTO campaigns (store_id, kind, channel, message, audience_days, recipients)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, created_at`,
+    [store.id, input.kind, input.channel, template, input.days, recipients.length],
+  );
+  const first = (created as Record<string, unknown>[])[0] ?? {};
+  return {
+    campaign: {
+      id: String(first.id),
+      kind: input.kind,
+      channel: input.channel,
+      message: template,
+      audienceDays: input.days,
+      recipients: recipients.length,
+      sent: 0,
+      failed: 0,
+      createdAt: new Date(String(first.created_at ?? Date.now())).toISOString(),
+    },
+    recipients,
+  };
+}
+
+/** Counts one tap on "send" in a WhatsApp/imo campaign. Tapping the same customer twice counts once. */
+export async function markManualSend(store: StoreRecord, campaignId: string, phone: string): Promise<{ sent: number }> {
+  const sql = getSql();
+  const rows = await sql.query(
+    `SELECT kind FROM campaigns WHERE id = $1 AND store_id = $2 AND channel <> 'sms' LIMIT 1`,
+    [campaignId, store.id],
+  );
+  const campaign = Array.isArray(rows) ? (rows[0] as Record<string, unknown> | undefined) : undefined;
+  if (!campaign) throw new HttpError(404, "ক্যাম্পেইন পাওয়া যায়নি।");
+  await sql.query(
+    `INSERT INTO campaign_sends (campaign_id, store_id, kind, phone_normalized, status)
+     SELECT $1, $2, $3, $4, 'sent'
+     WHERE NOT EXISTS (SELECT 1 FROM campaign_sends WHERE campaign_id = $1 AND phone_normalized = $4)`,
+    [campaignId, store.id, String(campaign.kind), phone],
+  );
+  const updated = await sql.query(
+    `UPDATE campaigns SET sent = (SELECT count(*) FROM campaign_sends WHERE campaign_id = $1) WHERE id = $1 RETURNING sent`,
+    [campaignId],
+  );
+  return { sent: asNumber((updated as Record<string, unknown>[])[0]?.sent, 0) };
 }

@@ -4,6 +4,10 @@ export const CAMPAIGN_KINDS = ["winback", "review"] as const;
 export type CampaignKind = (typeof CAMPAIGN_KINDS)[number];
 
 export const CAMPAIGN_MESSAGE_MAX = 320;
+
+/** SMS goes out from the server; WhatsApp and imo are sent by hand, one tap per customer. */
+export const CAMPAIGN_CHANNELS = ["sms", "whatsapp", "imo"] as const;
+export type CampaignChannel = (typeof CAMPAIGN_CHANNELS)[number];
 export const CAMPAIGN_MAX_RECIPIENTS = 200;
 
 export const DEFAULT_CAMPAIGN_MESSAGES: Record<CampaignKind, string> = {

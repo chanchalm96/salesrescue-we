@@ -606,7 +606,9 @@ export function LeadsTab({
                     {waMenu === lead.id ? (
                       <div
                         role="menu"
-                        className="absolute left-0 z-20 mt-2 w-72 max-w-[calc(100vw-3rem)] overflow-hidden rounded-2xl border border-white/10 bg-[#101614] p-1.5 shadow-2xl"
+                        // Phones: opens inside the card (pushing content down) so the bottom bar never covers it.
+                        ref={(node) => node?.scrollIntoView({ block: "nearest", behavior: "smooth" })}
+                        className="mt-2 w-full overflow-hidden rounded-2xl border border-white/10 bg-[#101614] p-1.5 shadow-2xl sm:absolute sm:left-0 sm:z-20 sm:w-72 sm:max-w-[calc(100vw-3rem)]"
                       >
                         <p className="px-3 pt-1.5 pb-1 text-xs font-semibold text-[#94A3B8]">{tr("কোন মেসেজ পাঠাবেন?", "Which message?")}</p>
                         {templates.map((template) => (

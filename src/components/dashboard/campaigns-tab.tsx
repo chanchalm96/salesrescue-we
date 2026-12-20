@@ -10,14 +10,17 @@ import {
   CAMPAIGN_RULES,
   DEFAULT_CAMPAIGN_MESSAGES,
   renderCampaignMessage,
+  type CampaignChannel,
   type CampaignKind,
 } from "@/lib/campaign-copy";
-import { HeartHandshake, Lock, Star } from "lucide-react";
+import { toWaDigits } from "@/lib/format";
+import { Check, Copy, HeartHandshake, Lock, MessageCircle, MessageSquare, Phone, Star } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 type CampaignRow = {
   id: string;
   kind: string;
+  channel?: string;
   message: string;
   audienceDays: number;
   recipients: number;
@@ -94,8 +97,8 @@ export function CampaignsTab({ storeName, onBilling, onSettings }: { storeName: 
         <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-white/80 sm:flex-row sm:items-center sm:justify-between">
           <p>
             {tr(
-              "SMS পাঠাতে আগে সেটিংসে আপনার SMS কোম্পানি (যেমন Greenweb বা BulkSMSBD) আর API কী দিন। খরচ আপনার SMS অ্যাকাউন্ট থেকে কাটবে।",
-              "To send SMS, first add your SMS company (such as Greenweb or BulkSMSBD) and API key in Settings. The cost comes from your SMS account.",
+              "SMS পাঠাতে আগে সেটিংসে আপনার SMS কোম্পানি (যেমন Greenweb বা BulkSMSBD) আর API কী দিন। খরচ আপনার SMS অ্যাকাউন্ট থেকে কাটবে। WhatsApp বা imo দিয়ে পাঠাতে এসব লাগবে না।",
+              "To send SMS, first add your SMS company (such as Greenweb or BulkSMSBD) and API key in Settings. The cost comes from your SMS account. WhatsApp and imo need none of this.",
             )}
           </p>
           <button type="button" className={`${quietBtn} shrink-0`} onClick={onSettings}>
@@ -119,7 +122,8 @@ export function CampaignsTab({ storeName, onBilling, onSettings }: { storeName: 
           audience={data.audience.winback}
           storeName={storeName}
           reviewLink={data.reviewLink}
-          canSend={data.allowed && data.smsReady}
+          allowed={data.allowed}
+          smsReady={data.smsReady}
           onSent={() => setReload((value) => value + 1)}
         />
         <CampaignCard
@@ -136,7 +140,8 @@ export function CampaignsTab({ storeName, onBilling, onSettings }: { storeName: 
           audience={data.audience.review}
           storeName={storeName}
           reviewLink={data.reviewLink}
-          canSend={data.allowed && data.smsReady}
+          allowed={data.allowed}
+          smsReady={data.smsReady}
           onSent={() => setReload((value) => value + 1)}
           missingLink={!data.reviewLink}
           onSettings={onSettings}
@@ -154,6 +159,7 @@ export function CampaignsTab({ storeName, onBilling, onSettings }: { storeName: 
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-white">
                     {row.kind === "review" ? tr("রিভিউ চাওয়া", "Review request") : tr("পুরনো কাস্টমার", "Win-back")}
+                    <span className="font-normal text-[#94A3B8]"> · {row.channel === "whatsapp" ? "WhatsApp" : row.channel === "imo" ? "imo" : "SMS"}</span>
                     <span className="font-normal text-[#94A3B8]"> · {date(row.createdAt)}</span>
                   </p>
                   <p className="mt-0.5 truncate text-xs text-[#94A3B8]">{row.message}</p>
@@ -187,7 +193,8 @@ function CampaignCard({
   audience,
   storeName,
   reviewLink,
-  canSend,
+  allowed,
+  smsReady,
   onSent,
   missingLink = false,
   onSettings,
@@ -202,7 +209,8 @@ function CampaignCard({
   audience: number;
   storeName: string;
   reviewLink: string;
-  canSend: boolean;
+  allowed: boolean;
+  smsReady: boolean;
   onSent: () => void;
   missingLink?: boolean;
   onSettings?: () => void;
@@ -216,7 +224,29 @@ function CampaignCard({
   const willSend = Math.min(audience, CAMPAIGN_MAX_RECIPIENTS);
   const preview = renderCampaignMessage(text, { name: tr("রহিম", "Rahim"), store: storeName, link: reviewLink || "https://…" });
   const parts = smsParts(preview);
+  const [channel, setChannel] = useState<CampaignChannel>("sms");
+  const [manual, setManual] = useState<{ id: string; channel: "whatsapp" | "imo"; recipients: ManualRecipient[] } | null>(null);
+  const canSend = channel === "sms" ? allowed && smsReady : allowed;
   const blocked = !canSend || willSend === 0 || (kind === "review" && missingLink);
+
+  async function startManual() {
+    if (channel === "sms") return;
+    setPending(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await api<{ campaign: { id: string }; recipients: ManualRecipient[] }>("/api/dashboard/campaigns", {
+        method: "POST",
+        body: JSON.stringify({ kind, days, message: text, channel }),
+      });
+      setManual({ id: result.campaign.id, channel, recipients: result.recipients });
+      onSent();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "তালিকা তৈরি করা যায়নি।");
+    } finally {
+      setPending(false);
+    }
+  }
 
   async function send() {
     setPending(true);
@@ -278,6 +308,43 @@ function CampaignCard({
           </p>
         ) : null}
 
+        <div className="grid gap-1.5 text-sm font-medium text-white/80">
+          {tr("কীভাবে পাঠাবেন", "Send by")}
+          <div className="grid grid-cols-3 gap-1 rounded-full border border-white/10 bg-white/5 p-1" role="radiogroup">
+            {CHANNELS.map((item) => {
+              const active = item.value === channel;
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold transition ${
+                    active ? "sr-on-fill text-white" : "text-[#94A3B8] hover:text-white"
+                  }`}
+                  style={active ? { backgroundColor: item.color } : undefined}
+                  onClick={() => {
+                    setChannel(item.value);
+                    setConfirming(false);
+                    setManual(null);
+                  }}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+          {channel !== "sms" ? (
+            <p className="text-xs leading-5 font-normal text-[#94A3B8]">
+              {channel === "whatsapp"
+                ? tr("খরচ নেই। প্রত্যেক কাস্টমারের পাশে বোতাম আসবে, চাপলে WhatsApp-এ তার চ্যাট মেসেজসহ খুলবে, আপনি শুধু Send চাপবেন।", "Free. Each customer gets a button that opens their WhatsApp chat with the message ready; you just tap Send.")
+                : tr("খরচ নেই। বোতাম চাপলে imo খুলবে মেসেজসহ, তালিকা থেকে কাস্টমারকে বেছে Send চাপবেন। কাস্টমারের নম্বর আপনার imo-তে থাকতে হবে।", "Free. The button opens imo with the message ready; pick the customer and tap Send. Their number must be in your imo.")}
+            </p>
+          ) : null}
+        </div>
+
         <label className="grid gap-1.5 text-sm font-medium text-white/80">
           {tr("মেসেজ", "Message")}
           <textarea
@@ -287,6 +354,7 @@ function CampaignCard({
             onChange={(event) => {
               setText(event.target.value);
               setConfirming(false);
+              setManual(null);
             }}
           />
         </label>
@@ -301,7 +369,8 @@ function CampaignCard({
         </p>
         <div className="rounded-xl border border-white/10 bg-white/5 p-3">
           <p className="text-xs font-semibold text-[#94A3B8]">
-            {tr("কাস্টমার যা পাবেন", "What customers get")} · {tr(`${digits(String(parts))}টি SMS`, `${parts} SMS ${parts > 1 ? "parts" : "part"}`)}
+            {tr("কাস্টমার যা পাবেন", "What customers get")}
+            {channel === "sms" ? <> · {tr(`${digits(String(parts))}টি SMS`, `${parts} SMS ${parts > 1 ? "parts" : "part"}`)}</> : null}
           </p>
           <p className="mt-1.5 text-sm leading-6 whitespace-pre-line text-white">{preview}</p>
         </div>
@@ -328,7 +397,17 @@ function CampaignCard({
             {message(error)}
           </p>
         ) : null}
-        {confirming ? (
+        {channel !== "sms" ? (
+          manual ? (
+            <ManualList key={manual.id} campaignId={manual.id} channel={manual.channel} recipients={manual.recipients} onSent={onSent} />
+          ) : (
+            <button type="button" className="glow-btn w-full" disabled={blocked || pending} onClick={() => void startManual()}>
+              {pending
+                ? tr("তালিকা তৈরি হচ্ছে…", "Building the list…")
+                : tr(`${count(willSend)} জনের তালিকা তৈরি করুন`, `List ${count(willSend)} customers`)}
+            </button>
+          )
+        ) : confirming ? (
           <div className="flex flex-col gap-2 sm:flex-row">
             <button type="button" className="glow-btn flex-1" disabled={pending} onClick={() => void send()}>
               {pending
@@ -344,7 +423,7 @@ function CampaignCard({
             {tr("SMS পাঠান", "Send SMS")}
           </button>
         )}
-        {confirming ? (
+        {confirming && channel === "sms" ? (
           <p className="mt-2 text-xs leading-5 text-[#94A3B8]">
             {tr(
               `আনুমানিক ${count(willSend * parts)}টি SMS খরচ হবে আপনার SMS অ্যাকাউন্ট থেকে।`,
@@ -354,5 +433,135 @@ function CampaignCard({
         ) : null}
       </div>
     </section>
+  );
+}
+
+type ManualRecipient = { phone: string; name: string | null; text: string };
+
+const CHANNELS: { value: CampaignChannel; label: string; color: string; icon: typeof MessageSquare }[] = [
+  { value: "sms", label: "SMS", color: "#0F766E", icon: MessageSquare },
+  { value: "whatsapp", label: "WhatsApp", color: "#16A34A", icon: MessageCircle },
+  { value: "imo", label: "imo", color: "#0B6BCB", icon: Phone },
+];
+
+function isAndroid(): boolean {
+  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+}
+
+/** Opens imo's share screen with the text filled in (Android only). */
+function imoIntent(text: string): string {
+  return `intent:#Intent;action=android.intent.action.SEND;type=text/plain;S.android.intent.extra.TEXT=${encodeURIComponent(text)};package=com.imo.android.imoim;end`;
+}
+
+/** A WhatsApp/imo campaign: one row per customer, tap to open the chat; taps are counted. */
+function ManualList({
+  campaignId,
+  channel,
+  recipients,
+  onSent,
+}: {
+  campaignId: string;
+  channel: "whatsapp" | "imo";
+  recipients: ManualRecipient[];
+  onSent: () => void;
+}) {
+  const { tr, count, digits } = useI18n();
+  const [done, setDone] = useState<Set<string>>(() => new Set());
+  const [copied, setCopied] = useState("");
+  const [hint, setHint] = useState("");
+
+  function mark(phone: string) {
+    setDone((current) => new Set(current).add(phone));
+    void api(`/api/dashboard/campaigns/${campaignId}/sent`, { method: "POST", body: JSON.stringify({ phone }) })
+      .then(() => onSent())
+      .catch(() => {});
+  }
+
+  function copy(value: string, key: string) {
+    void navigator.clipboard.writeText(value).then(() => {
+      setCopied(key);
+      window.setTimeout(() => setCopied(""), 1600);
+    });
+  }
+
+  return (
+    <div className="grid gap-3">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm">
+        <span className="text-[#94A3B8]">{tr("পাঠানো হয়েছে", "Sent")}</span>
+        <span className="font-numeric font-semibold tabular-nums text-white">
+          {count(done.size)} / {count(recipients.length)}
+        </span>
+      </div>
+      {hint ? <p className="text-xs leading-5 text-[#FCD34D]">{hint}</p> : null}
+      <ul className="grid max-h-[28rem] gap-2 overflow-y-auto pr-1">
+        {recipients.map((person) => {
+          const sent = done.has(person.phone);
+          const wa = toWaDigits(person.phone);
+          const label = person.name || tr("নাম নেই", "No name");
+          const btnClass = `inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold ${
+            sent ? "border border-white/10 bg-white/5 text-[#34D399]" : "sr-on-fill text-white"
+          }`;
+          const style = sent ? undefined : { backgroundColor: channel === "whatsapp" ? "#16A34A" : "#0B6BCB" };
+          return (
+            <li key={person.phone} className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-white">{label}</p>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 font-numeric text-xs text-[#94A3B8] hover:text-white"
+                  onClick={() => copy(person.phone, person.phone)}
+                  aria-label={tr(`${person.phone} নম্বর কপি করুন`, `Copy ${person.phone}`)}
+                >
+                  {digits(person.phone)}
+                  {copied === person.phone ? <Check className="h-3 w-3" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
+                </button>
+              </div>
+              {channel === "whatsapp" && wa ? (
+                <a
+                  className={btnClass}
+                  style={style}
+                  href={`https://wa.me/${wa}?text=${encodeURIComponent(person.text)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => mark(person.phone)}
+                >
+                  {sent ? <Check className="h-4 w-4" aria-hidden="true" /> : <MessageCircle className="h-4 w-4" aria-hidden="true" />}
+                  {sent ? tr("আবার", "Again") : tr("পাঠান", "Send")}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className={btnClass}
+                  style={style}
+                  onClick={() => {
+                    copy(person.text, `text-${person.phone}`);
+                    mark(person.phone);
+                    if (channel === "imo" && isAndroid()) {
+                      window.location.href = imoIntent(person.text);
+                    } else {
+                      setHint(
+                        tr(
+                          "মেসেজ কপি হয়েছে। ফোনে imo খুলে কাস্টমারের চ্যাটে পেস্ট করুন। imo সরাসরি খোলে শুধু Android ফোনে।",
+                          "Message copied. Open imo on your phone and paste it in the customer's chat. imo opens directly only on Android phones.",
+                        ),
+                      );
+                    }
+                  }}
+                >
+                  {sent ? <Check className="h-4 w-4" aria-hidden="true" /> : <Phone className="h-4 w-4" aria-hidden="true" />}
+                  {sent ? tr("আবার", "Again") : tr("পাঠান", "Send")}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-xs leading-5 text-[#94A3B8]">
+        {tr(
+          "একজনকে পাঠিয়ে এই পাতায় ফিরে এসে পরের জনকে চাপুন। যাদের পাঠানো হয়েছে তারা ৩০ দিন এই তালিকায় আসবেন না।",
+          "Send to one, come back here and tap the next. People you've sent to won't be listed again for 30 days.",
+        )}
+      </p>
+    </div>
   );
 }
