@@ -1,7 +1,6 @@
 <?php
 /**
  * Plugin Name:       SalesRescue for WooCommerce
- * Plugin URI:        https://salesrescue.com
  * Description:       Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync in one plugin. Just add your API key.
  * Version:           2.0.0
  * Requires at least: 6.2
