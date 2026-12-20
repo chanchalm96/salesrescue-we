@@ -9,7 +9,7 @@ import { darkField, panel } from "@/components/dashboard/theme";
 import { formatLeadWhen } from "@/lib/locale-format";
 import type { StoreSettings } from "@/lib/view-types";
 import { DEFAULT_WA_TEMPLATES, WA_BODY_MAX, WA_PLACEHOLDERS, WA_TEMPLATE_LIMIT, WA_TITLE_MAX, type WaTemplate } from "@/lib/wa-templates";
-import { Activity, Eye, EyeOff, Globe, KeyRound, MessageCircle, MessageSquare, Plus, Send, Star, Store, Trash2, Truck, UserX, Wallet } from "lucide-react";
+import { Activity, CircleHelp, Eye, EyeOff, Globe, KeyRound, MessageCircle, MessageSquare, Plus, Send, Star, Store, Trash2, Truck, UserX, Wallet } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "telegram" | null; jump?: number }) {
@@ -399,13 +399,21 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
         </p>
       </Section>
 
-      <Section id="settings-telegram" icon={<Send className="h-5 w-5" aria-hidden="true" />} title={copy.tgTitle} subtitle={copy.tgSub}>
+      <Section
+        id="settings-telegram"
+        icon={<Send className="h-5 w-5" aria-hidden="true" />}
+        title={copy.tgTitle}
+        subtitle={copy.tgSub}
+        help={<TelegramGuide />}
+        helpLabel={tr("কীভাবে?", "How?")}
+      >
         <Field label={copy.tgToken}>
-          <input className={darkField} value={settings.telegramBotToken} onChange={(event) => update("telegramBotToken", event.target.value)} />
+          <input className={darkField} autoComplete="off" placeholder="123456789:AAH..." value={settings.telegramBotToken} onChange={(event) => update("telegramBotToken", event.target.value.trim())} />
         </Field>
         <Field label={copy.tgChat}>
-          <input className={darkField} value={settings.telegramChatId} onChange={(event) => update("telegramChatId", event.target.value)} />
+          <input className={darkField} inputMode="numeric" value={settings.telegramChatId} onChange={(event) => update("telegramChatId", event.target.value.trim())} />
         </Field>
+        <FindChatButton token={settings.telegramBotToken} onPick={(id) => update("telegramChatId", id)} />
         <button type="button" className="glow-btn w-full sm:w-auto" onClick={() => void sendTest()} disabled={testing}>
           {testing ? copy.sending : copy.test}
         </button>
@@ -440,25 +448,154 @@ function Section({
   icon,
   title,
   subtitle,
+  help,
+  helpLabel,
   children,
 }: {
   id: string;
   icon: ReactNode;
   title: string;
   subtitle: string;
+  /** Step-by-step setup guide, opened by the (?) button beside the title. */
+  help?: ReactNode;
+  helpLabel?: string;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
   return (
     <section id={id} className={`${panel} scroll-mt-40 p-5 sm:p-6`}>
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#10B981]/15 text-[#34D399]">{icon}</span>
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold text-white">{title}</h2>
           <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{subtitle}</p>
         </div>
+        {help ? (
+          <button
+            type="button"
+            className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold ${
+              open ? "border-[#10B981] bg-[#10B981]/15 text-[#34D399]" : "border-white/10 bg-white/5 text-white/80"
+            }`}
+            aria-expanded={open}
+            aria-controls={`${id}-help`}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <CircleHelp className="h-4.5 w-4.5" aria-hidden="true" />
+            {helpLabel}
+          </button>
+        ) : null}
       </div>
+      {help && open ? (
+        <div id={`${id}-help`} className="mt-4 rounded-2xl border border-[#10B981]/25 bg-[#10B981]/[0.06] p-4">
+          {help}
+        </div>
+      ) : null}
       <div className="mt-5 grid gap-3">{children}</div>
     </section>
+  );
+}
+
+function TelegramGuide() {
+  const { tr } = useI18n();
+  const steps = [
+    tr("Telegram অ্যাপে @BotFather খুঁজে খুলুন (নামের পাশে নীল টিক থাকবে), তারপর Start চাপুন।", "In Telegram, open @BotFather (it has a blue tick) and press Start."),
+    tr("/newbot লিখে পাঠান। বটের একটা নাম দিন, যেমন \"আমার দোকান রিপোর্ট\"।", "Send /newbot. Give the bot a name, e.g. \"My shop report\"."),
+    tr("এরপর একটা username দিন যেটা bot দিয়ে শেষ হবে, যেমন mydokan_report_bot।", "Then give it a username ending in bot, e.g. myshop_report_bot."),
+    tr("BotFather একটা টোকেন দেবে (দেখতে এরকম: 123456789:AAH...)। পুরোটা কপি করে নিচের \"বট টোকেন\" ঘরে বসান।", "BotFather sends a token (looks like 123456789:AAH...). Copy all of it into \"Bot token\" below."),
+    tr("BotFather-এর মেসেজে আপনার নতুন বটের লিংক আছে। সেটা খুলে Start চাপুন বা hi লিখে পাঠান।", "BotFather's message has a link to your new bot. Open it and press Start or send hi."),
+    tr("এখানে ফিরে \"চ্যাট আইডি খুঁজে দিন\" চাপুন। চ্যাট আইডি নিজে থেকে বসে যাবে।", "Come back and press \"Find my chat ID\". It fills in by itself."),
+    tr("নিচে \"সেটিংস সেভ করুন\" চাপুন, তারপর \"টেস্ট রিপোর্ট পাঠান\" দিয়ে দেখে নিন।", "Press \"Save settings\" below, then check with \"Send test report\"."),
+  ];
+  return (
+    <div className="grid gap-3">
+      <p className="text-sm font-semibold text-white">{tr("Telegram কীভাবে যুক্ত করবেন (৩ মিনিট)", "How to connect Telegram (3 minutes)")}</p>
+      <ol className="grid list-decimal gap-1.5 pl-5 text-sm leading-6 text-[#CBD5E1]">
+        {steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <a
+        className="inline-flex min-h-10 w-fit items-center gap-1.5 rounded-full bg-[#229ED9] px-4 text-sm font-semibold text-white"
+        href="https://t.me/BotFather"
+        target="_blank"
+        rel="noreferrer"
+      >
+        <Send className="h-4 w-4" aria-hidden="true" />
+        {tr("BotFather খুলুন", "Open BotFather")}
+      </a>
+      <p className="text-xs leading-5 text-[#94A3B8]">
+        {tr(
+          "টিমের সবাই রিপোর্ট পেতে চাইলে: বটটা আপনার Telegram গ্রুপে অ্যাড করুন, গ্রুপে একটা মেসেজ দিন, তারপর \"চ্যাট আইডি খুঁজে দিন\" চেপে গ্রুপটা বেছে নিন।",
+          "To send reports to your team: add the bot to your Telegram group, post a message there, then press \"Find my chat ID\" and pick the group.",
+        )}
+      </p>
+    </div>
+  );
+}
+
+type FoundChat = { id: string; title: string; type: string };
+
+/** Asks Telegram which chats messaged the bot, and fills in the chat id. */
+function FindChatButton({ token, onPick }: { token: string; onPick: (id: string) => void }) {
+  const { tr, message } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [chats, setChats] = useState<FoundChat[] | null>(null);
+  async function find() {
+    setBusy(true);
+    setError("");
+    setChats(null);
+    try {
+      const data = await api<{ chats: FoundChat[] }>("/api/dashboard/telegram-chats", { method: "POST", body: JSON.stringify({ token }) });
+      if (data.chats.length === 1) {
+        onPick(data.chats[0].id);
+      } else {
+        setChats(data.chats);
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? message(caught.message) : tr("চ্যাট আনা যায়নি।", "Couldn't fetch chats."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="grid gap-2">
+      <button
+        type="button"
+        className="inline-flex min-h-10 w-fit items-center gap-1.5 rounded-full border border-[#229ED9]/50 bg-[#229ED9]/10 px-4 text-sm font-semibold text-[#7DD3FC] disabled:opacity-50"
+        disabled={busy || !token.trim()}
+        onClick={() => void find()}
+      >
+        <Send className="h-4 w-4" aria-hidden="true" />
+        {busy ? tr("খোঁজা হচ্ছে…", "Searching…") : tr("চ্যাট আইডি খুঁজে দিন", "Find my chat ID")}
+      </button>
+      {!token.trim() ? <p className="text-xs text-[#94A3B8]">{tr("আগে উপরে বট টোকেন বসান।", "Paste the bot token above first.")}</p> : null}
+      {error ? <p className="text-sm text-[#FCA5A5]">{error}</p> : null}
+      {chats && chats.length === 0 ? (
+        <p className="text-sm leading-6 text-[#FBBF24]">
+          {tr("কোনো চ্যাট পাওয়া যায়নি। আপনার বটটা খুলে Start চাপুন বা hi লিখে পাঠান, তারপর আবার চাপুন।", "No chats yet. Open your bot, press Start or send hi, then try again.")}
+        </p>
+      ) : null}
+      {chats && chats.length > 1 ? (
+        <div className="grid gap-1.5">
+          <p className="text-xs text-[#94A3B8]">{tr("কোন চ্যাটে রিপোর্ট যাবে?", "Which chat should get reports?")}</p>
+          {chats.map((chat) => (
+            <button
+              key={chat.id}
+              type="button"
+              className="flex min-h-10 items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-3 text-left text-sm text-white hover:bg-white/10"
+              onClick={() => {
+                onPick(chat.id);
+                setChats(null);
+              }}
+            >
+              <span className="truncate">{chat.title}</span>
+              <span className="shrink-0 text-xs text-[#94A3B8]">{chat.type === "private" ? tr("ব্যক্তিগত", "Personal") : tr("গ্রুপ", "Group")}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

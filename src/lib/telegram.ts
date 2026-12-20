@@ -101,3 +101,41 @@ export async function sendStoreWeeklyReport(store: StoreRecord) {
   if (!sent.ok) return { ok: false as const, store: store.name, error: sent.error };
   return { ok: true as const, store: store.name, stats };
 }
+
+export type TelegramChat = { id: string; title: string; type: string };
+
+/**
+ * Finds the chats that recently wrote to the bot (getUpdates), so the shop doesn't have to dig
+ * out a chat id by hand: they message their bot, press a button, and we fill it in.
+ */
+export async function findTelegramChats(token: string): Promise<{ ok: true; chats: TelegramChat[]; botName: string | null } | { ok: false; error: string }> {
+  const trimmed = token.trim();
+  if (!/^\d+:[A-Za-z0-9_-]+$/.test(trimmed)) {
+    return { ok: false, error: "টেলিগ্রাম বট টোকেনটি সঠিক ফরম্যাটে নেই।" };
+  }
+  try {
+    const me = await fetch(`https://api.telegram.org/bot${trimmed}/getMe`, { signal: AbortSignal.timeout(10000) });
+    const mePayload = (await me.json().catch(() => ({}))) as { ok?: boolean; result?: { username?: string } };
+    if (me.status === 401 || mePayload.ok === false) return { ok: false, error: "টেলিগ্রাম টোকেন গ্রহণ করেনি।" };
+    const response = await fetch(`https://api.telegram.org/bot${trimmed}/getUpdates?limit=50&allowed_updates=%5B%22message%22,%22my_chat_member%22%5D`, {
+      signal: AbortSignal.timeout(10000),
+    });
+    const payload = (await response.json().catch(() => ({}))) as { ok?: boolean; description?: string; result?: Record<string, unknown>[] };
+    if (payload.ok === false) {
+      if (/webhook/i.test(payload.description ?? "")) return { ok: false, error: "এই বটে অন্য কোনো সার্ভিসের webhook চালু আছে। নতুন একটা বট বানিয়ে নিন।" };
+      return { ok: false, error: "টেলিগ্রাম থেকে চ্যাট আনা যায়নি।" };
+    }
+    const seen = new Map<string, TelegramChat>();
+    for (const update of payload.result ?? []) {
+      const holder = (update.message ?? update.my_chat_member) as { chat?: { id?: number; title?: string; first_name?: string; last_name?: string; username?: string; type?: string } } | undefined;
+      const chat = holder?.chat;
+      if (!chat || typeof chat.id !== "number") continue;
+      const title = chat.title || [chat.first_name, chat.last_name].filter(Boolean).join(" ") || chat.username || String(chat.id);
+      seen.delete(String(chat.id));
+      seen.set(String(chat.id), { id: String(chat.id), title, type: chat.type ?? "private" });
+    }
+    return { ok: true, chats: [...seen.values()].reverse(), botName: mePayload.result?.username ?? null };
+  } catch {
+    return { ok: false, error: "টেলিগ্রামের সাথে যোগাযোগ করা যায়নি। একটু পরে আবার চেষ্টা করুন।" };
+  }
+}
