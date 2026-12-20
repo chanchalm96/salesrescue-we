@@ -10,7 +10,7 @@ import { formatLeadWhen } from "@/lib/locale-format";
 import type { StoreSettings } from "@/lib/view-types";
 import { DEFAULT_WA_TEMPLATES, WA_BODY_MAX, WA_PLACEHOLDERS, WA_TEMPLATE_LIMIT, WA_TITLE_MAX, type WaTemplate } from "@/lib/wa-templates";
 import { Activity, CircleHelp, Eye, EyeOff, Globe, KeyRound, MessageCircle, MessageSquare, Plus, Send, Star, Store, Trash2, Truck, UserX, Wallet } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "telegram" | null; jump?: number }) {
   const { t, message, locale, tr } = useI18n();
@@ -541,21 +541,39 @@ function FindChatButton({ token, onPick }: { token: string; onPick: (id: string)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [chats, setChats] = useState<FoundChat[] | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const stopRef = useRef(false);
+  useEffect(() => () => {
+    stopRef.current = true;
+  }, []);
   async function find() {
     setBusy(true);
     setError("");
     setChats(null);
+    stopRef.current = false;
     try {
-      const data = await api<{ chats: FoundChat[] }>("/api/dashboard/telegram-chats", { method: "POST", body: JSON.stringify({ token }) });
-      if (data.chats.length === 1) {
-        onPick(data.chats[0].id);
-      } else {
-        setChats(data.chats);
+      // A message can take a few seconds to reach Telegram, so keep looking for
+      // about 30 seconds instead of making the owner send it again.
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const data = await api<{ chats: FoundChat[] }>("/api/dashboard/telegram-chats", { method: "POST", body: JSON.stringify({ token }) });
+        if (stopRef.current) return;
+        if (data.chats.length === 1) {
+          onPick(data.chats[0].id);
+          return;
+        }
+        if (data.chats.length > 1 || attempt === 9) {
+          setChats(data.chats);
+          return;
+        }
+        setWaiting(true);
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        if (stopRef.current) return;
       }
     } catch (caught) {
       setError(caught instanceof Error ? message(caught.message) : tr("চ্যাট আনা যায়নি।", "Couldn't fetch chats."));
     } finally {
       setBusy(false);
+      setWaiting(false);
     }
   }
   return (
@@ -570,10 +588,26 @@ function FindChatButton({ token, onPick }: { token: string; onPick: (id: string)
         {busy ? tr("খোঁজা হচ্ছে…", "Searching…") : tr("চ্যাট আইডি খুঁজে দিন", "Find my chat ID")}
       </button>
       {!token.trim() ? <p className="text-xs text-[#94A3B8]">{tr("আগে উপরে বট টোকেন বসান।", "Paste the bot token above first.")}</p> : null}
+      {waiting ? (
+        <p className="text-sm leading-6 text-[#7DD3FC]">
+          {tr("আপনার বটের চ্যাটে যেকোনো কিছু লিখে পাঠান (hi, Hi, হাই, /start — যা খুশি)। পাঠালেই এখানে নিজে থেকে চলে আসবে…", "Send anything to your bot (hi, Hi, /start, whatever). It will show up here on its own…")}
+          <button
+            type="button"
+            className="ml-2 underline"
+            onClick={() => {
+              stopRef.current = true;
+              setBusy(false);
+              setWaiting(false);
+            }}
+          >
+            {tr("থামান", "Stop")}
+          </button>
+        </p>
+      ) : null}
       {error ? <p className="text-sm text-[#FCA5A5]">{error}</p> : null}
       {chats && chats.length === 0 ? (
         <p className="text-sm leading-6 text-[#FBBF24]">
-          {tr("কোনো চ্যাট পাওয়া যায়নি। আপনার বটটা খুলে Start চাপুন বা hi লিখে পাঠান, তারপর আবার চাপুন।", "No chats yet. Open your bot, press Start or send hi, then try again.")}
+          {tr("এখনো কোনো মেসেজ পাওয়া যায়নি। ঠিক এই বটটাই খুলেছেন কিনা দেখুন (টোকেন যে বটের), তারপর যেকোনো কিছু লিখে আবার চাপুন।", "No message yet. Check it is the same bot as the token, send anything, then try again.")}
         </p>
       ) : null}
       {chats && chats.length > 1 ? (

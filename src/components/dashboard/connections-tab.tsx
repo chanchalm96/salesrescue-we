@@ -524,7 +524,7 @@ function PluginCard({ keyBlock, autoWcOrder }: { keyBlock: ReactNode; autoWcOrde
       </div>
       {outdated ? (
         <p className="mt-3 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 py-2 text-sm text-[#FBBF24]">
-          {tr(`নতুন ভার্সন ${status?.latest} এসেছে। ডাউনলোড করে একই ভাবে Upload করলে আপডেট হয়ে যাবে।`, `Version ${status?.latest} is out. Download and upload it the same way to update.`)}
+          {tr(`নতুন ভার্সন ${status?.latest} এসেছে। ডাউনলোড করে Plugins → Add New → Upload দিয়ে Activate করুন। পুরোনোটা নিজে থেকেই বন্ধ হয়ে যাবে, API key আর সব সেটিং থেকে যাবে। পরে চাইলে পুরোনোটা Delete করতে পারেন।`, `Version ${status?.latest} is out. Download it, then Plugins → Add New → Upload and Activate. The old one turns itself off and your API key and settings stay. You can delete the old one afterwards.`)}
         </p>
       ) : null}
       <ol className="mt-4 grid list-decimal gap-1.5 pl-5 text-sm leading-6 text-[#CBD5E1]">
@@ -551,7 +551,7 @@ function PluginCard({ keyBlock, autoWcOrder }: { keyBlock: ReactNode; autoWcOrde
       </div>
       <a
         className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#7F54B3] px-5 text-sm font-semibold text-white hover:bg-[#8F64C3]"
-        href={status?.download ?? "/downloads/salesrescue-woocommerce.zip"}
+        href={status?.download ?? "/downloads/salesrescue-for-woocommerce.zip"}
         download
       >
         <Download className="h-4 w-4" aria-hidden="true" />

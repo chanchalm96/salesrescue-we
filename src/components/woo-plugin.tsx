@@ -55,7 +55,7 @@ export function WooPlugin() {
             <a href="/signup" className={primaryBtn}>
               {t("ফ্রি অ্যাকাউন্ট খুলে plugin নিন", "Get the plugin with a free account")}
             </a>
-            <a href="/downloads/salesrescue-woocommerce.zip" download className={`${secondaryBtn} gap-2`}>
+            <a href="/downloads/salesrescue-for-woocommerce.zip" download className={`${secondaryBtn} gap-2`}>
               <Download className="h-4 w-4" aria-hidden="true" />
               {t("Plugin ডাউনলোড", "Download plugin")}
             </a>
