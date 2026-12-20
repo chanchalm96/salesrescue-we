@@ -5,7 +5,7 @@ import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/htt
 import {
   CALL_STATUSES,
   callStatusCounts,
-  dueCallbackCount,
+  closedLeadCount, dueCallbackCount,
   LEAD_STATUSES,
   listLeads,
   listRiskyLeads,
@@ -29,12 +29,13 @@ export async function GET(request: Request) {
     const query = textField(url.searchParams.get("q"), 80);
     const call = textField(url.searchParams.get("call"), 20);
     if (call && !CALL_STATUSES.includes(call as CallStatus)) throw new HttpError(400, "কলের অবস্থা সঠিক নয়।");
-    const [leads, callCounts, dueCallbacks] = await Promise.all([
+    const [leads, callCounts, dueCallbacks, closedCount] = await Promise.all([
       listLeads(store.id, status || null, query, call || null),
       callStatusCounts(store.id, status || null, query),
       dueCallbackCount(store.id),
+      closedLeadCount(store.id),
     ]);
-    return json({ ok: true, leads, callCounts, dueCallbacks });
+    return json({ ok: true, leads, callCounts, dueCallbacks, closedCount });
   } catch (error) {
     return toErrorResponse(error);
   }

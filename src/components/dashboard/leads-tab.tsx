@@ -10,19 +10,20 @@ import { darkField, panel } from "@/components/dashboard/theme";
 import type { LeadView } from "@/lib/view-types";
 import { DISTRICT_BN, parseCustomerMessage } from "@/lib/message-parse";
 import { DEFAULT_WA_TEMPLATES, normalizeWaTemplates, renderWaTemplate, type WaTemplate } from "@/lib/wa-templates";
-import { BellRing, ChevronDown, ClipboardPaste, ShoppingCart, Flame, History, MessageCircle, NotebookPen, Phone, Search, X } from "lucide-react";
+import { BellRing, ChevronDown, ClipboardPaste, ShoppingCart, Flame, History, MessageCircle, NotebookPen, Phone, RotateCcw, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
-type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked";
+type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked" | "closed";
 
 const accent: Record<string, string> = {
   incomplete: "border-l-[#D97706]",
   recovered: "border-l-[#10B981]",
   ordered: "border-l-[#0E7490]",
   blocked: "border-l-[#DC2626]",
+  closed: "border-l-white/20",
 };
 
-const emptyCounts: Record<FilterId, number> = { "": 0, incomplete: 0, recovered: 0, ordered: 0, blocked: 0 };
+const emptyCounts: Record<FilterId, number> = { "": 0, incomplete: 0, recovered: 0, ordered: 0, blocked: 0, closed: 0 };
 
 function courierSource(summary: Record<string, unknown>): string {
   return typeof summary.source === "string" ? summary.source : "";
@@ -33,7 +34,7 @@ function courierRatio(summary: Record<string, unknown>): number | null {
 }
 
 function tally(leads: LeadView[]): Record<FilterId, number> {
-  const counts: Record<FilterId, number> = { "": leads.length, incomplete: 0, recovered: 0, ordered: 0, blocked: 0 };
+  const counts: Record<FilterId, number> = { "": leads.length, incomplete: 0, recovered: 0, ordered: 0, blocked: 0, closed: 0 };
   for (const lead of leads) {
     if (lead.status === "incomplete" || lead.status === "recovered" || lead.status === "ordered" || lead.status === "blocked") {
       counts[lead.status] += 1;
@@ -42,7 +43,7 @@ function tally(leads: LeadView[]): Record<FilterId, number> {
   return counts;
 }
 
-type LeadListResponse = { leads: LeadView[]; callCounts?: Record<string, number>; dueCallbacks?: number };
+type LeadListResponse = { leads: LeadView[]; callCounts?: Record<string, number>; dueCallbacks?: number; closedCount?: number };
 
 async function fetchLeadBundle(status: string, query: string, call: string, signal?: AbortSignal) {
   const queryText = query.trim();
@@ -58,6 +59,8 @@ async function fetchLeadBundle(status: string, query: string, call: string, sign
     : Promise.resolve(null);
   const [list, all] = await Promise.all([listPromise, countPromise]);
   const counts = tally(all?.leads ?? list.leads);
+  counts.closed = list.closedCount ?? 0;
+  if (status === "closed") counts[""] = all?.leads.length ?? counts[""];
   if (!call && (status === "incomplete" || status === "recovered" || status === "ordered" || status === "blocked")) {
     counts[status] = Math.max(counts[status], list.leads.length);
   }
@@ -189,18 +192,21 @@ export function LeadsTab({
     { id: "recovered" as const, label: copy.recovered },
     { id: "ordered" as const, label: copy.ordered },
     { id: "blocked" as const, label: copy.blocked },
+    { id: "closed" as const, label: tr("বন্ধ", "Closed") },
   ];
   const statusLabel: Record<string, string> = {
     incomplete: copy.incomplete,
     recovered: copy.recovered,
     ordered: copy.ordered,
     blocked: copy.blocked,
+    closed: tr("বন্ধ", "Closed"),
   };
   const statusStyle: Record<string, string> = {
     incomplete: "bg-[#F97316]/15 text-[#FDBA74]",
     recovered: "bg-[#10B981]/15 text-[#34D399]",
     ordered: "bg-[#22D3EE]/15 text-[#67E8F9]",
     blocked: "bg-[#EF4444]/15 text-[#FCA5A5]",
+    closed: "bg-white/10 text-[#94A3B8]",
   };
 
   function riskBadge(lead: LeadView): { label: string; className: string } {
@@ -691,7 +697,7 @@ export function LeadsTab({
                     ) : null}
                   </div>
                 ) : null}
-                {wooOrders && !wooCancelled && lead.status !== "blocked" && lead.wcOrderState !== "created" ? (
+                {wooOrders && !wooCancelled && lead.status !== "blocked" && lead.status !== "closed" && lead.wcOrderState !== "created" ? (
                   <button
                     type="button"
                     className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-white"
@@ -702,7 +708,7 @@ export function LeadsTab({
                     {lead.wcOrderState === "queued" ? tr("Woo-তে যাচ্ছে…", "Sending to Woo…") : tr("Woo-তে অর্ডার বানান", "Create Woo order")}
                   </button>
                 ) : null}
-                {!wooCancelled ? (
+                {!wooCancelled && lead.status !== "closed" ? (
                   <>
                     <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white" onClick={() => void act(lead.id, { status: "recovered" })}>
                       {copy.markRecovered}
@@ -715,6 +721,26 @@ export function LeadsTab({
                 <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 text-sm font-semibold text-[#FCA5A5]" onClick={() => void act(lead.id, { blacklist: true })}>
                   {copy.blacklist}
                 </button>
+                {lead.status === "closed" ? (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white"
+                    onClick={() => void act(lead.id, { status: "incomplete" })}
+                  >
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    {tr("আবার খুলুন", "Reopen")}
+                  </button>
+                ) : lead.source !== "test" ? (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-[#94A3B8] hover:text-white"
+                    onClick={() => void act(lead.id, { status: "closed" })}
+                    title={tr("তালিকা থেকে সরিয়ে রাখুন। কোনো SMS যাবে না, পরে \"বন্ধ\" থেকে আবার খোলা যাবে।", "Set it aside. No SMS goes out; reopen it any time from \"Closed\".")}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                    {tr("বন্ধ করুন", "Close")}
+                  </button>
+                ) : null}
                 {lead.source === "test" ? (
                   <button
                     type="button"
@@ -1414,6 +1440,7 @@ function CustomerPanel({ phone, onClose }: { phone: string; onClose: () => void 
     recovered: copy.recovered,
     ordered: copy.ordered,
     blocked: copy.blocked,
+    closed: tr("বন্ধ", "Closed"),
   };
   const callLabel = (id: string) => {
     const option = CALL_OPTIONS.find((item) => item.id === id);

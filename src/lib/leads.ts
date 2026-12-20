@@ -14,7 +14,8 @@ import { evaluateOrderRisk, type RiskEvaluation } from "@/lib/risk-engine";
 import type { StoreRecord } from "@/lib/stores";
 import type { DailyActivityPoint, Funnel30d, PeakHours } from "@/lib/view-types";
 
-export const LEAD_STATUSES = ["incomplete", "recovered", "ordered", "blocked"] as const;
+/** "closed": the owner set it aside (a test, a customer who said no). Hidden from "All", gets no SMS. */
+export const LEAD_STATUSES = ["incomplete", "recovered", "ordered", "blocked", "closed"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
 /**
@@ -360,7 +361,7 @@ export async function upsertLead(
 
 function leadFilterSql(): string {
   return `store_id = $1
-       AND ($2::text IS NULL OR status = $2)
+       AND (($2::text IS NULL AND status <> 'closed') OR status = $2)
        AND (
          $3::text IS NULL
          OR customer_name ILIKE '%' || $3 || '%'
@@ -387,6 +388,11 @@ export async function callStatusCounts(storeId: string, status: string | null, q
 }
 
 /** Callbacks whose time has come, on leads that are still open. */
+export async function closedLeadCount(storeId: string): Promise<number> {
+  const rows = await getSql().query(`SELECT count(*)::int AS n FROM leads WHERE store_id = $1 AND status = 'closed'`, [storeId]);
+  return Number((rows[0] as { n?: number } | undefined)?.n ?? 0);
+}
+
 export async function dueCallbackCount(storeId: string): Promise<number> {
   const sql = getSql();
   const rows = await sql.query(
@@ -424,7 +430,7 @@ export async function listLeads(
 }
 
 
-const RISK_PENDING_SQL = `risk_level = 'high' AND call_status = 'pending' AND status <> 'blocked'
+const RISK_PENDING_SQL = `risk_level = 'high' AND call_status = 'pending' AND status NOT IN ('blocked', 'closed')
   AND COALESCE(external_status, '') NOT IN ${CANCELLED_EXTERNAL}
   AND source IS DISTINCT FROM 'test' AND created_at >= now() - interval '30 days'`;
 
@@ -462,7 +468,7 @@ export async function listRiskyLeads(storeId: string): Promise<LeadRecord[]> {
   const rows = await sql.query(
     `SELECT ${LEAD_RETURNING}
      FROM leads
-     WHERE store_id = $1 AND risk_level IN ('high', 'blocked')
+     WHERE store_id = $1 AND risk_level IN ('high', 'blocked') AND status <> 'closed'
        AND source IS DISTINCT FROM 'test' AND created_at >= now() - interval '30 days'
      ORDER BY (${RISK_PENDING_SQL}) DESC, created_at DESC
      LIMIT 50`,
@@ -559,7 +565,7 @@ export async function overviewStats(storeId: string, days: number | null): Promi
        COUNT(*) FILTER (WHERE status = 'recovered')::int AS recovered,
        COALESCE(SUM(cart_value) FILTER (WHERE status = 'recovered' AND ${NOT_CANCELLED_SQL}), 0)::int AS recovered_value,
        COUNT(*) FILTER (WHERE status = 'ordered')::int AS ordered,
-       COUNT(*) FILTER (WHERE risk_level IN ('high', 'blocked'))::int AS high_risk,
+       COUNT(*) FILTER (WHERE risk_level IN ('high', 'blocked') AND status <> 'closed')::int AS high_risk,
        COUNT(*) FILTER (WHERE ${RISK_PENDING_SQL})::int AS risk_pending,
        COUNT(*) FILTER (WHERE sms_status = 'sent')::int AS sms_sent
      FROM leads
