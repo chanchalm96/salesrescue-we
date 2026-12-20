@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import { cookies } from "next/headers";
 import { createSession, registerStore, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
-import { startTrialIfEligible } from "@/lib/billing";
+import { sendOwnerEmail, welcomeEmail } from "@/lib/account-emails";
+import { startTrialIfEligible, TRIAL_DAYS } from "@/lib/billing";
 import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { normalizeBdPhone } from "@/lib/phone";
 import { PLATFORMS, sessionStore } from "@/lib/stores";
@@ -34,6 +35,10 @@ export async function POST(request: Request) {
       platform,
     });
     const trialStarted = await startTrialIfEligible(store);
+    sendOwnerEmail(
+      store,
+      welcomeEmail(store, { started: trialStarted, until: trialStarted ? new Date(Date.now() + TRIAL_DAYS * 86_400_000).toISOString() : null }),
+    );
     const token = await createSession(store.id);
     const jar = await cookies();
     jar.set(SESSION_COOKIE, token, sessionCookieOptions());

@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { paymentReceivedEmail, sendOwnerEmail } from "@/lib/account-emails";
 import { requireStore } from "@/lib/auth";
 import {
   findPlan,
@@ -93,6 +94,7 @@ export async function POST(request: Request) {
       senderPhone: sender.phone,
       promoCode: cleanPromoCode(body.promoCode) || undefined,
     });
+    sendOwnerEmail(store, paymentReceivedEmail(store, payment));
     const token = process.env.ADMIN_TELEGRAM_BOT_TOKEN ?? "";
     const chatId = process.env.ADMIN_TELEGRAM_CHAT_ID ?? "";
     if (token && chatId) {

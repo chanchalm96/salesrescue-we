@@ -479,3 +479,12 @@ CREATE TABLE IF NOT EXISTS password_resets (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS password_resets_identifier_idx ON password_resets (identifier, created_at DESC);
+
+-- One row per account email that must go out only once (reminders, limit warnings).
+CREATE TABLE IF NOT EXISTS email_log (
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (store_id, kind, ref)
+);

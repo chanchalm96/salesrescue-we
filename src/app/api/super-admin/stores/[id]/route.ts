@@ -1,10 +1,12 @@
 import { connection } from "next/server";
+import { passwordChangedEmail, sendOwnerEmail } from "@/lib/account-emails";
 import { adminActor, requireAdmin } from "@/lib/admin-auth";
 import { audit } from "@/lib/audit";
 import { cleanWebsiteUrl, updateStoreByAdmin, type AdminStorePatch } from "@/lib/admin-stores";
 import { isUniqueViolation } from "@/lib/db";
 import { HttpError, boolField, intField, json, optionalText, readJson, textField, toErrorResponse } from "@/lib/http";
 import { normalizeBdPhone } from "@/lib/phone";
+import { findStoreById } from "@/lib/stores";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -58,6 +60,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       throw error;
     }
     const { password, ...visible } = patch;
+    if (password) {
+      const changed = await findStoreById(id);
+      if (changed) sendOwnerEmail(changed, passwordChangedEmail(changed, { how: "admin" }));
+    }
     const action = patch.suspended === true ? "store.suspend" : patch.suspended === false ? "store.activate" : "store.update";
     await audit({
       actor: adminActor(admin),

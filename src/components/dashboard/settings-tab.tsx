@@ -9,7 +9,7 @@ import { darkField, panel } from "@/components/dashboard/theme";
 import { formatLeadWhen } from "@/lib/locale-format";
 import type { StoreSettings } from "@/lib/view-types";
 import { DEFAULT_WA_TEMPLATES, WA_BODY_MAX, WA_PLACEHOLDERS, WA_TEMPLATE_LIMIT, WA_TITLE_MAX, type WaTemplate } from "@/lib/wa-templates";
-import { Activity, Globe, MessageCircle, MessageSquare, Plus, Send, Star, Store, Trash2, Truck, UserX, Wallet } from "lucide-react";
+import { Activity, Eye, EyeOff, Globe, KeyRound, MessageCircle, MessageSquare, Plus, Send, Star, Store, Trash2, Truck, UserX, Wallet } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "telegram" | null; jump?: number }) {
@@ -370,6 +370,7 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
         </button>
       </Section>
 
+      <PasswordSection />
       <DeleteAccountSection />
 
       <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 lg:bottom-3 flex flex-col gap-3 rounded-[1.25rem] border border-white/[0.08] bg-[#101614] p-3 shadow-[0_-12px_40px_rgba(0,0,0,0.35)] sm:flex-row sm:items-center sm:justify-between">
@@ -519,6 +520,94 @@ function PlanLockNote({ bn }: { bn: boolean }) {
         ? "এই ফিচারটি আপনার বর্তমান প্যাকেজে নেই। সেট করে রাখতে পারেন, বিল ও প্যাকেজ পেজ থেকে আপগ্রেড করলেই চালু হবে।"
         : "This feature isn't in your current plan. You can set it up now; it turns on as soon as you upgrade from Billing."}
     </p>
+  );
+}
+
+/** Change the login password; other devices are signed out and an email confirms it. */
+function PasswordSection() {
+  const { tr } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [show, setShow] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    try {
+      await api("/api/dashboard/password", { method: "POST", body: JSON.stringify({ current, next }) });
+      setDone(true);
+      setOpen(false);
+      setCurrent("");
+      setNext("");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : tr("বদলানো যায়নি। আবার চেষ্টা করুন।", "Could not change it. Please try again."));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const type = show ? "text" : "password";
+  return (
+    <section id="settings-password" className={`${panel} scroll-mt-40 p-5 sm:p-6`}>
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#10B981]/15 text-[#34D399]">
+          <KeyRound className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold text-white">{tr("পাসওয়ার্ড বদলান", "Change password")}</h2>
+          <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
+            {tr(
+              "বদলালে অন্য সব ডিভাইস থেকে লগআউট হয়ে যাবে, আর আপনার ইমেইলে নিশ্চিতকরণ যাবে।",
+              "Other devices are signed out and a confirmation goes to your email.",
+            )}
+          </p>
+        </div>
+      </div>
+      <div className="mt-4">
+        {done && !open ? (
+          <p role="status" className="notice-pop mb-3 rounded-xl border border-[#10B981]/30 bg-[#10B981]/10 px-4 py-3 text-sm text-[#34D399]">
+            {tr("পাসওয়ার্ড বদলানো হয়েছে।", "Password changed.")}
+          </p>
+        ) : null}
+        {open ? (
+          <form className="grid max-w-md gap-3" onSubmit={(event) => void save(event)}>
+            <label className="grid gap-1.5 text-sm text-white">
+              {tr("বর্তমান পাসওয়ার্ড", "Current password")}
+              <input className={darkField} type={type} autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} required />
+            </label>
+            <label className="grid gap-1.5 text-sm text-white">
+              {tr("নতুন পাসওয়ার্ড (অন্তত ৮ অক্ষর)", "New password (at least 8 characters)")}
+              <input className={darkField} type={type} autoComplete="new-password" minLength={8} value={next} onChange={(event) => setNext(event.target.value)} required />
+            </label>
+            <button type="button" className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[#34D399] hover:underline" onClick={() => setShow((value) => !value)}>
+              {show ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+              {show ? tr("পাসওয়ার্ড লুকান", "Hide passwords") : tr("পাসওয়ার্ড দেখুন", "Show passwords")}
+            </button>
+            {error ? <p role="alert" className="text-sm text-[#FCA5A5]">{error}</p> : null}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button type="submit" disabled={pending} className="sr-on-fill rounded-full bg-[#10B981] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#059669] disabled:opacity-60">
+                {pending ? tr("বদলানো হচ্ছে…", "Saving…") : tr("পাসওয়ার্ড বদলান", "Change password")}
+              </button>
+              <button type="button" className="rounded-full border border-white/10 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/5" onClick={() => { setOpen(false); setError(""); }}>
+                {tr("থাক", "Cancel")}
+              </button>
+            </div>
+            <a href="/forgot-password" className="text-sm text-[#94A3B8] hover:text-white hover:underline">
+              {tr("বর্তমান পাসওয়ার্ড মনে নেই?", "Forgot your current password?")}
+            </a>
+          </form>
+        ) : (
+          <button type="button" className="rounded-full border border-white/10 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/5" onClick={() => { setOpen(true); setDone(false); }}>
+            {tr("পাসওয়ার্ড বদলান", "Change password")}
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 

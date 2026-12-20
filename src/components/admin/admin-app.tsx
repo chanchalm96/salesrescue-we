@@ -1216,6 +1216,50 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
   );
 }
 
+/** Sends one sample of every account email to an inbox, to check the design. */
+function TestEmailCard({ email }: { email: string }) {
+  const { t, msg } = useAdminT();
+  const [to, setTo] = useState(email);
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [fail, setFail] = useState("");
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setNotice("");
+    setFail("");
+    try {
+      const result = await api<{ sent: number; to: string }>("/api/super-admin/test-email", { method: "POST", body: JSON.stringify({ to }) });
+      setNotice(t(`${result.sent}টা নমুনা ইমেইল ${result.to}-এ পাঠানো হয়েছে।`, `${result.sent} sample emails sent to ${result.to}.`));
+    } catch (err) {
+      setFail(err instanceof Error ? msg(err.message) : t("পাঠানো যায়নি।", "Could not send."));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form className={`${panel} grid content-start gap-3 p-5`} onSubmit={(event) => void send(event)}>
+      <h2 className="font-semibold">{t("টেস্ট ইমেইল", "Test emails")}</h2>
+      <p className="text-sm text-[#94A3B8]">
+        {t(
+          "স্বাগতম, পাসওয়ার্ড, পেমেন্ট, মেয়াদ আর লিমিটের সব ইমেইলের একটা করে নমুনা এই ঠিকানায় যাবে।",
+          "One sample of each email (welcome, password, payment, plan and limit) goes to this address.",
+        )}
+      </p>
+      <Field label={t("কোন ইমেইলে পাঠাবেন", "Send to")}>
+        <input className={darkField} type="email" value={to} onChange={(event) => setTo(event.target.value)} required />
+      </Field>
+      {notice ? <p className="text-sm text-[#34D399]">{notice}</p> : null}
+      {fail ? <p className="text-sm text-[#FCA5A5]">{fail}</p> : null}
+      <button type="submit" className="glow-btn" disabled={pending}>
+        {pending ? t("পাঠানো হচ্ছে…", "Sending…") : t("টেস্ট ইমেইল পাঠান", "Send test emails")}
+      </button>
+    </form>
+  );
+}
+
 function SettingsPanel({ email }: { email: string }) {
   const { t, msg } = useAdminT();
   const { data, error } = useLoad<{ payment: { bkashNumber: string; nagadNumber: string; instructions: string } }>("/api/super-admin/settings");
@@ -1296,6 +1340,7 @@ function SettingsPanel({ email }: { email: string }) {
       </form>
       <TwoFactorCard />
       <AnnouncementCard />
+      <TestEmailCard email={email} />
     </div>
   );
 }

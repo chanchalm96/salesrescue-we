@@ -1,5 +1,6 @@
 import "server-only";
 
+import { SUPPORT_EMAIL } from "@/lib/mailer";
 import { SITE_URL } from "@/lib/seo";
 
 /**
@@ -135,7 +136,7 @@ export function brandedEmail(input: {
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
     <tr><td align="center" style="padding:18px 12px 0;font-family:${FONT};font-size:12px;line-height:19px;color:${BRAND.muted}">
       <a href="${SITE_URL}" style="color:${BRAND.teal};text-decoration:none;font-weight:600">SalesRescue</a> · অসম্পূর্ণ অর্ডার উদ্ধার আর COD ঝুঁকি যাচাই<br>
-      এটা স্বয়ংক্রিয় ইমেইল, এর উত্তর দেবেন না।
+      প্রশ্ন বা সমস্যা? <a href="mailto:${SUPPORT_EMAIL}" style="color:${BRAND.teal};text-decoration:none">${SUPPORT_EMAIL}</a>-এ লিখুন বা এই ইমেইলের উত্তর দিন।
     </td></tr>
   </table>
 </td></tr>
