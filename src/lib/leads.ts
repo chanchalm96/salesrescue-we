@@ -27,6 +27,11 @@ export const PLACED_STATUS_SQL = `CASE
     OR created_at < now() - interval '30 minutes'
   THEN 'recovered' ELSE 'ordered' END`;
 
+/** WooCommerce statuses that mean the order will not ship. */
+const CANCELLED_EXTERNAL = `('cancelled', 'refunded', 'failed', 'trash')`;
+/** SQL: this order was not cancelled/refunded on the shop's site. */
+const NOT_CANCELLED_SQL = `COALESCE(external_status, '') NOT IN ${CANCELLED_EXTERNAL}`;
+
 export const CALL_STATUSES = ["pending", "no_answer", "callback", "confirmed", "fake"] as const;
 export type CallStatus = (typeof CALL_STATUSES)[number];
 
@@ -406,6 +411,7 @@ export async function listLeads(
        (SELECT count(*)::int FROM leads p
         WHERE p.store_id = leads.store_id AND p.phone_normalized = leads.phone_normalized
           AND p.id <> leads.id AND p.status IN ('ordered', 'recovered')
+          AND COALESCE(p.external_status, '') NOT IN ${CANCELLED_EXTERNAL}
           AND p.source IS DISTINCT FROM 'test') AS prior_orders
      FROM leads
      WHERE ($4::text IS NULL OR call_status = $4)
@@ -417,8 +423,6 @@ export async function listLeads(
   return (Array.isArray(rows) ? rows : []).map((row) => mapLead(row as Record<string, unknown>));
 }
 
-/** WooCommerce statuses that mean the order will not ship. */
-const CANCELLED_EXTERNAL = `('cancelled', 'refunded', 'failed', 'trash')`;
 
 const RISK_PENDING_SQL = `risk_level = 'high' AND call_status = 'pending' AND status <> 'blocked'
   AND COALESCE(external_status, '') NOT IN ${CANCELLED_EXTERNAL}
@@ -553,7 +557,7 @@ export async function overviewStats(storeId: string, days: number | null): Promi
        COUNT(*)::int AS leads,
        COUNT(*) FILTER (WHERE status = 'incomplete')::int AS incomplete,
        COUNT(*) FILTER (WHERE status = 'recovered')::int AS recovered,
-       COALESCE(SUM(cart_value) FILTER (WHERE status = 'recovered'), 0)::int AS recovered_value,
+       COALESCE(SUM(cart_value) FILTER (WHERE status = 'recovered' AND ${NOT_CANCELLED_SQL}), 0)::int AS recovered_value,
        COUNT(*) FILTER (WHERE status = 'ordered')::int AS ordered,
        COUNT(*) FILTER (WHERE risk_level IN ('high', 'blocked'))::int AS high_risk,
        COUNT(*) FILTER (WHERE ${RISK_PENDING_SQL})::int AS risk_pending,
@@ -706,7 +710,7 @@ export async function lossBreakdown30d(storeId: string, avgReturnCost: number): 
        COUNT(*) FILTER (WHERE status = 'incomplete')::int AS abandoned_count,
        COALESCE(SUM(cart_value) FILTER (WHERE status = 'incomplete'), 0)::int AS abandoned_value,
        COUNT(*) FILTER (WHERE status = 'incomplete' AND cart_value <= 0)::int AS abandoned_unpriced,
-       COALESCE(SUM(cart_value) FILTER (WHERE status = 'recovered'), 0)::int AS recovered_value,
+       COALESCE(SUM(cart_value) FILTER (WHERE status = 'recovered' AND ${NOT_CANCELLED_SQL}), 0)::int AS recovered_value,
        COUNT(*) FILTER (
          WHERE status <> 'blocked' AND COALESCE((courier_summary->>'duplicateWarning')::boolean, false)
        )::int AS duplicate_count,

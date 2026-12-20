@@ -82,6 +82,32 @@ function priorityRank(lead: LeadView, now: number): number {
 
 const CALL_FILTERS = ["", "pending", "no_answer", "callback", "confirmed", "fake"] as const;
 
+/** WooCommerce order statuses that mean it won't ship. */
+const WOO_CANCELLED = new Set(["cancelled", "refunded", "failed", "trash"]);
+
+/** The order's status on the shop's own site, as a short badge. */
+function wooStatusBadge(status: string | null | undefined, tr: (bn: string, en: string) => string): { label: string; className: string } | null {
+  if (!status) return null;
+  const red = "bg-[#EF4444]/15 text-[#FCA5A5]";
+  switch (status) {
+    case "cancelled":
+    case "trash":
+      return { label: tr("সাইটে বাতিল", "Cancelled on site"), className: red };
+    case "refunded":
+      return { label: tr("রিফান্ড হয়েছে", "Refunded"), className: red };
+    case "failed":
+      return { label: tr("পেমেন্ট ব্যর্থ", "Payment failed"), className: red };
+    case "completed":
+      return { label: tr("সাইটে সম্পন্ন", "Completed on site"), className: "bg-[#10B981]/15 text-[#34D399]" };
+    case "processing":
+      return { label: tr("প্রসেসিং", "Processing"), className: "bg-white/10 text-white/80" };
+    case "on-hold":
+      return { label: tr("অপেক্ষায়", "On hold"), className: "bg-[#F59E0B]/15 text-[#FBBF24]" };
+    default:
+      return { label: status, className: "bg-white/10 text-white/80" };
+  }
+}
+
 export function LeadsTab({
   storeName = "",
   wooOrders = false,
@@ -487,13 +513,15 @@ export function LeadsTab({
           const phone = lead.phoneNormalized;
           const wa = phone ? toWaDigits(phone) : null;
           const risk = riskBadge(lead);
+          const woo = wooStatusBadge(lead.externalStatus, tr);
+          const wooCancelled = WOO_CANCELLED.has(lead.externalStatus ?? "");
           const when = formatLeadWhen(lead.createdAt, locale);
           const sourceKey = lead.source && lead.source in copy.sources ? (lead.source as keyof typeof copy.sources) : null;
           const source = sourceKey ? copy.sources[sourceKey] : lead.source || copy.unknownSource;
           const shownPhone = phone && phone.length === 11 ? formatPhone(phone) : phone || lead.phoneRaw || copy.noPhone;
           const summaryLabel = typeof lead.courierSummary.label === "string" && lead.courierSummary.label ? courier(lead.courierSummary.label) : courier("স্টোর হিস্ট্রি / আনভেরিফায়েড");
           return (
-            <li key={lead.id} className={`${panel} border-l-4 p-4 sm:p-5 ${accent[lead.status] ?? "border-l-white/20"}`}>
+            <li key={lead.id} className={`${panel} border-l-4 p-4 sm:p-5 ${wooCancelled ? "border-l-[#EF4444]/60" : accent[lead.status] ?? "border-l-white/20"}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#10B981]/15 text-sm font-semibold text-[#34D399] ring-1 ring-[#10B981]/40" aria-hidden="true">
@@ -556,6 +584,11 @@ export function LeadsTab({
                   {lead.source === "test" ? (
                     <span className="inline-flex min-h-7 items-center rounded-full bg-[#F59E0B]/15 px-2.5 text-xs font-semibold text-[#FBBF24]">
                       {copy.testBadge}
+                    </span>
+                  ) : null}
+                  {woo ? (
+                    <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${woo.className}`} title={tr("আপনার সাইটে অর্ডারের অবস্থা", "Order status on your site")}>
+                      {woo.label}
                     </span>
                   ) : null}
                   <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${statusStyle[lead.status] ?? "bg-white/10 text-white"}`}>
@@ -658,7 +691,7 @@ export function LeadsTab({
                     ) : null}
                   </div>
                 ) : null}
-                {wooOrders && lead.status !== "blocked" && lead.wcOrderState !== "created" ? (
+                {wooOrders && !wooCancelled && lead.status !== "blocked" && lead.wcOrderState !== "created" ? (
                   <button
                     type="button"
                     className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-white"
@@ -669,12 +702,16 @@ export function LeadsTab({
                     {lead.wcOrderState === "queued" ? tr("Woo-তে যাচ্ছে…", "Sending to Woo…") : tr("Woo-তে অর্ডার বানান", "Create Woo order")}
                   </button>
                 ) : null}
-                <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white" onClick={() => void act(lead.id, { status: "recovered" })}>
-                  {copy.markRecovered}
-                </button>
-                <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white" onClick={() => void act(lead.id, { status: "ordered" })}>
-                  {copy.markOrdered}
-                </button>
+                {!wooCancelled ? (
+                  <>
+                    <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white" onClick={() => void act(lead.id, { status: "recovered" })}>
+                      {copy.markRecovered}
+                    </button>
+                    <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white" onClick={() => void act(lead.id, { status: "ordered" })}>
+                      {copy.markOrdered}
+                    </button>
+                  </>
+                ) : null}
                 <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 text-sm font-semibold text-[#FCA5A5]" onClick={() => void act(lead.id, { blacklist: true })}>
                   {copy.blacklist}
                 </button>
