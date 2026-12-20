@@ -375,6 +375,7 @@ const errorEn: Record<string, string> = {
   "সেভ করা যায়নি।": "Couldn't save.",
   "রিপোর্ট পাঠানো যায়নি।": "Couldn't send the report.",
   "স্টোরের নাম দিন।": "Enter the store name.",
+  "স্টোর বা পেজের নাম দিন।": "Enter the store or page name.",
   "আপনার নাম দিন।": "Enter your name.",
   "প্ল্যাটফর্ম সঠিক নয়।": "That platform is not valid.",
   "SMS প্রোভাইডার সঠিক নয়।": "That SMS provider is not valid.",

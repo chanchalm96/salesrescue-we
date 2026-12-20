@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     const password = typeof body.password === "string" ? body.password : "";
     const phoneRaw = textField(body.phone, 30);
     const platformRaw = textField(body.platform, 40);
-    if (storeName.length < 2) throw new HttpError(400, "স্টোরের নাম দিন।");
+    if (storeName.length < 2) throw new HttpError(400, "স্টোর বা পেজের নাম দিন।");
     if (ownerName.length < 2) throw new HttpError(400, "আপনার নাম দিন।");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "সঠিক ইমেইল দিন।");
     if (password.length < 8 || password.length > 200) {

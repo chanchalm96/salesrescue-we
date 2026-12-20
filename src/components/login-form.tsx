@@ -3,6 +3,7 @@
 import { AuthShell } from "@/components/auth-shell";
 import { translateMessage } from "@/components/dashboard/copy";
 import { DocTitle } from "@/components/page-prefs";
+import { PasswordField } from "@/components/password-field";
 import { api } from "@/lib/api-client";
 import { useSiteLocale } from "@/lib/site-prefs";
 import { textField } from "@/lib/ui";
@@ -52,18 +53,7 @@ export function LoginForm() {
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
-        <label className="grid gap-1.5 text-sm font-medium text-ink">
-          {t("পাসওয়ার্ড", "Password")}
-          <input
-            className={textField}
-            type="password"
-            autoComplete="current-password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
+        <PasswordField label={t("পাসওয়ার্ড", "Password")} value={password} onChange={setPassword} autoComplete="current-password" />
         {error ? <p className="text-sm leading-6 text-danger">{error}</p> : null}
         <button className="glow-btn w-full disabled:opacity-60" type="submit" disabled={pending}>
           {pending ? t("ঢুকছি…", "Logging in…") : t("লগইন করুন", "Log in")}

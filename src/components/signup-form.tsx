@@ -3,6 +3,7 @@
 import { AuthShell } from "@/components/auth-shell";
 import { translateMessage } from "@/components/dashboard/copy";
 import { DocTitle } from "@/components/page-prefs";
+import { PasswordField } from "@/components/password-field";
 import { api } from "@/lib/api-client";
 import { useSiteLocale } from "@/lib/site-prefs";
 import { textField } from "@/lib/ui";
@@ -53,7 +54,7 @@ export function SignupForm() {
       <DocTitle bn="অ্যাকাউন্ট খুলুন — SalesRescue" en="Create account — SalesRescue" />
       <form className="grid gap-4" onSubmit={onSubmit}>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
-          {t("স্টোরের নাম", "Store name")}
+          {t("স্টোর / পেজের নাম", "Store / page name")}
           <input className={textField} required minLength={2} value={storeName} onChange={(event) => setStoreName(event.target.value)} />
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-ink">
@@ -78,18 +79,7 @@ export function SignupForm() {
             ))}
           </select>
         </label>
-        <label className="grid gap-1.5 text-sm font-medium text-ink">
-          {t("পাসওয়ার্ড", "Password")}
-          <input
-            className={textField}
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
+        <PasswordField label={t("পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)", "Password (at least 8 characters)")} value={password} onChange={setPassword} autoComplete="new-password" />
         {error ? <p className="text-sm leading-6 text-danger">{error}</p> : null}
         <button className="glow-btn w-full disabled:opacity-60" type="submit" disabled={pending}>
           {pending ? t("তৈরি হচ্ছে…", "Creating…") : t("ফ্রি ট্রায়াল শুরু করুন", "Start free trial")}
