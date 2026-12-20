@@ -467,3 +467,15 @@ CREATE TABLE IF NOT EXISTS past_customers (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (store_id, phone_normalized)
 );
+
+-- "Forgot password": one-time codes sent by email or SMS. Only the hash of the code is kept.
+CREATE TABLE IF NOT EXISTS password_resets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  identifier TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  attempts INT NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS password_resets_identifier_idx ON password_resets (identifier, created_at DESC);

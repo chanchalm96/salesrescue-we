@@ -59,6 +59,11 @@ export function LoginForm() {
           />
         </label>
         <PasswordField label={t("পাসওয়ার্ড", "Password")} value={password} onChange={setPassword} autoComplete="current-password" />
+        <div className="-mt-2 text-right">
+          <a className="text-sm font-semibold text-emerald" href={`/forgot-password${email.trim() ? `?id=${encodeURIComponent(email.trim())}` : ""}`}>
+            {t("পাসওয়ার্ড ভুলে গেছেন?", "Forgot password?")}
+          </a>
+        </div>
         {error ? <p className="text-sm leading-6 text-danger">{error}</p> : null}
         <button className="glow-btn w-full disabled:opacity-60" type="submit" disabled={pending}>
           {pending ? t("ঢুকছি…", "Logging in…") : t("লগইন করুন", "Log in")}

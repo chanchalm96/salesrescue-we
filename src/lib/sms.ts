@@ -137,7 +137,7 @@ function toIntlPhone(phone: string): string {
   return phone;
 }
 
-async function sendGreenweb(apiKey: string, phone: string, message: string): Promise<string> {
+export async function sendGreenweb(apiKey: string, phone: string, message: string): Promise<string> {
   const url = new URL("http://api.greenweb.com.bd/api.php");
   url.searchParams.set("token", apiKey);
   url.searchParams.set("to", toLocalPhone(phone));
@@ -150,7 +150,7 @@ async function sendGreenweb(apiKey: string, phone: string, message: string): Pro
   return body || "sent";
 }
 
-async function sendBulkSmsBd(apiKey: string, senderId: string, phone: string, message: string): Promise<string> {
+export async function sendBulkSmsBd(apiKey: string, senderId: string, phone: string, message: string): Promise<string> {
   const url = new URL("http://bulksmsbd.net/api/smsapi");
   url.searchParams.set("api_key", apiKey);
   url.searchParams.set("type", "unicode");
