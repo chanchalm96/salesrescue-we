@@ -20,7 +20,7 @@ export function OrderLinkBar({ slug }: { slug: string }) {
     "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 text-sm font-semibold text-white disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#34D399]";
 
   return (
-    <section className={`${panel} p-4`} aria-label={tr("পেজের অর্ডার লিংক", "Page order link")}>
+    <section className={`${panel} min-w-0 p-4`} aria-label={tr("পেজের অর্ডার লিংক", "Page order link")}>
       <div className="flex items-start gap-3">
         <span className="sr-on-fill flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0866FF] text-white">
           <Link2 className="h-5 w-5" aria-hidden="true" />
@@ -30,7 +30,7 @@ export function OrderLinkBar({ slug }: { slug: string }) {
           <p className="text-xs leading-5 text-[#94A3B8]">
             {tr("ইনবক্সে বা পোস্টে দিন। কাস্টমার নিজেই নাম-ঠিকানা দিয়ে অর্ডার করবে, এখানে লিড হয়ে আসবে।", "Share it in the inbox or a post. Buyers fill in their own details and the order lands here.")}
           </p>
-          <p className="mt-1.5 truncate font-numeric text-sm text-[#34D399]">{link || "…"}</p>
+          <p className="mt-1.5 break-all font-numeric text-sm text-[#34D399]">{link || "…"}</p>
         </div>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">

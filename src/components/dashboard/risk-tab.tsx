@@ -170,7 +170,7 @@ export function RiskTab({
       : null;
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <section className={`${panel} overflow-hidden text-white`}>
         <div className="grid lg:grid-cols-[minmax(0,1fr)_17rem]">
           <form className="relative p-5 sm:p-6" onSubmit={onCheck}>

@@ -79,7 +79,7 @@ export function CampaignsTab({ storeName, onBilling, onSettings }: { storeName: 
   if (!data) return <p className="text-sm text-[#FCA5A5]">{message(error)}</p>;
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       {!data.allowed ? (
         <div className="flex flex-col gap-3 rounded-2xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-4 text-sm leading-6 text-[#FCD34D] sm:flex-row sm:items-center sm:justify-between">
           <p className="flex items-start gap-2">

@@ -262,7 +262,7 @@ export function ConnectionsTab({
       ];
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <PlatformPicker
         platform={platform}
         alsoFacebook={alsoFacebook}
