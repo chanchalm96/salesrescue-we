@@ -353,7 +353,7 @@ export function DashboardApp({
           ) : null}
           <AppPromo />
           <AnnouncementBar />
-          {tab !== "billing" && store.access ? <AccessBanner access={store.access} onBilling={() => openTab("billing")} /> : null}
+          {tab !== "billing" && store.access ? <AccessBanner access={store.access} onBilling={() => openTab("billing")} home={tab === "overview"} /> : null}
           {tab === "overview" ? (
             <OverviewTab
               store={store}

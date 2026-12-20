@@ -49,13 +49,18 @@ type BillingData = {
   payments: Payment[];
 };
 
-export function AccessBanner({ access, onBilling }: { access: StoreAccessView; onBilling: () => void }) {
+/**
+ * Plan/trial notice. A calm one (trial with time left) shows only on Home so it doesn't
+ * crowd every page; anything urgent (trial ending soon, unpaid, locked) shows everywhere.
+ */
+export function AccessBanner({ access, onBilling, home }: { access: StoreAccessView; onBilling: () => void; home: boolean }) {
   const { locale, count } = useI18n();
   const date = (iso: string) => formatFullDate(iso, locale);
   const bn = locale === "bn";
   const trial = Boolean(access.trial);
   if (access.state === "active" && !trial && (access.daysLeft ?? 99) > 5) return null;
   const calm = trial && access.state === "active" && (access.daysLeft ?? 99) > 3;
+  if (calm && !home) return null;
   const tone = calm
     ? "border-[#10B981]/35 bg-[#10B981]/10 text-[#A7F3D0]"
     : access.state === "active"
