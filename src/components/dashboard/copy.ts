@@ -299,6 +299,7 @@ export type DashboardCopy = {
 };
 
 const errorEn: Record<string, string> = {
+  "খুব ঝুঁকির অর্ডারের নিয়ম সঠিক নয়।": "The rule for very risky orders isn't valid.",
   "কুরিয়ার অ্যাকাউন্ট যুক্ত নেই। কানেকশন হাবে Steadfast-এর API Key বসান।": "No courier account is connected. Add your Steadfast API Key in the connections hub.",
   "এই লিড আগেই কুরিয়ারে পাঠানো হয়েছে।": "This lead was already sent to the courier.",
   "ব্লক করা লিড কুরিয়ারে পাঠানো যায় না।": "A blocked lead can't be sent to the courier.",

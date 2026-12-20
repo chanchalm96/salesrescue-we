@@ -10,7 +10,16 @@ export type PartialCodInput = {
   outsideDhakaAdvance: number;
   /** Null means the store has no verified ratio yet. */
   successRatio: number | null;
+  /** Very risky tier: below this ratio the red action applies (0 turns it off). */
+  redThreshold?: number;
+  /** "advance" (same as risky), "full" (whole order paid first) or "block". */
+  redAction?: RedAction;
+  /** Order total when the caller knows it, for "full". */
+  orderTotal?: number | null;
 };
+
+export type RedAction = "advance" | "full" | "block";
+export const RED_ACTIONS: readonly RedAction[] = ["advance", "full", "block"];
 
 export type PartialCodDecision = {
   codDecision: CodDecisionKind;
@@ -18,6 +27,10 @@ export type PartialCodDecision = {
   riskScore: number;
   advanceRequired: number;
   duplicateWarning: boolean;
+  /** True when the advance is the whole order (very risky number, shop chose "full"). */
+  fullPrepay?: boolean;
+  /** True when the number is in the very risky tier. */
+  veryRisky?: boolean;
 };
 
 function clampAdvance(value: number, fallback: number): number {
@@ -63,6 +76,24 @@ export function decidePartialCod(
     ? clampAdvance(input.dhakaAdvance, 70)
     : clampAdvance(input.outsideDhakaAdvance, 130);
 
+  const red = Number.isFinite(input.redThreshold) ? Number(input.redThreshold) : 0;
+  const veryRisky = ratio !== null && Number.isFinite(ratio) && red > 0 && ratio < red && ratio < threshold;
+  if (veryRisky && input.partialCodEnabled && input.redAction === "block") {
+    return { codDecision: "blocked", riskLevel: "high", riskScore, advanceRequired: 0, duplicateWarning: false, veryRisky: true };
+  }
+  const total = Math.round(Number(input.orderTotal ?? 0));
+  if (veryRisky && input.partialCodEnabled && input.redAction === "full" && Number.isFinite(total) && total > advance) {
+    return {
+      codDecision: "partial_cod",
+      riskLevel,
+      riskScore,
+      advanceRequired: total,
+      duplicateWarning: Boolean(input.duplicateWarning),
+      fullPrepay: true,
+      veryRisky: true,
+    };
+  }
+
   if (needsAdvance) {
     return {
       codDecision: "partial_cod",
@@ -70,6 +101,7 @@ export function decidePartialCod(
       riskScore,
       advanceRequired: advance,
       duplicateWarning: Boolean(input.duplicateWarning),
+      veryRisky,
     };
   }
 

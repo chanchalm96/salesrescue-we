@@ -25,6 +25,7 @@ export async function POST(request: Request, context: { params: Promise<{ storeS
       phoneNormalized: draft.phoneNormalized,
       isDhaka: draft.isDhaka,
       excludeLeadId: existing?.id,
+      orderTotal: draft.cartValue,
     });
     const savedWith = (status: typeof draft.status, trx: string | null) =>
       upsertLead(store, { ...draft, status, advanceTrxId: trx }, { existingId: existing?.id, risk });

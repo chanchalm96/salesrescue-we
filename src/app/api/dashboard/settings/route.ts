@@ -1,3 +1,4 @@
+import { RED_ACTIONS } from "@/lib/cod-decision";
 import { connection } from "next/server";
 import { requireStore } from "@/lib/auth";
 import {
@@ -68,6 +69,12 @@ export async function PATCH(request: Request) {
     if ("dhakaAdvance" in body) patch.dhaka_advance = intField(body.dhakaAdvance, 70, 0, 100000);
     if ("outsideDhakaAdvance" in body) {
       patch.outside_dhaka_advance = intField(body.outsideDhakaAdvance, 130, 0, 100000);
+    }
+    if ("redThreshold" in body) patch.red_threshold = intField(body.redThreshold, 30, 0, 100);
+    if ("redAction" in body) {
+      const action = textField(body.redAction, 20);
+      if (!(RED_ACTIONS as readonly string[]).includes(action)) throw new HttpError(400, "খুব ঝুঁকির অর্ডারের নিয়ম সঠিক নয়।");
+      patch.red_action = action;
     }
     if ("bkashNumber" in body) patch.bkash_number = optionalText(body.bkashNumber, 30);
     if ("nagadNumber" in body) patch.nagad_number = optionalText(body.nagadNumber, 30);

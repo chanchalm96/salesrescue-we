@@ -109,7 +109,8 @@ export function OrderForm({ store }: { store: PublicStore }) {
           ...current,
           ok: true,
           codDecision: "partial_cod",
-          advanceRequired: advance,
+          advanceRequired: Number(/৳(\d+)/.exec(message)?.[1]) || advance,
+          fullPrepay: message.includes("পুরো"),
           needsTrx: Boolean(store.bkashNumber || store.nagadNumber),
           bkashNumber: store.bkashNumber,
           nagadNumber: store.nagadNumber,
@@ -209,7 +210,7 @@ export function OrderForm({ store }: { store: PublicStore }) {
       {showAdvance ? (
         <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#E2136E] to-[#F6921E] p-4 text-white shadow-[0_16px_40px_rgba(226,19,110,0.28)]">
           <p className="text-xs font-semibold tracking-wide text-white/80">{t("আংশিক COD", "Partial COD")}</p>
-          <p className="mt-1 text-sm font-medium">{t("ডেলিভারি অগ্রিম", "Delivery advance")}</p>
+          <p className="mt-1 text-sm font-medium">{risk?.fullPrepay ? t("পুরো টাকা অগ্রিম", "Full amount in advance") : t("ডেলিভারি অগ্রিম", "Delivery advance")}</p>
           <p className="mt-1 font-numeric text-4xl font-semibold tabular-nums">{formatTaka(risk?.advanceRequired || advance)}</p>
           <p className="mt-2 text-sm leading-6 text-white/90">{t("bKash বা Nagad-এ পাঠিয়ে TrxID দিন।", "Send via bKash or Nagad, then enter the TrxID.")}</p>
           <div className="mt-3 grid gap-2">

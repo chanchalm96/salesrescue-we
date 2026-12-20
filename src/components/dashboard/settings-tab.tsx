@@ -13,7 +13,7 @@ import { Activity, Eye, EyeOff, Globe, KeyRound, MessageCircle, MessageSquare, P
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "telegram" | null; jump?: number }) {
-  const { t, message, locale } = useI18n();
+  const { t, message, locale, tr } = useI18n();
   const date = (iso: string) => formatLeadWhen(iso, locale);
   const bn = locale === "bn";
   const copy = t.settings;
@@ -132,6 +132,47 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
           <Field label={copy.outsideAdvance}>
             <input className={darkField} inputMode="numeric" value={settings.outsideDhakaAdvance} onChange={(event) => update("outsideDhakaAdvance", Number(event.target.value) || 0)} />
           </Field>
+        </div>
+        {Math.max(settings.dhakaAdvance, settings.outsideDhakaAdvance) > 150 ? (
+          <p className="rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-3 py-2 text-xs leading-5 text-[#FBBF24]">
+            {tr(
+              "অগ্রিম ডেলিভারি চার্জের চেয়ে বেশি রাখছেন। ডিজিটাল কমার্স নির্দেশিকা ২০২১ অনুযায়ী ৪৮ ঘণ্টার মধ্যে কুরিয়ারে না দিলে পণ্যের দামের ১০%-এর বেশি অগ্রিম নেওয়া ঝুঁকিপূর্ণ। ডেলিভারি চার্জের সমান রাখাই নিরাপদ।",
+              "This advance is more than a delivery charge. Under the 2021 Digital Commerce Guidelines, taking more than 10% of the price in advance is risky unless the parcel goes to the courier within 48 hours. Keeping it at the delivery charge is safest.",
+            )}
+          </p>
+        ) : null}
+        <div className="grid gap-3 rounded-2xl border border-white/10 p-4">
+          <p className="text-sm font-semibold text-white">{tr("খুব ঝুঁকির নম্বর", "Very risky numbers")}</p>
+          <p className="text-xs leading-5 text-[#94A3B8]">
+            {tr(
+              "যাদের ডেলিভারি রেশিও খুবই কম, তাদের জন্য আলাদা নিয়ম। আংশিক COD চালু থাকলে কাজ করবে।",
+              "A separate rule for numbers with a very low delivery ratio. Works when partial COD is on.",
+            )}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={tr("রেশিও এর নিচে হলে (%)", "When the ratio is below (%)")}>
+              <input className={darkField} inputMode="numeric" value={settings.redThreshold} onChange={(event) => update("redThreshold", Math.min(100, Number(event.target.value) || 0))} />
+            </Field>
+            <Field label={tr("যা হবে", "What happens")}>
+              <select className={darkField} value={settings.redAction} onChange={(event) => update("redAction", event.target.value as typeof settings.redAction)}>
+                <option value="advance">{tr("শুধু ডেলিভারি চার্জ অগ্রিম (অন্য ঝুঁকির মতো)", "Delivery charge in advance (like other risky ones)")}</option>
+                <option value="full">{tr("পুরো টাকা অগ্রিম (bKash/Nagad)", "Whole amount in advance (bKash/Nagad)")}</option>
+                <option value="block">{tr("অর্ডার নেওয়া হবে না", "Don't take the order")}</option>
+              </select>
+            </Field>
+          </div>
+          {settings.redAction === "full" ? (
+            <p className="text-xs leading-5 text-[#94A3B8]">
+              {tr(
+                "পুরো টাকা নিলে ৪৮ ঘণ্টার মধ্যে কুরিয়ারে দিন। অর্ডারের মোট দাম জানা না গেলে (পুরোনো প্লাগইন) শুধু ডেলিভারি চার্জ চাওয়া হবে।",
+                "When you take the full amount, hand the parcel to the courier within 48 hours. If the order total isn't known (older plugin), only the delivery charge is asked.",
+              )}
+            </p>
+          ) : settings.redAction === "block" ? (
+            <p className="text-xs leading-5 text-[#94A3B8]">
+              {tr("কিছু আসল কাস্টমারও ফিরে যেতে পারেন। প্রথমে \"পুরো টাকা অগ্রিম\" চেষ্টা করে দেখুন।", "Some genuine buyers may leave too. Try \"Whole amount in advance\" first.")}
+            </p>
+          ) : null}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={copy.bkash}>

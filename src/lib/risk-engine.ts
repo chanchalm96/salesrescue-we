@@ -116,6 +116,8 @@ export async function evaluateOrderRisk(input: {
   phoneNormalized: string;
   isDhaka: boolean;
   excludeLeadId?: string;
+  /** Order total, when known; lets a very risky number be asked to pay the whole order first. */
+  orderTotal?: number | null;
 }): Promise<RiskEvaluation> {
   const { store, phoneNormalized, isDhaka, excludeLeadId } = input;
   if (await isBlacklisted(store.id, phoneNormalized)) {
@@ -157,6 +159,9 @@ export async function evaluateOrderRisk(input: {
     outsideDhakaAdvance: store.outsideDhakaAdvance,
     successRatio: courier.successRatio,
     duplicateWarning,
+    redThreshold: store.redThreshold,
+    redAction: store.redAction,
+    orderTotal: input.orderTotal ?? null,
   });
 
   try {

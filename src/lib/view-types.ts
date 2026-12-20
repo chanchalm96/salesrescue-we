@@ -137,6 +137,8 @@ export type StoreSettings = {
   riskThreshold: number;
   dhakaAdvance: number;
   outsideDhakaAdvance: number;
+  redThreshold: number;
+  redAction: "advance" | "full" | "block";
   bkashNumber: string;
   nagadNumber: string;
   smsProvider: string;
@@ -176,6 +178,7 @@ export type CustomerRisk = {
   message?: string;
   codDecision?: "full_cod" | "partial_cod" | "blocked";
   advanceRequired?: number;
+  fullPrepay?: boolean;
   duplicateWarning?: boolean;
   needsTrx?: boolean;
   bkashNumber?: string | null;

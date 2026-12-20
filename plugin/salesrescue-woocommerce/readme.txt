@@ -4,7 +4,7 @@ Tags: woocommerce, abandoned cart, cod, fraud, bangladesh
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 
 Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync for Bangladeshi WooCommerce shops.
@@ -26,6 +26,10 @@ SalesRescue সাড়া না দিলে অর্ডার কখনো 
 3. "সংযোগ পরীক্ষা করুন" চাপুন।
 
 == Changelog ==
+
+= 1.4.0 =
+* Risky cash on delivery orders start On hold until you confirm them on a call (can be turned off).
+* Very risky numbers can be asked to pay the whole order in advance, if you choose that in your panel.
 
 = 1.3.0 =
 * Abandoned checkouts now carry the real cart (products, quantities, delivery charge).

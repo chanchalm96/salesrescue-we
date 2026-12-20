@@ -28,6 +28,7 @@ export async function POST(request: Request) {
       phoneNormalized: phone.phone,
       isDhaka,
       excludeLeadId: await currentCheckoutLeadId(store.id, phone.phone),
+      orderTotal: Number.isFinite(Number(body.total)) ? Math.round(Number(body.total)) : null,
     });
     const view = customerRiskView(store, risk);
     if (!view.ok) {
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
       riskLevel: view.riskLevel,
       riskScore: view.riskScore,
       advanceRequired: advance ? view.advanceRequired : 0,
+      fullPrepay: advance && Boolean(view.fullPrepay),
       duplicateWarning: view.duplicateWarning,
       bkashNumber: view.bkashNumber,
       nagadNumber: view.nagadNumber,

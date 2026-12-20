@@ -3,7 +3,7 @@
  * Plugin Name:       SalesRescue for WooCommerce
  * Plugin URI:        https://salesrescue.com
  * Description:       Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync in one plugin. Just add your API key.
- * Version:           1.3.0
+ * Version:           1.4.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            SalesRescue
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SALESRESCUE_VERSION', '1.3.0' );
+define( 'SALESRESCUE_VERSION', '1.4.0' );
 define( 'SALESRESCUE_FILE', __FILE__ );
 if ( ! defined( 'SALESRESCUE_API_BASE' ) ) {
 	define( 'SALESRESCUE_API_BASE', 'https://salesrescue.com' );
@@ -82,6 +82,7 @@ final class SalesRescue_WC {
 		add_action( 'woocommerce_checkout_order_processed', array( $this, 'classic_order_processed' ), 20, 3 );
 		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( $this, 'block_checkout_validation' ), 20, 2 );
 		add_action( 'woocommerce_init', array( $this, 'register_block_field' ) );
+		add_filter( 'woocommerce_cod_process_payment_order_status', array( $this, 'cod_status_for_risky' ), 20, 2 );
 
 		// 3. Order sync: placed, completed, cancelled, returned…
 		add_action( 'woocommerce_order_status_changed', array( $this, 'order_status_changed' ), 20, 4 );
@@ -115,6 +116,7 @@ final class SalesRescue_WC {
 			'risk_cod_only'  => 'yes',
 			'block'          => 'yes',
 			'advance'        => 'yes',
+			'hold_risky'     => 'yes',
 			'order_sync'     => 'yes',
 		);
 	}
@@ -169,7 +171,7 @@ final class SalesRescue_WC {
 		$input = is_array( $input ) ? $input : array();
 		$out   = array();
 		$out['api_key'] = isset( $input['api_key'] ) ? preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) $input['api_key'] ) : '';
-		foreach ( array( 'capture', 'risk', 'risk_cod_only', 'block', 'advance', 'order_sync' ) as $flag ) {
+		foreach ( array( 'capture', 'risk', 'risk_cod_only', 'block', 'advance', 'hold_risky', 'order_sync' ) as $flag ) {
 			$out[ $flag ] = ! empty( $input[ $flag ] ) ? 'yes' : 'no';
 		}
 		$out['capture_scope'] = ( isset( $input['capture_scope'] ) && 'all' === $input['capture_scope'] ) ? 'all' : 'checkout';
@@ -307,6 +309,7 @@ final class SalesRescue_WC {
 					$this->toggle( $s, 'risk_cod_only', self::t( 'Cash on delivery orders only', 'শুধু ক্যাশ অন ডেলিভারি অর্ডারে' ), self::t( 'Prepaid orders are not checked.', 'অনলাইনে টাকা দেওয়া অর্ডার চেক করবে না।' ), array( array( 'On (recommended): only cash on delivery orders are checked.', 'চালু (সুপারিশকৃত): শুধু ক্যাশ অন ডেলিভারি অর্ডার চেক হবে।' ), array( 'Off: prepaid orders are checked too.', 'বন্ধ: অগ্রিম টাকা দেওয়া অর্ডারও চেক হবে।' ) ) );
 					$this->toggle( $s, 'block', self::t( 'Block listed numbers', 'ব্লকলিস্টের নম্বর আটকানো' ), self::t( 'Numbers you blocked in your panel can\'t place orders.', 'প্যানেলে যে নম্বর ব্লক করেছেন, সেটা দিয়ে অর্ডার নেওয়া যাবে না।' ), array( array( 'In your panel, open Risk Guard & blacklist and add the number.', 'প্যানেলে রিস্ক গার্ড ও ব্ল্যাকলিস্ট খুলে নম্বরটা যোগ করুন।' ), array( 'At checkout that number sees a polite message and can\'t order.', 'চেকআউটে সেই নম্বর একটা ভদ্র মেসেজ দেখবে আর অর্ডার করতে পারবে না।' ), array( 'Remove it from the list to allow orders again.', 'আবার অর্ডার নিতে চাইলে তালিকা থেকে সরিয়ে দিন।' ) ) );
 					$this->toggle( $s, 'advance', self::t( 'Advance delivery charge for risky numbers', 'ঝুঁকির নম্বরে অগ্রিম ডেলিভারি চার্জ' ), self::t( 'If the ratio is low, the customer is asked to send an advance by bKash/Nagad and enter the TrxID. The amount and numbers come from your panel settings.', 'রেশিও কম হলে কাস্টমারকে bKash/Nagad-এ অগ্রিম পাঠিয়ে TrxID দিতে বলবে। পরিমাণ আর নম্বর প্যানেলের সেটিংস থেকে আসে।' ), array( array( 'In panel Settings, turn on partial COD and add your bKash/Nagad number and amount.', 'প্যানেলের সেটিংস-এ আংশিক COD চালু করে bKash/Nagad নম্বর আর টাকার পরিমাণ দিন।' ), array( 'A risky number sees the amount and your number at checkout.', 'ঝুঁকির নম্বর চেকআউটে টাকার পরিমাণ আর আপনার নম্বর দেখবে।' ), array( 'The customer sends money, types the TrxID and places the order.', 'কাস্টমার টাকা পাঠিয়ে TrxID লিখে অর্ডার দেয়।' ), array( 'The TrxID is saved in the order note. Check it in your bKash/Nagad app before shipping.', 'TrxID অর্ডার নোটে সেভ থাকে। পাঠানোর আগে আপনার bKash/Nagad অ্যাপে মিলিয়ে নিন।' ) ) );
+					$this->toggle( $s, 'hold_risky', self::t( 'Put risky COD orders On hold', 'ঝুঁকির COD অর্ডার On hold রাখা' ), self::t( 'A cash on delivery order from a risky number starts as On hold instead of Processing, so nobody ships it before a confirmation call.', 'ঝুঁকির নম্বরের ক্যাশ অন ডেলিভারি অর্ডার Processing-এর বদলে On hold হয়ে থাকবে, যাতে কল করে কনফার্ম না করে কেউ পাঠিয়ে না দেয়।' ), array( array( 'Call the customer from your SalesRescue panel.', 'SalesRescue প্যানেল থেকে কাস্টমারকে কল করুন।' ), array( 'If they confirm, change the order to Processing and ship it.', 'কনফার্ম করলে অর্ডার Processing করে পাঠিয়ে দিন।' ) ) );
 					$this->toggle( $s, 'order_sync', self::t( 'Order sync', 'অর্ডার সিঙ্ক' ), self::t( 'New orders and status changes (Completed, Cancelled, Refunded…) go to your panel. Customers who ordered get no recovery SMS.', 'নতুন অর্ডার আর অর্ডারের অবস্থা (Completed, Cancelled, Refunded…) প্যানেলে যাবে। অর্ডার হলে সেই কাস্টমারকে আর রিকভারি SMS যাবে না।' ), array( array( 'Every new order is sent to your panel.', 'প্রতিটা নতুন অর্ডার প্যানেলে চলে যায়।' ), array( 'Status changes (Completed, Cancelled, Refunded) update it there too.', 'অবস্থা বদলালে (Completed, Cancelled, Refunded) সেখানেও বদলায়।' ), array( 'Customers who ordered get no recovery SMS, and your reports stay correct.', 'যারা অর্ডার করেছে তারা রিকভারি SMS পায় না, আর রিপোর্ট ঠিক থাকে।' ) ) );
 					?>
 				</table>
@@ -487,6 +490,7 @@ final class SalesRescue_WC {
 				'state'   => $state,
 				'city'    => $city,
 				'address' => $address,
+				'total'   => self::cart_total(),
 			),
 			8
 		);
@@ -505,6 +509,28 @@ final class SalesRescue_WC {
 		return ( strlen( $value ) >= 6 && strlen( $value ) <= 30 ) ? $value : '';
 	}
 
+	/** The cart total in whole taka, so a very risky number can be asked to pay the whole order. */
+	private static function cart_total() {
+		if ( function_exists( 'WC' ) && WC()->cart ) {
+			return (int) round( (float) WC()->cart->get_total( 'edit' ) );
+		}
+		return 0;
+	}
+
+	/** COD orders from a risky number start On hold until the shop confirms them on a call. */
+	public function cod_status_for_risky( $status, $order = null ) {
+		if ( 'yes' !== self::settings()['hold_risky'] || ! $order instanceof WC_Order ) {
+			return $status;
+		}
+		$raw  = $order->get_meta( self::META_RISK );
+		$data = is_string( $raw ) ? json_decode( $raw, true ) : null;
+		if ( ! is_array( $data ) || ! in_array( isset( $data['riskLevel'] ) ? $data['riskLevel'] : '', array( 'high', 'blocked' ), true ) ) {
+			return $status;
+		}
+		$order->add_order_note( self::t( 'SalesRescue: risky number. Kept On hold. Call the customer and confirm before shipping.', 'SalesRescue: ঝুঁকির নম্বর। On hold রাখা হয়েছে। কাস্টমারকে কল করে কনফার্ম করে তারপর পাঠান।' ) );
+		return 'on-hold';
+	}
+
 	private static function advance_message( $data ) {
 		$amount  = isset( $data['advanceRequired'] ) ? (int) $data['advanceRequired'] : 0;
 		$numbers = array();
@@ -513,6 +539,13 @@ final class SalesRescue_WC {
 		}
 		if ( ! empty( $data['nagadNumber'] ) ) {
 			$numbers[] = 'Nagad: ' . $data['nagadNumber'];
+		}
+		if ( ! empty( $data['fullPrepay'] ) ) {
+			return sprintf(
+				self::t( 'To confirm this order, please pay the full ৳%d in advance (%s, Send Money). Then enter the TrxID in the "Advance payment TrxID" box below and place the order again.', 'এই অর্ডার কনফার্ম করতে পুরো ৳%d অগ্রিম পাঠাতে হবে (%s, Send Money)। টাকা পাঠিয়ে নিচের "অগ্রিম পেমেন্টের TrxID" ঘরে TrxID লিখে আবার অর্ডার করুন।' ),
+				$amount,
+				implode( ', ', $numbers )
+			);
 		}
 		return sprintf(
 			self::t( 'To confirm this order, please send the delivery charge of ৳%d in advance (%s, Send Money). Then enter the TrxID in the "Advance payment TrxID" box below and place the order again.', 'এই অর্ডার কনফার্ম করতে ডেলিভারি চার্জ ৳%d অগ্রিম পাঠাতে হবে (%s, Send Money)। টাকা পাঠিয়ে নিচের "অগ্রিম পেমেন্টের TrxID" ঘরে TrxID লিখে আবার অর্ডার করুন।' ),
@@ -578,7 +611,7 @@ final class SalesRescue_WC {
 		$value = isset( $_POST[ self::FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ self::FIELD ] ) ) : '';
 		?>
 		<div class="salesrescue-advance" style="border:1px solid #f59e0b;background:#fffbeb;border-radius:8px;padding:12px 14px;margin:0 0 14px">
-			<p style="margin:0 0 8px;font-weight:600"><?php echo esc_html( self::t( 'Advance delivery charge:', 'অগ্রিম ডেলিভারি চার্জ:' ) ); ?> ৳<?php echo (int) $data['advanceRequired']; ?></p>
+			<p style="margin:0 0 8px;font-weight:600"><?php echo esc_html( ! empty( $data['fullPrepay'] ) ? self::t( 'Full amount in advance:', 'পুরো টাকা অগ্রিম:' ) : self::t( 'Advance delivery charge:', 'অগ্রিম ডেলিভারি চার্জ:' ) ); ?> ৳<?php echo (int) $data['advanceRequired']; ?></p>
 			<p style="margin:0 0 8px;font-size:14px">
 				<?php if ( ! empty( $data['bkashNumber'] ) ) : ?>bKash: <strong><?php echo esc_html( $data['bkashNumber'] ); ?></strong><?php endif; ?>
 				<?php if ( ! empty( $data['nagadNumber'] ) ) : ?> &nbsp; Nagad: <strong><?php echo esc_html( $data['nagadNumber'] ); ?></strong><?php endif; ?>

@@ -17,7 +17,9 @@ export function customerRiskView(store: StoreRecord, risk: RiskEvaluation) {
   const needsTrx = risk.codDecision === "partial_cod" && Boolean(store.bkashNumber || store.nagadNumber);
   let message = "এই নম্বরে সম্পূর্ণ ক্যাশ অন ডেলিভারি (COD) প্রযোজ্য।";
   if (risk.codDecision === "partial_cod") {
-    message = `এই অর্ডার কনফার্ম করতে ডেলিভারি অগ্রিম ৳${risk.advanceRequired} লাগবে।`;
+    message = risk.fullPrepay
+      ? `এই অর্ডার কনফার্ম করতে পুরো ৳${risk.advanceRequired} অগ্রিম দিতে হবে।`
+      : `এই অর্ডার কনফার্ম করতে ডেলিভারি অগ্রিম ৳${risk.advanceRequired} লাগবে।`;
   }
   if (risk.duplicateWarning) {
     message = `${message} এই নম্বর থেকে গত ৩০ মিনিটে আরেকটি লিড এসেছে।`;
@@ -28,6 +30,7 @@ export function customerRiskView(store: StoreRecord, risk: RiskEvaluation) {
     riskLevel: risk.riskLevel,
     riskScore: risk.riskScore,
     advanceRequired: risk.advanceRequired,
+    fullPrepay: Boolean(risk.fullPrepay),
     duplicateWarning: risk.duplicateWarning,
     needsTrx,
     bkashNumber: store.bkashNumber,

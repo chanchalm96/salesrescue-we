@@ -510,3 +510,7 @@ ALTER TABLE leads ADD COLUMN IF NOT EXISTS track_token TEXT;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS parcel_sms_at TIMESTAMPTZ;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS ndr_sms_at TIMESTAMPTZ;
 CREATE UNIQUE INDEX IF NOT EXISTS leads_track_token_idx ON leads (track_token) WHERE track_token IS NOT NULL;
+
+-- A third risk tier for very risky numbers: what to ask when the ratio is below red_threshold.
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS red_threshold INT NOT NULL DEFAULT 30;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS red_action TEXT NOT NULL DEFAULT 'advance';
