@@ -502,3 +502,11 @@ ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_error TEXT;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_booked_at TIMESTAMPTZ;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_status_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS leads_courier_cid_idx ON leads (store_id, courier_consignment_id) WHERE courier_consignment_id IS NOT NULL;
+
+-- Parcel updates to the customer: a public tracking link, a "sent" SMS and a delivery-problem SMS.
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS parcel_sms BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS ndr_sms BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS track_token TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS parcel_sms_at TIMESTAMPTZ;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS ndr_sms_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS leads_track_token_idx ON leads (track_token) WHERE track_token IS NOT NULL;

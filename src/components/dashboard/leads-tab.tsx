@@ -14,7 +14,9 @@ import { DEFAULT_WA_TEMPLATES, normalizeWaTemplates, renderWaTemplate, type WaTe
 import { BellRing, ChevronDown, ClipboardPaste, ShoppingCart, Truck, Flame, History, MessageCircle, NotebookPen, Phone, RotateCcw, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
-type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked" | "closed";
+type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked" | "closed" | "delivery_issue";
+
+const ISSUE_STATUSES = new Set(["hold", "cancelled_approval_pending", "unknown_approval_pending", "unknown"]);
 
 const accent: Record<string, string> = {
   incomplete: "border-l-[#D97706]",
@@ -24,7 +26,7 @@ const accent: Record<string, string> = {
   closed: "border-l-white/20",
 };
 
-const emptyCounts: Record<FilterId, number> = { "": 0, incomplete: 0, recovered: 0, ordered: 0, blocked: 0, closed: 0 };
+const emptyCounts: Record<FilterId, number> = { "": 0, incomplete: 0, recovered: 0, ordered: 0, blocked: 0, closed: 0, delivery_issue: 0 };
 
 function courierSource(summary: Record<string, unknown>): string {
   return typeof summary.source === "string" ? summary.source : "";
@@ -35,11 +37,12 @@ function courierRatio(summary: Record<string, unknown>): number | null {
 }
 
 function tally(leads: LeadView[]): Record<FilterId, number> {
-  const counts: Record<FilterId, number> = { "": leads.length, incomplete: 0, recovered: 0, ordered: 0, blocked: 0, closed: 0 };
+  const counts: Record<FilterId, number> = { "": leads.length, incomplete: 0, recovered: 0, ordered: 0, blocked: 0, closed: 0, delivery_issue: 0 };
   for (const lead of leads) {
     if (lead.status === "incomplete" || lead.status === "recovered" || lead.status === "ordered" || lead.status === "blocked") {
       counts[lead.status] += 1;
     }
+    if (lead.courierStatus && ISSUE_STATUSES.has(lead.courierStatus)) counts.delivery_issue += 1;
   }
   return counts;
 }
@@ -65,6 +68,7 @@ async function fetchLeadBundle(status: string, query: string, call: string, sign
   if (!call && (status === "incomplete" || status === "recovered" || status === "ordered" || status === "blocked")) {
     counts[status] = Math.max(counts[status], list.leads.length);
   }
+  if (!call && status === "delivery_issue") counts.delivery_issue = Math.max(counts.delivery_issue, list.leads.length);
   return { leads: list.leads, counts, callCounts: list.callCounts ?? {}, dueCallbacks: list.dueCallbacks ?? 0 };
 }
 
@@ -200,6 +204,9 @@ export function LeadsTab({
     { id: "ordered" as const, label: copy.ordered },
     { id: "blocked" as const, label: copy.blocked },
     { id: "closed" as const, label: tr("বন্ধ", "Closed") },
+    ...(courierBooking || counts.delivery_issue > 0
+      ? [{ id: "delivery_issue" as const, label: tr("ডেলিভারি সমস্যা", "Delivery problems") }]
+      : []),
   ];
   const statusLabel: Record<string, string> = {
     incomplete: copy.incomplete,
@@ -365,7 +372,11 @@ export function LeadsTab({
                 type="button"
                 aria-pressed={selected}
                 className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${
-                  selected ? "bg-[#10B981] text-[#041510]" : "border border-white/10 bg-white/5 text-white/80"
+                  selected
+                    ? "bg-[#10B981] text-[#041510]"
+                    : item.id === "delivery_issue" && counts.delivery_issue > 0
+                      ? "border border-[#EF4444]/40 bg-[#EF4444]/10 text-[#FCA5A5]"
+                      : "border border-white/10 bg-white/5 text-white/80"
                 }`}
                 onClick={() => {
                   setLoading(true);
@@ -384,6 +395,14 @@ export function LeadsTab({
         </button>
       </div>
 
+      {status === "delivery_issue" ? (
+        <p className="rounded-xl border border-[#EF4444]/25 bg-[#EF4444]/10 px-4 py-3 text-sm leading-6 text-[#FCA5A5]">
+          {tr(
+            "কুরিয়ার এই পার্সেলগুলো ডেলিভারি দিতে পারেনি। পার্সেল ফেরত আসার আগে কাস্টমারকে কল করুন, তারপর Steadfast-এ আবার ডেলিভারির অনুরোধ দিন।",
+            "The courier couldn't deliver these parcels. Call the customer before the parcel comes back, then ask Steadfast to try again.",
+          )}
+        </p>
+      ) : null}
       <form
         className="relative"
         onSubmit={(event) => {

@@ -23,7 +23,7 @@ export async function GET(request: Request) {
       return json({ ok: true, leads: await listRiskyLeads(store.id) });
     }
     const status = textField(url.searchParams.get("status"), 40);
-    if (status && !LEAD_STATUSES.includes(status as LeadStatus)) {
+    if (status && status !== "delivery_issue" && !LEAD_STATUSES.includes(status as LeadStatus)) {
       throw new HttpError(400, "স্ট্যাটাস সঠিক নয়।");
     }
     const query = textField(url.searchParams.get("q"), 80);

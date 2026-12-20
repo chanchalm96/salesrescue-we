@@ -15,6 +15,9 @@ import type { StoreRecord } from "@/lib/stores";
 import type { DailyActivityPoint, Funnel30d, PeakHours } from "@/lib/view-types";
 
 /** "closed": the owner set it aside (a test, a customer who said no). Hidden from "All", gets no SMS. */
+/** Courier statuses where the rider couldn't deliver yet (kept in step with parcel-notify). */
+export const DELIVERY_ISSUE_IN = "('hold', 'cancelled_approval_pending', 'unknown_approval_pending', 'unknown')";
+
 export const LEAD_STATUSES = ["incomplete", "recovered", "ordered", "blocked", "closed"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
@@ -71,6 +74,7 @@ export type LeadRecord = {
   courierProvider: string | null;
   courierConsignmentId: string | null;
   courierTrackingCode: string | null;
+  trackToken: string | null;
   courierStatus: string | null;
   courierCod: number | null;
   courierError: string | null;
@@ -143,6 +147,7 @@ export function mapLead(row: Record<string, unknown>): LeadRecord {
     courierProvider: asText(row.courier_provider),
     courierConsignmentId: asText(row.courier_consignment_id),
     courierTrackingCode: asText(row.courier_tracking_code),
+    trackToken: asText(row.track_token),
     courierStatus: asText(row.courier_status),
     courierCod: row.courier_cod === null || row.courier_cod === undefined ? null : asNumber(row.courier_cod, 0),
     courierError: asText(row.courier_error),
@@ -166,7 +171,7 @@ const LEAD_RETURNING = `
   cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id, external_status,
   call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at,
   cart_items, shipping_cost, wc_order_state, wc_order_number, wc_order_error,
-  courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_cod, courier_error
+  courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_cod, courier_error, track_token
 `;
 
 export async function findOpenTestLead(storeId: string): Promise<LeadRecord | null> {
@@ -374,7 +379,8 @@ export async function upsertLead(
 
 function leadFilterSql(): string {
   return `store_id = $1
-       AND (($2::text IS NULL AND status <> 'closed') OR status = $2)
+       AND (($2::text IS NULL AND status <> 'closed') OR status = $2
+         OR ($2 = 'delivery_issue' AND courier_status IN ${DELIVERY_ISSUE_IN}))
        AND (
          $3::text IS NULL
          OR customer_name ILIKE '%' || $3 || '%'

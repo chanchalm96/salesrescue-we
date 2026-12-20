@@ -17,7 +17,69 @@ type Settings = {
   webhookToken: string | null;
   apiKeyHint: string | null;
   waiting: number;
+  parcelSms?: boolean;
+  ndrSms?: boolean;
+  smsReady?: boolean;
 };
+
+/** The two buyer SMS the parcel flow can send, each with an on/off switch. */
+function ParcelSmsPrefs({ settings, onChange }: { settings: Settings; onChange: (next: Partial<Settings>) => void }) {
+  const { tr } = useI18n();
+  const [saving, setSaving] = useState("");
+  async function toggle(key: "parcelSms" | "ndrSms", value: boolean) {
+    setSaving(key);
+    onChange({ [key]: value });
+    try {
+      await api("/api/dashboard/courier", { method: "POST", body: JSON.stringify({ action: "prefs", [key]: value }) });
+    } catch {
+      onChange({ [key]: !value });
+    } finally {
+      setSaving("");
+    }
+  }
+  const rows = [
+    {
+      key: "parcelSms" as const,
+      title: tr("পার্সেল পাঠালে কাস্টমারকে SMS", "SMS the customer when the parcel is sent"),
+      body: tr("কত টাকা রেডি রাখতে হবে আর ট্র্যাকিং লিংক যাবে। কাস্টমার পার্সেলের জন্য অপেক্ষা করেন, ফেরত কম হয়।", "Tells them the amount to keep ready, with a tracking link. Buyers who expect the parcel return fewer."),
+    },
+    {
+      key: "ndrSms" as const,
+      title: tr("ডেলিভারি না হলে কাস্টমারকে SMS", "SMS the customer when delivery fails"),
+      body: tr("ডেলিভারিম্যান কাস্টমারকে না পেলে আপনার নম্বরে কল করতে বলা হবে, যাতে পার্সেল ফেরত না আসে। আপনার ফোনেও notification যাবে।", "Asks them to call your number before the parcel goes back. You get a phone notification too."),
+    },
+  ];
+  return (
+    <div className="mt-4 grid gap-3 rounded-2xl border border-white/10 p-4">
+      <p className="text-sm font-semibold text-white">{tr("কাস্টমারকে পার্সেলের খবর", "Parcel updates to the customer")}</p>
+      {rows.map((row) => {
+        const on = settings[row.key] !== false;
+        return (
+          <label key={row.key} className="flex cursor-pointer items-start justify-between gap-4">
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-white">{row.title}</span>
+              <span className="mt-0.5 block text-xs leading-5 text-[#94A3B8]">{row.body}</span>
+            </span>
+            <input
+              type="checkbox"
+              className="mt-1 h-5 w-5 shrink-0 accent-[#10B981]"
+              checked={on}
+              disabled={saving === row.key}
+              onChange={(event) => void toggle(row.key, event.target.checked)}
+            />
+          </label>
+        );
+      })}
+      {settings.smsReady === false ? (
+        <p className="rounded-xl bg-[#F59E0B]/10 px-3 py-2 text-xs leading-5 text-[#FBBF24]">
+          {tr("SMS যেতে হলে সেটিংসে আপনার SMS গেটওয়ে (Greenweb বা BulkSMSBD) যুক্ত করুন। SMS খরচ আপনার SMS অ্যাকাউন্ট থেকে কাটবে।", "To send these, add your SMS gateway (Greenweb or BulkSMSBD) in Settings. SMS cost comes from your SMS account.")}
+        </p>
+      ) : (
+        <p className="text-xs leading-5 text-[#94A3B8]">{tr("SMS খরচ আপনার নিজের SMS অ্যাকাউন্ট থেকে কাটবে। প্রতি পার্সেলে প্রতিটা SMS একবারই যায়।", "SMS cost comes from your own SMS account. Each SMS goes at most once per parcel.")}</p>
+      )}
+    </div>
+  );
+}
 
 function CopyField({ label, value }: { label: string; value: string }) {
   const { tr } = useI18n();
@@ -145,6 +207,10 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
             </button>
           ) : null}
         </div>
+      ) : null}
+
+      {connected && settings && !editing ? (
+        <ParcelSmsPrefs settings={settings} onChange={(next) => setSettings((current) => (current ? { ...current, ...next } : current))} />
       ) : null}
 
       {showForm ? (

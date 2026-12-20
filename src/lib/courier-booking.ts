@@ -5,6 +5,7 @@ import { getSql } from "@/lib/db";
 import { HttpError, timingSafeStringEqual } from "@/lib/http";
 import { findLead, PLACED_STATUS_SQL, type LeadRecord } from "@/lib/leads";
 import { normalizeBdPhone } from "@/lib/phone";
+import { DELIVERY_ISSUE_STATUSES, newTrackToken, notifyDeliveryIssue, notifyParcelSent } from "@/lib/parcel-notify";
 import { pushToStore } from "@/lib/push";
 import { seal, unseal } from "@/lib/seal";
 import {
@@ -180,13 +181,15 @@ export async function bookLeadCourier(store: StoreRecord, leadId: string, input:
     await sql.query(
       `UPDATE leads SET courier_consignment_id = $3, courier_tracking_code = $4, courier_status = $5, courier_cod = $6,
          courier_booked_at = now(), courier_status_at = now(), courier_error = NULL,
+         track_token = COALESCE(track_token, $9),
          customer_name = COALESCE(NULLIF($7, ''), customer_name), address = $8,
          status = CASE WHEN status IN ('incomplete', 'ordered') THEN ${PLACED_STATUS_SQL} ELSE status END,
          sms_status = CASE WHEN sms_status = 'pending' THEN 'skipped' ELSE sms_status END,
          updated_at = now()
        WHERE id = $2 AND store_id = $1`,
-      [store.id, lead.id, parcel.consignmentId.slice(0, 40), parcel.trackingCode.slice(0, 60) || null, parcel.status.slice(0, 40), cod, input.name ? name : "", address.slice(0, 500)],
+      [store.id, lead.id, parcel.consignmentId.slice(0, 40), parcel.trackingCode.slice(0, 60) || null, parcel.status.slice(0, 40), cod, input.name ? name : "", address.slice(0, 500), newTrackToken()],
     );
+    void notifyParcelSent(store.id, lead.id);
   } catch (error) {
     const text = error instanceof Error ? error.message : "কুরিয়ারে পাঠানো যায়নি।";
     await sql.query(`UPDATE leads SET courier_status = NULL, courier_error = $3, updated_at = now() WHERE id = $2 AND store_id = $1`, [
@@ -274,6 +277,10 @@ export async function applyCourierStatus(storeId: string, consignmentId: string,
     await getSql().query(`UPDATE leads SET courier_status_at = now() WHERE store_id = $1 AND courier_consignment_id = $2`, [storeId, consignmentId]);
     return false;
   }
+  if ((DELIVERY_ISSUE_STATUSES as readonly string[]).includes(status)) {
+    void notifyDeliveryIssue(storeId, String(row.id));
+    return true;
+  }
   const label = STATUS_PUSH[status];
   if (label) {
     const who = String(row.customer_name || row.phone_normalized || "");
@@ -331,4 +338,17 @@ export async function refreshCourierStatuses(storeId: string): Promise<number> {
     }
   }
   return changed;
+}
+
+/** Asks the courier about one parcel (for the buyer's tracking page). Quietly does nothing on failure. */
+export async function refreshOneParcel(storeId: string, consignmentId: string): Promise<void> {
+  try {
+    const courier = await loadCourier(storeId);
+    if (courier.provider !== "steadfast" || !courier.keys) return;
+    const status = await steadfastStatus(courier.keys, consignmentId);
+    if (status) await applyCourierStatus(storeId, consignmentId, status);
+    else await getSql().query(`UPDATE leads SET courier_status_at = now() WHERE store_id = $1 AND courier_consignment_id = $2`, [storeId, consignmentId]);
+  } catch {
+    // The page still shows the last known status.
+  }
 }

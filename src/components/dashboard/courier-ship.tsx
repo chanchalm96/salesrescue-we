@@ -4,7 +4,7 @@ import { useI18n } from "@/components/dashboard/prefs";
 import { darkField, panel } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
 import type { LeadView } from "@/lib/view-types";
-import { ExternalLink, Truck, X } from "lucide-react";
+import { Check, ExternalLink, Link2, Truck, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 export const STEADFAST_COLOR = "#0F9D8A";
@@ -33,7 +33,11 @@ export function courierStatusBadge(status: string | null | undefined, tr: Tr): {
     case "partial_delivered_approval_pending":
     case "partial_delivered":
       return { label: tr("Steadfast: আংশিক ডেলিভারি", "Steadfast: partly delivered"), className: AMBER };
+    case "unknown_approval_pending":
+    case "unknown":
+      return { label: tr("Steadfast: ডেলিভারি হয়নি, কল করুন", "Steadfast: not delivered, call"), className: AMBER };
     case "cancelled_approval_pending":
+      return { label: tr("Steadfast: ফেরত আসছে, কল করুন", "Steadfast: returning, call"), className: RED };
     case "cancelled":
       return { label: tr("Steadfast: ফেরত/বাতিল", "Steadfast: returned"), className: RED };
     default:
@@ -288,7 +292,45 @@ export function CourierBulkBar({ refreshKey, onBooked }: { refreshKey: number; o
   );
 }
 
+/** Copies the buyer-facing tracking link (salesrescue.com/t/...) to send on WhatsApp or Messenger. */
+function TrackLinkButton({ token }: { token: string }) {
+  const { tr } = useI18n();
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    const link = `${window.location.origin}/t/${token}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      window.prompt(tr("লিংকটি কপি করুন", "Copy the link"), link);
+    }
+  }
+  return (
+    <button
+      type="button"
+      className="inline-flex min-h-7 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 text-xs font-semibold text-white/80 hover:bg-white/10"
+      onClick={() => void copy()}
+      title={tr("কাস্টমারকে পাঠানোর ট্র্যাকিং লিংক", "Tracking link for the customer")}
+    >
+      {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Link2 className="h-3.5 w-3.5" aria-hidden="true" />}
+      {copied ? tr("কপি হয়েছে", "Copied") : tr("ট্র্যাকিং লিংক", "Tracking link")}
+    </button>
+  );
+}
+
 export function CourierChip({ lead }: { lead: LeadView }) {
+  const chip = <CourierChipInner lead={lead} />;
+  if (!lead.trackToken) return chip;
+  return (
+    <>
+      {chip}
+      <TrackLinkButton token={lead.trackToken} />
+    </>
+  );
+}
+
+function CourierChipInner({ lead }: { lead: LeadView }) {
   const { tr } = useI18n();
   if (lead.courierConsignmentId || lead.courierStatus === "booking") {
     const badge = courierStatusBadge(lead.courierStatus, tr);

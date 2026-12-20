@@ -80,6 +80,7 @@ export type LeadView = {
   courierProvider?: string | null;
   courierConsignmentId?: string | null;
   courierTrackingCode?: string | null;
+  trackToken?: string | null;
   courierStatus?: string | null;
   courierCod?: number | null;
   courierError?: string | null;
