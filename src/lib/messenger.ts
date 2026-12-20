@@ -89,8 +89,15 @@ export function loginUrl(redirectUri: string, state: string): string {
     redirect_uri: redirectUri,
     state,
     response_type: "code",
-    scope: MESSENGER_SCOPES.join(","),
   });
+  // Business apps use Facebook Login for Business: a saved configuration names the permissions.
+  const configId = (process.env.META_LOGIN_CONFIG_ID ?? "").trim();
+  if (configId) {
+    params.set("config_id", configId);
+    params.set("override_default_response_type", "true");
+  } else {
+    params.set("scope", MESSENGER_SCOPES.join(","));
+  }
   return `https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth?${params}`;
 }
 
