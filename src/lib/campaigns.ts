@@ -39,10 +39,20 @@ export function clampDays(kind: CampaignKind, value: unknown): number {
  * Customers who ordered within the window (but not in the last few days), are not blacklisted
  * and have not had this kind of SMS within the cool-off period. One row per phone number.
  */
-function audienceSql(limit: boolean): string {
+/**
+ * Who a campaign goes to. Win-back also takes the shop's added past customers
+ * (past_customers), whatever the day window, since they bought before SalesRescue.
+ */
+function audienceSql(limit: boolean, kind: CampaignKind): string {
+  const imported =
+    kind === "winback"
+      ? `UNION ALL
+        SELECT p.phone_normalized, p.customer_name, '-infinity'::timestamptz
+        FROM past_customers p WHERE p.store_id = $1`
+      : "";
   return `
-    WITH latest AS (
-      SELECT DISTINCT ON (l.phone_normalized) l.phone_normalized, l.customer_name
+    WITH pool AS (
+      SELECT l.phone_normalized, l.customer_name, l.created_at
       FROM leads l
       WHERE l.store_id = $1
         AND l.status IN ('ordered', 'recovered')
@@ -50,7 +60,12 @@ function audienceSql(limit: boolean): string {
         AND l.phone_normalized IS NOT NULL AND l.phone_normalized <> ''
         AND l.created_at >= now() - ($2::int * interval '1 day')
         AND l.created_at <= now() - ($3::int * interval '1 day')
-      ORDER BY l.phone_normalized, l.created_at DESC
+      ${imported}
+    ),
+    latest AS (
+      SELECT DISTINCT ON (phone_normalized) phone_normalized, customer_name
+      FROM pool
+      ORDER BY phone_normalized, (customer_name IS NULL), created_at DESC
     )
     SELECT a.phone_normalized, a.customer_name
     FROM latest a
@@ -78,7 +93,7 @@ function audienceParams(storeId: string, kind: CampaignKind, days: number) {
 
 export async function countAudience(storeId: string, kind: CampaignKind, days: number): Promise<number> {
   const sql = getSql();
-  const rows = await sql.query(`SELECT count(*)::int AS n FROM (${audienceSql(false)}) x`, audienceParams(storeId, kind, days));
+  const rows = await sql.query(`SELECT count(*)::int AS n FROM (${audienceSql(false, kind)}) x`, audienceParams(storeId, kind, days));
   const first = Array.isArray(rows) ? (rows[0] as Record<string, unknown> | undefined) : undefined;
   return asNumber(first?.n, 0);
 }
@@ -136,7 +151,7 @@ export async function sendCampaign(
     throw new HttpError(429, "২৪ ঘণ্টায় সর্বোচ্চ ৩টি ক্যাম্পেইন পাঠানো যায়। কাল আবার চেষ্টা করুন।");
   }
 
-  const rows = await sql.query(audienceSql(true), audienceParams(store.id, input.kind, input.days));
+  const rows = await sql.query(audienceSql(true, input.kind), audienceParams(store.id, input.kind, input.days));
   const audience = (Array.isArray(rows) ? rows : []).map((raw) => {
     const row = raw as Record<string, unknown>;
     return { phone: String(row.phone_normalized), name: asText(row.customer_name) };
@@ -214,7 +229,7 @@ export async function startManualCampaign(
   if (!(await campaignsAllowed(store))) throw new HttpError(402, UPGRADE_MESSAGE);
   const template = campaignTemplate(store, input.kind, input.message);
   const sql = getSql();
-  const rows = await sql.query(audienceSql(true), audienceParams(store.id, input.kind, input.days));
+  const rows = await sql.query(audienceSql(true, input.kind), audienceParams(store.id, input.kind, input.days));
   const recipients = (Array.isArray(rows) ? rows : []).map((raw) => {
     const row = raw as Record<string, unknown>;
     const name = asText(row.customer_name);

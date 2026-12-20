@@ -458,3 +458,12 @@ ALTER TABLE stores ADD COLUMN IF NOT EXISTS also_facebook BOOLEAN NOT NULL DEFAU
 
 -- Campaigns sent by hand over WhatsApp or imo (the owner taps each customer).
 ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS channel TEXT NOT NULL DEFAULT 'sms';
+
+-- Past customers a shop adds by hand (pasted list or CSV) so win-back campaigns work from day one.
+CREATE TABLE IF NOT EXISTS past_customers (
+  store_id UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  phone_normalized TEXT NOT NULL,
+  customer_name TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (store_id, phone_normalized)
+);

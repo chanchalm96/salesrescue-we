@@ -1,5 +1,6 @@
 "use client";
 
+import { PastCustomersCard } from "@/components/dashboard/past-customers-card";
 import { useI18n } from "@/components/dashboard/prefs";
 import { darkField, panel, quietBtn } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
@@ -106,6 +107,8 @@ export function CampaignsTab({ storeName, onBilling, onSettings }: { storeName: 
           </button>
         </div>
       ) : null}
+
+      <PastCustomersCard onChanged={() => setReload((value) => value + 1)} highlight={data.audience.winback === 0} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <CampaignCard
