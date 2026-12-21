@@ -200,11 +200,11 @@ export const faqs = [
   },
   {
     q: "ভালো কাস্টমার কি অগ্রিম পেমেন্টের কারণে অর্ডার বাতিল করবে?",
-    a: "স্মার্ট আংশিক COD ভালো কাস্টমারকে অগ্রিম পেমেন্টে বিরক্ত করে না। ডেলিভারি রেশিও ভালো এবং ঢাকার ভেতরের অর্ডারে সম্পূর্ণ COD-ই থাকে। অগ্রিম ৳৭০ (ঢাকা) বা ৳১৩০ (ঢাকার বাইরে) শুধু মাঝারি বা উচ্চ ঝুঁকির নম্বরে, অথবা ঢাকার বাইরের অর্ডারে চাওয়া হয়।",
+    a: "না। স্মার্ট আংশিক COD ভালো কাস্টমারকে অগ্রিম পেমেন্টে বিরক্ত করে না। ঢাকার ভেতরে হোক বা বাইরে, ভালো রেশিওর নম্বর আর একদম নতুন নম্বর সম্পূর্ণ COD-ই পায়। অগ্রিম চাওয়া হয় শুধু সেই নম্বরে, যার ডেলিভারি রেশিও আপনার ঠিক করা সীমার নিচে: ঢাকায় ৳৭০, ঢাকার বাইরে ৳১৩০। আংশিক COD চালু করা আর টাকার অঙ্ক বদলানো আপনার হাতে।",
   },
   {
     q: "সেটআপ করতে কত সময় লাগে?",
-    a: "সাধারণত ১০–১৫ মিনিট। অ্যাকাউন্ট খুললেই ১৪ দিনের ফ্রি ট্রায়াল শুরু হয়। ওয়েবসাইট হলে ১-লাইন স্ক্রিপ্ট বসান, শুধু Facebook পেজ হলে অর্ডার লিংক শেয়ার করুন। কোথাও আটকালে WhatsApp-এ আমরা সাহায্য করি।",
+    a: "অ্যাকাউন্ট খুলতে ২ মিনিট, খুললেই ১৪ দিনের ফ্রি ট্রায়াল শুরু হয়। এরপর WooCommerce plugin বা ১-লাইন স্ক্রিপ্ট বসাতে ৫ মিনিটের মতো লাগে, আর শুধু Facebook পেজ হলে অর্ডার লিংক শেয়ার করলেই চলে। কোথাও আটকালে WhatsApp-এ আমরা সাহায্য করি।",
   },
   {
     q: "কোন কোন কুরিয়ারের ডেটা চেক করা যাবে?",
@@ -231,11 +231,11 @@ export const faqsEn = [
   },
   {
     q: "Will good customers cancel because of an advance payment?",
-    a: "Smart partial COD does not bother good customers with an advance. Orders with a good delivery ratio inside Dhaka stay full COD. The ৳70 (Dhaka) or ৳130 (outside Dhaka) advance is asked only for medium or high-risk numbers, or for orders outside Dhaka.",
+    a: "No. Smart partial COD does not bother good customers with an advance. Inside Dhaka or outside, numbers with a good ratio and brand-new numbers stay full COD. An advance is asked only from numbers whose delivery ratio is below the limit you set: ৳70 in Dhaka, ৳130 outside Dhaka. You choose whether partial COD is on and can change the amounts.",
   },
   {
     q: "How long does setup take?",
-    a: "Usually 10–15 minutes. Your 14-day free trial starts as soon as you sign up. Add a 1-line script to your website, or share an order link on your Facebook page. If you get stuck, we help on WhatsApp.",
+    a: "Opening an account takes 2 minutes, and your 14-day free trial starts right away. Adding the WooCommerce plugin or the 1-line script then takes about 5 minutes, and a Facebook-only shop just shares its order link. If you get stuck, we help on WhatsApp.",
   },
   {
     q: "Which couriers can be checked?",

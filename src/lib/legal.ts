@@ -13,6 +13,8 @@ export type LegalDoc = {
 };
 
 const UPDATED = "2026-12-19";
+/** Terms changed on Dec 21: grace period now says 2 days, as billing.ts does. */
+const TERMS_UPDATED = "2026-12-21";
 
 export const privacyPolicy: LegalDoc = {
   slug: "privacy",
@@ -141,7 +143,7 @@ export const termsOfService: LegalDoc = {
     bn: "SalesRescue.com ব্যবহারের নিয়ম: ট্রায়াল, প্যাকেজ, পেমেন্ট, সীমা আর দায়িত্ব।",
     en: "The rules for using SalesRescue.com: trial, plans, payment, limits and responsibilities.",
   },
-  updated: UPDATED,
+  updated: TERMS_UPDATED,
   sections: [
     {
       heading: { bn: "শর্ত মেনে নেওয়া", en: "Accepting these terms" },
@@ -174,8 +176,8 @@ export const termsOfService: LegalDoc = {
       heading: { bn: "মেয়াদ শেষ হলে", en: "When the plan runs out" },
       body: [
         {
-          bn: "মেয়াদ শেষ হওয়ার পর ৩ দিন সময় থাকে। এরপর SMS, রিস্ক চেক আর অ্যালার্ট বন্ধ হয়ে যায়, তবে আপনি লগইন করে পুরনো তথ্য দেখতে আর টাকা দিতে পারবেন। টাকা দিলেই আবার সব চালু হয়।",
-          en: "After the plan ends there is a 3-day grace period. Then SMS, risk checks and alerts pause, but you can still log in, see your data and pay. Everything resumes as soon as you pay.",
+          bn: "মেয়াদ শেষ হওয়ার পর ২ দিন সময় থাকে। এরপর SMS, রিস্ক চেক আর অ্যালার্ট বন্ধ হয়ে যায়, তবে আপনি লগইন করে পুরনো তথ্য দেখতে আর টাকা দিতে পারবেন। টাকা দিলেই আবার সব চালু হয়।",
+          en: "After the plan ends there is a 2-day grace period. Then SMS, risk checks and alerts pause, but you can still log in, see your data and pay. Everything resumes as soon as you pay.",
         },
       ],
     },

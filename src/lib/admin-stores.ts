@@ -1,7 +1,7 @@
 import "server-only";
 
 import { hashPassword, registerStore } from "@/lib/auth";
-import { findPlan, storeAccess, type AccessState } from "@/lib/billing";
+import { findPlan, GRACE_DAYS, storeAccess, type AccessState } from "@/lib/billing";
 import { asBoolean, asNumber, asText, getSql } from "@/lib/db";
 import { HttpError } from "@/lib/http";
 import { findStoreById, type StoreRecord } from "@/lib/stores";
@@ -194,8 +194,8 @@ export async function adminOverview(): Promise<AdminOverview> {
     `SELECT
        (SELECT COUNT(*) FROM stores)::int AS stores,
        (SELECT COUNT(*) FROM stores WHERE NOT suspended AND paid_until > now())::int AS active,
-       (SELECT COUNT(*) FROM stores WHERE NOT suspended AND paid_until <= now() AND paid_until > now() - interval '3 days')::int AS grace,
-       (SELECT COUNT(*) FROM stores WHERE NOT suspended AND (paid_until IS NULL OR paid_until <= now() - interval '3 days'))::int AS locked,
+       (SELECT COUNT(*) FROM stores WHERE NOT suspended AND paid_until <= now() AND paid_until > now() - interval '${GRACE_DAYS} days')::int AS grace,
+       (SELECT COUNT(*) FROM stores WHERE NOT suspended AND (paid_until IS NULL OR paid_until <= now() - interval '${GRACE_DAYS} days'))::int AS locked,
        (SELECT COUNT(*) FROM stores WHERE suspended)::int AS suspended,
        (SELECT COALESCE(SUM(pl.price_monthly), 0) FROM stores s JOIN plans pl ON pl.id = s.plan_id
           WHERE NOT s.suspended AND s.paid_until > now())::int AS monthly_revenue,

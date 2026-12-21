@@ -56,7 +56,7 @@ export function DemoConsole() {
               <span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" />
             </span>
             <p className="min-w-0 flex-1 truncate rounded-md bg-white/8 px-3 py-1 text-center font-numeric text-xs text-ivory/70 sm:text-[13px]">
-              app.salesrescue.com/dashboard
+              salesrescue.com/dashboard
             </p>
             <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 font-numeric text-xs font-semibold text-[#34D399] sm:inline-flex">
               <span className="live-dot h-1.5 w-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />

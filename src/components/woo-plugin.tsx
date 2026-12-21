@@ -30,7 +30,7 @@ export function WooPlugin() {
         <div>
           <p className="text-sm font-semibold text-[#7F54B3]">{t("WooCommerce শপের জন্য", "For WooCommerce shops")}</p>
           <div className="mt-2">
-            <SectionHeading title={t("এক plugin, ২ মিনিটে সব চালু", "One plugin, everything on in 2 minutes")}>
+            <SectionHeading title={t("এক plugin, ৫ মিনিটে সব চালু", "One plugin, everything on in 5 minutes")}>
               <p>
                 {t(
                   "কোড লেখা বা স্ক্রিপ্ট বসানোর ঝামেলা নেই। plugin লাগিয়ে API key দিলেই অসম্পূর্ণ অর্ডার, ফেক অর্ডার আর ঝুঁকির COD একসাথে সামলানো শুরু।",
