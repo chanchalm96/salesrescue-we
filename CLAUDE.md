@@ -74,9 +74,8 @@ checks, courier booking, and COD money tracking. Customers are small shop owners
 
 ## Waiting / next
 
-- Meta Business Verification submitted with the trade license (Bangla only). If rejected:
-  resubmit with a notarized English translation or a business bank statement.
-- After verification: Meta App Review for Messenger permissions, then remove the "শীঘ্রই"
+- Meta Business Verification: **Verified** (21 Dec 2026) as "Sales Rescue".
+- Next: Meta App Review for Messenger permissions, then remove the "শীঘ্রই"
   (soon) labels for Messenger, then **Phase E**: AI sales assistant for Messenger and comments
   (needs an AI API key from the owner).
 - After wordpress.org approves the plugin: SVN upload with banner (1544×500), icon (256×256)
