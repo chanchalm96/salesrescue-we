@@ -3,7 +3,7 @@
 import { ApkBadge } from "@/components/apk-badge";
 import { LogoMark } from "@/components/logo";
 import { useSiteTheme, useT } from "@/lib/site-prefs";
-import { supportContacts } from "@/lib/support";
+import { businessInfo, supportContacts } from "@/lib/support";
 import Link from "next/link";
 
 export function Footer() {
@@ -91,6 +91,14 @@ export function Footer() {
       <p className="mx-auto mt-12 max-w-6xl border-t border-line pt-6 text-sm text-muted">
         © 2026 <span className="font-numeric">SalesRescue.com</span>
         {t(" · বাংলাদেশের অনলাইন ব্যবসার জন্য তৈরি", " · Made for Bangladeshi online businesses")}
+        <span className="mt-2 block text-xs leading-6">
+          {t(
+            `পরিচালনায় ${businessInfo.legalNameBn} (${businessInfo.legalNameEn}), ${businessInfo.addressBn} · ট্রেড লাইসেন্স নং `,
+            `Operated by ${businessInfo.legalNameEn} (${businessInfo.legalNameBn}), ${businessInfo.addressEn} · Trade License No. `,
+          )}
+          <span className="font-numeric">{businessInfo.tradeLicense}</span>
+          {t(` (${businessInfo.issuerBn})`, ` (${businessInfo.issuerEn})`)}
+        </span>
       </p>
     </footer>
   );

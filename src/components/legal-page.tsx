@@ -1,6 +1,7 @@
 "use client";
 
 import type { LegalDoc } from "@/lib/legal";
+import { businessInfo, supportContacts } from "@/lib/support";
 import { useSiteLocale, useT } from "@/lib/site-prefs";
 import Link from "next/link";
 
@@ -62,6 +63,30 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
             </section>
           ))}
         </div>
+
+        <section aria-labelledby="legal-operator" className="mt-12 rounded-2xl border border-line bg-white p-5 sm:p-6">
+          <h2 id="legal-operator" className="text-lg font-semibold text-ink">
+            {t("সেবাটি কে পরিচালনা করে", "Who operates this service")}
+          </h2>
+          <dl className="mt-3 grid gap-2 text-[15px] leading-7 text-muted sm:grid-cols-[11rem_1fr]">
+            <dt className="font-semibold text-ink">{t("ব্যবসার নাম", "Business name")}</dt>
+            <dd>{t(`${businessInfo.legalNameBn} (${businessInfo.legalNameEn})`, `${businessInfo.legalNameEn} (${businessInfo.legalNameBn})`)}</dd>
+            <dt className="font-semibold text-ink">{t("মালিক", "Proprietor")}</dt>
+            <dd>{t(businessInfo.ownerBn, businessInfo.ownerEn)}</dd>
+            <dt className="font-semibold text-ink">{t("ঠিকানা", "Address")}</dt>
+            <dd>{t(businessInfo.addressBn, businessInfo.addressEn)}</dd>
+            <dt className="font-semibold text-ink">{t("ট্রেড লাইসেন্স", "Trade license")}</dt>
+            <dd>
+              <span className="font-numeric">{businessInfo.tradeLicense}</span>, {t(businessInfo.issuerBn, businessInfo.issuerEn)}
+            </dd>
+            <dt className="font-semibold text-ink">{t("যোগাযোগ", "Contact")}</dt>
+            <dd>
+              <a href={supportContacts.emailHref} className="font-numeric hover:text-emerald">{supportContacts.email}</a>
+              {" · "}
+              <a href={supportContacts.phoneHref} className="font-numeric hover:text-emerald">{supportContacts.phoneDisplay}</a>
+            </dd>
+          </dl>
+        </section>
       </article>
     </main>
   );
