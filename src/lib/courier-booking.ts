@@ -16,6 +16,7 @@ import {
   type SteadfastKeys,
 } from "@/lib/steadfast";
 import type { StoreRecord } from "@/lib/stores";
+import { NOT_WOO_SENT_SQL, wooStatusSent } from "@/lib/woo-status";
 
 /**
  * Booking a lead's parcel with the shop's own courier account (Steadfast for now).
@@ -131,6 +132,7 @@ export function courierInvoice(leadId: string): string {
 /** Why this lead can't be booked as it stands, or null. */
 export function courierBlocker(lead: LeadRecord): string | null {
   if (lead.courierConsignmentId) return "এই লিড আগেই কুরিয়ারে পাঠানো হয়েছে।";
+  if (wooStatusSent(lead.externalStatus)) return "আপনার সাইটে এই অর্ডার আগেই কুরিয়ারে পাঠানো দেখাচ্ছে।";
   if (lead.status === "blocked") return "ব্লক করা লিড কুরিয়ারে পাঠানো যায় না।";
   if (!lead.phoneNormalized) return "লিডে সঠিক ফোন নম্বর নেই।";
   if (!lead.address || lead.address.trim().length < 8) return "লিডে পুরো ঠিকানা নেই। আগে ঠিকানা বসান।";
@@ -205,7 +207,10 @@ export async function bookLeadCourier(store: StoreRecord, leadId: string, input:
 
 export type BulkResult = { id: string; ok: boolean; error?: string };
 
-/** Books every call-confirmed lead that isn't booked yet (at most 30 at a time). */
+/**
+ * Books every call-confirmed lead that isn't booked yet (at most 30 at a time). Leads whose Woo order
+ * the shop already sent to a courier from its own site ("shipped", "in-courier", ...) are left out.
+ */
 export async function bookConfirmedLeads(store: StoreRecord): Promise<{ results: BulkResult[]; remaining: number }> {
   const rows = (await getSql().query(
     `SELECT id FROM leads
@@ -213,6 +218,7 @@ export async function bookConfirmedLeads(store: StoreRecord): Promise<{ results:
        AND courier_status IS DISTINCT FROM 'booking'
        AND status NOT IN ('blocked', 'closed') AND source IS DISTINCT FROM 'test'
        AND COALESCE(external_status, '') NOT IN ('cancelled', 'refunded', 'failed', 'trash')
+       AND ${NOT_WOO_SENT_SQL}
        AND created_at >= now() - interval '30 days'
      ORDER BY created_at ASC
      LIMIT 31`,
@@ -249,6 +255,7 @@ export async function confirmedWaiting(storeId: string): Promise<number> {
        AND courier_status IS DISTINCT FROM 'booking'
        AND status NOT IN ('blocked', 'closed') AND source IS DISTINCT FROM 'test'
        AND COALESCE(external_status, '') NOT IN ('cancelled', 'refunded', 'failed', 'trash')
+       AND ${NOT_WOO_SENT_SQL}
        AND created_at >= now() - interval '30 days'`,
     [storeId],
   )) as { n: number }[];

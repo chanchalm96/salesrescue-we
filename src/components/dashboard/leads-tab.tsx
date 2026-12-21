@@ -3,6 +3,7 @@
 import { OrderLinkBar } from "@/components/dashboard/order-link-bar";
 import { CourierDetailDialog } from "@/components/dashboard/courier-detail";
 import { CourierBookDialog, CourierBulkBar, CourierChip, STEADFAST_COLOR } from "@/components/dashboard/courier-ship";
+import { WOO_CANCELLED_STATUSES, wooStatusSent } from "@/lib/woo-status";
 import { useI18n } from "@/components/dashboard/prefs";
 import { api } from "@/lib/api-client";
 import { formatLeadWhen } from "@/lib/locale-format";
@@ -91,7 +92,7 @@ function priorityRank(lead: LeadView, now: number): number {
 const CALL_FILTERS = ["", "pending", "no_answer", "callback", "confirmed", "fake"] as const;
 
 /** WooCommerce order statuses that mean it won't ship. */
-const WOO_CANCELLED = new Set(["cancelled", "refunded", "failed", "trash"]);
+const WOO_CANCELLED = new Set<string>(WOO_CANCELLED_STATUSES);
 
 /** The order's status on the shop's own site, as a short badge. */
 function wooStatusBadge(status: string | null | undefined, tr: (bn: string, en: string) => string): { label: string; className: string } | null {
@@ -112,6 +113,8 @@ function wooStatusBadge(status: string | null | undefined, tr: (bn: string, en: 
     case "on-hold":
       return { label: tr("অপেক্ষায়", "On hold"), className: "bg-[#F59E0B]/15 text-[#FBBF24]" };
     default:
+      // "shipped", "in-courier", ...: the shop already handed it to a courier from its own site.
+      if (wooStatusSent(status)) return { label: tr("সাইট থেকে কুরিয়ারে পাঠানো", "Sent to courier from site"), className: "bg-[#0F9D8A]/20 text-[#5EEAD4]" };
       return { label: status, className: "bg-white/10 text-white/80" };
   }
 }
@@ -559,6 +562,7 @@ export function LeadsTab({
           const risk = riskBadge(lead);
           const woo = wooStatusBadge(lead.externalStatus, tr);
           const wooCancelled = WOO_CANCELLED.has(lead.externalStatus ?? "");
+          const wooSent = wooStatusSent(lead.externalStatus);
           const when = formatLeadWhen(lead.createdAt, locale);
           const sourceKey = lead.source && lead.source in copy.sources ? (lead.source as keyof typeof copy.sources) : null;
           const source = sourceKey ? copy.sources[sourceKey] : lead.source || copy.unknownSource;
@@ -742,7 +746,7 @@ export function LeadsTab({
                     ) : null}
                   </div>
                 ) : null}
-                {courierBooking && !wooCancelled && lead.status !== "blocked" && lead.status !== "closed" && !lead.courierConsignmentId && lead.courierStatus !== "booking" ? (
+                {courierBooking && !wooCancelled && !wooSent && lead.status !== "blocked" && lead.status !== "closed" && !lead.courierConsignmentId && lead.courierStatus !== "booking" ? (
                   <button
                     type="button"
                     className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-white"
