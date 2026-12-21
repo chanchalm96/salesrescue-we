@@ -12,6 +12,7 @@ import { useI18n } from "@/components/dashboard/prefs";
 import { AlertBell, AppPromo, LiveToasts, notifyNewLeads, useLiveLeads, useTitleCount, type LiveLead } from "@/components/dashboard/live-alerts";
 import { RiskTab } from "@/components/dashboard/risk-tab";
 import { SettingsTab } from "@/components/dashboard/settings-tab";
+import { ShareAppButton } from "@/components/dashboard/share-app-button";
 import { SupportDialog, type SupportView } from "@/components/dashboard/support-panel";
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
@@ -236,6 +237,7 @@ export function DashboardApp({
           ))}
         </nav>
         <div className="mt-auto grid gap-2 border-t border-white/10 p-3">
+          <ShareAppButton className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-white/70 hover:bg-white/5" />
           <button
             type="button"
             className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-white/70 hover:bg-white/5"
@@ -565,6 +567,12 @@ function MobileNav({
               </button>
             );
           })}
+          <div className="mt-1 border-t border-white/10 pt-1">
+            <ShareAppButton
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-white hover:bg-white/5"
+              onDone={() => setMoreOpen(false)}
+            />
+          </div>
         </div>
       ) : null}
       <nav

@@ -1,9 +1,11 @@
 "use client";
 
 import { ANDROID_APP } from "@/lib/app-release";
-import { useT } from "@/lib/site-prefs";
+import { shareApp, whatsappShareHref } from "@/lib/share-app";
+import { useSiteLocale, useT } from "@/lib/site-prefs";
 import { primaryBtn, secondaryBtn } from "@/lib/ui";
-import { BellRing, Download, MousePointerClick, PhoneCall, ShieldCheck, Smartphone } from "lucide-react";
+import { BellRing, Download, MousePointerClick, PhoneCall, Share2, ShieldCheck, Smartphone } from "lucide-react";
+import { useState } from "react";
 import Image from "next/image";
 
 const FEATURES = [
@@ -55,12 +57,13 @@ export function AppDownload() {
             ))}
           </ul>
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <a href={ANDROID_APP.file} download className={`${primaryBtn} gap-2`}>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
+            <a href={ANDROID_APP.file} download className={`${primaryBtn} gap-2 whitespace-nowrap`}>
               <Download className="h-5 w-5" aria-hidden="true" />
               {t("APK ডাউনলোড করুন", "Download the APK")}
             </a>
-            <a href="/login" className={secondaryBtn}>
+            <ShareLink />
+            <a href="/login" className={`${secondaryBtn} whitespace-nowrap`}>
               {t("ওয়েবসাইটে লগইন", "Log in on the website")}
             </a>
           </div>
@@ -99,5 +102,35 @@ export function AppDownload() {
         </div>
       </div>
     </main>
+  );
+}
+
+/** Lets a shop owner pass the app to their staff or friends. */
+function ShareLink() {
+  const t = useT();
+  const bn = useSiteLocale() !== "en";
+  const [copied, setCopied] = useState<"" | "copied" | "failed">("");
+  return (
+    <span className="flex flex-col gap-1">
+      <button
+        type="button"
+        className={`${secondaryBtn} gap-2 whitespace-nowrap`}
+        onClick={async () => {
+          const result = await shareApp(bn);
+          if (result === "copied" || result === "failed") setCopied(result);
+        }}
+      >
+        <Share2 className="h-5 w-5" aria-hidden="true" />
+        {t("অ্যাপ শেয়ার করুন", "Share the app")}
+      </button>
+      {copied ? (
+        <span className="text-xs text-muted" role="status">
+          {copied === "copied" ? t("লিংক কপি হয়েছে। ", "Link copied. ") : t("কপি করা যায়নি। ", "Couldn't copy. ")}
+          <a href={whatsappShareHref(bn)} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald underline">
+            {t("WhatsApp-এ পাঠান", "Send on WhatsApp")}
+          </a>
+        </span>
+      ) : null}
+    </span>
   );
 }

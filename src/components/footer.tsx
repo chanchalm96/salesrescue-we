@@ -1,5 +1,6 @@
 "use client";
 
+import { ApkBadge } from "@/components/apk-badge";
 import { LogoMark } from "@/components/logo";
 import { useSiteTheme, useT } from "@/lib/site-prefs";
 import { supportContacts } from "@/lib/support";
@@ -70,6 +71,7 @@ export function Footer() {
               {supportContacts.email}
             </a>
           </p>
+          <ApkBadge className="mt-5" />
         </div>
         {columns.map((column) => (
           <nav key={column.title} aria-label={column.title}>
