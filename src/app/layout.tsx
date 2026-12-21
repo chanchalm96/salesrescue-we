@@ -26,7 +26,8 @@ export const metadata: Metadata = {
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
   // Stops Chrome's "Translate this page?" bar: the site already has its own Bangla/English switch.
-  other: { google: "notranslate" },
+  // facebook-domain-verification: proves to Meta that this business owns salesrescue.com.
+  other: { google: "notranslate", "facebook-domain-verification": "oobg9yjxolijz1hku2p5cvwwpfr9fc" },
   applicationName: SITE_NAME,
   keywords: SITE_KEYWORDS,
   authors: [{ name: SITE_NAME, url: SITE_URL }],
