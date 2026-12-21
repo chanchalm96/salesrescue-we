@@ -1,16 +1,16 @@
 import { installCaptureScript } from "@/components/dashboard/pref-keys";
 import type { Metadata, Viewport } from "next";
-import { Hind_Siliguri, Plus_Jakarta_Sans } from "next/font/google";
+import { Noto_Sans_Bengali, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { SkipLink } from "@/components/skip-link";
 import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/seo";
 import { siteBootScript } from "@/lib/site-pref-keys";
 import "./globals.css";
 
-const hind = Hind_Siliguri({
+const bangla = Noto_Sans_Bengali({
   subsets: ["bengali", "latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-hind",
+  variable: "--font-bangla",
   display: "swap",
 });
 
@@ -65,7 +65,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="bn" translate="no" className={`notranslate ${hind.variable} ${jakarta.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="bn" translate="no" className={`notranslate ${bangla.variable} ${jakarta.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full bg-ivory font-sans text-ink">
         <script dangerouslySetInnerHTML={{ __html: siteBootScript }} />
         <script dangerouslySetInnerHTML={{ __html: installCaptureScript }} />

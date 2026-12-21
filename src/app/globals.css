@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-hind), "Hind Siliguri", sans-serif;
-  --font-numeric: var(--font-jakarta), var(--font-hind), "Plus Jakarta Sans", sans-serif;
+  --font-sans: var(--font-bangla), "Noto Sans Bengali", sans-serif;
+  --font-numeric: var(--font-jakarta), var(--font-bangla), "Plus Jakarta Sans", sans-serif;
   --color-ivory: #faf9f6;
   --color-ink: #071e17;
   --color-muted: #4b5b55;
