@@ -8,12 +8,13 @@ export type DashboardCopy = {
   light: string;
   nav: string;
   groups: { home: string; recovery: string; system: string };
-  tabs: { overview: string; leads: string; risk: string; campaigns: string; connections: string; settings: string; billing: string };
+  tabs: { overview: string; leads: string; risk: string; campaigns: string; money: string; connections: string; settings: string; billing: string };
   pages: {
     overview: { title: string; subtitle: string };
     leads: { title: string; subtitle: string };
     risk: { title: string; subtitle: string };
     campaigns: { title: string; subtitle: string };
+    money: { title: string; subtitle: string };
     connections: { title: string; subtitle: string };
     settings: { title: string; subtitle: string };
     billing: { title: string; subtitle: string };
@@ -299,6 +300,10 @@ export type DashboardCopy = {
 };
 
 const errorEn: Record<string, string> = {
+  "হিসাব মেলানোর মতো কোনো পার্সেল নেই। ডেলিভারি বা ফেরত হলে এখানে আসবে।": "No parcels to settle yet. Delivered or returned parcels show up here.",
+  "শুধু সবশেষ হিসাবটা ২৪ ঘণ্টার মধ্যে বাতিল করা যায়।": "Only the latest payout can be undone, within 24 hours.",
+  "হিসাবটি পাওয়া যায়নি।": "Payout not found.",
+
   "টেলিগ্রাম টোকেন গ্রহণ করেনি।": "Telegram didn't accept the token.",
   "টেলিগ্রাম বট টোকেনটি সঠিক ফরম্যাটে নেই।": "The Telegram bot token isn't in the right format.",
   "টেলিগ্রামের সাথে যোগাযোগ করা যায়নি। একটু পরে আবার চেষ্টা করুন।": "Couldn't reach Telegram. Try again in a moment.",
@@ -482,6 +487,7 @@ const bn: DashboardCopy = {
     leads: "লিড ও অর্ডার",
     risk: "রিস্ক গার্ড ও ব্ল্যাকলিস্ট",
     campaigns: "ক্যাম্পেইন",
+    money: "টাকার হিসাব",
     connections: "কানেকশন হাব",
     settings: "সেটিংস",
     billing: "বিল ও প্যাকেজ",
@@ -491,6 +497,7 @@ const bn: DashboardCopy = {
     leads: { title: "লিড ও অর্ডার", subtitle: "অসম্পূর্ণ লিড, উদ্ধার ও কনফার্ম করা অর্ডার" },
     risk: { title: "রিস্ক গার্ড ও ব্ল্যাকলিস্ট", subtitle: "রেশিও না থাকলে আনভেরিফায়েড। নকল স্কোর নেই" },
     campaigns: { title: "ক্যাম্পেইন", subtitle: "পুরনো কাস্টমারকে ফিরিয়ে আনা আর রিভিউ চাওয়ার SMS" },
+    money: { title: "টাকার হিসাব", subtitle: "কুরিয়ারের কাছে জমা COD, পেমেন্টের খাতা আর মাসের আসল লাভ" },
     connections: { title: "কানেকশন হাব", subtitle: "স্নিপেট, ফেসবুক অর্ডার লিংক ও ওয়েবহুক" },
     settings: { title: "সেটিংস", subtitle: "স্টোর, আংশিক COD, কুরিয়ার, SMS ও টেলিগ্রাম" },
     billing: { title: "বিল ও প্যাকেজ", subtitle: "আপনার প্যাকেজ, মেয়াদ আর bKash/Nagad পেমেন্ট" },
@@ -793,6 +800,7 @@ const en: DashboardCopy = {
     leads: "Leads & orders",
     risk: "Risk Guard & blacklist",
     campaigns: "Campaigns",
+    money: "Money",
     connections: "Connection hub",
     settings: "Settings",
     billing: "Billing & plan",
@@ -802,6 +810,7 @@ const en: DashboardCopy = {
     leads: { title: "Leads & orders", subtitle: "Incomplete leads, recoveries, and confirmed orders" },
     risk: { title: "Risk Guard & blacklist", subtitle: "No ratio means Unverified. No fake scores" },
     campaigns: { title: "Campaigns", subtitle: "Win back past customers and ask for reviews by SMS" },
+    money: { title: "Money", subtitle: "COD held by the courier, payout record and real monthly profit" },
     connections: { title: "Connection hub", subtitle: "Snippet, Facebook order link, and webhook" },
     settings: { title: "Settings", subtitle: "Store, partial COD, courier, SMS, and Telegram" },
     billing: { title: "Billing & plan", subtitle: "Your plan, paid period and bKash/Nagad payments" },

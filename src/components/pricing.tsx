@@ -58,6 +58,7 @@ export function Pricing() {
                 <Bullet on>{t("আংশিক COD ও ব্লকলিস্ট", "Partial COD and blocklist")}</Bullet>
                 <Bullet on>{t("কল ট্র্যাকিং, কলব্যাক রিমাইন্ডার ও WhatsApp টেমপ্লেট", "Call tracking, callback reminders and WhatsApp templates")}</Bullet>
                 <Bullet on>{t("Steadfast-এ এক ক্লিকে পার্সেল বুকিং ও ডেলিভারি ট্র্যাকিং", "One-click Steadfast parcel booking and delivery tracking")}</Bullet>
+                <Bullet on>{t("COD টাকার হিসাব, পেমেন্টের খাতা ও মাসের আসল লাভ", "COD money tracking, payout record and real monthly profit")}</Bullet>
                 <Bullet on>{t("Android অ্যাপ, নতুন অর্ডারে সাথে সাথে নোটিফিকেশন", "Android app with instant new-order notifications")}</Bullet>
                 <Bullet on>{t("Messenger থেকে অটো লিড (শীঘ্রই)", "Auto leads from Messenger (soon)")}</Bullet>
                 {FEATURE_ORDER.map((feature) => (

@@ -263,9 +263,27 @@ const STATUS_PUSH: Record<string, string> = {
 };
 
 /** Saves a new courier status for a parcel; tells the shop's devices when it reaches an end. */
-export async function applyCourierStatus(storeId: string, consignmentId: string, rawStatus: string): Promise<boolean> {
+export async function applyCourierStatus(
+  storeId: string,
+  consignmentId: string,
+  rawStatus: string,
+  money: { charge?: number | null; collected?: number | null } = {},
+): Promise<boolean> {
   const status = rawStatus.trim().toLowerCase().slice(0, 40);
   if (!status) return false;
+  const charge = typeof money.charge === "number" && Number.isFinite(money.charge) && money.charge >= 0 ? Math.round(money.charge) : null;
+  const collected =
+    typeof money.collected === "number" && Number.isFinite(money.collected) && money.collected >= 0 && (status === "delivered" || status === "partial_delivered")
+      ? Math.round(money.collected)
+      : null;
+  if (charge !== null || collected !== null) {
+    // Steadfast's own numbers replace the shop's estimate in the money view.
+    await getSql().query(
+      `UPDATE leads SET courier_charge = COALESCE($3, courier_charge), courier_collected = COALESCE($4, courier_collected)
+       WHERE store_id = $1 AND courier_consignment_id = $2`,
+      [storeId, consignmentId, charge, collected],
+    );
+  }
   const rows = (await getSql().query(
     `UPDATE leads SET courier_status = $3, courier_status_at = now(), updated_at = now()
      WHERE store_id = $1 AND courier_consignment_id = $2 AND courier_status IS DISTINCT FROM $3

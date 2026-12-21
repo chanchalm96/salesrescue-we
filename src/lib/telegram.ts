@@ -1,6 +1,7 @@
 import "server-only";
 
 import { asNumber, getSql } from "@/lib/db";
+import { moneySummary } from "@/lib/money";
 import type { StoreRecord } from "@/lib/stores";
 
 export type WeekStats = {
@@ -34,7 +35,12 @@ export async function weeklyStats(storeId: string): Promise<WeekStats> {
   };
 }
 
-export function buildWeeklyReport(storeName: string, stats: WeekStats, avgReturnCost: number): string {
+export function buildWeeklyReport(
+  storeName: string,
+  stats: WeekStats,
+  avgReturnCost: number,
+  money?: { due: number; transitCod: number } | null,
+): string {
   const saved = stats.highRiskOrBlocked * Math.max(0, avgReturnCost);
   const empty = stats.incomplete + stats.recovered + stats.ordered + stats.highRiskOrBlocked === 0;
   const lines = [
@@ -47,6 +53,9 @@ export function buildWeeklyReport(storeName: string, stats: WeekStats, avgReturn
     `আনুমানিক রিটার্ন খরচ সাশ্রয়: ৳${saved}`,
     `(হিসাব: উচ্চ ঝুঁকি/ব্লক সংখ্যা × স্টোরের গড় রিটার্ন খরচ ৳${avgReturnCost})`,
   ];
+  if (money && (money.due !== 0 || money.transitCod > 0)) {
+    lines.push(`কুরিয়ারের কাছে আপনার টাকা: ৳${money.due}`, `পথে থাকা পার্সেলের COD: ৳${money.transitCod}`);
+  }
   if (empty) lines.push("এই সপ্তাহে এখনো কোনো লিড বা অর্ডার নেই।");
   return lines.join("\n").slice(0, 3900);
 }
@@ -96,7 +105,8 @@ export async function sendStoreWeeklyReport(store: StoreRecord) {
     return { ok: false as const, store: store.name, error: "টেলিগ্রাম বট টোকেন বা চ্যাট আইডি সেট করা নেই।" };
   }
   const stats = await weeklyStats(store.id);
-  const text = buildWeeklyReport(store.name, stats, store.avgReturnCost);
+  const money = await moneySummary(store.id).catch(() => null);
+  const text = buildWeeklyReport(store.name, stats, store.avgReturnCost, money);
   const sent = await sendTelegramMessage(store.telegramBotToken, store.telegramChatId, text);
   if (!sent.ok) return { ok: false as const, store: store.name, error: sent.error };
   return { ok: true as const, store: store.name, stats };

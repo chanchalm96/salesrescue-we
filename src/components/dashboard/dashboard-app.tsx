@@ -5,6 +5,7 @@ import { AccessBanner, BillingTab } from "@/components/dashboard/billing-tab";
 import { CampaignsTab } from "@/components/dashboard/campaigns-tab";
 import { ConnectionsTab } from "@/components/dashboard/connections-tab";
 import { LeadsTab } from "@/components/dashboard/leads-tab";
+import { MoneyTab } from "@/components/dashboard/money-tab";
 import { OverviewTab, type OverviewPayload } from "@/components/dashboard/overview-tab";
 import { CompactPreferences, DashboardPreferences } from "@/components/dashboard/preferences";
 import { useI18n } from "@/components/dashboard/prefs";
@@ -15,7 +16,7 @@ import { SupportDialog, type SupportView } from "@/components/dashboard/support-
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
 import type { SessionStore } from "@/lib/view-types";
-import { Bug, Cable, ClipboardList, Megaphone, CreditCard, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, MoreHorizontal, Plus, Settings, Shield, X } from "lucide-react";
+import { Bug, Cable, ClipboardList, Megaphone, CreditCard, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, MoreHorizontal, Plus, Settings, Shield, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -24,6 +25,7 @@ const tabMeta = [
   { id: "leads", icon: ClipboardList, group: "recovery" },
   { id: "risk", icon: Shield, group: "recovery" },
   { id: "campaigns", icon: Megaphone, group: "recovery" },
+  { id: "money", icon: Wallet, group: "recovery" },
   { id: "connections", icon: Cable, group: "system" },
   { id: "settings", icon: Settings, group: "system" },
   { id: "billing", icon: CreditCard, group: "system" },
@@ -383,6 +385,7 @@ export function DashboardApp({
           {tab === "campaigns" ? (
             <CampaignsTab storeName={store.name} onBilling={() => openTab("billing")} onSettings={() => openSettings()} />
           ) : null}
+          {tab === "money" ? <MoneyTab onConnections={() => openTab("connections")} /> : null}
           {tab === "connections" ? (
             <ConnectionsTab
               store={{ ...store, apiKey }}
@@ -470,7 +473,7 @@ function HeaderAction({
   onNewLead: () => void;
 }) {
   const { t } = useI18n();
-  if (tab === "billing" || tab === "campaigns") return null;
+  if (tab === "billing" || tab === "campaigns" || tab === "money") return null;
   if (tab === "leads" || tab === "risk") {
     return (
       <button type="button" className="glow-btn shrink-0 gap-1.5 whitespace-nowrap" onClick={onNewLead}>
@@ -514,7 +517,7 @@ function MobileNav({
     { id: "risk", label: tr("ঝুঁকি", "Risk"), icon: Shield, badge: riskCount, alert: true },
     { id: "campaigns", label: tr("ক্যাম্পেইন", "Campaigns"), icon: Megaphone, badge: 0 },
   ];
-  const more: TabId[] = ["connections", "settings", "billing"];
+  const more: TabId[] = ["money", "connections", "settings", "billing"];
   const inMore = more.includes(tab);
 
   useEffect(() => {

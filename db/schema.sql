@@ -514,3 +514,30 @@ CREATE UNIQUE INDEX IF NOT EXISTS leads_track_token_idx ON leads (track_token) W
 -- A third risk tier for very risky numbers: what to ask when the ratio is below red_threshold.
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS red_threshold INT NOT NULL DEFAULT 30;
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS red_action TEXT NOT NULL DEFAULT 'advance';
+
+-- COD money and profit (Phase C)
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_charge INT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_collected INT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS cod_settlement_id UUID;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS product_cost_pct INT NOT NULL DEFAULT 0;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS pack_cost INT NOT NULL DEFAULT 0;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS charge_dhaka INT NOT NULL DEFAULT 60;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS charge_outside INT NOT NULL DEFAULT 110;
+CREATE TABLE IF NOT EXISTS cod_settlements (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  expected INT NOT NULL DEFAULT 0,
+  received INT NOT NULL DEFAULT 0,
+  parcels INT NOT NULL DEFAULT 0,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS cod_settlements_store_idx ON cod_settlements (store_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS leads_cod_open_idx ON leads (store_id) WHERE courier_consignment_id IS NOT NULL AND cod_settlement_id IS NULL;
+CREATE TABLE IF NOT EXISTS store_month_costs (
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  month DATE NOT NULL,
+  ad_spend INT NOT NULL DEFAULT 0,
+  other_cost INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (store_id, month)
+);

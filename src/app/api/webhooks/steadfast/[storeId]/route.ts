@@ -29,7 +29,11 @@ export async function POST(request: Request, context: { params: Promise<{ storeI
   const status = String(body.status ?? "").trim();
   if (type === "delivery_status" && consignmentId && status) {
     try {
-      await applyCourierStatus(storeId, consignmentId.slice(0, 40), status);
+      const amount = (value: unknown) => (value === undefined || value === null || value === "" ? null : Number(value));
+      await applyCourierStatus(storeId, consignmentId.slice(0, 40), status, {
+        charge: amount(body.delivery_charge),
+        collected: amount(body.cod_amount),
+      });
     } catch {
       return json({ status: "error", message: "Try again later." }, 503);
     }

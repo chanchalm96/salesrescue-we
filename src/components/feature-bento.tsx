@@ -173,6 +173,12 @@ const EXTRAS = [
     enText: "Book the parcel straight from a confirmed lead, no retyping. Delivery and return updates arrive on their own.",
   },
   {
+    bn: "COD টাকার হিসাব ও আসল লাভ",
+    en: "COD money and real profit",
+    bnText: "কুরিয়ারের কাছে কত টাকা জমা, কত পার্সেল পথে, পেমেন্টে কম এলো কিনা, আর বিজ্ঞাপন-ফেরত সব বাদ দিয়ে মাসের আসল লাভ।",
+    enText: "How much the courier is holding, what's on the way, whether a payout came up short, and your real monthly profit after ads and returns.",
+  },
+  {
     bn: "মোবাইল অ্যাপ ও লাইভ নোটিফিকেশন",
     en: "Mobile app and live notifications",
     bnText: "Android অ্যাপে নতুন বা অসম্পূর্ণ অর্ডার এলেই ফোনে খবর, অ্যাপ বন্ধ থাকলেও।",
