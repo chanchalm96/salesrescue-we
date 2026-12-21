@@ -166,6 +166,8 @@ export function LeadsTab({
   const closeCourier = useCallback(() => setCourierLead(null), []);
   const closeWoo = useCallback(() => setWooLead(null), []);
   const [shipLead, setShipLead] = useState<LeadView | null>(null);
+  /** "Close" and "Blacklist" ask once on the card first, so a stray tap changes nothing. */
+  const [confirmAction, setConfirmAction] = useState<{ id: string; kind: "close" | "blacklist" } | null>(null);
   const closeShip = useCallback(() => setShipLead(null), []);
   const [courierTick, setCourierTick] = useState(0);
 
@@ -805,7 +807,7 @@ export function LeadsTab({
                     </button>
                   </>
                 ) : null}
-                <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 text-sm font-semibold text-[#FCA5A5]" onClick={() => void act(lead.id, { blacklist: true })}>
+                <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 text-sm font-semibold text-[#FCA5A5]" onClick={() => setConfirmAction({ id: lead.id, kind: "blacklist" })}>
                   {copy.blacklist}
                 </button>
                 {lead.status === "closed" ? (
@@ -821,7 +823,7 @@ export function LeadsTab({
                   <button
                     type="button"
                     className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-[#94A3B8] hover:text-white"
-                    onClick={() => void act(lead.id, { status: "closed" })}
+                    onClick={() => setConfirmAction({ id: lead.id, kind: "close" })}
                     title={tr("তালিকা থেকে সরিয়ে রাখুন। কোনো SMS যাবে না, পরে \"বন্ধ\" থেকে আবার খোলা যাবে।", "Set it aside. No SMS goes out; reopen it any time from \"Closed\".")}
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
@@ -839,6 +841,48 @@ export function LeadsTab({
                   </button>
                 ) : null}
               </div>
+              {confirmAction?.id === lead.id ? (
+                <div
+                  role="alertdialog"
+                  aria-label={confirmAction.kind === "close" ? tr("লিড বন্ধ করবেন?", "Close this lead?") : tr("ব্ল্যাকলিস্ট করবেন?", "Blacklist this number?")}
+                  ref={(node) => node?.scrollIntoView({ block: "nearest", behavior: "smooth" })}
+                  className={`mt-3 rounded-2xl border p-3 text-sm leading-6 ${confirmAction.kind === "blacklist" ? "border-[#EF4444]/40 bg-[#EF4444]/10" : "border-white/10 bg-white/5"}`}
+                >
+                  <p className="font-semibold text-white">
+                    {confirmAction.kind === "close" ? tr("লিডটা বন্ধ করবেন?", "Close this lead?") : tr("এই নম্বর ব্ল্যাকলিস্ট করবেন?", "Blacklist this number?")}
+                  </p>
+                  <p className="mt-0.5 text-[#94A3B8]">
+                    {confirmAction.kind === "close"
+                      ? tr("তালিকা থেকে সরে যাবে, কোনো SMS যাবে না। পরে \"বন্ধ\" থেকে আবার খোলা যাবে।", "It leaves the list and gets no SMS. You can reopen it from \"Closed\".")
+                      : tr("এই নম্বরের লিড ব্লক হবে আর পরের অর্ডারও আটকে যাবে। ভুল হলে ঝুঁকি পেজের ব্ল্যাকলিস্ট থেকে সরানো যাবে।", "This lead is blocked and later orders from this number are stopped too. You can remove it from the blacklist on the Risk page.")}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className={
+                        confirmAction.kind === "blacklist"
+                          ? "inline-flex min-h-11 items-center justify-center rounded-full bg-[#EF4444] px-4 text-sm font-semibold text-white"
+                          : "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[#10B981] px-4 text-sm font-semibold text-[#041510]"
+                      }
+                      onClick={() => {
+                        const kind = confirmAction.kind;
+                        setConfirmAction(null);
+                        void act(lead.id, kind === "close" ? { status: "closed" } : { blacklist: true });
+                      }}
+                    >
+                      {confirmAction.kind === "close" ? tr("হ্যাঁ, বন্ধ করুন", "Yes, close") : tr("হ্যাঁ, ব্ল্যাকলিস্ট করুন", "Yes, blacklist")}
+                    </button>
+                    <button
+                      type="button"
+                      autoFocus
+                      className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 bg-white/5 px-4 text-sm font-semibold text-white"
+                      onClick={() => setConfirmAction(null)}
+                    >
+                      {tr("না", "No")}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               <CallBox lead={lead} onSaved={updateLocal} />
             </li>
           );
