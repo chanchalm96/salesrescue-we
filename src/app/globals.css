@@ -1202,3 +1202,11 @@ html[data-site-theme="dark"] .sr-logo-light { display: block; }
 @media (max-width: 1023px) {
   html:has(.sr-dashboard) { scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
 }
+
+/* Footer "Download Android APK" badge: black on the light site, white on the dark site. */
+.sr-apk-badge { background-color: #000; color: #fff; border-color: #000; }
+.sr-apk-badge .sr-apk-screen { fill: #000; }
+.sr-apk-badge .sr-apk-arrow { stroke: #a4c639; }
+html[data-site-theme="dark"] .sr-apk-badge { background-color: #fff; color: #000; border-color: #fff; }
+html[data-site-theme="dark"] .sr-apk-badge .sr-apk-screen { fill: #fff; }
+html[data-site-theme="dark"] .sr-apk-badge .sr-apk-arrow { stroke: #5e8c1f; }
