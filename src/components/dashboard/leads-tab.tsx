@@ -321,6 +321,12 @@ export function LeadsTab({
     }
   }
 
+  /** "Already sent to the courier" (or its undo): the lead leaves (or rejoins) the waiting banner. */
+  async function markCourierSent(id: string, sent: boolean) {
+    await act(id, { courierSentElsewhere: sent });
+    setCourierTick((value) => value + 1);
+  }
+
   async function removeTest(id: string) {
     setNotice("");
     setError("");
@@ -746,7 +752,7 @@ export function LeadsTab({
                     ) : null}
                   </div>
                 ) : null}
-                {courierBooking && !wooCancelled && !wooSent && lead.status !== "blocked" && lead.status !== "closed" && !lead.courierConsignmentId && lead.courierStatus !== "booking" ? (
+                {courierBooking && !wooCancelled && !wooSent && lead.status !== "blocked" && lead.status !== "closed" && !lead.courierConsignmentId && lead.courierStatus !== "booking" && lead.courierStatus !== "sent_elsewhere" ? (
                   <button
                     type="button"
                     className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-white"
@@ -755,6 +761,27 @@ export function LeadsTab({
                   >
                     <Truck className="h-4 w-4" aria-hidden="true" />
                     {lead.courierError ? tr("আবার কুরিয়ারে পাঠান", "Send to courier again") : tr("কুরিয়ারে পাঠান", "Send to courier")}
+                  </button>
+                ) : null}
+                {courierBooking && lead.callStatus === "confirmed" && !wooCancelled && !wooSent && lead.status !== "blocked" && lead.status !== "closed" && !lead.courierConsignmentId && !lead.courierStatus ? (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white"
+                    onClick={() => void markCourierSent(lead.id, true)}
+                    title={tr("নিজে বা অন্য কুরিয়ারে আগেই পাঠিয়ে থাকলে চাপুন, লিডটা পাঠানো বাকির তালিকা থেকে সরে যাবে", "Already sent it yourself or with another courier? It leaves the waiting list.")}
+                  >
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                    {tr("আগেই পাঠিয়েছি", "Already sent")}
+                  </button>
+                ) : null}
+                {lead.courierStatus === "sent_elsewhere" && !lead.courierConsignmentId ? (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white"
+                    onClick={() => void markCourierSent(lead.id, false)}
+                  >
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    {tr("পাঠানো হয়নি, ফেরান", "Not sent, undo")}
                   </button>
                 ) : null}
                 {wooOrders && !wooCancelled && lead.status !== "blocked" && lead.status !== "closed" && lead.wcOrderState !== "created" ? (

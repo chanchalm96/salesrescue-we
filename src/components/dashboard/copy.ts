@@ -300,6 +300,7 @@ export type DashboardCopy = {
 };
 
 const errorEn: Record<string, string> = {
+  "এই লিড আগেই কুরিয়ারে পাঠানো বলে চিহ্ন দেওয়া আছে।": "This lead is marked as already sent to the courier.",
   "আপনার সাইটে এই অর্ডার আগেই কুরিয়ারে পাঠানো দেখাচ্ছে।": "Your site shows this order as already sent to the courier.",
   "হিসাব মেলানোর মতো কোনো পার্সেল নেই। ডেলিভারি বা ফেরত হলে এখানে আসবে।": "No parcels to settle yet. Delivered or returned parcels show up here.",
   "শুধু সবশেষ হিসাবটা ২৪ ঘণ্টার মধ্যে বাতিল করা যায়।": "Only the latest payout can be undone, within 24 hours.",

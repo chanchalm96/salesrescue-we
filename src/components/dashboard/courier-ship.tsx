@@ -21,6 +21,8 @@ export function courierStatusBadge(status: string | null | undefined, tr: Tr): {
   switch (status ?? "") {
     case "booking":
       return { label: tr("কুরিয়ারে যাচ্ছে…", "Booking…"), className: TEAL };
+    case "sent_elsewhere":
+      return { label: tr("আগেই কুরিয়ারে পাঠানো", "Already sent to courier"), className: TEAL };
     case "in_review":
       return { label: tr("Steadfast: রিভিউতে", "Steadfast: in review"), className: TEAL };
     case "pending":
@@ -374,7 +376,7 @@ export function CourierChip({ lead }: { lead: LeadView }) {
 
 function CourierChipInner({ lead }: { lead: LeadView }) {
   const { tr } = useI18n();
-  if (lead.courierConsignmentId || lead.courierStatus === "booking") {
+  if (lead.courierConsignmentId || lead.courierStatus === "booking" || lead.courierStatus === "sent_elsewhere") {
     const badge = courierStatusBadge(lead.courierStatus, tr);
     const inner = (
       <>

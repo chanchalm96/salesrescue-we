@@ -14,7 +14,7 @@ import {
 } from "@/lib/leads";
 import { normalizeBdPhone } from "@/lib/phone";
 import { requestWooOrder, wooOrderBlocker } from "@/lib/woo-orders";
-import { bookLeadCourier, courierBlocker } from "@/lib/courier-booking";
+import { bookLeadCourier, courierBlocker, markSentElsewhere } from "@/lib/courier-booking";
 import { parcelPrefs } from "@/lib/parcel-notify";
 
 function assertId(id: string) {
@@ -46,6 +46,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         if (!isUniqueViolation(error)) throw error;
       }
       const updated = await updateLeadStatus(store.id, id, "blocked");
+      return json({ ok: true, lead: updated });
+    }
+
+    if (typeof body.courierSentElsewhere === "boolean") {
+      // "Already sent to the courier" from the lead card, or its undo.
+      const updated = await markSentElsewhere(store.id, id, body.courierSentElsewhere);
       return json({ ok: true, lead: updated });
     }
 

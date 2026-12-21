@@ -30,6 +30,12 @@ import { NOT_WOO_SENT_SQL, wooStatusSent } from "@/lib/woo-status";
 const KEYS_PURPOSE = "courier-keys-v1";
 const TOKEN_PURPOSE = "courier-webhook-v1";
 
+/**
+ * The shop marked the lead "already sent" itself (booked by hand, from its Facebook page, or with
+ * another courier). No consignment is stored; the lead just leaves the waiting list. Can be undone.
+ */
+export const SENT_ELSEWHERE = "sent_elsewhere";
+
 /** Steadfast statuses after which the parcel no longer moves. */
 export const FINAL_COURIER_STATUSES = new Set(["delivered", "partial_delivered", "cancelled"]);
 
@@ -132,6 +138,7 @@ export function courierInvoice(leadId: string): string {
 /** Why this lead can't be booked as it stands, or null. */
 export function courierBlocker(lead: LeadRecord): string | null {
   if (lead.courierConsignmentId) return "এই লিড আগেই কুরিয়ারে পাঠানো হয়েছে।";
+  if (lead.courierStatus === SENT_ELSEWHERE) return "এই লিড আগেই কুরিয়ারে পাঠানো বলে চিহ্ন দেওয়া আছে।";
   if (wooStatusSent(lead.externalStatus)) return "আপনার সাইটে এই অর্ডার আগেই কুরিয়ারে পাঠানো দেখাচ্ছে।";
   if (lead.status === "blocked") return "ব্লক করা লিড কুরিয়ারে পাঠানো যায় না।";
   if (!lead.phoneNormalized) return "লিডে সঠিক ফোন নম্বর নেই।";
@@ -215,7 +222,7 @@ export async function bookConfirmedLeads(store: StoreRecord): Promise<{ results:
   const rows = (await getSql().query(
     `SELECT id FROM leads
      WHERE store_id = $1 AND call_status = 'confirmed' AND courier_consignment_id IS NULL
-       AND courier_status IS DISTINCT FROM 'booking'
+       AND COALESCE(courier_status, '') NOT IN ('booking', '${SENT_ELSEWHERE}')
        AND status NOT IN ('blocked', 'closed') AND source IS DISTINCT FROM 'test'
        AND COALESCE(external_status, '') NOT IN ('cancelled', 'refunded', 'failed', 'trash')
        AND ${NOT_WOO_SENT_SQL}
@@ -247,12 +254,30 @@ export async function bookConfirmedLeads(store: StoreRecord): Promise<{ results:
   return { results, remaining: Math.max(0, rows.length - batch.length) };
 }
 
+/** "Already sent" (or its undo) from the lead card. Never touches a lead SalesRescue booked itself. */
+export async function markSentElsewhere(storeId: string, leadId: string, sent: boolean): Promise<LeadRecord | null> {
+  const rows = (await getSql().query(
+    sent
+      ? `UPDATE leads SET courier_status = '${SENT_ELSEWHERE}', courier_status_at = now(), courier_error = NULL, updated_at = now()
+         WHERE id = $2 AND store_id = $1 AND courier_consignment_id IS NULL AND courier_status IS DISTINCT FROM 'booking'
+         RETURNING id`
+      : `UPDATE leads SET courier_status = NULL, courier_status_at = NULL, updated_at = now()
+         WHERE id = $2 AND store_id = $1 AND courier_consignment_id IS NULL AND courier_status = '${SENT_ELSEWHERE}'
+         RETURNING id`,
+    [storeId, leadId],
+  )) as unknown[];
+  const lead = await findLead(storeId, leadId);
+  if (!rows.length && sent && lead?.courierConsignmentId) throw new HttpError(409, "এই লিড আগেই কুরিয়ারে পাঠানো হয়েছে।");
+  if (!rows.length && sent && lead?.courierStatus === "booking") throw new HttpError(409, "এই লিড এখন কুরিয়ারে পাঠানো হচ্ছে। একটু পর রিফ্রেশ করুন।");
+  return lead;
+}
+
 /** How many confirmed leads are waiting to be booked. */
 export async function confirmedWaiting(storeId: string): Promise<number> {
   const rows = (await getSql().query(
     `SELECT count(*)::int AS n FROM leads
      WHERE store_id = $1 AND call_status = 'confirmed' AND courier_consignment_id IS NULL
-       AND courier_status IS DISTINCT FROM 'booking'
+       AND COALESCE(courier_status, '') NOT IN ('booking', '${SENT_ELSEWHERE}')
        AND status NOT IN ('blocked', 'closed') AND source IS DISTINCT FROM 'test'
        AND COALESCE(external_status, '') NOT IN ('cancelled', 'refunded', 'failed', 'trash')
        AND ${NOT_WOO_SENT_SQL}
