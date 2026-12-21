@@ -20,13 +20,14 @@ type Settings = {
   parcelSms?: boolean;
   ndrSms?: boolean;
   smsReady?: boolean;
+  autoBook?: boolean;
 };
 
 /** The two buyer SMS the parcel flow can send, each with an on/off switch. */
 function ParcelSmsPrefs({ settings, onChange }: { settings: Settings; onChange: (next: Partial<Settings>) => void }) {
   const { tr } = useI18n();
   const [saving, setSaving] = useState("");
-  async function toggle(key: "parcelSms" | "ndrSms", value: boolean) {
+  async function toggle(key: "parcelSms" | "ndrSms" | "autoBook", value: boolean) {
     setSaving(key);
     onChange({ [key]: value });
     try {
@@ -37,6 +38,7 @@ function ParcelSmsPrefs({ settings, onChange }: { settings: Settings; onChange: 
       setSaving("");
     }
   }
+  const autoOn = settings.autoBook === true;
   const rows = [
     {
       key: "parcelSms" as const,
@@ -50,6 +52,22 @@ function ParcelSmsPrefs({ settings, onChange }: { settings: Settings; onChange: 
     },
   ];
   return (
+    <>
+    <label className="mt-4 flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-white/10 p-4">
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold text-white">{tr("কল কনফার্ম হলেই নিজে থেকে পার্সেল বুক", "Book the parcel as soon as a call is confirmed")}</span>
+        <span className="mt-0.5 block text-xs leading-5 text-[#94A3B8]">
+          {tr("লিডে কলের অবস্থা “কনফার্ম” দিলেই Steadfast-এ পার্সেল চলে যাবে, আলাদা করে বুক করতে হবে না। ঠিকানা অসম্পূর্ণ থাকলে বুক হবে না, আপনাকে জানানো হবে।", "When you mark a lead's call as confirmed, the parcel goes to Steadfast right away. If the address is incomplete it is not booked and you are told.")}
+        </span>
+      </span>
+      <input
+        type="checkbox"
+        className="mt-1 h-5 w-5 shrink-0 accent-[#10B981]"
+        checked={autoOn}
+        disabled={saving === "autoBook"}
+        onChange={(event) => void toggle("autoBook", event.target.checked)}
+      />
+    </label>
     <div className="mt-4 grid gap-3 rounded-2xl border border-white/10 p-4">
       <p className="text-sm font-semibold text-white">{tr("কাস্টমারকে পার্সেলের খবর", "Parcel updates to the customer")}</p>
       {rows.map((row) => {
@@ -78,6 +96,7 @@ function ParcelSmsPrefs({ settings, onChange }: { settings: Settings; onChange: 
         <p className="text-xs leading-5 text-[#94A3B8]">{tr("SMS খরচ আপনার নিজের SMS অ্যাকাউন্ট থেকে কাটবে। প্রতি পার্সেলে প্রতিটা SMS একবারই যায়।", "SMS cost comes from your own SMS account. Each SMS goes at most once per parcel.")}</p>
       )}
     </div>
+    </>
   );
 }
 

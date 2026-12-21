@@ -34,6 +34,8 @@ export type StoreRecord = {
   outsideDhakaAdvance: number;
   redThreshold: number;
   redAction: RedAction;
+  /** Ask risky buyers on the order page to confirm their number with an SMS code. */
+  otpRisky: boolean;
   bkashNumber: string | null;
   nagadNumber: string | null;
   smsProvider: string;
@@ -76,7 +78,7 @@ export type StoreRecord = {
 
 const STORE_COLUMNS = `
   id, name, slug, owner_name, email, password_hash, phone, platform, api_key,
-  partial_cod_enabled, risk_threshold, dhaka_advance, outside_dhaka_advance, red_threshold, red_action,
+  partial_cod_enabled, risk_threshold, dhaka_advance, outside_dhaka_advance, red_threshold, red_action, otp_risky,
   bkash_number, nagad_number, sms_provider, sms_api_key, sms_sender_id,
   sms_delay_minutes, sms_template_bn, courier_api_provider, courier_api_key,
   telegram_bot_token, telegram_chat_id, avg_return_cost,
@@ -106,6 +108,7 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     outsideDhakaAdvance: asNumber(row.outside_dhaka_advance, 130),
     redThreshold: asNumber(row.red_threshold, 30),
     redAction: (RED_ACTIONS as readonly string[]).includes(String(row.red_action)) ? (row.red_action as RedAction) : "advance",
+    otpRisky: asBoolean(row.otp_risky, false),
     bkashNumber: asText(row.bkash_number),
     nagadNumber: asText(row.nagad_number),
     smsProvider: String(row.sms_provider ?? "none"),
@@ -200,6 +203,7 @@ export function settingsStore(store: StoreRecord) {
     outsideDhakaAdvance: store.outsideDhakaAdvance,
     redThreshold: store.redThreshold,
     redAction: store.redAction,
+    otpRisky: store.otpRisky,
     bkashNumber: store.bkashNumber ?? "",
     nagadNumber: store.nagadNumber ?? "",
     smsProvider: store.smsProvider,
@@ -296,6 +300,7 @@ const SETTINGS_COLUMNS = {
   outside_dhaka_advance: "outside_dhaka_advance",
   red_threshold: "red_threshold",
   red_action: "red_action",
+  otp_risky: "otp_risky",
   bkash_number: "bkash_number",
   nagad_number: "nagad_number",
   sms_provider: "sms_provider",

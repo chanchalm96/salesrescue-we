@@ -169,8 +169,14 @@ const EXTRAS = [
   {
     bn: "Steadfast-এ এক ক্লিকে পার্সেল বুকিং",
     en: "One-click Steadfast booking",
-    bnText: "কল করে কনফার্ম হলে লিড থেকেই পার্সেল বুক, আবার টাইপ করতে হয় না। ডেলিভারি বা ফেরতের খবর নিজে থেকে আসে।",
-    enText: "Book the parcel straight from a confirmed lead, no retyping. Delivery and return updates arrive on their own.",
+    bnText: "কল কনফার্ম হলেই পার্সেল নিজে থেকে বুক, বারকোডসহ লেবেল এক ক্লিকে প্রিন্ট। ডেলিভারি বা ফেরতের খবর নিজে থেকে আসে।",
+    enText: "Parcels book themselves when a call is confirmed, and barcode labels print in one click. Delivery and return updates arrive on their own.",
+  },
+  {
+    bn: "নতুন নম্বরে SMS কোডে যাচাই",
+    en: "SMS code check for new numbers",
+    bnText: "অচেনা বা ঝুঁকির নম্বর থেকে অর্ডার এলে কাস্টমারকে ৬ সংখ্যার কোড দিতে হয়। অন্যের নম্বর দিয়ে ভুয়া অর্ডার আর ঢোকে না।",
+    enText: "Orders from unknown or risky numbers need a 6-digit SMS code, so fake orders with someone else's number don't get in.",
   },
   {
     bn: "COD টাকার হিসাব ও আসল লাভ",

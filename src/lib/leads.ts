@@ -77,6 +77,7 @@ export type LeadRecord = {
   trackToken: string | null;
   courierStatus: string | null;
   courierCod: number | null;
+  otpVerified: boolean;
   courierError: string | null;
   /** Separate visits to checkout with this number (updates within 10 minutes count as one). */
   attemptCount: number;
@@ -150,6 +151,7 @@ export function mapLead(row: Record<string, unknown>): LeadRecord {
     trackToken: asText(row.track_token),
     courierStatus: asText(row.courier_status),
     courierCod: row.courier_cod === null || row.courier_cod === undefined ? null : asNumber(row.courier_cod, 0),
+    otpVerified: row.otp_verified === true,
     courierError: asText(row.courier_error),
     attemptCount: asNumber(row.attempt_count, 1),
     priorOrders: asNumber(row.prior_orders, 0),
@@ -171,7 +173,7 @@ const LEAD_RETURNING = `
   cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id, external_status,
   call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at,
   cart_items, shipping_cost, wc_order_state, wc_order_number, wc_order_error,
-  courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_cod, courier_error, track_token
+  courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_cod, courier_error, track_token, otp_verified
 `;
 
 export async function findOpenTestLead(storeId: string): Promise<LeadRecord | null> {

@@ -431,6 +431,8 @@ ALTER TABLE leads ADD COLUMN IF NOT EXISTS wc_order_error TEXT;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS wc_order_requested_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS leads_wc_queue_idx ON leads (store_id, wc_order_requested_at) WHERE wc_order_state = 'queued';
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS auto_wc_order BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS auto_courier_book BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS otp_risky BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS plugin_site_url TEXT;
 
 -- Phone/desktop push notifications for new leads (installable app).
@@ -541,3 +543,21 @@ CREATE TABLE IF NOT EXISTS store_month_costs (
   other_cost INT NOT NULL DEFAULT 0,
   PRIMARY KEY (store_id, month)
 );
+
+-- Parcel labels: when the shop last printed a lead's label, so "print the rest" skips it.
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS label_printed_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS leads_label_unprinted_idx ON leads (store_id) WHERE courier_consignment_id IS NOT NULL AND label_printed_at IS NULL;
+
+-- Order-page OTP: a risky buyer confirms the number with an SMS code before the order is saved.
+CREATE TABLE IF NOT EXISTS order_otps (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  phone_normalized TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  attempts INT NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  verified_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS order_otps_lookup_idx ON order_otps (store_id, phone_normalized, created_at DESC);
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS otp_verified BOOLEAN NOT NULL DEFAULT false;

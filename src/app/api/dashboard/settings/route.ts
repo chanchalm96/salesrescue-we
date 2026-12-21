@@ -71,6 +71,7 @@ export async function PATCH(request: Request) {
       patch.outside_dhaka_advance = intField(body.outsideDhakaAdvance, 130, 0, 100000);
     }
     if ("redThreshold" in body) patch.red_threshold = intField(body.redThreshold, 30, 0, 100);
+    if ("otpRisky" in body) patch.otp_risky = boolField(body.otpRisky, false);
     if ("redAction" in body) {
       const action = textField(body.redAction, 20);
       if (!(RED_ACTIONS as readonly string[]).includes(action)) throw new HttpError(400, "খুব ঝুঁকির অর্ডারের নিয়ম সঠিক নয়।");

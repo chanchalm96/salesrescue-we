@@ -14,6 +14,8 @@ import {
 } from "@/lib/leads";
 import { normalizeBdPhone } from "@/lib/phone";
 import { requestWooOrder, wooOrderBlocker } from "@/lib/woo-orders";
+import { bookLeadCourier, courierBlocker } from "@/lib/courier-booking";
+import { parcelPrefs } from "@/lib/parcel-notify";
 
 function assertId(id: string) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
@@ -80,7 +82,26 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           }
         }
       }
-      return json({ ok: true, lead: updated, wooOrder });
+      // "Book the parcel when a call confirms it" is on: send it to the courier now.
+      let courier: { booked: boolean; error?: string } | null = null;
+      if (callStatus === "confirmed" && lead.callStatus !== "confirmed" && store.courierBooking && updated && !updated.courierConsignmentId) {
+        const prefs = await parcelPrefs(store.id).catch(() => null);
+        if (prefs?.autoBook) {
+          const blocker = courierBlocker(updated);
+          if (blocker) {
+            courier = { booked: false, error: blocker };
+          } else {
+            try {
+              const booked = await bookLeadCourier(store, id);
+              if (booked) updated = booked;
+              courier = { booked: true };
+            } catch (caught) {
+              courier = { booked: false, error: caught instanceof Error ? caught.message : "কুরিয়ারে পাঠানো যায়নি।" };
+            }
+          }
+        }
+      }
+      return json({ ok: true, lead: updated, wooOrder, courier });
     }
 
     const status = textField(body.status, 40);

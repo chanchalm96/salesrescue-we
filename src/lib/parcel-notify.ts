@@ -132,22 +132,23 @@ export async function notifyDeliveryIssue(storeId: string, leadId: string): Prom
   }
 }
 
-export type ParcelPrefs = { parcelSms: boolean; ndrSms: boolean; smsReady: boolean };
+export type ParcelPrefs = { parcelSms: boolean; ndrSms: boolean; smsReady: boolean; autoBook: boolean };
 
 export async function parcelPrefs(storeId: string): Promise<ParcelPrefs> {
-  const rows = (await getSql().query(`SELECT parcel_sms, ndr_sms, sms_provider, sms_api_key FROM stores WHERE id = $1`, [storeId])) as Record<string, unknown>[];
+  const rows = (await getSql().query(`SELECT parcel_sms, ndr_sms, auto_courier_book, sms_provider, sms_api_key FROM stores WHERE id = $1`, [storeId])) as Record<string, unknown>[];
   const r = rows[0] ?? {};
   return {
     parcelSms: r.parcel_sms !== false,
     ndrSms: r.ndr_sms !== false,
+    autoBook: r.auto_courier_book === true,
     smsReady: String(r.sms_provider ?? "none") !== "none" && Boolean(r.sms_api_key),
   };
 }
 
-export async function saveParcelPrefs(storeId: string, prefs: { parcelSms?: boolean; ndrSms?: boolean }): Promise<void> {
+export async function saveParcelPrefs(storeId: string, prefs: { parcelSms?: boolean; ndrSms?: boolean; autoBook?: boolean }): Promise<void> {
   await getSql().query(
-    `UPDATE stores SET parcel_sms = COALESCE($2, parcel_sms), ndr_sms = COALESCE($3, ndr_sms) WHERE id = $1`,
-    [storeId, prefs.parcelSms ?? null, prefs.ndrSms ?? null],
+    `UPDATE stores SET parcel_sms = COALESCE($2, parcel_sms), ndr_sms = COALESCE($3, ndr_sms), auto_courier_book = COALESCE($4, auto_courier_book) WHERE id = $1`,
+    [storeId, prefs.parcelSms ?? null, prefs.ndrSms ?? null, prefs.autoBook ?? null],
   );
 }
 

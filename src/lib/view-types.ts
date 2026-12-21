@@ -83,6 +83,7 @@ export type LeadView = {
   trackToken?: string | null;
   courierStatus?: string | null;
   courierCod?: number | null;
+  otpVerified?: boolean;
   courierError?: string | null;
 };
 
@@ -139,6 +140,7 @@ export type StoreSettings = {
   outsideDhakaAdvance: number;
   redThreshold: number;
   redAction: "advance" | "full" | "block";
+  otpRisky?: boolean;
   bkashNumber: string;
   nagadNumber: string;
   smsProvider: string;

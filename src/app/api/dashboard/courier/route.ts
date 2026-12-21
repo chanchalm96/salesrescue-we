@@ -32,6 +32,7 @@ export async function POST(request: Request) {
       await saveParcelPrefs(store.id, {
         parcelSms: typeof body.parcelSms === "boolean" ? body.parcelSms : undefined,
         ndrSms: typeof body.ndrSms === "boolean" ? body.ndrSms : undefined,
+        autoBook: typeof body.autoBook === "boolean" ? body.autoBook : undefined,
       });
       return json({ ok: true, ...(await parcelPrefs(store.id)) });
     }

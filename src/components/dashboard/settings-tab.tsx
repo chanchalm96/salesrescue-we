@@ -174,6 +174,23 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
             </p>
           ) : null}
         </div>
+        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-white/10 p-4">
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-white">{tr("নতুন বা ঝুঁকির নম্বরে SMS কোড দিয়ে যাচাই", "Verify new or risky numbers with an SMS code")}</span>
+            <span className="mt-0.5 block text-xs leading-5 text-[#94A3B8]">
+              {tr(
+                "ফেসবুক অর্ডার পেজে নতুন (অচেনা) বা ঝুঁকির নম্বর থেকে অর্ডার এলে কাস্টমারের ফোনে ৬ সংখ্যার কোড যাবে। কোড দিলে তবেই অর্ডার সেভ হবে, তাই অন্যের নম্বর দিয়ে ভুয়া অর্ডার আটকে যায়। যে কাস্টমার অগ্রিম দেন বা যাঁর রেকর্ড ভালো, তাঁকে কোড দিতে হয় না। SMS খরচ আপনার SMS অ্যাকাউন্ট থেকে কাটবে।",
+                "On your Facebook order page, a new (unknown) or risky number gets a 6-digit code by SMS, and the order is saved only after they enter it. This stops fake orders placed with someone else's number. Buyers who pay an advance or have a good record aren't asked. SMS cost comes from your SMS account.",
+              )}
+            </span>
+            {settings.otpRisky && settings.smsProvider === "none" ? (
+              <span className="mt-2 block rounded-xl bg-[#F59E0B]/10 px-3 py-2 text-xs leading-5 text-[#FBBF24]">
+                {tr("কাজ করতে হলে নিচে SMS গেটওয়ে যুক্ত করুন।", "Add an SMS gateway below for this to work.")}
+              </span>
+            ) : null}
+          </span>
+          <input className="mt-1 h-5 w-5 shrink-0 accent-[#10B981]" type="checkbox" checked={Boolean(settings.otpRisky)} onChange={(event) => update("otpRisky", event.target.checked)} />
+        </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={copy.bkash}>
             <input className={darkField} value={settings.bkashNumber} onChange={(event) => update("bkashNumber", event.target.value)} />
@@ -295,6 +312,20 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
                   ? "খালি রাখলে উপরের ধূসর লেখাটা যাবে, যেখানে ফ্রি ডেলিভারির কথা আছে। কার্টের দাম জানা না থাকলে ২য় SMS যাবে না।"
                   : "Leave empty to send the grey text above, which offers free delivery. Leads without a known cart value never get the 2nd SMS."}
               </p>
+              <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs leading-5 text-[#CBD5E1]">
+                <p>
+                  {bn
+                    ? "টিপ: ছোট একটা ছাড়ে অনেকে ফিরে আসেন। WooCommerce বা Shopify-তে একটা কুপন বানিয়ে কোডটা মেসেজে লিখে দিন। যেমন:"
+                    : "Tip: a small discount brings many buyers back. Make a coupon in WooCommerce or Shopify and put the code in the message. For example:"}
+                </p>
+                <button
+                  type="button"
+                  className="mt-1 text-left font-semibold text-[#5EEAD4] underline-offset-2 hover:underline"
+                  onClick={() => update("followupTemplateBn", "{name}, {store}-এ আপনার ৳{amount} এর অর্ডারটি রাখা আছে। আজ অর্ডার করলে কোড SAVE50 দিন, ৫০ টাকা ছাড়। অর্ডার করতে কল বা মেসেজ দিন।")}
+                >
+                  “…আজ অর্ডার করলে কোড SAVE50 দিন, ৫০ টাকা ছাড়।” {bn ? "(এটা বসান)" : "(use this)"}
+                </button>
+              </div>
             </>
           ) : null}
         </div>

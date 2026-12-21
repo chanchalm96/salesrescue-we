@@ -11,7 +11,7 @@ import { darkField, panel } from "@/components/dashboard/theme";
 import type { LeadView } from "@/lib/view-types";
 import { DISTRICT_BN, parseCustomerMessage } from "@/lib/message-parse";
 import { DEFAULT_WA_TEMPLATES, normalizeWaTemplates, renderWaTemplate, type WaTemplate } from "@/lib/wa-templates";
-import { BellRing, ChevronDown, ClipboardPaste, ShoppingCart, Truck, Flame, History, MessageCircle, NotebookPen, Phone, RotateCcw, Search, X } from "lucide-react";
+import { Check, BellRing, ChevronDown, ClipboardPaste, ShoppingCart, Truck, Flame, History, MessageCircle, NotebookPen, Phone, RotateCcw, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked" | "closed" | "delivery_issue";
@@ -636,6 +636,12 @@ export function LeadsTab({
                       {woo.label}
                     </span>
                   ) : null}
+                  {lead.otpVerified ? (
+                    <span className="inline-flex min-h-7 items-center gap-1 rounded-full bg-[#10B981]/15 px-2.5 text-xs font-semibold text-[#34D399]" title={tr("কাস্টমার SMS কোড দিয়ে নম্বরটি নিশ্চিত করেছেন", "The buyer confirmed this number with an SMS code")}>
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      {tr("নম্বর যাচাই", "Number verified")}
+                    </span>
+                  ) : null}
                   <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${statusStyle[lead.status] ?? "bg-white/10 text-white"}`}>
                     {statusLabel[lead.status] ?? lead.status}
                   </span>
@@ -865,6 +871,7 @@ function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) 
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
+  const [courierNote, setCourierNote] = useState<{ booked: boolean; error?: string } | null>(null);
   const [now] = useState(() => Date.now());
 
   async function save(body: Record<string, unknown>, key: string) {
@@ -872,8 +879,9 @@ function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) 
     setError("");
     setSaved(false);
     try {
-      const result = await api<{ lead: LeadView }>(`/api/dashboard/leads/${lead.id}`, { method: "PATCH", body: JSON.stringify(body) });
+      const result = await api<{ lead: LeadView; courier?: { booked: boolean; error?: string } | null }>(`/api/dashboard/leads/${lead.id}`, { method: "PATCH", body: JSON.stringify(body) });
       if (result.lead) onSaved(result.lead);
+      setCourierNote(result.courier ?? null);
       if (key === "note") setSaved(true);
       if (key === "callback") setPickOpen(false);
     } catch (caught) {
@@ -942,6 +950,13 @@ function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) 
             </button>
           </div>
         </div>
+      ) : null}
+      {courierNote ? (
+        <p className={`mt-2 rounded-xl px-3 py-2 text-xs leading-5 ${courierNote.booked ? "bg-[#10B981]/10 text-[#34D399]" : "bg-[#F59E0B]/10 text-[#FBBF24]"}`}>
+          {courierNote.booked
+            ? tr("পার্সেল নিজে থেকে Steadfast-এ বুক হয়ে গেছে।", "The parcel was booked with Steadfast automatically.")
+            : `${tr("পার্সেল নিজে থেকে বুক হয়নি:", "The parcel was not booked automatically:")} ${message(courierNote.error ?? "")}`}
+        </p>
       ) : null}
       {lead.callStatus === "callback" && lead.callbackAt ? (
         <p className={`mt-1.5 inline-flex items-center gap-1 text-xs font-semibold ${isCallbackDue(lead, now) ? "text-[#FBBF24]" : "text-[#7DD3FC]"}`}>

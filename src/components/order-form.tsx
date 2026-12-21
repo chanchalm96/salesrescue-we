@@ -43,6 +43,8 @@ export function OrderForm({ store }: { store: PublicStore }) {
   const [checking, setChecking] = useState(false);
   const [pending, setPending] = useState(false);
   const [phase, setPhase] = useState<Phase>("form");
+  const [otpNote, setOtpNote] = useState("");
+  const [otpCode, setOtpCode] = useState("");
   const locale = useSiteLocale();
   const t: T = (bn, en) => (locale === "en" ? en : bn);
 
@@ -85,11 +87,16 @@ export function OrderForm({ store }: { store: PublicStore }) {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    await submit(false);
+  }
+
+  async function submit(resend: boolean) {
     setError("");
     setPending(true);
     try {
-      await api(`/api/public/order/${store.slug}`, {
+      const response = await fetch(`/api/public/order/${store.slug}`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
           phone,
@@ -98,8 +105,16 @@ export function OrderForm({ store }: { store: PublicStore }) {
           product,
           price,
           trxId,
+          otpCode: otpNote && !resend ? otpCode : undefined,
         }),
       });
+      const data = (await response.json().catch(() => null)) as { code?: string; error?: string; message?: string } | null;
+      if (response.status === 422 && data?.code === "otp_required") {
+        setOtpNote(data.message ?? "");
+        if (resend) setOtpCode("");
+        return;
+      }
+      if (!response.ok || !data) throw new Error(data?.error || data?.message || "অর্ডার সেভ করা যায়নি।");
       setPhase("success");
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "অর্ডার সেভ করা যায়নি।";
@@ -151,7 +166,11 @@ export function OrderForm({ store }: { store: PublicStore }) {
           inputMode="tel"
           placeholder={t("০১৭… বা 017…", "017…")}
           value={phone}
-          onChange={(event) => setPhone(event.target.value)}
+          onChange={(event) => {
+            setPhone(event.target.value);
+            setOtpNote("");
+            setOtpCode("");
+          }}
           onBlur={() => void checkRisk()}
         />
         {pill ? (
@@ -242,9 +261,29 @@ export function OrderForm({ store }: { store: PublicStore }) {
           {t("এই নম্বরে সম্পূর্ণ ক্যাশ অন ডেলিভারি (COD) প্রযোজ্য।", "Full cash on delivery (COD) applies to this number.")}
         </p>
       ) : null}
+      {otpNote ? (
+        <div className="rounded-2xl border border-[#0B3B2E]/20 bg-[#E7F6EF] p-4">
+          <p className="text-sm font-semibold leading-6 text-[#065F46]">{translateMessage(otpNote, locale)}</p>
+          <label className="mt-3 grid gap-1.5 text-sm font-medium text-ink">
+            {t("SMS-এ আসা কোড", "Code from the SMS")}
+            <input
+              className={`${textField} font-numeric text-center text-xl tracking-[0.4em]`}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              required
+              value={otpCode}
+              onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+            />
+          </label>
+          <button type="button" className="mt-2 text-xs font-semibold text-[#065F46] underline underline-offset-2 disabled:opacity-50" disabled={pending} onClick={() => void submit(true)}>
+            {t("কোড আসেনি? আবার পাঠান", "No code? Send again")}
+          </button>
+        </div>
+      ) : null}
       {error ? <p className="text-sm leading-6 text-danger">{translateMessage(error, locale)}</p> : null}
-      <button className="glow-btn w-full disabled:opacity-50" type="submit" disabled={pending || risk?.code === "blocked"}>
-        {pending ? t("সেভ হচ্ছে…", "Saving…") : t("অর্ডার নিশ্চিত করুন", "Confirm order")}
+      <button className="glow-btn w-full disabled:opacity-50" type="submit" disabled={pending || risk?.code === "blocked" || (Boolean(otpNote) && otpCode.length !== 6)}>
+        {pending ? t("সেভ হচ্ছে…", "Saving…") : otpNote ? t("কোড দিয়ে অর্ডার নিশ্চিত করুন", "Confirm order with the code") : t("অর্ডার নিশ্চিত করুন", "Confirm order")}
       </button>
     </form>
   );

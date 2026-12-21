@@ -5,6 +5,7 @@ import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/htt
 import { findIncompleteLead, upsertLead } from "@/lib/leads";
 import { evaluateOrderRisk } from "@/lib/risk-engine";
 import { findStoreBySlug } from "@/lib/stores";
+import { markLeadOtpVerified, otpApplies, recentlyVerified, sendOrderOtp, verifyOrderOtp } from "@/lib/order-otp";
 
 export async function POST(request: Request, context: { params: Promise<{ storeSlug: string }> }) {
   await connection();
@@ -42,7 +43,33 @@ export async function POST(request: Request, context: { params: Promise<{ storeS
       assertTrx(trx);
       draft.advanceTrxId = trx;
     }
+    // A risky number that isn't paying an advance confirms it's really theirs with an SMS code.
+    let otpVerified = false;
+    if (!draft.advanceTrxId && draft.phoneNormalized && otpApplies(store, risk)) {
+      if (await recentlyVerified(store.id, draft.phoneNormalized)) {
+        otpVerified = true;
+      } else {
+        const otpCode = textField(body.otpCode, 12);
+        if (!otpCode) {
+          const { sent } = await sendOrderOtp(store, draft.phoneNormalized);
+          return json(
+            {
+              ok: false,
+              code: "otp_required",
+              sent,
+              message: sent
+                ? "আপনার নম্বরে একটি ৬ সংখ্যার কোড পাঠানো হয়েছে। কোডটি দিয়ে অর্ডার নিশ্চিত করুন।"
+                : "কোড একটু আগেই পাঠানো হয়েছে। SMS দেখে কোডটি দিন।",
+            },
+            422,
+          );
+        }
+        await verifyOrderOtp(store.id, draft.phoneNormalized, otpCode);
+        otpVerified = true;
+      }
+    }
     const saved = await savedWith(draft.status, draft.advanceTrxId);
+    if (otpVerified) await markLeadOtpVerified(store.id, saved.lead.id).catch(() => undefined);
     return json({
       ...customerRiskView(store, saved.risk),
       ok: true,
