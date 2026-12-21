@@ -592,6 +592,11 @@ html[data-sr-theme="light"] .sr-dashboard .text-\[\#67E8F9\] {
   color: #0e7490;
 }
 
+/* Courier chips ("Steadfast: on the way", "Sent to courier from site"): teal text on a pale teal chip. */
+html[data-sr-theme="light"] .sr-dashboard .text-\[\#5EEAD4\] {
+  color: #115e59;
+}
+
 html[data-sr-theme="light"] .sr-dashboard .text-\[\#D1FAE5\] {
   color: #065f46;
 }
