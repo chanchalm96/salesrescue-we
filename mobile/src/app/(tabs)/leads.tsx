@@ -291,7 +291,8 @@ export default function LeadsScreen() {
             style={{ flex: 1, fontSize: 15, color: colors.text, paddingVertical: 10 }}
           />
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
+        {/* One row that scrolls sideways: order status first, then call status. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4, alignItems: "center" }}>
           {STATUS_FILTERS.map((f) => (
             <Chip
               key={f.id || "all"}
@@ -300,8 +301,7 @@ export default function LeadsScreen() {
               onPress={() => { setRisk(false); setCall(""); setStatus(f.id); setLoading(true); }}
             />
           ))}
-        </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+          <View style={{ width: 1, alignSelf: "stretch", marginVertical: 6, backgroundColor: colors.border }} />
           {CALL_FILTERS.filter((f) => f.id).map((f) => (
             <Chip
               key={f.id}
