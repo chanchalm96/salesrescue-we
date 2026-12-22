@@ -131,6 +131,9 @@ const QUIET_SOURCES = new Set(["manual", "paste"]);
 /** Called when a lead is first created; never throws and never delays the caller. */
 export function announceNewLead(lead: LeadRecord): void {
   if (QUIET_SOURCES.has(lead.source ?? "")) return;
+  // On the 1-page order link the lead is saved as incomplete while the buyer is still typing
+  // (phone risk check). Wait for the finished order instead of alerting mid-form.
+  if (lead.status === "incomplete" && lead.source === "facebook") return;
   const incomplete = lead.status === "incomplete";
   const value = lead.cartValue > 0 ? `৳${lead.cartValue.toLocaleString("en-US")}` : "";
   const message: PushMessage = {

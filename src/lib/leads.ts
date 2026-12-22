@@ -274,6 +274,11 @@ export async function upsertLead(
   const cartJson = draft.cartItems && draft.cartItems.length ? JSON.stringify(draft.cartItems) : null;
   const targetId = options?.existingId ?? existing?.id;
   if (targetId) {
+    // An incomplete checkout that just became a real order gets its own "new order" notification.
+    const before =
+      status !== "incomplete"
+        ? ((await sql.query(`SELECT status FROM leads WHERE id = $1 AND store_id = $2`, [targetId, store.id])) as { status: string }[])[0]
+        : undefined;
     const rows = await sql.query(
       `UPDATE leads SET
          source = $2,
@@ -333,6 +338,7 @@ export async function upsertLead(
     );
     const lead = leadFrom(rows);
     if (!lead) throw new Error("lead update failed");
+    if (before?.status === "incomplete" && lead.status !== "incomplete") announceNewLead(lead);
     return { lead, risk };
   }
 
