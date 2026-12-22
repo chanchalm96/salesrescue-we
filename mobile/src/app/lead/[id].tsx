@@ -338,7 +338,16 @@ export default function LeadDetail() {
             <>
               {lead.wcOrderError ? <Text style={{ color: colors.red }}>{lead.wcOrderError}</Text> : null}
               {lead.wcOrderState === "pending" ? <Text style={styles.muted}>{tr("অর্ডার তৈরি হচ্ছে…", "Creating order…")}</Text> : null}
-              <Button label={tr("WooCommerce-এ অর্ডার তৈরি করুন", "Create WooCommerce order")} icon="cart" tone="outline" onPress={createWoo} loading={busy === "woo"} disabled={closedOrBlocked} />
+              {items.length ? (
+                <Button label={tr("WooCommerce-এ অর্ডার তৈরি করুন", "Create WooCommerce order")} icon="cart" tone="outline" onPress={createWoo} loading={busy === "woo"} disabled={closedOrBlocked} />
+              ) : (
+                <Text style={styles.muted}>
+                  {tr(
+                    "এই লিডে কোন পণ্য সেটা লেখা নেই, তাই WooCommerce অর্ডার বানানো যাবে না। শুধু ওয়েবসাইটের চেকআউট থেকে আসা লিডে পণ্যসহ আসে।",
+                    "This lead doesn't say which products, so a WooCommerce order can't be made. Only leads from your website checkout come with products.",
+                  )}
+                </Text>
+              )}
             </>
           )}
         </Card>
