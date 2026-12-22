@@ -161,3 +161,19 @@ export function onNewLeads(fn: () => void): () => void {
 export function announceNewLeads() {
   for (const fn of newLeadListeners) fn();
 }
+
+// Incomplete-order count for the Orders tab badge (same number as the web panel's Leads badge).
+let incompleteCount = 0;
+const badgeListeners = new Set<(n: number) => void>();
+
+export function setIncompleteCount(n: number): void {
+  if (n === incompleteCount) return;
+  incompleteCount = n;
+  for (const fn of badgeListeners) fn(n);
+}
+
+export function onIncompleteCount(fn: (n: number) => void): () => void {
+  badgeListeners.add(fn);
+  fn(incompleteCount);
+  return () => badgeListeners.delete(fn);
+}

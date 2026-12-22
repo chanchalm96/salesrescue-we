@@ -8,9 +8,24 @@ import { WaPicker } from "@/components/wa-picker";
 import { api, errorText } from "@/lib/api";
 import { bn, dialNumber, prettyPhone, taka, timeAgo } from "@/lib/format";
 import { colors, themed } from "@/lib/theme";
-import { CALL_LABEL, SOURCE_LABEL, onLeadUpdate, onNewLeads, rememberLeads, type Lead } from "@/lib/leads";
+import { CALL_LABEL, SOURCE_LABEL, onLeadUpdate, onNewLeads, rememberLeads, setIncompleteCount, type Lead } from "@/lib/leads";
 import { tr } from "@/lib/prefs";
 
+
+const STATUS_FILTERS = [
+  { id: "", get label() { return tr("সব", "All"); } },
+  { id: "incomplete", get label() { return tr("অসম্পূর্ণ", "Incomplete"); } },
+  { id: "recovered", get label() { return tr("রিকভার", "Recovered"); } },
+  { id: "ordered", get label() { return tr("অর্ডার", "Ordered"); } },
+  { id: "blocked", get label() { return tr("ব্লক", "Blocked"); } },
+];
+
+/** Same counting as the web panel's status filters. */
+function tallyStatus(list: Lead[]): Record<string, number> {
+  const out: Record<string, number> = { "": list.length, incomplete: 0, recovered: 0, ordered: 0, blocked: 0 };
+  for (const l of list) if (l.status in out && l.status !== "") out[l.status] += 1;
+  return out;
+}
 
 const CALL_FILTERS = [
   { id: "", get label() { return tr("সব", "All"); } },
@@ -72,6 +87,7 @@ export default function LeadsScreen() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [wa, setWa] = useState<{ phone: string; name: string | null; product: string | null; price: number } | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -98,8 +114,17 @@ export default function LeadsScreen() {
         const qs = search.toString();
         if (qs) path += "?" + qs;
       }
-      const data = await api<{ leads: Lead[]; callCounts?: Record<string, number> }>(path);
+      const filtered = risk || call || status;
+      const allPath = query.trim() ? `/api/dashboard/leads?q=${encodeURIComponent(query.trim())}` : "/api/dashboard/leads";
+      const [data, all] = await Promise.all([
+        api<{ leads: Lead[]; callCounts?: Record<string, number> }>(path),
+        filtered ? api<{ leads: Lead[] }>(allPath).catch(() => null) : Promise.resolve(null),
+      ]);
       if (id !== requestId.current) return;
+      const tally = tallyStatus(all?.leads ?? data.leads);
+      if (status && !call && !risk) tally[status] = Math.max(tally[status] ?? 0, data.leads.length);
+      setStatusCounts(tally);
+      if (!query.trim() && (all || !filtered)) setIncompleteCount(tally.incomplete);
       rememberLeads(data.leads);
       setLeads(data.leads);
       if (data.callCounts) setCounts(data.callCounts);
@@ -266,13 +291,23 @@ export default function LeadsScreen() {
             style={{ flex: 1, fontSize: 15, color: colors.text, paddingVertical: 10 }}
           />
         </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
+          {STATUS_FILTERS.map((f) => (
+            <Chip
+              key={f.id || "all"}
+              label={statusCounts[f.id] !== undefined ? `${f.label} ${bn(statusCounts[f.id])}` : f.label}
+              active={!risk && !call && status === f.id}
+              onPress={() => { setRisk(false); setCall(""); setStatus(f.id); setLoading(true); }}
+            />
+          ))}
+        </ScrollView>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-          {CALL_FILTERS.map((f) => (
+          {CALL_FILTERS.filter((f) => f.id).map((f) => (
             <Chip
               key={f.id}
               label={f.id && counts[f.id] !== undefined ? `${f.label} ${bn(counts[f.id])}` : f.label}
               active={!risk && call === f.id}
-              onPress={() => pickCall(f.id)}
+              onPress={() => pickCall(call === f.id ? "" : f.id)}
             />
           ))}
           <Chip label={tr("ঝুঁকিপূর্ণ", "Risky")} active={risk} onPress={() => { setRisk(true); setCall(""); setStatus(""); setLoading(true); }} />
