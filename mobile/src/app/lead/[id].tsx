@@ -196,12 +196,18 @@ export default function LeadDetail() {
           </View>
           <Badge label={STATUS_LABEL[lead.status] ?? lead.status} tone={lead.status === "blocked" ? "red" : lead.status === "closed" ? "gray" : lead.status === "incomplete" ? "amber" : "green"} />
         </View>
+        <Pressable onPress={() => router.push({ pathname: "/courier-record", params: { id: lead.id } })} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
         <View style={styles.stats}>
           <Stat label={tr("রেশিও", "Ratio")} value={ratio === null ? "—" : `${bn(Math.round(ratio))}%`} color={lead.riskLevel === "high" || lead.riskLevel === "blocked" ? colors.red : lead.riskLevel === "medium" ? colors.amber : colors.green} />
           <Stat label={tr("মোট", "Total")} value={bn(total)} />
           <Stat label={tr("ডেলিভারি", "Delivered")} value={bn(delivered)} color={colors.green} />
           <Stat label={tr("বাতিল", "Cancelled")} value={bn(cancelled)} color={colors.red} />
         </View>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginTop: 6 }}>
+          <Text style={{ color: colors.brand, fontWeight: "700", fontSize: 13.5 }}>{tr("কুরিয়ার অনুযায়ী বিস্তারিত দেখুন", "See details by courier")}</Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.brand} />
+        </View>
+        </Pressable>
         {lead.codDecision === "partial_cod" && lead.advanceRequired > 0 ? (
           <View style={[styles.note, { backgroundColor: colors.amberSoft }]}>
             <Ionicons name="wallet" size={16} color={colors.amber} />

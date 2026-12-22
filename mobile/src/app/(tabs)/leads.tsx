@@ -32,6 +32,22 @@ function ratioOf(lead: Lead): number | null {
   return typeof value === "number" ? value : null;
 }
 
+/** Complete or not, visible on the list without opening the lead. */
+function statusBadge(lead: Lead) {
+  switch (lead.status) {
+    case "incomplete":
+      return <Badge label={tr("অসম্পূর্ণ", "Incomplete")} tone="amber" />;
+    case "recovered":
+      return <Badge label={tr("রিকভার হয়েছে", "Recovered")} tone="blue" />;
+    case "blocked":
+      return <Badge label={tr("ব্লক", "Blocked")} tone="red" />;
+    case "closed":
+      return <Badge label={tr("বন্ধ", "Closed")} tone="gray" />;
+    default:
+      return <Badge label={tr("অর্ডার", "Order")} tone="green" />;
+  }
+}
+
 function riskBadge(lead: Lead) {
   if (lead.riskLevel === "blocked") return <Badge label={tr("ব্লক", "Blocked")} tone="red" />;
   const ratio = ratioOf(lead);
@@ -169,17 +185,22 @@ export default function LeadsScreen() {
             <Text style={styles.name} numberOfLines={1}>{item.customerName || tr("নাম নেই", "No name")}</Text>
             <Text style={styles.phone}>{prettyPhone(phone)}</Text>
           </View>
-          {riskBadge(item)}
+          <Pressable hitSlop={8} onPress={() => router.push({ pathname: "/courier-record", params: { id: item.id } })}>
+            {riskBadge(item)}
+          </Pressable>
           <Ionicons name="chevron-forward" size={18} color={colors.placeholder} />
         </View>
         <Text style={styles.product} numberOfLines={2}>
           {item.productSummary || tr("পণ্যের নাম লেখা নেই", "No product name")}
           {total ? <Text style={{ fontWeight: "800" }}> · {total}</Text> : null}
         </Text>
-        <Text style={styles.meta} numberOfLines={1}>
+        <View style={styles.metaRow}>
+        {statusBadge(item)}
+        <Text style={[styles.meta, { flex: 1 }]} numberOfLines={1}>
           {item.isDhaka ? tr("ঢাকার ভেতরে", "Inside Dhaka") : tr("ঢাকার বাইরে", "Outside Dhaka")} · {SOURCE_LABEL[item.source ?? ""] ?? item.source ?? ""} · {timeAgo(item.createdAt)}
           {item.priorOrders > 0 ? tr(` · আগে ${bn(item.priorOrders)}টি অর্ডার`, ` · ${item.priorOrders} earlier orders`) : ""}
         </Text>
+        </View>
         </Pressable>
         <View style={styles.actions}>
           <Pressable style={[styles.bigBtn, { backgroundColor: colors.brand }]} onPress={() => Linking.openURL(`tel:${dialNumber(phone)}`)}>
@@ -286,6 +307,7 @@ const styles = themed(() =>
   phone: { fontSize: 14, color: colors.muted, marginTop: 1 },
   product: { fontSize: 15, color: colors.text },
   meta: { fontSize: 12.5, color: colors.muted },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   actions: { flexDirection: "row", gap: 10, marginTop: 4 },
   bigBtn: { flex: 1, height: 46, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   bigBtnText: { color: "#fff", fontWeight: "800", fontSize: 15 },
