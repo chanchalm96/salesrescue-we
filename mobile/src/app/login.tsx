@@ -7,10 +7,11 @@ import { Button } from "@/components/ui";
 import { errorText, SITE } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { colors, themed } from "@/lib/theme";
-import { tr } from "@/lib/prefs";
+import { tr, usePrefs } from "@/lib/prefs";
 
 export default function LoginScreen() {
   const { login } = useSession();
+  const { theme, locale, setTheme, setLocale } = usePrefs();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -39,6 +40,14 @@ export default function LoginScreen() {
       <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+            <View style={styles.toggles}>
+              <Pressable onPress={() => setTheme(theme === "dark" ? "light" : "dark")} style={styles.toggle} hitSlop={6} accessibilityLabel={tr("আলো বা অন্ধকার", "Light or dark")}>
+                <Ionicons name={theme === "dark" ? "sunny" : "moon"} size={18} color="#fff" />
+              </Pressable>
+              <Pressable onPress={() => setLocale(locale === "en" ? "bn" : "en")} style={styles.toggle} hitSlop={6} accessibilityLabel="Language">
+                <Text style={{ color: "#fff", fontWeight: "800", fontSize: locale === "en" ? 14 : 12.5 }}>{locale === "en" ? "বাং" : "EN"}</Text>
+              </Pressable>
+            </View>
             <View style={styles.hero}>
               <View style={styles.logo}>
                 <Image source={require("../../assets/splash-icon.png")} style={{ width: 84, height: 84 }} accessibilityLabel="SalesRescue" />
@@ -96,7 +105,9 @@ export default function LoginScreen() {
 
 const styles = themed(() =>
   StyleSheet.create({
-  hero: { alignItems: "center", paddingTop: 48, paddingBottom: 36, gap: 8 },
+  hero: { alignItems: "center", paddingTop: 12, paddingBottom: 36, gap: 8 },
+  toggles: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: 16, paddingTop: 8 },
+  toggle: { width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center", marginLeft: 8 },
   logo: { width: 96, height: 96, borderRadius: 28, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
   brand: { color: "#fff", fontSize: 28, fontWeight: "800", marginTop: 8 },
   tagline: { color: colors.heroText, fontSize: 15 },
