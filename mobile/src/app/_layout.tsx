@@ -31,6 +31,7 @@ function RootStack() {
         <Stack.Screen name="billing" options={{ headerShown: true, title: "প্ল্যান ও বিল", headerTintColor: colors.brand }} />
         <Stack.Screen name="connections" options={{ headerShown: true, title: "কানেকশন", headerTintColor: colors.brand }} />
         <Stack.Screen name="wa-templates" options={{ headerShown: true, title: "WhatsApp মেসেজ", headerTintColor: colors.brand }} />
+        <Stack.Screen name="account" options={{ headerShown: true, title: "অ্যাকাউন্ট ও সাহায্য", headerTintColor: colors.brand }} />
         <Stack.Screen name="web" options={{ headerShown: true, title: "" , headerTintColor: colors.brand }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>

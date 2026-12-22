@@ -23,6 +23,7 @@ type S = {
   reviewLink: string;
   avgReturnCost: number;
   telegramChatId: string;
+  allowedDomains: string;
 };
 
 const KEYS: (keyof S)[] = [
@@ -41,6 +42,7 @@ const KEYS: (keyof S)[] = [
   "reviewLink",
   "avgReturnCost",
   "telegramChatId",
+  "allowedDomains",
 ];
 
 const PROVIDERS = [
@@ -188,15 +190,13 @@ export default function Settings() {
           <Text style={styles.section}>অন্যান্য</Text>
           <Field label="Facebook পেজের রিভিউ লিংক" value={s.reviewLink} onChange={(v) => up("reviewLink", v)} placeholder="https://facebook.com/…/reviews" />
           <Field label="Telegram chat ID (সাপ্তাহিক রিপোর্টের জন্য)" value={s.telegramChatId} onChange={(v) => up("telegramChatId", v)} />
+          <Field label="আপনার ওয়েবসাইটের ডোমেইন (কমা দিয়ে আলাদা)" value={s.allowedDomains} onChange={(v) => up("allowedDomains", v)} placeholder="myshop.com, www.myshop.com" />
           <Pressable style={styles.link} onPress={() => router.push("/wa-templates")}>
             <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>WhatsApp-এর তৈরি মেসেজ</Text>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
-          <Pressable
-            style={styles.link}
-            onPress={() => router.push({ pathname: "/web", params: { path: "/dashboard?tab=settings", title: "আরো সেটিংস" } })}
-          >
-            <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>ওয়েবসাইট ডোমেইন, ইমেইল নোটিফিকেশন</Text>
+          <Pressable style={styles.link} onPress={() => router.push("/account")}>
+            <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>পাসওয়ার্ড ও অ্যাকাউন্ট</Text>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
         </Card>

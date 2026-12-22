@@ -1,4 +1,4 @@
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,13 +14,13 @@ export default function MoreScreen() {
   const { store, logout } = useSession();
 
   const panel: Item[] = [
-    { icon: "grid", label: "পুরো প্যানেল", sub: "ওয়েবের সব ফিচার এক জায়গায়", bg: colors.brandSoft, fg: colors.brand, path: "/dashboard" },
     { icon: "shield", label: "ঝুঁকি ও ব্ল্যাকলিস্ট", sub: "ঝুঁকির নিয়ম, ব্লক করা নম্বর", bg: colors.redSoft, fg: colors.red, route: "/risk" },
     { icon: "megaphone", label: "ক্যাম্পেইন", sub: "পুরনো কাস্টমারকে SMS / Messenger", bg: colors.blueSoft, fg: colors.blue, route: "/campaigns" },
     { icon: "wallet", label: "টাকার হিসাব", sub: "COD পাওনা, লাভ-ক্ষতি", bg: colors.greenSoft, fg: colors.green, route: "/money" },
     { icon: "git-network", label: "কানেকশন", sub: "ওয়েবসাইট, Facebook পেজ, কুরিয়ার", bg: colors.amberSoft, fg: colors.amber, route: "/connections" },
     { icon: "settings", label: "সেটিংস", sub: "SMS, অগ্রিম টাকা, নোটিফিকেশন", bg: "#f1f5f9", fg: colors.muted, route: "/settings" },
     { icon: "card", label: "প্ল্যান ও বিল", sub: "আপনার প্ল্যান, পেমেন্ট", bg: "#f1f5f9", fg: colors.muted, route: "/billing" },
+    { icon: "desktop-outline", label: "ওয়েব প্যানেল", sub: "কম্পিউটারের মতো পুরো প্যানেল", bg: "#f1f5f9", fg: colors.muted, path: "/dashboard" },
   ];
 
   const lockRow: Item | null = lock.available
@@ -36,7 +36,7 @@ export default function MoreScreen() {
 
   const help: Item[] = [
     ...(lockRow ? [lockRow] : []),
-    { icon: "mail", label: "সাহায্য দরকার?", sub: "support@salesrescue.com", bg: colors.greenSoft, fg: colors.green, onPress: () => Linking.openURL("mailto:support@salesrescue.com") },
+    { icon: "chatbubbles", label: "সাহায্য ও অ্যাকাউন্ট", sub: "সমস্যা জানান, পাসওয়ার্ড বদলান", bg: colors.greenSoft, fg: colors.green, route: "/account" },
     {
       icon: "log-out",
       label: "লগআউট",
