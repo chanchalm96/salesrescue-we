@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react";
-import { Alert, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { useCallback, useRef, useState } from "react";
+import { Alert, KeyboardAvoidingView, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { Button, Card, Chip } from "@/components/ui";
@@ -23,6 +23,7 @@ type S = {
   followupTemplateBn: string;
   reviewLink: string;
   avgReturnCost: number;
+  telegramBotToken: string;
   telegramChatId: string;
   allowedDomains: string;
 };
@@ -42,6 +43,7 @@ const KEYS: (keyof S)[] = [
   "followupTemplateBn",
   "reviewLink",
   "avgReturnCost",
+  "telegramBotToken",
   "telegramChatId",
   "allowedDomains",
 ];
@@ -92,18 +94,67 @@ export default function Settings() {
   if (s && saved) for (const k of KEYS) if (s[k] !== saved[k]) (changes as Record<string, unknown>)[k] = s[k];
   const dirty = Object.keys(changes).length > 0;
 
-  async function save() {
+  async function save(quiet = false): Promise<boolean> {
     setBusy(true);
     try {
       const data = await api<{ settings: S }>("/api/dashboard/settings", { method: "PATCH", body: changes });
       setS(pick(data.settings));
       setSaved(pick(data.settings));
       if ("name" in changes || "ownerName" in changes) void refresh();
-      Alert.alert(tr("সেভ হয়েছে", "Saved"), tr("আপনার সেটিংস সেভ হয়েছে।", "Your settings are saved."));
+      if (!quiet) Alert.alert(tr("সেভ হয়েছে", "Saved"), tr("আপনার সেটিংস সেভ হয়েছে।", "Your settings are saved."));
+      return true;
     } catch (e) {
       Alert.alert(tr("সেভ হয়নি", "Not saved"), errorText(e));
+      return false;
     } finally {
       setBusy(false);
+    }
+  }
+
+  // Telegram
+  const [tgHelp, setTgHelp] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [chats, setChats] = useState<{ id: string; title: string; type: string }[] | null>(null);
+  const [testing, setTesting] = useState(false);
+  const stopFind = useRef(false);
+
+  async function findChat() {
+    if (!s?.telegramBotToken.trim()) return;
+    setFinding(true);
+    setChats(null);
+    stopFind.current = false;
+    try {
+      // The owner may still be sending "hi" to the bot, so keep looking for about 30 seconds.
+      for (let attempt = 0; attempt < 10 && !stopFind.current; attempt += 1) {
+        const data = await api<{ chats: { id: string; title: string; type: string }[] }>("/api/dashboard/telegram-chats", { body: { token: s.telegramBotToken.trim() } });
+        if (data.chats.length === 1) {
+          up("telegramChatId", data.chats[0].id);
+          Alert.alert(tr("পাওয়া গেছে", "Found"), tr("চ্যাট আইডি বসে গেছে। এখন সেভ করে টেস্ট রিপোর্ট পাঠান।", "Chat ID filled in. Now save and send a test report."));
+          return;
+        }
+        if (data.chats.length > 1 || attempt === 9) {
+          setChats(data.chats);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    } catch (e) {
+      Alert.alert(tr("পাওয়া যায়নি", "Not found"), errorText(e));
+    } finally {
+      setFinding(false);
+    }
+  }
+
+  async function sendTest() {
+    if (dirty && !(await save(true))) return;
+    setTesting(true);
+    try {
+      await api("/api/reports/telegram", { body: {} });
+      Alert.alert(tr("পাঠানো হয়েছে", "Sent"), tr("Telegram-এ টেস্ট রিপোর্ট দেখুন।", "Check Telegram for the test report."));
+    } catch (e) {
+      Alert.alert(tr("পাঠানো যায়নি", "Not sent"), errorText(e));
+    } finally {
+      setTesting(false);
     }
   }
 
@@ -188,9 +239,59 @@ export default function Settings() {
         </Card>
 
         <Card style={{ gap: 10 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Ionicons name="paper-plane" size={20} color="#229ED9" />
+            <Text style={[styles.section, { flex: 1 }]}>{tr("Telegram-এ সাপ্তাহিক রিপোর্ট", "Weekly Telegram report")}</Text>
+            <Pressable onPress={() => setTgHelp((v) => !v)} style={styles.helpBtn} hitSlop={6}>
+              <Ionicons name="help-circle-outline" size={16} color={colors.brand} />
+              <Text style={{ color: colors.brand, fontWeight: "700" }}>{tr("কীভাবে?", "How?")}</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.muted}>{tr("প্রতি সপ্তাহে আসল হিসাব Telegram-এ আসবে।", "Real numbers arrive in Telegram every week.")}</Text>
+          {tgHelp ? (
+            <View style={styles.helpBox}>
+              {[
+                tr("Telegram-এ @BotFather খুলুন (নীল টিক থাকবে), Start চাপুন।", "In Telegram, open @BotFather (blue tick) and press Start."),
+                tr("/newbot লিখে পাঠান, বটের একটা নাম দিন।", "Send /newbot and give the bot a name."),
+                tr("bot দিয়ে শেষ হয় এমন username দিন, যেমন mydokan_report_bot।", "Give a username ending in bot, e.g. myshop_report_bot."),
+                tr("BotFather একটা টোকেন দেবে (123456789:AAH...)। পুরোটা কপি করে নিচের ঘরে বসান।", "BotFather sends a token (123456789:AAH...). Copy all of it into the box below."),
+                tr("BotFather-এর মেসেজে বটের লিংক আছে। খুলে Start চাপুন বা hi লিখুন।", "Open your new bot from BotFather's message and press Start or send hi."),
+                tr("এখানে ফিরে \"চ্যাট আইডি খুঁজে দিন\" চাপুন, তারপর টেস্ট রিপোর্ট পাঠান।", "Come back, press \"Find my chat ID\", then send a test report."),
+              ].map((line, i) => (
+                <Text key={line} style={{ color: colors.text, fontSize: 13.5, lineHeight: 20 }}>{`${i + 1}. ${line}`}</Text>
+              ))}
+              <Button label={tr("BotFather খুলুন", "Open BotFather")} icon="paper-plane" tone="outline" small onPress={() => void Linking.openURL("https://t.me/BotFather")} />
+            </View>
+          ) : null}
+          <Field label={tr("বট টোকেন", "Bot token")} value={s.telegramBotToken} onChange={(v) => up("telegramBotToken", v.trim())} placeholder="123456789:AAH..." />
+          <Field label={tr("চ্যাট আইডি", "Chat ID")} value={s.telegramChatId} onChange={(v) => up("telegramChatId", v.trim())} keyboard="numeric" />
+          <Button
+            label={finding ? tr("খোঁজা হচ্ছে… বটে hi লিখে পাঠান", "Searching… send hi to your bot") : tr("চ্যাট আইডি খুঁজে দিন", "Find my chat ID")}
+            icon="search"
+            tone="outline"
+            small
+            loading={finding}
+            disabled={!s.telegramBotToken.trim()}
+            onPress={() => void findChat()}
+          />
+          {!s.telegramBotToken.trim() ? <Text style={styles.muted}>{tr("আগে বট টোকেন বসান।", "Paste the bot token first.")}</Text> : null}
+          {chats && chats.length === 0 ? (
+            <Text style={{ color: colors.amber, fontSize: 13.5 }}>{tr("এখনো মেসেজ পাওয়া যায়নি। ঠিক এই বটেই hi লিখে আবার চাপুন।", "No message yet. Send hi to this same bot and try again.")}</Text>
+          ) : null}
+          {chats && chats.length > 1
+            ? chats.map((c) => (
+                <Pressable key={c.id} style={styles.link} onPress={() => { up("telegramChatId", c.id); setChats(null); }}>
+                  <Text style={{ flex: 1, color: colors.text }}>{c.title}</Text>
+                  <Text style={styles.muted}>{c.type === "private" ? tr("ব্যক্তিগত", "Personal") : tr("গ্রুপ", "Group")}</Text>
+                </Pressable>
+              ))
+            : null}
+          <Button label={tr("টেস্ট রিপোর্ট পাঠান", "Send test report")} icon="send" onPress={() => void sendTest()} loading={testing} disabled={!s.telegramBotToken.trim() || !s.telegramChatId.trim()} />
+        </Card>
+
+        <Card style={{ gap: 10 }}>
           <Text style={styles.section}>{tr("অন্যান্য", "Other")}</Text>
           <Field label={tr("Facebook পেজের রিভিউ লিংক", "Facebook page review link")} value={s.reviewLink} onChange={(v) => up("reviewLink", v)} placeholder="https://facebook.com/…/reviews" />
-          <Field label={tr("Telegram chat ID (সাপ্তাহিক রিপোর্টের জন্য)", "Telegram chat ID (for the weekly report)")} value={s.telegramChatId} onChange={(v) => up("telegramChatId", v)} />
           <Field label={tr("আপনার ওয়েবসাইটের ডোমেইন (কমা দিয়ে আলাদা)", "Your website domains (comma separated)")} value={s.allowedDomains} onChange={(v) => up("allowedDomains", v)} placeholder="myshop.com, www.myshop.com" />
           <Pressable style={styles.link} onPress={() => router.push("/wa-templates")}>
             <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>{tr("WhatsApp-এর তৈরি মেসেজ", "WhatsApp ready messages")}</Text>
@@ -204,7 +305,7 @@ export default function Settings() {
       </ScrollView>
       {dirty ? (
         <View style={styles.saveBar}>
-          <Button label={tr("পরিবর্তন সেভ করুন", "Save changes")} icon="checkmark" onPress={save} loading={busy} style={{ flex: 1 }} />
+          <Button label={tr("পরিবর্তন সেভ করুন", "Save changes")} icon="checkmark" onPress={() => void save()} loading={busy} style={{ flex: 1 }} />
           <Button label={tr("বাদ", "Discard")} tone="soft" onPress={() => setS(saved)} style={{ width: 80 }} />
         </View>
       ) : null}
@@ -258,6 +359,8 @@ function Field({
 
 const styles = themed(() =>
   StyleSheet.create({
+  helpBtn: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  helpBox: { backgroundColor: colors.soft2, borderRadius: 14, padding: 12, gap: 6 },
   section: { fontSize: 17, fontWeight: "800", color: colors.text },
   label: { fontSize: 14, fontWeight: "700", color: colors.text },
   muted: { fontSize: 13.5, color: colors.muted },
