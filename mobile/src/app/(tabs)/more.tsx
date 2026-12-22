@@ -46,6 +46,7 @@ export default function MoreScreen() {
 
   const help: Item[] = [
     ...(lockRow ? [lockRow] : []),
+    { icon: "bug", label: tr("সমস্যা বা বাগ জানান", "Report a problem"), sub: tr("কিছু কাজ না করলে লিখে পাঠান, উত্তর অ্যাপেই পাবেন", "Tell us what's not working; the reply shows in the app"), bg: colors.amberSoft, fg: colors.amber, route: "/support?report=1" },
     { icon: "chatbubbles", label: tr("সাহায্য দরকার?", "Need help?"), sub: tr("WhatsApp, ফোন, সমস্যা জানান", "WhatsApp, phone, report a problem"), bg: colors.greenSoft, fg: colors.green, route: "/support" },
     {
       icon: "share-social",

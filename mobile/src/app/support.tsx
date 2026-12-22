@@ -1,7 +1,8 @@
-import { useCallback, useState } from "react";
+import type React from "react";
+import { useCallback, useRef, useState } from "react";
 import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Badge, Button, Card, Chip, type IconName } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
@@ -39,6 +40,10 @@ function statusBadge(status: Report["status"]) {
 export default function Support() {
   const { store } = useSession();
   const [kind, setKind] = useState<Kind>("bug");
+  // Opened from "Report a problem": jump straight to the form.
+  const { report } = useLocalSearchParams<{ report?: string }>();
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const jumped = useRef(false);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [contact, setContact] = useState(store?.phone ?? "");
@@ -84,7 +89,7 @@ export default function Support() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={90}>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroller} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Card style={{ gap: 10 }}>
           <Text style={styles.section}>{tr("আমাদের সাথে যোগাযোগ", "Contact us")}</Text>
           <Text style={styles.muted}>{tr("সেটআপ বা অর্ডার নিয়ে আটকে গেলে এখানে যোগাযোগ করুন।", "Stuck on setup or orders? Reach us here.")}</Text>
@@ -109,6 +114,14 @@ export default function Support() {
           </View>
         </Card>
 
+        <View
+          onLayout={(e) => {
+            if (report === "1" && !jumped.current) {
+              jumped.current = true;
+              scroller.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 8), animated: true });
+            }
+          }}
+        >
         <Card style={{ gap: 10 }}>
           <Text style={styles.section}>{tr("সমস্যা বা বাগ জানান", "Report a problem or bug")}</Text>
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
@@ -129,6 +142,7 @@ export default function Support() {
           <TextInput value={contact} onChangeText={setContact} placeholder={tr("যোগাযোগের নম্বর (ইচ্ছা হলে)", "Contact number (optional)")} placeholderTextColor={colors.placeholder} keyboardType="phone-pad" style={styles.input} />
           <Button label={tr("পাঠান", "Send")} icon="send" onPress={() => void send()} loading={busy} disabled={!canSend} />
         </Card>
+        </View>
 
         <Card style={{ gap: 10 }}>
           <Text style={styles.section}>{tr("আমার রিপোর্ট", "My reports")}</Text>
