@@ -140,7 +140,7 @@ export default function Connections() {
                 {courier.balance !== null ? ` · ${tr("ব্যালান্স", "Balance")} ${taka(courier.balance)}` : ""}
               </Text>
               {courier.waiting > 0 ? (
-                <Pressable onPress={() => router.push({ pathname: "/leads", params: { call: "confirmed" } })} style={styles.notice}>
+                <Pressable onPress={() => router.push("/parcels")} style={styles.notice}>
                   <Ionicons name="time" size={18} color={colors.amber} />
                   <Text style={{ flex: 1, color: colors.amber, fontWeight: "700" }}>{tr(`${bn(courier.waiting)}টি কনফার্ম অর্ডার এখনো কুরিয়ারে যায়নি`, `${courier.waiting} confirmed orders not sent to the courier yet`)}</Text>
                   <Ionicons name="chevron-forward" size={16} color={colors.amber} />

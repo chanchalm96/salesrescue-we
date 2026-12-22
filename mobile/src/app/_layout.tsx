@@ -38,6 +38,7 @@ function RootStack() {
         <Stack.Screen name="campaigns" options={{ headerShown: true, title: tr("ক্যাম্পেইন", "Campaigns"), headerTintColor: colors.brand }} />
         <Stack.Screen name="settings" options={{ headerShown: true, title: tr("সেটিংস", "Settings"), headerTintColor: colors.brand }} />
         <Stack.Screen name="billing" options={{ headerShown: true, title: tr("প্ল্যান ও বিল", "Plan & billing"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="parcels" options={{ headerShown: true, title: tr("পার্সেল ও লেবেল", "Parcels & labels"), headerTintColor: colors.brand }} />
         <Stack.Screen name="connections" options={{ headerShown: true, title: tr("কানেকশন", "Connections"), headerTintColor: colors.brand }} />
         <Stack.Screen name="wa-templates" options={{ headerShown: true, title: tr("WhatsApp মেসেজ", "WhatsApp messages"), headerTintColor: colors.brand }} />
         <Stack.Screen name="support" options={{ headerShown: true, title: tr("সাহায্য", "Help") }} />

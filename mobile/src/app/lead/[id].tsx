@@ -20,6 +20,7 @@ import {
 } from "@/lib/leads";
 import { useSession } from "@/lib/session";
 import { colors, themed } from "@/lib/theme";
+import { loadLabels, markPrinted, printLabels } from "@/lib/labels";
 import { tr } from "@/lib/prefs";
 
 type History = {
@@ -79,6 +80,21 @@ export default function LeadDetail() {
     setLead(next);
     updateCachedLead(next);
   }, []);
+
+  async function printOne() {
+    if (!lead) return;
+    setBusy("label");
+    try {
+      const data = await loadLabels([lead.id]);
+      if (!data.leads.length) return;
+      await printLabels(data.leads, data.store, "sticker");
+      await markPrinted([lead.id]).catch(() => undefined);
+    } catch (e) {
+      Alert.alert(tr("প্রিন্ট করা যায়নি", "Couldn't print"), errorText(e));
+    } finally {
+      setBusy("");
+    }
+  }
 
   async function patch(key: string, body: Record<string, unknown>) {
     if (!lead) return null;
@@ -308,6 +324,9 @@ export default function LeadDetail() {
                   small
                   onPress={() => Linking.openURL(`https://steadfast.com.bd/t/${encodeURIComponent(lead.courierTrackingCode!)}`)}
                 />
+              ) : null}
+              {lead.courierConsignmentId ? (
+                <Button label={tr("লেবেল প্রিন্ট", "Print label")} icon="print" tone="outline" small onPress={() => void printOne()} loading={busy === "label"} />
               ) : null}
               {lead.courierStatus === "sent_elsewhere" ? (
                 <Button label={tr("চিহ্ন তুলে দিন", "Undo")} tone="soft" small onPress={() => void patch("elsewhere", { courierSentElsewhere: false })} loading={busy === "elsewhere"} />

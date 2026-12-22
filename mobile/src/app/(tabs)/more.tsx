@@ -19,6 +19,7 @@ export default function MoreScreen() {
     { icon: "shield", label: tr("ঝুঁকি ও ব্ল্যাকলিস্ট", "Risk & blacklist"), sub: tr("ঝুঁকির নিয়ম, ব্লক করা নম্বর", "Risk rules, blocked numbers"), bg: colors.redSoft, fg: colors.red, route: "/risk" },
     { icon: "megaphone", label: tr("ক্যাম্পেইন", "Campaigns"), sub: tr("পুরনো কাস্টমারকে SMS / Messenger", "SMS / Messenger to past customers"), bg: colors.blueSoft, fg: colors.blue, route: "/campaigns" },
     { icon: "wallet", label: tr("টাকার হিসাব", "Money"), sub: tr("COD পাওনা, লাভ-ক্ষতি", "COD due, profit and loss"), bg: colors.greenSoft, fg: colors.green, route: "/money" },
+    ...(store?.courierBooking ? [{ icon: "cube" as const, label: tr("পার্সেল ও লেবেল", "Parcels & labels"), sub: tr("সব কনফার্ম অর্ডার একসাথে পাঠান, লেবেল প্রিন্ট", "Send all confirmed orders, print labels"), bg: colors.brandSoft, fg: colors.brand, route: "/parcels" }] : []),
     { icon: "git-network", label: tr("কানেকশন", "Connections"), sub: tr("ওয়েবসাইট, Facebook পেজ, কুরিয়ার", "Website, Facebook page, courier"), bg: colors.amberSoft, fg: colors.amber, route: "/connections" },
     { icon: "settings", label: tr("সেটিংস", "Settings"), sub: tr("SMS, অগ্রিম টাকা, নোটিফিকেশন", "SMS, advance, notifications"), bg: colors.soft2, fg: colors.muted, route: "/settings" },
     { icon: "card", label: tr("প্ল্যান ও বিল", "Plan & billing"), sub: tr("আপনার প্ল্যান, পেমেন্ট", "Your plan, payments"), bg: colors.soft2, fg: colors.muted, route: "/billing" },
