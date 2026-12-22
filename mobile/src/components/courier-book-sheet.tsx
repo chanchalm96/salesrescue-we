@@ -1,0 +1,126 @@
+import { useEffect, useState } from "react";
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Button } from "@/components/ui";
+import { api, errorText } from "@/lib/api";
+import { tr } from "@/lib/prefs";
+import { colors, themed } from "@/lib/theme";
+
+type Initial = { name: string; phone: string; address: string; cod: number };
+
+/** "Send to Steadfast": shows what the courier will get, lets the owner fix it, then books. Same as the web dialog. */
+export function CourierBookSheet<L>({
+  leadId,
+  initial,
+  visible,
+  onClose,
+  onBooked,
+}: {
+  leadId: string;
+  initial: Initial;
+  visible: boolean;
+  onClose: () => void;
+  onBooked: (lead: L) => void;
+}) {
+  const [name, setName] = useState(initial.name);
+  const [phone, setPhone] = useState(initial.phone);
+  const [address, setAddress] = useState(initial.address);
+  const [cod, setCod] = useState(String(initial.cod));
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!visible) return;
+    setName(initial.name);
+    setPhone(initial.phone);
+    setAddress(initial.address);
+    setCod(String(initial.cod));
+    setNote("");
+    setError("");
+  }, [visible, initial.name, initial.phone, initial.address, initial.cod]);
+
+  const addressShort = address.trim().length < 8;
+
+  async function book() {
+    setBusy(true);
+    setError("");
+    try {
+      const data = await api<{ lead: L }>(`/api/dashboard/leads/${leadId}/courier`, {
+        body: { name: name.trim(), phone: phone.trim(), address: address.trim(), cod: cod === "" ? undefined : Number(cod), note: note.trim() },
+      });
+      onBooked(data.lead);
+      onClose();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} />
+        <View style={styles.sheet}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6, paddingBottom: 8 }}>
+            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.title}>{tr("Steadfast-এ পার্সেল বুক করুন", "Book the parcel with Steadfast")}</Text>
+                <Text style={styles.muted}>{tr("একবার মিলিয়ে নিন, কিছু ভুল থাকলে এখানেই ঠিক করুন।", "Check the details once and fix anything here.")}</Text>
+              </View>
+              <Pressable onPress={onClose} style={styles.close} hitSlop={8} accessibilityLabel={tr("বন্ধ", "Close")}>
+                <Ionicons name="close" size={20} color={colors.text} />
+              </Pressable>
+            </View>
+
+            <Text style={styles.label}>{tr("কাস্টমারের নাম", "Customer name")}</Text>
+            <TextInput value={name} onChangeText={setName} style={styles.input} placeholderTextColor={colors.placeholder} />
+
+            <Text style={styles.label}>{tr("মোবাইল নম্বর", "Mobile number")}</Text>
+            <TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" style={styles.input} placeholderTextColor={colors.placeholder} />
+
+            <Text style={styles.label}>{tr("পুরো ঠিকানা", "Full address")}</Text>
+            <TextInput
+              value={address}
+              onChangeText={setAddress}
+              multiline
+              placeholder={tr("বাসা/রোড, এলাকা, থানা, জেলা", "House/road, area, thana, district")}
+              placeholderTextColor={colors.placeholder}
+              style={[styles.input, { minHeight: 84, textAlignVertical: "top", paddingTop: 12 }]}
+            />
+            {addressShort ? (
+              <Text style={{ color: colors.amber, fontSize: 13 }}>
+                {tr("ঠিকানা অসম্পূর্ণ। এলাকা, থানা আর জেলা লিখুন, নইলে পার্সেল ফেরত আসতে পারে।", "The address looks incomplete. Add area, thana and district, or the parcel may come back.")}
+              </Text>
+            ) : null}
+
+            <Text style={styles.label}>{tr("কাস্টমারের কাছ থেকে নেবে (COD, ৳)", "Collect from customer (COD, ৳)")}</Text>
+            <TextInput value={cod} onChangeText={(v) => setCod(v.replace(/[^0-9]/g, ""))} keyboardType="numeric" style={styles.input} />
+            <Text style={styles.small}>{tr("কাস্টমার পুরো টাকা দিয়ে দিলে ০ দিন।", "Put 0 if the customer already paid in full.")}</Text>
+
+            <Text style={styles.label}>{tr("রাইডারের জন্য নোট (ঐচ্ছিক)", "Note for the rider (optional)")}</Text>
+            <TextInput value={note} onChangeText={setNote} placeholder={tr("যেমন: বিকেলে দিবেন", "e.g. deliver in the afternoon")} placeholderTextColor={colors.placeholder} style={styles.input} />
+
+            {error ? <Text style={{ color: colors.red, marginTop: 6 }}>{error}</Text> : null}
+            <Button label={tr("Steadfast-এ বুক করুন", "Book with Steadfast")} icon="cube" onPress={() => void book()} loading={busy} disabled={!phone.trim() || !address.trim()} style={{ marginTop: 10 }} />
+            <Button label={tr("বাতিল", "Cancel")} tone="outline" onPress={onClose} />
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const styles = themed(() =>
+  StyleSheet.create({
+    backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)" },
+    sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: "92%" },
+    title: { fontSize: 19, fontWeight: "800", color: colors.text },
+    muted: { color: colors.muted, fontSize: 14, marginTop: 4 },
+    small: { color: colors.muted, fontSize: 12.5 },
+    label: { fontSize: 14, fontWeight: "700", color: colors.text, marginTop: 10 },
+    input: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, minHeight: 50, fontSize: 16, color: colors.text },
+    close: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
+  }),
+);

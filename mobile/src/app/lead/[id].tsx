@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { Badge, Button, Card, Chip } from "@/components/ui";
 import { WaPicker } from "@/components/wa-picker";
+import { CourierBookSheet } from "@/components/courier-book-sheet";
 import { api, errorText } from "@/lib/api";
 import { bn, dialNumber, prettyPhone, taka, timeAgo } from "@/lib/format";
 import {
@@ -64,6 +65,7 @@ export default function LeadDetail() {
   const [history, setHistory] = useState<History | null>(null);
   const [note, setNote] = useState(lead?.callNote ?? "");
   const [busy, setBusy] = useState("");
+  const [bookOpen, setBookOpen] = useState(false);
   const [wa, setWa] = useState(false);
 
   const phone = lead?.phoneNormalized || lead?.phoneRaw || "";
@@ -134,30 +136,7 @@ export default function LeadDetail() {
   const closedOrBlocked = lead.status === "closed" || lead.status === "blocked";
 
   function bookCourier() {
-    Alert.alert(
-      tr("Steadfast-এ পাঠাবেন?", "Send to Steadfast?"),
-      tr(
-        `${lead!.customerName || "কাস্টমার"} · ${prettyPhone(phone)}\nরাইডার নেবে: ${taka(cod)}`,
-        `${lead!.customerName || "Customer"} · ${prettyPhone(phone)}\nRider collects: ${taka(cod)}`,
-      ),
-      [
-        { text: tr("না", "No"), style: "cancel" },
-        {
-          text: tr("পাঠান", "Send"),
-          onPress: async () => {
-            setBusy("courier");
-            try {
-              const data = await api<{ lead: Lead }>(`/api/dashboard/leads/${lead!.id}/courier`, { body: { cod } });
-              apply(data.lead);
-            } catch (e) {
-              Alert.alert(tr("কুরিয়ারে যায়নি", "Not sent to courier"), errorText(e));
-            } finally {
-              setBusy("");
-            }
-          },
-        },
-      ],
-    );
+    setBookOpen(true);
   }
 
   async function createWoo() {
@@ -379,6 +358,13 @@ export default function LeadDetail() {
         {lead.status !== "blocked" ? <Button label={tr("ব্ল্যাকলিস্টে দিন", "Add to blacklist")} icon="ban" tone="danger" onPress={blacklist} loading={busy === "blacklist"} /> : null}
       </Card>
       <WaPicker target={wa ? { phone, name: lead.customerName, product: lead.productSummary, price: lead.cartValue } : null} onClose={() => setWa(false)} />
+      <CourierBookSheet<Lead>
+        leadId={lead.id}
+        visible={bookOpen}
+        initial={{ name: lead.customerName ?? "", phone, address: lead.address ?? "", cod }}
+        onClose={() => setBookOpen(false)}
+        onBooked={(next) => { if (next) apply(next); }}
+      />
     </ScrollView>
     </KeyboardAvoidingView>
   );
