@@ -20,6 +20,7 @@ import { rerateOpenRiskLeads } from "@/lib/leads";
 import {
   COURIER_PROVIDERS,
   PLATFORMS,
+  cleanPlatforms,
   settingsStore,
   SMS_PROVIDERS,
   updateStoreSettings,
@@ -61,10 +62,24 @@ export async function PATCH(request: Request) {
         throw new HttpError(400, "প্ল্যাটফর্ম সঠিক নয়।");
       }
       patch.platform = platform;
+      // An older client set one platform: drop the saved list so it is worked out again.
+      if (!("platforms" in body)) patch.platforms = null;
+    }
+    if ("platforms" in body) {
+      const list = Array.isArray(body.platforms) ? cleanPlatforms(body.platforms) : [];
+      if (!list.length) throw new HttpError(400, "অন্তত একটা প্ল্যাটফর্ম বাছাই করুন।");
+      patch.platforms = list.join(",");
+      // Keep the older single-platform fields in step for code that still reads them.
+      const site = list.find((p) => p !== "facebook");
+      patch.platform = site ?? "facebook";
+      patch.also_facebook = Boolean(site) && list.includes("facebook");
     }
     if ("partialCodEnabled" in body) patch.partial_cod_enabled = boolField(body.partialCodEnabled, true);
     if ("autoWcOrder" in body) patch.auto_wc_order = boolField(body.autoWcOrder, false);
-    if ("alsoFacebook" in body) patch.also_facebook = boolField(body.alsoFacebook, false);
+    if ("alsoFacebook" in body) {
+      patch.also_facebook = boolField(body.alsoFacebook, false);
+      if (!("platforms" in body)) patch.platforms = null;
+    }
     if ("riskThreshold" in body) patch.risk_threshold = intField(body.riskThreshold, 60, 0, 100);
     if ("dhakaAdvance" in body) patch.dhaka_advance = intField(body.dhakaAdvance, 70, 0, 100000);
     if ("outsideDhakaAdvance" in body) {

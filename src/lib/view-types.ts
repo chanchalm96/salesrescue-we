@@ -21,6 +21,7 @@ export type SessionStore = {
   wooOrders?: boolean;
   autoWcOrder?: boolean;
   alsoFacebook?: boolean;
+  platforms?: string[];
   /** A courier account (Steadfast) is connected, so leads can be booked from the panel. */
   courierBooking?: string | null;
   access: StoreAccessView;

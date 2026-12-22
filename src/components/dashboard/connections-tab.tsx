@@ -51,8 +51,9 @@ export function ConnectionsTab({
   const [testNotice, setTestNotice] = useState<"" | "pass" | "blocked" | "deleted">("");
   const [testLeadId, setTestLeadId] = useState("");
   const [deleting, setDeleting] = useState(false);
-  const [platform, setPlatform] = useState(normalPlatform(store.platform));
-  const [alsoFacebook, setAlsoFacebook] = useState(Boolean(store.alsoFacebook));
+  const [platforms, setPlatforms] = useState<Platform[]>(() => initialPlatforms(store));
+  const platform: Platform = platforms.find((p) => p !== "facebook") ?? "facebook";
+  const has = (p: Platform) => platforms.includes(p);
   const [prefSaving, setPrefSaving] = useState(false);
   const [prefError, setPrefError] = useState("");
   const [seenKey, setSeenKey] = useState(store.apiKey);
@@ -97,18 +98,17 @@ export function ConnectionsTab({
     return () => window.removeEventListener("keydown", onKey);
   }, [confirming]);
 
-  async function savePrefs(patch: { platform?: Platform; alsoFacebook?: boolean }) {
-    const before = { platform, alsoFacebook };
-    if (patch.platform) setPlatform(patch.platform);
-    if (patch.alsoFacebook !== undefined) setAlsoFacebook(patch.alsoFacebook);
+  async function savePlatforms(next: Platform[]) {
+    if (!next.length) return;
+    const before = platforms;
+    setPlatforms(next);
     setPrefSaving(true);
     setPrefError("");
     try {
-      await api("/api/dashboard/settings", { method: "PATCH", body: JSON.stringify(patch) });
+      await api("/api/dashboard/settings", { method: "PATCH", body: JSON.stringify({ platforms: next }) });
       router.refresh();
     } catch (caught) {
-      setPlatform(before.platform);
-      setAlsoFacebook(before.alsoFacebook);
+      setPlatforms(before);
       setPrefError(caught instanceof Error ? caught.message : "সেভ করা যায়নি।");
     } finally {
       setPrefSaving(false);
@@ -264,12 +264,10 @@ export function ConnectionsTab({
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <PlatformPicker
-        platform={platform}
-        alsoFacebook={alsoFacebook}
+        platforms={platforms}
         saving={prefSaving}
         error={prefError ? message(prefError) : ""}
-        onPlatform={(value) => void savePrefs({ platform: value })}
-        onAlsoFacebook={(value) => void savePrefs({ alsoFacebook: value })}
+        onChange={(next) => void savePlatforms(next)}
       />
       <section className={`${panel} p-5 ring-1 ring-[#10B981]/45 sm:p-6`}>
         <p className="font-numeric text-xs font-semibold tracking-wide text-[#34D399]">{copy.testTitle}</p>
@@ -311,7 +309,7 @@ export function ConnectionsTab({
 
       <CourierCard onOpenLeads={onOpenLeads} />
 
-      {platform === "woocommerce" ? (
+      {has("woocommerce") ? (
         <>
           <PluginCard autoWcOrder={Boolean(store.autoWcOrder)} keyBlock={keyBlock} />
           <details className={`${panel} group p-5 sm:p-6`}>
@@ -338,7 +336,7 @@ export function ConnectionsTab({
         </>
       ) : null}
 
-      {platform === "shopify" ? (
+      {has("shopify") ? (
         <>
           <DevShare text={devText} storeName={store.name} ready={ready} />
           <HubCard step={copy.step(digits("1"))} title={tr("Shopify থিমে স্ক্রিপ্ট বসান", "Add the script to your Shopify theme")} body={tr("প্রোডাক্ট পেজের COD অর্ডার ফর্মে নম্বর দিলেই অসম্পূর্ণ লিড সেভ হবে।", "A number typed into a COD order form on your product page is saved as an incomplete lead.")}>
@@ -356,7 +354,7 @@ export function ConnectionsTab({
         </>
       ) : null}
 
-      {platform === "custom" ? (
+      {has("custom") ? (
         <>
           <DevShare text={devText} storeName={store.name} ready={ready} />
           <HubCard step={copy.step(digits("1"))} title={copy.snippetTitle} body={copy.snippetBody}>
@@ -368,7 +366,7 @@ export function ConnectionsTab({
         </>
       ) : null}
 
-      {platform === "facebook" || alsoFacebook ? (
+      {has("facebook") ? (
         <>
           <MessengerCard notice={messengerNotice} />
           <HubCard step={tr("Facebook পেজ", "Facebook page")} title={copy.orderTitle} body={copy.orderBody}>
@@ -569,6 +567,13 @@ function normalPlatform(value: string | null | undefined): Platform {
   return (PLATFORM_LIST as readonly string[]).includes(value ?? "") ? (value as Platform) : "woocommerce";
 }
 
+function initialPlatforms(store: { platform?: string | null; platforms?: string[]; alsoFacebook?: boolean }): Platform[] {
+  const saved = (store.platforms ?? []).filter((p): p is Platform => (PLATFORM_LIST as readonly string[]).includes(p));
+  if (saved.length) return saved;
+  const main = normalPlatform(store.platform);
+  return main !== "facebook" && store.alsoFacebook ? [main, "facebook"] : [main];
+}
+
 function PlatformMark({ platform }: { platform: Platform }) {
   if (platform === "custom") {
     return (
@@ -595,23 +600,19 @@ function PlatformMark({ platform }: { platform: Platform }) {
 
 /** "Where do you sell?" — the setup below follows the answer. */
 function PlatformPicker({
-  platform,
-  alsoFacebook,
+  platforms,
   saving,
   error,
-  onPlatform,
-  onAlsoFacebook,
+  onChange,
 }: {
-  platform: Platform;
-  alsoFacebook: boolean;
+  platforms: Platform[];
   saving: boolean;
   error: string;
-  onPlatform: (value: Platform) => void;
-  onAlsoFacebook: (value: boolean) => void;
+  onChange: (next: Platform[]) => void;
 }) {
   const { tr } = useI18n();
   const labels: Record<Platform, [string, string, string, string]> = {
-    facebook: ["Facebook পেজ", "Facebook page", "ওয়েবসাইট নেই, পেজ আর ইনবক্সে বিক্রি", "No website, selling on the page and inbox"],
+    facebook: ["Facebook পেজ", "Facebook page", "পেজ আর ইনবক্সে বিক্রি", "Selling on the page and inbox"],
     woocommerce: ["WordPress / WooCommerce", "WordPress / WooCommerce", "একটা প্লাগইনেই সব", "One plugin does it all"],
     shopify: ["Shopify", "Shopify", "থিমে স্ক্রিপ্ট আর Webhook", "Theme script and webhooks"],
     custom: ["কাস্টম ওয়েবসাইট", "Custom website", "স্ক্রিপ্ট, Webhook আর API", "Script, webhook and API"],
@@ -622,21 +623,23 @@ function PlatformPicker({
         {tr("আপনি কোথায় বিক্রি করেন?", "Where do you sell?")}
       </h2>
       <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
-        {tr("যেটা বাছবেন, নিচে শুধু সেটার সেটআপ দেখাবে। পরে যখন খুশি বদলাতে পারবেন।", "Only the setup for your choice is shown below. You can change it any time.")}
+        {tr("যেগুলোতে বিক্রি করেন সবগুলোতে টিক দিন। নিচে শুধু সেগুলোর সেটআপ দেখাবে।", "Tick every place you sell. Only their setup is shown below.")}
       </p>
-      <div className="mt-4 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-labelledby="platform-pick">
+      <div className="mt-4 grid gap-2 sm:grid-cols-2" role="group" aria-labelledby="platform-pick">
         {PLATFORM_LIST.map((value) => {
-          const active = value === platform;
+          const active = platforms.includes(value);
+          const only = active && platforms.length === 1;
           const [bn, en, hintBn, hintEn] = labels[value];
           return (
             <button
               key={value}
               type="button"
-              role="radio"
+              role="checkbox"
               aria-checked={active}
-              disabled={saving && !active}
-              onClick={() => (active ? null : onPlatform(value))}
-              className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#34D399] disabled:opacity-60 ${
+              disabled={saving || only}
+              title={only ? tr("অন্তত একটা বাছাই থাকতে হবে", "At least one must stay ticked") : undefined}
+              onClick={() => onChange(active ? platforms.filter((p) => p !== value) : PLATFORM_LIST.filter((p) => p === value || platforms.includes(p)))}
+              className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#34D399] disabled:cursor-default disabled:opacity-90 ${
                 active ? "border-[#10B981]/60 bg-[#10B981]/10" : "border-white/10 bg-white/[0.03] hover:border-white/20"
               }`}
             >
@@ -650,23 +653,6 @@ function PlatformPicker({
           );
         })}
       </div>
-      {platform !== "facebook" ? (
-        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-          <input
-            type="checkbox"
-            className="mt-0.5 h-5 w-5 shrink-0 accent-[#10B981]"
-            checked={alsoFacebook}
-            disabled={saving}
-            onChange={(event) => onAlsoFacebook(event.target.checked)}
-          />
-          <span>
-            <span className="block text-sm font-semibold text-white">{tr("আমার Facebook পেজেও বিক্রি হয়", "I also sell on my Facebook page")}</span>
-            <span className="block text-xs leading-5 text-[#94A3B8]">
-              {tr("টিক দিলে নিচে Messenger অটো লিড আর পেজের অর্ডার লিংকও দেখাবে।", "Shows Messenger auto-leads and the page order link below too.")}
-            </span>
-          </span>
-        </label>
-      ) : null}
       {error ? (
         <p role="alert" className="mt-3 rounded-2xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-sm leading-6 text-[#FCA5A5]">
           {error}

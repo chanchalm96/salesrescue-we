@@ -440,6 +440,7 @@ const errorEn: Record<string, string> = {
   "স্টোর বা পেজের নাম দিন।": "Enter the store or page name.",
   "আপনার নাম দিন।": "Enter your name.",
   "প্ল্যাটফর্ম সঠিক নয়।": "That platform is not valid.",
+  "অন্তত একটা প্ল্যাটফর্ম বাছাই করুন।": "Pick at least one platform.",
   "SMS প্রোভাইডার সঠিক নয়।": "That SMS provider is not valid.",
   "কুরিয়ার প্রোভাইডার সঠিক নয়।": "That courier provider is not valid.",
   "স্টোর পাওয়া যায়নি।": "Store not found.",

@@ -68,6 +68,8 @@ export type StoreRecord = {
   /** Create the WooCommerce order as soon as a call marks the lead confirmed. */
   autoWcOrder: boolean;
   alsoFacebook: boolean;
+  /** Every platform the shop sells on, in display order. */
+  platforms: Platform[];
   /** The WordPress site the plugin last reported (where orders are pushed). */
   pluginSiteUrl: string | null;
   pluginVersion: string | null;
@@ -87,10 +89,26 @@ const STORE_COLUMNS = `
   followup_enabled, followup_min_cart, followup_delay_hours, followup_template_bn,
   checkout_url, checkout_alert_open, checkout_checked_at, checkout_last_error,
   plan_id, paid_until, suspended, website_url, created_at,
-  wa_templates, review_link, allowed_domains, auto_wc_order, also_facebook, plugin_site_url, plugin_version, courier_booking_provider,
+  wa_templates, review_link, allowed_domains, auto_wc_order, also_facebook, platforms, plugin_site_url, plugin_version, courier_booking_provider,
   (SELECT p.is_trial FROM plans p WHERE p.id = plan_id) AS plan_is_trial,
   (SELECT p.name FROM plans p WHERE p.id = plan_id) AS plan_name
 `;
+
+/** Parse and order a platform list; unknown names are dropped. */
+export function cleanPlatforms(list: unknown[]): Platform[] {
+  const wanted = new Set(list.map((v) => String(v).trim()));
+  return PLATFORMS.filter((p) => wanted.has(p));
+}
+
+function platformsOf(row: Record<string, unknown>): Platform[] {
+  const saved = typeof row.platforms === "string" && row.platforms.trim() ? cleanPlatforms(row.platforms.split(",")) : [];
+  if (saved.length) return saved;
+  const main = String(row.platform ?? "custom");
+  const list: unknown[] = [main];
+  if (main !== "facebook" && asBoolean(row.also_facebook, false)) list.push("facebook");
+  const out = cleanPlatforms(list);
+  return out.length ? out : ["custom"];
+}
 
 export function mapStore(row: Record<string, unknown>): StoreRecord {
   return {
@@ -142,6 +160,7 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     allowedDomains: asText(row.allowed_domains),
     autoWcOrder: asBoolean(row.auto_wc_order, false),
     alsoFacebook: asBoolean(row.also_facebook, false),
+    platforms: platformsOf(row),
     pluginSiteUrl: asText(row.plugin_site_url),
     pluginVersion: asText(row.plugin_version),
     courierBooking: asText(row.courier_booking_provider),
@@ -187,6 +206,7 @@ export function sessionStore(store: StoreRecord) {
     wooOrders: Boolean(store.pluginVersion),
     autoWcOrder: store.autoWcOrder,
     alsoFacebook: store.alsoFacebook,
+    platforms: store.platforms,
     courierBooking: store.courierBooking,
     logoUrl: store.logoUpdatedAt ? `/api/public/logo/${store.id}?v=${new Date(store.logoUpdatedAt).getTime()}` : null,
     access: { ...storeAccess(store), trial: store.onTrial, planName: store.planName },
@@ -298,6 +318,7 @@ const SETTINGS_COLUMNS = {
   owner_name: "owner_name",
   phone: "phone",
   platform: "platform",
+  platforms: "platforms",
   partial_cod_enabled: "partial_cod_enabled",
   risk_threshold: "risk_threshold",
   dhaka_advance: "dhaka_advance",
