@@ -117,7 +117,7 @@ export default function Campaigns() {
           <Text style={styles.section}>{manual.channel === "whatsapp" ? tr("WhatsApp-এ পাঠান", "Send on WhatsApp") : tr("Messenger-এ পাঠান", "Send on Messenger")}</Text>
           <Text style={styles.muted}>{tr('প্রতিজনের পাশে tr("পাঠান", "Send") চাপুন। মেসেজ আগে থেকেই লেখা থাকবে।', 'Tap "Send" next to each person. The message is already written.')}</Text>
           <Text style={{ fontWeight: "800", color: colors.brand, fontSize: 16 }}>
-            {tr(tr("পাঠানো হয়েছে", "Sent"), "Sent")} {bn(done.size)} / {bn(manual.list.length)}
+            {tr("পাঠানো হয়েছে", "Sent")} {bn(done.size)} / {bn(manual.list.length)}
           </Text>
         </Card>
         {manual.list.map((p) => {
@@ -133,12 +133,12 @@ export default function Campaigns() {
                 style={[styles.sendBtn, { backgroundColor: sent ? colors.brandSoft : manual.channel === "whatsapp" ? colors.whatsapp : "#0866FF" }]}
               >
                 <Ionicons name={sent ? "checkmark" : manual.channel === "whatsapp" ? "logo-whatsapp" : "chatbubbles"} size={17} color={sent ? colors.brand : "#fff"} />
-                <Text style={{ color: sent ? colors.brand : "#fff", fontWeight: "700" }}>{sent ? tr("আবার", "Again") : tr(tr("পাঠান", "Send"), "Send")}</Text>
+                <Text style={{ color: sent ? colors.brand : "#fff", fontWeight: "700" }}>{sent ? tr("আবার", "Again") : tr("পাঠান", "Send")}</Text>
               </Pressable>
             </View>
           );
         })}
-        <Button label={tr(tr("শেষ, ফিরে যান", "Done, go back"), "Done, go back")} tone="outline" onPress={() => setManual(null)} />
+        <Button label={tr("শেষ, ফিরে যান", "Done, go back")} tone="outline" onPress={() => setManual(null)} />
       </ScrollView>
     );
   }
@@ -150,15 +150,15 @@ export default function Campaigns() {
           <Card style={{ gap: 8 }}>
             <Text style={styles.section}>{tr("এই প্ল্যানে ক্যাম্পেইন নেই", "Campaigns aren't in this plan")}</Text>
             <Text style={styles.muted}>{tr("পুরনো কাস্টমারকে আবার বিক্রি করতে প্ল্যান আপগ্রেড করুন।", "Upgrade your plan to sell to past customers again.")}</Text>
-            <Button label={tr(tr("প্ল্যান দেখুন", "See plans"), "See plans")} onPress={() => router.push("/billing")} />
+            <Button label={tr("প্ল্যান দেখুন", "See plans")} onPress={() => router.push("/billing")} />
           </Card>
         ) : null}
 
         <Card style={{ gap: 12 }}>
           <Text style={styles.section}>{tr("কী পাঠাবেন?", "What to send?")}</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <KindCard active={kind === "winback"} icon="refresh-circle" title={tr(tr("আবার কিনুন", "Buy again"), "Buy again")} sub={tr(tr("পুরনো কাস্টমারকে ফিরিয়ে আনুন", "Bring past customers back"), "Bring past customers back")} onPress={() => setKind("winback")} />
-            <KindCard active={kind === "review"} icon="star" title={tr(tr("রিভিউ চান", "Ask for a review"), "Ask for a review")} sub={tr(tr("সম্প্রতি কেনা কাস্টমার", "Recent buyers"), "Recent buyers")} onPress={() => setKind("review")} />
+            <KindCard active={kind === "winback"} icon="refresh-circle" title={tr("আবার কিনুন", "Buy again")} sub={tr("পুরনো কাস্টমারকে ফিরিয়ে আনুন", "Bring past customers back")} onPress={() => setKind("winback")} />
+            <KindCard active={kind === "review"} icon="star" title={tr("রিভিউ চান", "Ask for a review")} sub={tr("সম্প্রতি কেনা কাস্টমার", "Recent buyers")} onPress={() => setKind("review")} />
           </View>
           <Text style={styles.label}>{tr("গত কত দিনের কাস্টমার", "Customers from the last")}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -229,7 +229,7 @@ export default function Campaigns() {
             {data.history.slice(0, 10).map((h) => (
               <View key={h.id} style={styles.hist}>
                 <Text style={{ fontWeight: "700", color: colors.text }}>
-                  {h.kind === "review" ? tr("রিভিউ", "Review") : tr(tr("আবার কিনুন", "Buy again"), "Buy again")} · {h.channel === "sms" ? "SMS" : h.channel === "whatsapp" ? "WhatsApp" : "Messenger"}
+                  {h.kind === "review" ? tr("রিভিউ", "Review") : tr("আবার কিনুন", "Buy again")} · {h.channel === "sms" ? "SMS" : h.channel === "whatsapp" ? "WhatsApp" : "Messenger"}
                 </Text>
                 <Text style={styles.muted}>
                   {timeAgo(h.createdAt)} · {bn(h.sent)}/{bn(h.recipients)}

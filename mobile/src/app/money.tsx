@@ -131,7 +131,7 @@ export default function MoneyScreen() {
           <Card style={{ gap: 8 }}>
             <Text style={styles.section}>{tr("Steadfast যুক্ত করুন", "Connect Steadfast")}</Text>
             <Text style={styles.muted}>{tr("কুরিয়ারের কাছে কত টাকা আছে, তা দেখতে Steadfast অ্যাকাউন্ট যুক্ত করতে হবে।", "Connect your Steadfast account to see how much money the courier holds.")}</Text>
-            <Button label={tr(tr("কানেকশনে যান", "Go to Connections"), "Go to Connections")} tone="outline" onPress={() => router.push("/connections")} />
+            <Button label={tr("কানেকশনে যান", "Go to Connections")} tone="outline" onPress={() => router.push("/connections")} />
           </Card>
         ) : null}
 
@@ -163,7 +163,7 @@ export default function MoneyScreen() {
           {!settleOpen ? (
             <>
               <Button
-                label={tr(tr("কুরিয়ার থেকে টাকা পেয়েছি", "I got money from the courier"), "I got money from the courier")}
+                label={tr("কুরিয়ার থেকে টাকা পেয়েছি", "I got money from the courier")}
                 icon="cash"
                 disabled={!canSettle}
                 onPress={() => {
@@ -176,8 +176,8 @@ export default function MoneyScreen() {
             </>
           ) : (
             <>
-              <Field label={tr(tr("কত টাকা হাতে পেলেন?", "How much did you receive?"), "How much did you receive?")} value={received} onChange={(v) => setReceived(v.replace(/[^0-9-]/g, ""))} numeric />
-              <Field label={tr(tr("নোট (ঐচ্ছিক)", "Note (optional)"), "Note (optional)")} value={note} onChange={setNote} placeholder={tr(tr("যেমন: bKash এ পেয়েছি", "e.g. got it by bKash"), "e.g. got it by bKash")} />
+              <Field label={tr("কত টাকা হাতে পেলেন?", "How much did you receive?")} value={received} onChange={(v) => setReceived(v.replace(/[^0-9-]/g, ""))} numeric />
+              <Field label={tr("নোট (ঐচ্ছিক)", "Note (optional)")} value={note} onChange={setNote} placeholder={tr("যেমন: bKash এ পেয়েছি", "e.g. got it by bKash")} />
               {received && Number(received) !== s.due ? (
                 <Text style={styles.warn}>{tr(
                     `হিসাবে ${taka(s.due)} পাওয়ার কথা, পেয়েছেন ${taka(Number(received) || 0)}। পার্থক্য: ${taka((Number(received) || 0) - s.due)}`,
@@ -186,14 +186,14 @@ export default function MoneyScreen() {
               ) : null}
               <View style={{ flexDirection: "row", gap: 8 }}>
                 <Button
-                  label={tr(tr("হিসাব মেলান", "Settle"), "Settle")}
+                  label={tr("হিসাব মেলান", "Settle")}
                   style={{ flex: 1 }}
                   loading={busy === "settle"}
                   onPress={async () => {
                     if (await post("settle", { received, note })) setSettleOpen(false);
                   }}
                 />
-                <Button label={tr(tr("থাক", "Cancel"), "Cancel")} tone="soft" style={{ flex: 1 }} onPress={() => setSettleOpen(false)} />
+                <Button label={tr("থাক", "Cancel")} tone="soft" style={{ flex: 1 }} onPress={() => setSettleOpen(false)} />
               </View>
             </>
           )}
@@ -243,23 +243,23 @@ export default function MoneyScreen() {
             {tr(`${bn(p.delivered)}টি ডেলিভারি · ${bn(p.returned)}টি ফেরত`, `${p.delivered} delivered · ${p.returned} returned`)}
             {p.returnRate !== null ? tr(` · ফেরতের হার ${bn(Math.round(p.returnRate))}%`, ` · return rate ${Math.round(p.returnRate)}%`) : ""}
           </Text>
-          <Line label={tr(tr("বিক্রি", "Sales"), "Sales")} value={p.sales} plus />
-          <Line label={tr(tr("পণ্যের খরচ", "Product cost"), "Product cost")} value={p.productCost} />
-          <Line label={tr(tr("ডেলিভারি চার্জ", "Delivery charge"), "Delivery charge")} value={p.deliveryCost} />
-          <Line label={tr(tr("ফেরতের চার্জ", "Return charge"), "Return charge")} value={p.returnCost} />
-          <Line label={tr(tr("প্যাকেজিং", "Packaging"), "Packaging")} value={p.packCost} />
-          <Line label={tr(tr("বিজ্ঞাপন", "Ads"), "Ads")} value={p.adSpend} />
-          <Line label={tr(tr("অন্যান্য খরচ", "Other costs"), "Other costs")} value={p.otherCost} />
+          <Line label={tr("বিক্রি", "Sales")} value={p.sales} plus />
+          <Line label={tr("পণ্যের খরচ", "Product cost")} value={p.productCost} />
+          <Line label={tr("ডেলিভারি চার্জ", "Delivery charge")} value={p.deliveryCost} />
+          <Line label={tr("ফেরতের চার্জ", "Return charge")} value={p.returnCost} />
+          <Line label={tr("প্যাকেজিং", "Packaging")} value={p.packCost} />
+          <Line label={tr("বিজ্ঞাপন", "Ads")} value={p.adSpend} />
+          <Line label={tr("অন্যান্য খরচ", "Other costs")} value={p.otherCost} />
           <View style={{ flexDirection: "row", gap: 10 }}>
             <View style={{ flex: 1 }}>
-              <Field label={tr(tr("এই মাসে বিজ্ঞাপন (৳)", "Ads this month (৳)"), "Ads this month (৳)")} value={adSpend} onChange={(v) => setAdSpend(v.replace(/[^0-9]/g, ""))} numeric />
+              <Field label={tr("এই মাসে বিজ্ঞাপন (৳)", "Ads this month (৳)")} value={adSpend} onChange={(v) => setAdSpend(v.replace(/[^0-9]/g, ""))} numeric />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label={tr(tr("অন্যান্য খরচ (৳)", "Other costs (৳)"), "Other costs (৳)")} value={otherCost} onChange={(v) => setOtherCost(v.replace(/[^0-9]/g, ""))} numeric />
+              <Field label={tr("অন্যান্য খরচ (৳)", "Other costs (৳)")} value={otherCost} onChange={(v) => setOtherCost(v.replace(/[^0-9]/g, ""))} numeric />
             </View>
           </View>
           {Number(adSpend || 0) !== p.adSpend || Number(otherCost || 0) !== p.otherCost ? (
-            <Button label={tr(tr("খরচ সেভ করুন", "Save costs"), "Save costs")} small loading={busy === "month"} onPress={() => void post("month", { adSpend: Number(adSpend || 0), otherCost: Number(otherCost || 0) })} />
+            <Button label={tr("খরচ সেভ করুন", "Save costs")} small loading={busy === "month"} onPress={() => void post("month", { adSpend: Number(adSpend || 0), otherCost: Number(otherCost || 0) })} />
           ) : null}
         </Card>
 
@@ -275,17 +275,17 @@ export default function MoneyScreen() {
             </Pressable>
             {costsOpen ? (
               <>
-                <Field label={tr(tr("পণ্যের খরচ (দামের %)", "Product cost (% of price)"), "Product cost (% of price)")} value={String(costs.productCostPct)} onChange={(v) => setCosts({ ...costs, productCostPct: Math.min(95, Number(v.replace(/[^0-9]/g, "")) || 0) })} numeric />
-                <Field label={tr(tr("প্রতি পার্সেলে প্যাকেজিং (৳)", "Packaging per parcel (৳)"), "Packaging per parcel (৳)")} value={String(costs.packCost)} onChange={(v) => setCosts({ ...costs, packCost: Number(v.replace(/[^0-9]/g, "")) || 0 })} numeric />
+                <Field label={tr("পণ্যের খরচ (দামের %)", "Product cost (% of price)")} value={String(costs.productCostPct)} onChange={(v) => setCosts({ ...costs, productCostPct: Math.min(95, Number(v.replace(/[^0-9]/g, "")) || 0) })} numeric />
+                <Field label={tr("প্রতি পার্সেলে প্যাকেজিং (৳)", "Packaging per parcel (৳)")} value={String(costs.packCost)} onChange={(v) => setCosts({ ...costs, packCost: Number(v.replace(/[^0-9]/g, "")) || 0 })} numeric />
                 <View style={{ flexDirection: "row", gap: 10 }}>
                   <View style={{ flex: 1 }}>
-                    <Field label={tr(tr("ঢাকায় চার্জ (৳)", "Dhaka charge (৳)"), "Dhaka charge (৳)")} value={String(costs.chargeDhaka)} onChange={(v) => setCosts({ ...costs, chargeDhaka: Number(v.replace(/[^0-9]/g, "")) || 0 })} numeric />
+                    <Field label={tr("ঢাকায় চার্জ (৳)", "Dhaka charge (৳)")} value={String(costs.chargeDhaka)} onChange={(v) => setCosts({ ...costs, chargeDhaka: Number(v.replace(/[^0-9]/g, "")) || 0 })} numeric />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Field label={tr(tr("ঢাকার বাইরে (৳)", "Outside Dhaka (৳)"), "Outside Dhaka (৳)")} value={String(costs.chargeOutside)} onChange={(v) => setCosts({ ...costs, chargeOutside: Number(v.replace(/[^0-9]/g, "")) || 0 })} numeric />
+                    <Field label={tr("ঢাকার বাইরে (৳)", "Outside Dhaka (৳)")} value={String(costs.chargeOutside)} onChange={(v) => setCosts({ ...costs, chargeOutside: Number(v.replace(/[^0-9]/g, "")) || 0 })} numeric />
                   </View>
                 </View>
-                <Button label={tr(tr("হার সেভ করুন", "Save rates"), "Save rates")} small loading={busy === "costs"} onPress={() => void post("costs", costs)} />
+                <Button label={tr("হার সেভ করুন", "Save rates")} small loading={busy === "costs"} onPress={() => void post("costs", costs)} />
               </>
             ) : null}
           </Card>

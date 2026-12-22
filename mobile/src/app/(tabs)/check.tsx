@@ -65,10 +65,10 @@ export default function CheckScreen() {
             onSubmitEditing={check}
           />
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Chip label={tr(tr("ঢাকার ভেতরে", "Inside Dhaka"), "Inside Dhaka")} active={isDhaka} onPress={() => setIsDhaka(true)} />
-            <Chip label={tr(tr("ঢাকার বাইরে", "Outside Dhaka"), "Outside Dhaka")} active={!isDhaka} onPress={() => setIsDhaka(false)} />
+            <Chip label={tr("ঢাকার ভেতরে", "Inside Dhaka")} active={isDhaka} onPress={() => setIsDhaka(true)} />
+            <Chip label={tr("ঢাকার বাইরে", "Outside Dhaka")} active={!isDhaka} onPress={() => setIsDhaka(false)} />
           </View>
-          <Button label={tr(tr("চেক করুন", "Check"), "Check")} icon="search" onPress={check} loading={busy} disabled={phone.replace(/\D/g, "").length < 11} />
+          <Button label={tr("চেক করুন", "Check")} icon="search" onPress={check} loading={busy} disabled={phone.replace(/\D/g, "").length < 11} />
           {error ? <Text style={{ color: colors.red }}>{error}</Text> : null}
         </Card>
 
@@ -83,10 +83,10 @@ export default function CheckScreen() {
             </View>
             <Text style={styles.phone}>{prettyPhone(answer?.phone)}</Text>
             <View style={styles.stats}>
-              <Stat label={tr(tr("রেশিও", "Ratio"), "Ratio")} value={risk.courier.successRatio === null ? "—" : `${bn(Math.round(risk.courier.successRatio))}%`} />
-              <Stat label={tr(tr("মোট", "Total"), "Total")} value={bn(risk.courier.totalOrders)} />
-              <Stat label={tr(tr("ডেলিভারি", "Delivered"), "Delivered")} value={bn(risk.courier.deliveredOrders)} color={colors.green} />
-              <Stat label={tr(tr("বাতিল", "Cancelled"), "Cancelled")} value={bn(risk.courier.cancelledOrders)} color={colors.red} />
+              <Stat label={tr("রেশিও", "Ratio")} value={risk.courier.successRatio === null ? "—" : `${bn(Math.round(risk.courier.successRatio))}%`} />
+              <Stat label={tr("মোট", "Total")} value={bn(risk.courier.totalOrders)} />
+              <Stat label={tr("ডেলিভারি", "Delivered")} value={bn(risk.courier.deliveredOrders)} color={colors.green} />
+              <Stat label={tr("বাতিল", "Cancelled")} value={bn(risk.courier.cancelledOrders)} color={colors.red} />
             </View>
             {risk.courier.successRatio === null ? (
               <Text style={styles.sub}>{tr("এই নম্বরের কোনো কুরিয়ার রেকর্ড পাওয়া যায়নি (নতুন কাস্টমার হতে পারে)।", "No courier record for this number (could be a new customer).")}</Text>

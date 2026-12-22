@@ -132,7 +132,7 @@ export default function Connections() {
       >
         {/* Courier */}
         <Card style={{ gap: 10 }}>
-          <Header icon="cube" color={colors.brand} title={tr(tr("Steadfast কুরিয়ার", "Steadfast courier"), "Steadfast courier")} on={courier?.connected} />
+          <Header icon="cube" color={colors.brand} title={tr("Steadfast কুরিয়ার", "Steadfast courier")} on={courier?.connected} />
           {courier?.connected ? (
             <>
               <Text style={styles.muted}>
@@ -146,16 +146,16 @@ export default function Connections() {
                   <Ionicons name="chevron-forward" size={16} color={colors.amber} />
                 </Pressable>
               ) : null}
-              <Toggle title={tr(tr("কল কনফার্ম হলেই পার্সেল বুক", "Book parcel when the call is confirmed"), "Book parcel when the call is confirmed")} sub={tr(tr("'কনফার্ম' চাপলে নিজে থেকে Steadfast-এ যাবে", "Tapping 'Confirmed' sends it to Steadfast by itself"), "Tapping 'Confirmed' sends it to Steadfast by itself")} value={courier.autoBook} onChange={(v) => void pref("autoBook", v)} />
-              <Toggle title={tr(tr("কাস্টমারকে পার্সেলের SMS", "Parcel SMS to customer"), "Parcel SMS to customer")} sub={tr(tr("পাঠানো হলে ট্র্যাকিং লিংকসহ SMS", "SMS with tracking link when sent"), "SMS with tracking link when sent")} value={courier.parcelSms} onChange={(v) => void pref("parcelSms", v)} />
-              <Toggle title={tr(tr("ডেলিভারি সমস্যায় SMS", "SMS on delivery problems"), "SMS on delivery problems")} sub={tr(tr("হোল্ড বা ফেরত আসার সময় কাস্টমারকে জানাবে", "Tells the customer when it's on hold or coming back"), "Tells the customer when it's on hold or coming back")} value={courier.ndrSms} onChange={(v) => void pref("ndrSms", v)} />
+              <Toggle title={tr("কল কনফার্ম হলেই পার্সেল বুক", "Book parcel when the call is confirmed")} sub={tr("'কনফার্ম' চাপলে নিজে থেকে Steadfast-এ যাবে", "Tapping 'Confirmed' sends it to Steadfast by itself")} value={courier.autoBook} onChange={(v) => void pref("autoBook", v)} />
+              <Toggle title={tr("কাস্টমারকে পার্সেলের SMS", "Parcel SMS to customer")} sub={tr("পাঠানো হলে ট্র্যাকিং লিংকসহ SMS", "SMS with tracking link when sent")} value={courier.parcelSms} onChange={(v) => void pref("parcelSms", v)} />
+              <Toggle title={tr("ডেলিভারি সমস্যায় SMS", "SMS on delivery problems")} sub={tr("হোল্ড বা ফেরত আসার সময় কাস্টমারকে জানাবে", "Tells the customer when it's on hold or coming back")} value={courier.ndrSms} onChange={(v) => void pref("ndrSms", v)} />
               {(courier.parcelSms || courier.ndrSms) && !courier.smsReady ? <Text style={styles.warn}>{tr("SMS যেতে হলে সেটিংসে SMS গেটওয়ে যুক্ত করুন।", "Add an SMS gateway in Settings for SMS to go.")}</Text> : null}
               <View style={styles.divider} />
               <Text style={styles.label}>{tr("ডেলিভারি আপডেট নিজে থেকে পেতে", "To get delivery updates by themselves")}</Text>
               <Text style={styles.muted}>{tr("Steadfast প্যানেল → Settings → Webhook-এ এই দুটো বসান:", "Put these two in Steadfast panel → Settings → Webhook:")}</Text>
               <CopyRow label="Callback URL" value={courier.webhookUrl} />
               {courier.webhookToken ? <CopyRow label="Auth token" value={courier.webhookToken} secret /> : null}
-              <Button label={tr(tr("বিচ্ছিন্ন করুন", "Disconnect"), "Disconnect")} tone="soft" small onPress={disconnectCourier} />
+              <Button label={tr("বিচ্ছিন্ন করুন", "Disconnect")} tone="soft" small onPress={disconnectCourier} />
             </>
           ) : (
             <>
@@ -178,20 +178,20 @@ export default function Connections() {
                   <Ionicons name={showKey ? "eye-off" : "eye"} size={20} color={colors.muted} />
                 </Pressable>
               </View>
-              <Button label={tr(tr("Steadfast যুক্ত করুন", "Connect Steadfast"), "Connect Steadfast")} icon="link" onPress={connectCourier} loading={busy === "courier"} disabled={!apiKey.trim() || !secret.trim()} />
+              <Button label={tr("Steadfast যুক্ত করুন", "Connect Steadfast")} icon="link" onPress={connectCourier} loading={busy === "courier"} disabled={!apiKey.trim() || !secret.trim()} />
             </>
           )}
         </Card>
 
         {/* Facebook */}
         <Card style={{ gap: 10 }}>
-          <Header icon="logo-facebook" color="#0866FF" title={tr(tr("Facebook পেজ", "Facebook page"), "Facebook page")} on={Boolean(messenger?.pages.some((p) => p.active))} />
+          <Header icon="logo-facebook" color="#0866FF" title={tr("Facebook পেজ", "Facebook page")} on={Boolean(messenger?.pages.some((p) => p.active))} />
           <Text style={styles.label}>{tr("১-পেজ অর্ডার লিংক", "1-page order link")}</Text>
           <Text style={styles.muted}>{tr("পেজের পোস্ট, কমেন্ট বা ইনবক্সে এই লিংক দিন। কাস্টমার নিজেই নাম-ঠিকানা দিয়ে অর্ডার করবে, সাথে ঝুঁকিও চেক হবে।", "Share this link in posts, comments or the inbox. Customers order with their own name and address, and the risk is checked too.")}</Text>
           <Text style={styles.code} selectable>{orderLink}</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Button label={tr(tr("কপি", "Copy"), "Copy")} icon="copy-outline" tone="outline" small onPress={() => void copy(orderLink, tr("অর্ডার লিংক", "Order link"))} style={{ flex: 1 }} />
-            <Button label={tr(tr("শেয়ার", "Share"), "Share")} icon="share-social" small onPress={() => void Share.share({ message: tr(`অর্ডার করতে এই লিংকে যান: ${orderLink}`, `Order here: ${orderLink}`) })} style={{ flex: 1 }} />
+            <Button label={tr("কপি", "Copy")} icon="copy-outline" tone="outline" small onPress={() => void copy(orderLink, tr("অর্ডার লিংক", "Order link"))} style={{ flex: 1 }} />
+            <Button label={tr("শেয়ার", "Share")} icon="share-social" small onPress={() => void Share.share({ message: tr(`অর্ডার করতে এই লিংকে যান: ${orderLink}`, `Order here: ${orderLink}`) })} style={{ flex: 1 }} />
           </View>
           <View style={styles.divider} />
           <Text style={styles.label}>{tr("Messenger থেকে নিজে থেকে লিড", "Leads from Messenger by themselves")}</Text>
@@ -227,16 +227,16 @@ export default function Connections() {
 
         {/* Website */}
         <Card style={{ gap: 10 }}>
-          <Header icon="globe" color={colors.amber} title={tr(tr("ওয়েবসাইট", "Website"), "Website")} on={pluginOn} />
+          <Header icon="globe" color={colors.amber} title={tr("ওয়েবসাইট", "Website")} on={pluginOn} />
           <Text style={styles.label}>{tr("WooCommerce প্লাগইন", "WooCommerce plugin")}</Text>
           <Text style={styles.muted}>
             {pluginOn
               ? tr("প্লাগইন যুক্ত আছে। অসম্পূর্ণ চেকআউট আর অর্ডার নিজে থেকে আসছে।", "The plugin is connected. Incomplete checkouts and orders arrive by themselves.")
               : tr("WordPress → Plugins → Add New → Upload করে প্লাগইন বসান, তারপর নিচের key দিন।", "Install the plugin via WordPress → Plugins → Add New → Upload, then enter the key below.")}
           </Text>
-          <CopyRow label={tr(tr("আপনার API key", "Your API key"), "Your API key")} value={store.apiKey ?? ""} secret />
+          <CopyRow label={tr("আপনার API key", "Your API key")} value={store.apiKey ?? ""} secret />
           {!pluginOn ? (
-            <Button label={tr(tr("প্লাগইন ডাউনলোড লিংক কপি", "Copy plugin download link"), "Copy plugin download link")} icon="download" tone="outline" small onPress={() => void copy(`${SITE}/downloads/salesrescue-for-woocommerce.zip`, tr("প্লাগইনের লিংক, কম্পিউটারে খুলুন", "Plugin link, open it on a computer"))} />
+            <Button label={tr("প্লাগইন ডাউনলোড লিংক কপি", "Copy plugin download link")} icon="download" tone="outline" small onPress={() => void copy(`${SITE}/downloads/salesrescue-for-woocommerce.zip`, tr("প্লাগইনের লিংক, কম্পিউটারে খুলুন", "Plugin link, open it on a computer"))} />
           ) : null}
           <Pressable
             style={styles.link}

@@ -126,18 +126,18 @@ export default function RiskScreen() {
           <Card style={{ gap: 12 }}>
             <Text style={styles.section}>{tr("আংশিক COD ও অগ্রিম", "Partial COD & advance")}</Text>
             <Row
-              title={tr(tr("আংশিক COD চালু", "Partial COD on"), "Partial COD on")}
-              sub={tr(tr("ঝুঁকিপূর্ণ কাস্টমারকে আগে bKash/Nagad-এ অগ্রিম দিতে বলা হবে", "Risky customers are asked to pay an advance by bKash/Nagad first"), "Risky customers are asked to pay an advance by bKash/Nagad first")}
+              title={tr("আংশিক COD চালু", "Partial COD on")}
+              sub={tr("ঝুঁকিপূর্ণ কাস্টমারকে আগে bKash/Nagad-এ অগ্রিম দিতে বলা হবে", "Risky customers are asked to pay an advance by bKash/Nagad first")}
               value={settings.partialCodEnabled}
               onChange={(v) => update("partialCodEnabled", v)}
             />
-            <NumField label={tr(tr("রেশিও কত % এর নিচে হলে ঝুঁকিপূর্ণ", "Risky when the ratio is below (%)"), "Risky when the ratio is below (%)")} value={settings.riskThreshold} max={100} onChange={(v) => update("riskThreshold", v)} />
+            <NumField label={tr("রেশিও কত % এর নিচে হলে ঝুঁকিপূর্ণ", "Risky when the ratio is below (%)")} value={settings.riskThreshold} max={100} onChange={(v) => update("riskThreshold", v)} />
             <View style={{ flexDirection: "row", gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <NumField label={tr(tr("ঢাকার অগ্রিম (৳)", "Dhaka advance (৳)"), "Dhaka advance (৳)")} value={settings.dhakaAdvance} onChange={(v) => update("dhakaAdvance", v)} />
+                <NumField label={tr("ঢাকার অগ্রিম (৳)", "Dhaka advance (৳)")} value={settings.dhakaAdvance} onChange={(v) => update("dhakaAdvance", v)} />
               </View>
               <View style={{ flex: 1 }}>
-                <NumField label={tr(tr("ঢাকার বাইরে (৳)", "Outside Dhaka (৳)"), "Outside Dhaka (৳)")} value={settings.outsideDhakaAdvance} onChange={(v) => update("outsideDhakaAdvance", v)} />
+                <NumField label={tr("ঢাকার বাইরে (৳)", "Outside Dhaka (৳)")} value={settings.outsideDhakaAdvance} onChange={(v) => update("outsideDhakaAdvance", v)} />
               </View>
             </View>
             {Math.max(settings.dhakaAdvance, settings.outsideDhakaAdvance) > 150 ? (
@@ -145,7 +145,7 @@ export default function RiskScreen() {
             ) : null}
             <View style={styles.divider} />
             <Text style={styles.label}>{tr("খুব ঝুঁকির নম্বর", "Very risky numbers")}</Text>
-            <NumField label={tr(tr("রেশিও কত % এর নিচে হলে", "When the ratio is below (%)"), "When the ratio is below (%)")} value={settings.redThreshold} max={100} onChange={(v) => update("redThreshold", v)} />
+            <NumField label={tr("রেশিও কত % এর নিচে হলে", "When the ratio is below (%)")} value={settings.redThreshold} max={100} onChange={(v) => update("redThreshold", v)} />
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {RED_ACTIONS.map((a) => (
                 <Chip key={a.id} label={a.label} active={settings.redAction === a.id} onPress={() => update("redAction", a.id)} />
@@ -155,14 +155,14 @@ export default function RiskScreen() {
             {settings.redAction === "full" ? <Text style={styles.muted}>{tr("পুরো টাকা নিলে ৪৮ ঘণ্টার মধ্যে কুরিয়ারে দিন।", "If you take the full amount, hand it to the courier within 48 hours.")}</Text> : null}
             <View style={styles.divider} />
             <Row
-              title={tr(tr("নতুন বা ঝুঁকির নম্বরে SMS কোড", "SMS code for new or risky numbers"), "SMS code for new or risky numbers")}
-              sub={tr(tr("অর্ডার পেজে কাস্টমারের ফোনে কোড যাবে, কোড দিলে তবেই অর্ডার সেভ হবে", "A code goes to the customer's phone on the order page; the order saves only after they enter it"), "A code goes to the customer's phone on the order page; the order saves only after they enter it")}
+              title={tr("নতুন বা ঝুঁকির নম্বরে SMS কোড", "SMS code for new or risky numbers")}
+              sub={tr("অর্ডার পেজে কাস্টমারের ফোনে কোড যাবে, কোড দিলে তবেই অর্ডার সেভ হবে", "A code goes to the customer's phone on the order page; the order saves only after they enter it")}
               value={settings.otpRisky}
               onChange={(v) => update("otpRisky", v)}
             />
             {settings.otpRisky && settings.smsProvider === "none" ? <Text style={styles.warn}>{tr("কাজ করতে হলে সেটিংসে SMS গেটওয়ে যুক্ত করুন।", "Add an SMS gateway in Settings for this to work.")}</Text> : null}
-            <TextField label={tr(tr("bKash নম্বর", "bKash number"), "bKash number")} value={settings.bkashNumber} onChange={(v) => update("bkashNumber", v)} />
-            <TextField label={tr(tr("Nagad নম্বর", "Nagad number"), "Nagad number")} value={settings.nagadNumber} onChange={(v) => update("nagadNumber", v)} />
+            <TextField label={tr("bKash নম্বর", "bKash number")} value={settings.bkashNumber} onChange={(v) => update("bkashNumber", v)} />
+            <TextField label={tr("Nagad নম্বর", "Nagad number")} value={settings.nagadNumber} onChange={(v) => update("nagadNumber", v)} />
             <Button label={dirty ? tr("সেভ করুন", "Save") : tr("সব সেভ করা আছে", "All saved")} icon="checkmark" onPress={save} loading={busy === "save"} disabled={!dirty} />
           </Card>
         ) : null}
@@ -170,9 +170,9 @@ export default function RiskScreen() {
         <Card style={{ gap: 12 }}>
           <Text style={styles.section}>{tr("ব্ল্যাকলিস্ট", "Blacklist")} {entries.length ? `(${bn(entries.length)})` : ""}</Text>
           <Text style={styles.muted}>{tr("এই নম্বরগুলো থেকে অর্ডার নেওয়া হবে না।", "Orders from these numbers won't be taken.")}</Text>
-          <TextField label={tr(tr("মোবাইল নম্বর", "Mobile number"), "Mobile number")} value={phone} onChange={setPhone} keyboard="phone-pad" placeholder="01XXXXXXXXX" />
-          <TextField label={tr(tr("কারণ (ইচ্ছামতো)", "Reason (optional)"), "Reason (optional)")} value={reason} onChange={setReason} placeholder={tr(tr("যেমন: পার্সেল ফেরত দিয়েছে", "e.g. returned a parcel"), "e.g. returned a parcel")} />
-          <Button label={tr(tr("ব্ল্যাকলিস্টে যোগ করুন", "Add to blacklist"), "Add to blacklist")} icon="ban" tone="danger" onPress={addBlack} loading={busy === "add"} disabled={!phone.trim()} />
+          <TextField label={tr("মোবাইল নম্বর", "Mobile number")} value={phone} onChange={setPhone} keyboard="phone-pad" placeholder="01XXXXXXXXX" />
+          <TextField label={tr("কারণ (ইচ্ছামতো)", "Reason (optional)")} value={reason} onChange={setReason} placeholder={tr("যেমন: পার্সেল ফেরত দিয়েছে", "e.g. returned a parcel")} />
+          <Button label={tr("ব্ল্যাকলিস্টে যোগ করুন", "Add to blacklist")} icon="ban" tone="danger" onPress={addBlack} loading={busy === "add"} disabled={!phone.trim()} />
           {entries.map((e) => (
             <View key={e.id} style={styles.entry}>
               <View style={{ flex: 1 }}>

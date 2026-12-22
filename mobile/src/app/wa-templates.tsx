@@ -53,7 +53,7 @@ export default function WaTemplates() {
         {list.map((t, i) => (
           <Card key={t.id} style={{ gap: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <TextInput value={t.title} onChangeText={(v) => edit(i, { title: v.slice(0, WA_TITLE_MAX) })} placeholder={tr(tr("নাম", "Name"), "Name")} style={[styles.input, { flex: 1, fontWeight: "700" }]} />
+              <TextInput value={t.title} onChangeText={(v) => edit(i, { title: v.slice(0, WA_TITLE_MAX) })} placeholder={tr("নাম", "Name")} style={[styles.input, { flex: 1, fontWeight: "700" }]} />
               <Pressable
                 hitSlop={8}
                 onPress={() =>
@@ -76,7 +76,7 @@ export default function WaTemplates() {
         ))}
         {list.length < WA_TEMPLATE_LIMIT ? (
           <Button
-            label={tr(tr("নতুন মেসেজ যোগ করুন", "Add a new message"), "Add a new message")}
+            label={tr("নতুন মেসেজ যোগ করুন", "Add a new message")}
             icon="add"
             tone="outline"
             onPress={() => setList((l) => [...(l ?? []), { id: `t${Date.now()}`, title: tr("নতুন মেসেজ", "New message"), body: "আসসালামু আলাইকুম {name},\n" }])}

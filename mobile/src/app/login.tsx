@@ -76,7 +76,7 @@ export default function LoginScreen() {
                 </Pressable>
               </View>
               {error ? <Text style={styles.error}>{error}</Text> : null}
-              <Button label={tr(tr("লগইন", "Log in"), "Log in")} onPress={submit} loading={busy} style={{ marginTop: 8 }} />
+              <Button label={tr("লগইন", "Log in")} onPress={submit} loading={busy} style={{ marginTop: 8 }} />
               <Pressable onPress={() => Linking.openURL(`${SITE}/forgot-password`)} style={{ alignSelf: "center", padding: 12 }}>
                 <Text style={styles.link}>{tr("পাসওয়ার্ড ভুলে গেছেন?", "Forgot password?")}</Text>
               </Pressable>

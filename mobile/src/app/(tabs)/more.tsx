@@ -1,9 +1,10 @@
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Card, IconTile, type IconName } from "@/components/ui";
 import { useSession } from "@/lib/session";
+import { logoSource } from "@/lib/logo";
 import { colors, themed } from "@/lib/theme";
 import { useAppLock } from "@/lib/app-lock";
 import { tr } from "@/lib/prefs";
@@ -80,9 +81,16 @@ export default function MoreScreen() {
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}>
         <View style={styles.profile}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{(store?.ownerName || store?.name || "S").charAt(0).toUpperCase()}</Text>
-          </View>
+          <Pressable onPress={() => router.push("/account")} style={styles.avatar}>
+            {logoSource(store?.logoUrl) ? (
+              <Image source={logoSource(store?.logoUrl)!} style={{ width: 56, height: 56, borderRadius: 28 }} />
+            ) : (
+              <Text style={styles.avatarText}>{(store?.ownerName || store?.name || "S").charAt(0).toUpperCase()}</Text>
+            )}
+            <View style={styles.avatarEdit}>
+              <Ionicons name="camera" size={12} color="#fff" />
+            </View>
+          </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={styles.name} numberOfLines={1}>{store?.ownerName || store?.name}</Text>
             <Text style={styles.sub} numberOfLines={1}>{store?.name}</Text>
@@ -98,7 +106,8 @@ export default function MoreScreen() {
 const styles = themed(() =>
   StyleSheet.create({
   profile: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 8 },
-  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center" },
+  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center", overflow: "visible" },
+  avatarEdit: { position: "absolute", right: -2, bottom: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.brandDark, borderWidth: 2, borderColor: colors.bg, alignItems: "center", justifyContent: "center" },
   avatarText: { color: "#fff", fontSize: 22, fontWeight: "800" },
   name: { fontSize: 20, fontWeight: "800", color: colors.text },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12 },

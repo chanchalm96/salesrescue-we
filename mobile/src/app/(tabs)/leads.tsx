@@ -33,9 +33,9 @@ function ratioOf(lead: Lead): number | null {
 }
 
 function riskBadge(lead: Lead) {
-  if (lead.riskLevel === "blocked") return <Badge label={tr(tr("ব্লক", "Blocked"), "Blocked")} tone="red" />;
+  if (lead.riskLevel === "blocked") return <Badge label={tr("ব্লক", "Blocked")} tone="red" />;
   const ratio = ratioOf(lead);
-  if (ratio === null) return <Badge label={tr(tr("নতুন নম্বর", "New number"), "New number")} tone="gray" />;
+  if (ratio === null) return <Badge label={tr("নতুন নম্বর", "New number")} tone="gray" />;
   const tone = lead.riskLevel === "high" ? "red" : lead.riskLevel === "medium" ? "amber" : "green";
   return <Badge label={`${tr("রেশিও", "Ratio")} ${bn(Math.round(ratio))}%`} tone={tone} />;
 }
@@ -240,7 +240,7 @@ export default function LeadsScreen() {
               void load();
             }}
             returnKeyType="search"
-            placeholder={tr(tr("নাম বা ফোন নম্বর", "Name or phone number"), "Name or phone number")}
+            placeholder={tr("নাম বা ফোন নম্বর", "Name or phone number")}
             placeholderTextColor={colors.placeholder}
             style={{ flex: 1, fontSize: 15, color: colors.text, paddingVertical: 10 }}
           />
@@ -254,7 +254,7 @@ export default function LeadsScreen() {
               onPress={() => pickCall(f.id)}
             />
           ))}
-          <Chip label={tr(tr("ঝুঁকিপূর্ণ", "Risky"), "Risky")} active={risk} onPress={() => { setRisk(true); setCall(""); setStatus(""); setLoading(true); }} />
+          <Chip label={tr("ঝুঁকিপূর্ণ", "Risky")} active={risk} onPress={() => { setRisk(true); setCall(""); setStatus(""); setLoading(true); }} />
         </ScrollView>
       </View>
       {error ? <Text style={{ color: colors.red, textAlign: "center", padding: 8 }}>{error}</Text> : null}
@@ -265,7 +265,7 @@ export default function LeadsScreen() {
         contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.brand]} />}
         ListEmptyComponent={
-          loading ? undefined : <EmptyState icon="checkmark-done" title={tr(tr("কিছু নেই", "Nothing here"), "Nothing here")} text={tr(tr("এই তালিকায় এখন কোনো অর্ডার নেই।", "No orders in this list right now."), "No orders in this list right now.")} />
+          loading ? undefined : <EmptyState icon="checkmark-done" title={tr("কিছু নেই", "Nothing here")} text={tr("এই তালিকায় এখন কোনো অর্ডার নেই।", "No orders in this list right now.")} />
         }
       />
       <WaPicker target={wa} onClose={() => setWa(null)} />

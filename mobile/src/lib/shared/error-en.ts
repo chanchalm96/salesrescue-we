@@ -1,5 +1,9 @@
 // Copied from the website: errorEn in src/components/dashboard/copy.ts. Keep the two copies the same.
 export const errorEn: Record<string, string> = {
+  "ছবিটা JPG বা PNG হতে হবে।": "The picture must be JPG or PNG.",
+  "ছবিটা খালি।": "The picture is empty.",
+  "ছবিটা অনেক বড়। ছোট ছবি দিন।": "The picture is too big. Use a smaller one.",
+  "ছবি দিন।": "Add a picture.",
   "এই লিড আগেই কুরিয়ারে পাঠানো বলে চিহ্ন দেওয়া আছে।": "This lead is marked as already sent to the courier.",
   "আপনার সাইটে এই অর্ডার আগেই কুরিয়ারে পাঠানো দেখাচ্ছে।": "Your site shows this order as already sent to the courier.",
   "হিসাব মেলানোর মতো কোনো পার্সেল নেই। ডেলিভারি বা ফেরত হলে এখানে আসবে।": "No parcels to settle yet. Delivered or returned parcels show up here.",

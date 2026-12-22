@@ -182,11 +182,11 @@ export default function BillingScreen() {
                 setPromoOk(null);
               }}
               autoCapitalize="characters"
-              placeholder={tr(tr("প্রোমো কোড (থাকলে)", "Promo code (if any)"), "Promo code (if any)")}
+              placeholder={tr("প্রোমো কোড (থাকলে)", "Promo code (if any)")}
               placeholderTextColor={colors.placeholder}
               style={[styles.input, { flex: 1 }]}
             />
-            <Button label={tr(tr("মিলান", "Check"), "Check")} tone="outline" onPress={checkPromo} loading={busy === "promo"} disabled={!promo.trim()} style={{ width: 90 }} />
+            <Button label={tr("মিলান", "Check")} tone="outline" onPress={checkPromo} loading={busy === "promo"} disabled={!promo.trim()} style={{ width: 90 }} />
           </View>
           {promoOk ? <Text style={{ color: colors.green, fontWeight: "700" }}>{tr(`${bn(promoOk.percentOff)}% ছাড় পাচ্ছেন`, `You get ${promoOk.percentOff}% off`)}</Text> : null}
           <View style={styles.total}>
@@ -223,9 +223,9 @@ export default function BillingScreen() {
             <Text style={styles.muted}>{tr("এই পদ্ধতির নম্বর এখনো দেওয়া নেই, অন্যটা বেছে নিন।", "No number for this method yet, pick the other one.")}</Text>
           )}
           {data.payment.instructions ? <Text style={styles.muted}>{data.payment.instructions}</Text> : null}
-          <TextInput value={trx} onChangeText={(t) => setTrx(t.toUpperCase())} autoCapitalize="characters" placeholder={tr(tr("TrxID (যেমন 9A7B6C5D4E)", "TrxID (e.g. 9A7B6C5D4E)"), "TrxID (e.g. 9A7B6C5D4E)")} placeholderTextColor={colors.placeholder} style={styles.input} />
-          <TextInput value={sender} onChangeText={setSender} keyboardType="phone-pad" placeholder={tr(tr("যে নম্বর থেকে পাঠিয়েছেন", "Number you sent from"), "Number you sent from")} placeholderTextColor={colors.placeholder} style={styles.input} />
-          <Button label={tr(tr("পেমেন্ট জমা দিন", "Submit payment"), "Submit payment")} icon="checkmark-circle" onPress={submit} loading={busy === "pay"} disabled={!plan || !payNumber || trx.length < 6 || !sender.trim()} />
+          <TextInput value={trx} onChangeText={(t) => setTrx(t.toUpperCase())} autoCapitalize="characters" placeholder={tr("TrxID (যেমন 9A7B6C5D4E)", "TrxID (e.g. 9A7B6C5D4E)")} placeholderTextColor={colors.placeholder} style={styles.input} />
+          <TextInput value={sender} onChangeText={setSender} keyboardType="phone-pad" placeholder={tr("যে নম্বর থেকে পাঠিয়েছেন", "Number you sent from")} placeholderTextColor={colors.placeholder} style={styles.input} />
+          <Button label={tr("পেমেন্ট জমা দিন", "Submit payment")} icon="checkmark-circle" onPress={submit} loading={busy === "pay"} disabled={!plan || !payNumber || trx.length < 6 || !sender.trim()} />
         </Card>
 
         {data.payments.length ? (

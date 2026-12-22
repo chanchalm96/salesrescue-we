@@ -13,6 +13,8 @@ export type SessionStore = {
   courierBooking?: string | boolean | null;
   wooOrders?: boolean;
   autoWcOrder?: boolean;
+  /** Path of the shop logo on the site, or null for none. */
+  logoUrl?: string | null;
   impersonating?: boolean;
 };
 

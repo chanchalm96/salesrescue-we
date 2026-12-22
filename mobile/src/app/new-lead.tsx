@@ -125,8 +125,8 @@ export default function NewLead() {
             <Text style={styles.muted}>{tr("এই নম্বরের কুরিয়ার রেকর্ড নেই (নতুন কাস্টমার)", "No courier record for this number (new customer)")}</Text>
           )}
         </Card>
-        <Button label={tr(tr("আরেকটা লিড যোগ করুন", "Add another lead"), "Add another lead")} icon="add" onPress={reset} />
-        <Button label={tr(tr("অর্ডারের তালিকায় যান", "Go to orders"), "Go to orders")} tone="outline" onPress={() => router.replace("/leads")} />
+        <Button label={tr("আরেকটা লিড যোগ করুন", "Add another lead")} icon="add" onPress={reset} />
+        <Button label={tr("অর্ডারের তালিকায় যান", "Go to orders")} tone="outline" onPress={() => router.replace("/leads")} />
       </ScrollView>
     );
   }
@@ -137,11 +137,11 @@ export default function NewLead() {
         <Card style={{ gap: 10 }}>
           <Text style={styles.section}>{tr("কাস্টমারের মেসেজ", "Customer's message")}</Text>
           <Text style={styles.muted}>{tr("Messenger বা WhatsApp থেকে পুরো মেসেজ কপি করে দিন। নাম, নম্বর, ঠিকানা নিজে থেকে বসে যাবে।", "Copy the whole message from Messenger or WhatsApp. Name, number and address fill in by themselves.")}</Text>
-          <Button label={tr(tr("কপি করা মেসেজ বসান", "Paste copied message"), "Paste copied message")} icon="clipboard" onPress={pasteFromClipboard} />
+          <Button label={tr("কপি করা মেসেজ বসান", "Paste copied message")} icon="clipboard" onPress={pasteFromClipboard} />
           <TextInput
             value={pasted}
             onChangeText={fill}
-            placeholder={tr(tr("অথবা এখানে মেসেজ লিখুন বা পেস্ট করুন", "Or type or paste the message here"), "Or type or paste the message here")}
+            placeholder={tr("অথবা এখানে মেসেজ লিখুন বা পেস্ট করুন", "Or type or paste the message here")}
             placeholderTextColor={colors.placeholder}
             multiline
             style={[styles.input, { minHeight: 90 }]}
@@ -162,24 +162,24 @@ export default function NewLead() {
 
         <Card style={{ gap: 10 }}>
           <Text style={styles.section}>{tr("অর্ডারের তথ্য", "Order details")}</Text>
-          <Field label={tr(tr("মোবাইল নম্বর *", "Mobile number *"), "Mobile number *")} value={phone} onChange={setPhone} keyboard="phone-pad" placeholder="01XXXXXXXXX" />
-          <Field label={tr(tr("নাম", "Name"), "Name")} value={name} onChange={setName} placeholder={tr(tr("কাস্টমারের নাম", "Customer's name"), "Customer's name")} />
-          <Field label={tr(tr("ঠিকানা", "Address"), "Address")} value={address} onChange={setAddress} placeholder={tr(tr("বাসা, রোড, এলাকা", "House, road, area"), "House, road, area")} multiline />
+          <Field label={tr("মোবাইল নম্বর *", "Mobile number *")} value={phone} onChange={setPhone} keyboard="phone-pad" placeholder="01XXXXXXXXX" />
+          <Field label={tr("নাম", "Name")} value={name} onChange={setName} placeholder={tr("কাস্টমারের নাম", "Customer's name")} />
+          <Field label={tr("ঠিকানা", "Address")} value={address} onChange={setAddress} placeholder={tr("বাসা, রোড, এলাকা", "House, road, area")} multiline />
           {district ? <Text style={styles.muted}>{tr("জেলা", "District")}: {DISTRICT_BN[district] ?? district}</Text> : null}
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Chip label={tr(tr("ঢাকার ভেতরে", "Inside Dhaka"), "Inside Dhaka")} active={isDhaka} onPress={() => setIsDhaka(true)} />
-            <Chip label={tr(tr("ঢাকার বাইরে", "Outside Dhaka"), "Outside Dhaka")} active={!isDhaka} onPress={() => setIsDhaka(false)} />
+            <Chip label={tr("ঢাকার ভেতরে", "Inside Dhaka")} active={isDhaka} onPress={() => setIsDhaka(true)} />
+            <Chip label={tr("ঢাকার বাইরে", "Outside Dhaka")} active={!isDhaka} onPress={() => setIsDhaka(false)} />
           </View>
-          <Field label={tr(tr("পণ্য", "Product"), "Product")} value={product} onChange={setProduct} placeholder={tr(tr("যেমন: লাল শাড়ি ১টা", "e.g. 1 red saree"), "e.g. 1 red saree")} />
-          <Field label={tr(tr("দাম (টাকা)", "Price (taka)"), "Price (taka)")} value={price} onChange={(v) => setPrice(v.replace(/[^0-9০-৯.]/g, ""))} keyboard="numeric" placeholder="0" />
+          <Field label={tr("পণ্য", "Product")} value={product} onChange={setProduct} placeholder={tr("যেমন: লাল শাড়ি ১টা", "e.g. 1 red saree")} />
+          <Field label={tr("দাম (টাকা)", "Price (taka)")} value={price} onChange={(v) => setPrice(v.replace(/[^0-9০-৯.]/g, ""))} keyboard="numeric" placeholder="0" />
           <Text style={styles.label}>{tr("অবস্থা", "Status")}</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Chip label={tr(tr("অর্ডার কনফার্ম", "Order confirmed"), "Order confirmed")} active={status === "ordered"} onPress={() => setStatus("ordered")} />
-            <Chip label={tr(tr("এখনো অসম্পূর্ণ", "Still incomplete"), "Still incomplete")} active={status === "incomplete"} onPress={() => setStatus("incomplete")} />
+            <Chip label={tr("অর্ডার কনফার্ম", "Order confirmed")} active={status === "ordered"} onPress={() => setStatus("ordered")} />
+            <Chip label={tr("এখনো অসম্পূর্ণ", "Still incomplete")} active={status === "incomplete"} onPress={() => setStatus("incomplete")} />
           </View>
         </Card>
 
-        <Button label={tr(tr("সেভ করুন ও ঝুঁকি দেখুন", "Save and check risk"), "Save and check risk")} icon="shield-checkmark" onPress={save} loading={saving} />
+        <Button label={tr("সেভ করুন ও ঝুঁকি দেখুন", "Save and check risk")} icon="shield-checkmark" onPress={save} loading={saving} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

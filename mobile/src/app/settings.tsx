@@ -121,11 +121,11 @@ export default function Settings() {
       >
         <Card style={{ gap: 10 }}>
           <Text style={styles.section}>{tr("দোকানের তথ্য", "Shop details")}</Text>
-          <Field label={tr(tr("দোকানের নাম", "Shop name"), "Shop name")} value={s.name} onChange={(v) => up("name", v)} />
-          <Field label={tr(tr("আপনার নাম", "Your name"), "Your name")} value={s.ownerName} onChange={(v) => up("ownerName", v)} />
-          <Field label={tr(tr("দোকানের ফোন", "Shop phone"), "Shop phone")} value={s.phone ?? ""} onChange={(v) => up("phone", v)} keyboard="phone-pad" />
+          <Field label={tr("দোকানের নাম", "Shop name")} value={s.name} onChange={(v) => up("name", v)} />
+          <Field label={tr("আপনার নাম", "Your name")} value={s.ownerName} onChange={(v) => up("ownerName", v)} />
+          <Field label={tr("দোকানের ফোন", "Shop phone")} value={s.phone ?? ""} onChange={(v) => up("phone", v)} keyboard="phone-pad" />
           <Field
-            label={tr(tr("একটা পার্সেল ফেরত এলে গড় ক্ষতি (৳)", "Average loss per returned parcel (৳)"), "Average loss per returned parcel (৳)")}
+            label={tr("একটা পার্সেল ফেরত এলে গড় ক্ষতি (৳)", "Average loss per returned parcel (৳)")}
             value={String(s.avgReturnCost)}
             onChange={(v) => up("avgReturnCost", Number(v.replace(/[^0-9]/g, "")) || 0)}
             keyboard="numeric"
@@ -140,7 +140,7 @@ export default function Settings() {
             {PROVIDERS.map((p) => (
               <Chip key={p.id} label={p.label} active={s.smsProvider === p.id} onPress={() => up("smsProvider", p.id)} />
             ))}
-            {customProvider ? <Chip label={tr(tr("নিজস্ব (ওয়েবে সেট করা)", "Custom (set on web)"), "Custom (set on web)")} active onPress={() => undefined} /> : null}
+            {customProvider ? <Chip label={tr("নিজস্ব (ওয়েবে সেট করা)", "Custom (set on web)")} active onPress={() => undefined} /> : null}
           </View>
           {s.smsProvider !== "none" ? (
             <>
@@ -160,38 +160,38 @@ export default function Settings() {
                   </Pressable>
                 </View>
               </View>
-              <Field label={tr(tr("Sender ID (থাকলে)", "Sender ID (if any)"), "Sender ID (if any)")} value={s.smsSenderId} onChange={(v) => up("smsSenderId", v)} />
+              <Field label={tr("Sender ID (থাকলে)", "Sender ID (if any)")} value={s.smsSenderId} onChange={(v) => up("smsSenderId", v)} />
               <Field
-                label={tr(tr("কত মিনিট পর SMS যাবে", "Minutes before the SMS goes"), "Minutes before the SMS goes")}
+                label={tr("কত মিনিট পর SMS যাবে", "Minutes before the SMS goes")}
                 value={String(s.smsDelayMinutes)}
                 onChange={(v) => up("smsDelayMinutes", Math.min(1440, Number(v.replace(/[^0-9]/g, "")) || 1))}
                 keyboard="numeric"
               />
-              <Field label={tr(tr("SMS-এর লেখা (খালি রাখলে আমাদের লেখা যাবে)", "SMS text (leave empty for ours)"), "SMS text (leave empty for ours)")} value={s.smsTemplateBn} onChange={(v) => up("smsTemplateBn", v)} multiline />
+              <Field label={tr("SMS-এর লেখা (খালি রাখলে আমাদের লেখা যাবে)", "SMS text (leave empty for ours)")} value={s.smsTemplateBn} onChange={(v) => up("smsTemplateBn", v)} multiline />
             </>
           ) : null}
           <View style={styles.divider} />
-          <Row title={tr(tr("২য় SMS (ফলো-আপ)", "2nd SMS (follow-up)"), "2nd SMS (follow-up)")} sub={tr(tr("বড় অর্ডারে কিছু ঘণ্টা পর আরেকবার মনে করিয়ে দেবে", "Reminds again a few hours later on big orders"), "Reminds again a few hours later on big orders")} value={s.followupEnabled} onChange={(v) => up("followupEnabled", v)} />
+          <Row title={tr("২য় SMS (ফলো-আপ)", "2nd SMS (follow-up)")} sub={tr("বড় অর্ডারে কিছু ঘণ্টা পর আরেকবার মনে করিয়ে দেবে", "Reminds again a few hours later on big orders")} value={s.followupEnabled} onChange={(v) => up("followupEnabled", v)} />
           {s.followupEnabled ? (
             <>
               <View style={{ flexDirection: "row", gap: 10 }}>
                 <View style={{ flex: 1 }}>
-                  <Field label={tr(tr("কমপক্ষে কত টাকার অর্ডারে", "Orders of at least (৳)"), "Orders of at least (৳)")} value={String(s.followupMinCart)} onChange={(v) => up("followupMinCart", Number(v.replace(/[^0-9]/g, "")) || 0)} keyboard="numeric" />
+                  <Field label={tr("কমপক্ষে কত টাকার অর্ডারে", "Orders of at least (৳)")} value={String(s.followupMinCart)} onChange={(v) => up("followupMinCart", Number(v.replace(/[^0-9]/g, "")) || 0)} keyboard="numeric" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Field label={tr(tr("কত ঘণ্টা পর", "After how many hours"), "After how many hours")} value={String(s.followupDelayHours)} onChange={(v) => up("followupDelayHours", Math.min(72, Number(v.replace(/[^0-9]/g, "")) || 1))} keyboard="numeric" />
+                  <Field label={tr("কত ঘণ্টা পর", "After how many hours")} value={String(s.followupDelayHours)} onChange={(v) => up("followupDelayHours", Math.min(72, Number(v.replace(/[^0-9]/g, "")) || 1))} keyboard="numeric" />
                 </View>
               </View>
-              <Field label={tr(tr("২য় SMS-এর লেখা (ঐচ্ছিক)", "2nd SMS text (optional)"), "2nd SMS text (optional)")} value={s.followupTemplateBn} onChange={(v) => up("followupTemplateBn", v)} multiline />
+              <Field label={tr("২য় SMS-এর লেখা (ঐচ্ছিক)", "2nd SMS text (optional)")} value={s.followupTemplateBn} onChange={(v) => up("followupTemplateBn", v)} multiline />
             </>
           ) : null}
         </Card>
 
         <Card style={{ gap: 10 }}>
           <Text style={styles.section}>{tr("অন্যান্য", "Other")}</Text>
-          <Field label={tr(tr("Facebook পেজের রিভিউ লিংক", "Facebook page review link"), "Facebook page review link")} value={s.reviewLink} onChange={(v) => up("reviewLink", v)} placeholder="https://facebook.com/…/reviews" />
-          <Field label={tr(tr("Telegram chat ID (সাপ্তাহিক রিপোর্টের জন্য)", "Telegram chat ID (for the weekly report)"), "Telegram chat ID (for the weekly report)")} value={s.telegramChatId} onChange={(v) => up("telegramChatId", v)} />
-          <Field label={tr(tr("আপনার ওয়েবসাইটের ডোমেইন (কমা দিয়ে আলাদা)", "Your website domains (comma separated)"), "Your website domains (comma separated)")} value={s.allowedDomains} onChange={(v) => up("allowedDomains", v)} placeholder="myshop.com, www.myshop.com" />
+          <Field label={tr("Facebook পেজের রিভিউ লিংক", "Facebook page review link")} value={s.reviewLink} onChange={(v) => up("reviewLink", v)} placeholder="https://facebook.com/…/reviews" />
+          <Field label={tr("Telegram chat ID (সাপ্তাহিক রিপোর্টের জন্য)", "Telegram chat ID (for the weekly report)")} value={s.telegramChatId} onChange={(v) => up("telegramChatId", v)} />
+          <Field label={tr("আপনার ওয়েবসাইটের ডোমেইন (কমা দিয়ে আলাদা)", "Your website domains (comma separated)")} value={s.allowedDomains} onChange={(v) => up("allowedDomains", v)} placeholder="myshop.com, www.myshop.com" />
           <Pressable style={styles.link} onPress={() => router.push("/wa-templates")}>
             <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>{tr("WhatsApp-এর তৈরি মেসেজ", "WhatsApp ready messages")}</Text>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
@@ -204,8 +204,8 @@ export default function Settings() {
       </ScrollView>
       {dirty ? (
         <View style={styles.saveBar}>
-          <Button label={tr(tr("পরিবর্তন সেভ করুন", "Save changes"), "Save changes")} icon="checkmark" onPress={save} loading={busy} style={{ flex: 1 }} />
-          <Button label={tr(tr("বাদ", "Discard"), "Discard")} tone="soft" onPress={() => setS(saved)} style={{ width: 80 }} />
+          <Button label={tr("পরিবর্তন সেভ করুন", "Save changes")} icon="checkmark" onPress={save} loading={busy} style={{ flex: 1 }} />
+          <Button label={tr("বাদ", "Discard")} tone="soft" onPress={() => setS(saved)} style={{ width: 80 }} />
         </View>
       ) : null}
     </KeyboardAvoidingView>
