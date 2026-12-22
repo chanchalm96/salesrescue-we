@@ -116,8 +116,15 @@ export default function Connections() {
 
   async function connectFacebook() {
     // Facebook doesn't allow its login inside an app's own web view, so this opens the phone's browser.
-    await WebBrowser.openBrowserAsync(`${SITE}/api/dashboard/messenger/connect`);
+    // ?app=1 makes the server send the shop back here (salesrescue://connections) instead of the web panel.
+    const r = await WebBrowser.openAuthSessionAsync(`${SITE}/api/dashboard/messenger/connect?app=1`, "salesrescue://connections");
     void load();
+    if (r.type === "success") {
+      const result = /messenger=([a-z]+)/.exec(r.url)?.[1] ?? "";
+      if (result === "connected") Alert.alert(tr("যুক্ত হয়েছে", "Connected"), tr("Facebook পেজ যুক্ত হয়েছে। Messenger-এর অর্ডার এখন নিজে থেকে লিডে আসবে।", "Your Facebook page is connected. Messenger orders now become leads by themselves."));
+      else if (result === "choose") Alert.alert(tr("পেজ বাছাই করুন", "Pick a page"), tr("নিচের তালিকা থেকে যে পেজটা চালু রাখতে চান সেটা চালু করুন।", "Turn on the page you want from the list below."));
+      else if (result && result !== "cancelled") Alert.alert(tr("যুক্ত হয়নি", "Not connected"), tr("আবার চেষ্টা করুন। না হলে সাপোর্টে জানান।", "Please try again, or tell support."));
+    }
   }
 
   async function togglePlatform(id: PlatformId) {

@@ -1,4 +1,4 @@
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
@@ -47,6 +47,20 @@ export default function MoreScreen() {
   const help: Item[] = [
     ...(lockRow ? [lockRow] : []),
     { icon: "chatbubbles", label: tr("সাহায্য দরকার?", "Need help?"), sub: tr("WhatsApp, ফোন, সমস্যা জানান", "WhatsApp, phone, report a problem"), bg: colors.greenSoft, fg: colors.green, route: "/support" },
+    {
+      icon: "share-social",
+      label: tr("অ্যাপ শেয়ার করুন", "Share the app"),
+      sub: tr("অন্য দোকানদার বন্ধুদের পাঠান", "Send it to other shop owners"),
+      bg: colors.brandSoft,
+      fg: colors.brand,
+      onPress: () =>
+        void Share.share({
+          message: tr(
+            "হারানো অর্ডার ফেরত আনুন, ফেক অর্ডার আটকান। আমি SalesRescue ব্যবহার করি, ১৪ দিন ফ্রি: https://salesrescue.com/app",
+            "Win back lost orders and stop fake ones. I use SalesRescue, 14 days free: https://salesrescue.com/app",
+          ),
+        }),
+    },
     { icon: "person-circle", label: tr("অ্যাকাউন্ট", "Account"), sub: tr("লোগো, পাসওয়ার্ড, অ্যাকাউন্ট মুছে ফেলা", "Logo, password, delete account"), bg: colors.soft2, fg: colors.muted, route: "/account" },
     {
       icon: "log-out",
