@@ -98,15 +98,15 @@ export function TrackCard({ track }: { track: TrackView }) {
             {t("দোকানে কল করুন", "Call the shop")}
           </a>
         ) : null}
-        {track.trackingCode ? (
+        {track.courierLink ? (
           <a
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-black/10 px-4 font-semibold text-ink"
-            href={`https://steadfast.com.bd/t/${encodeURIComponent(track.trackingCode)}`}
+            href={track.courierLink}
             target="_blank"
             rel="noreferrer"
           >
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            {t("Steadfast-এ দেখুন", "View on Steadfast")}
+            {t(`${track.courierName}-এ দেখুন`, `View on ${track.courierName}`)}
           </a>
         ) : null}
       </div>

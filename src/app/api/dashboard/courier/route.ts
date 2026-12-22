@@ -1,16 +1,21 @@
 import { connection } from "next/server";
 import { audit } from "@/lib/audit";
 import { requireStore } from "@/lib/auth";
-import { confirmedWaiting, connectSteadfast, courierSettings, disconnectCourier } from "@/lib/courier-booking";
+import { confirmedWaiting, connectPathao, connectSteadfast, courierSettings, disconnectCourier, pathaoPlaces, setPathaoStore } from "@/lib/courier-booking";
 import { appOrigin, HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { parcelPrefs, saveParcelPrefs } from "@/lib/parcel-notify";
 
-/** The shop's courier account for booking parcels (Steadfast). */
+/** The shop's courier account for booking parcels (Steadfast or Pathao). ?places=1[&city=ID] lists Pathao cities/zones. */
 export async function GET(request: Request) {
   await connection();
   try {
     const store = await requireStore();
-    const withBalance = new URL(request.url).searchParams.get("balance") === "1";
+    const params = new URL(request.url).searchParams;
+    if (params.get("places") === "1") {
+      const city = Number(params.get("city") ?? 0);
+      return json({ ok: true, places: await pathaoPlaces(store.id, Number.isInteger(city) && city > 0 ? city : null) });
+    }
+    const withBalance = params.get("balance") === "1";
     const [settings, waiting, prefs] = await Promise.all([
       courierSettings(store.id, appOrigin(request), withBalance),
       confirmedWaiting(store.id),
@@ -39,6 +44,20 @@ export async function POST(request: Request) {
     if (action === "disconnect") {
       await disconnectCourier(store.id);
       await audit({ actor: { type: "store", id: store.id, label: store.name }, action: "courier.disconnect", storeId: store.id }).catch(() => undefined);
+    } else if (action === "pathao-store") {
+      const id = Number(body.pathaoStoreId);
+      if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, "একটা স্টোর বাছাই করুন।");
+      await setPathaoStore(store.id, id);
+    } else if (action === "pathao") {
+      const clientId = textField(body.clientId, 200).trim();
+      const clientSecret = textField(body.clientSecret, 300).trim();
+      const username = textField(body.username, 200).trim();
+      const password = textField(body.password, 200);
+      if (!clientId || !clientSecret || !username || !password) {
+        throw new HttpError(400, "Pathao-র Client ID, Client Secret, লগইন ইমেইল আর পাসওয়ার্ড চারটাই দিন।");
+      }
+      await connectPathao(store.id, { clientId, clientSecret, username, password, storeId: null });
+      await audit({ actor: { type: "store", id: store.id, label: store.name }, action: "courier.connect", storeId: store.id, details: { provider: "pathao" } }).catch(() => undefined);
     } else {
       const apiKey = textField(body.apiKey, 200).trim();
       const secretKey = textField(body.secretKey, 200).trim();

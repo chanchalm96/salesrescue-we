@@ -4,7 +4,7 @@ import * as Clipboard from "expo-clipboard";
 import * as WebBrowser from "expo-web-browser";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
-import { Badge, Button, Card } from "@/components/ui";
+import { Badge, Button, Card, Chip } from "@/components/ui";
 import { api, errorText, SITE } from "@/lib/api";
 import { bn, taka, timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -18,6 +18,11 @@ type Courier = {
   webhookUrl: string;
   webhookToken: string | null;
   apiKeyHint: string | null;
+  provider: string | null;
+  usernameHint?: string | null;
+  pathaoStores?: { id: number; name: string; address: string; active: boolean }[] | null;
+  pathaoStoreId?: number | null;
+  pathaoStoresError?: string | null;
   waiting: number;
   parcelSms: boolean;
   ndrSms: boolean;
@@ -38,6 +43,11 @@ export default function Connections() {
   const [messenger, setMessenger] = useState<Messenger | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [secret, setSecret] = useState("");
+  const [choice, setChoice] = useState<"steadfast" | "pathao">("steadfast");
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const [pUser, setPUser] = useState("");
+  const [pPass, setPPass] = useState("");
   const [busy, setBusy] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -64,12 +74,20 @@ export default function Connections() {
   async function connectCourier() {
     setBusy("courier");
     try {
-      const next = await api<Courier>("/api/dashboard/courier", { body: { apiKey, secretKey: secret } });
+      const body =
+        choice === "pathao"
+          ? { action: "pathao", clientId: clientId.trim(), clientSecret: clientSecret.trim(), username: pUser.trim(), password: pPass }
+          : { apiKey, secretKey: secret };
+      const next = await api<Courier>("/api/dashboard/courier", { body });
       setCourier(next);
       setApiKey("");
       setSecret("");
+      setClientId("");
+      setClientSecret("");
+      setPPass("");
       void refresh();
-      Alert.alert(tr("যুক্ত হয়েছে", "Connected"), tr("Steadfast অ্যাকাউন্ট যুক্ত হয়েছে। এখন অর্ডার থেকেই পার্সেল পাঠাতে পারবেন।", "Steadfast is connected. You can now send parcels right from an order."));
+      const c = choice === "pathao" ? "Pathao" : "Steadfast";
+      Alert.alert(tr("যুক্ত হয়েছে", "Connected"), tr(`${c} অ্যাকাউন্ট যুক্ত হয়েছে। এখন অর্ডার থেকেই পার্সেল পাঠাতে পারবেন।`, `${c} is connected. You can now send parcels right from an order.`));
     } catch (e) {
       Alert.alert(tr("যুক্ত হয়নি", "Not connected"), errorText(e));
     } finally {
@@ -78,7 +96,8 @@ export default function Connections() {
   }
 
   function disconnectCourier() {
-    Alert.alert(tr("Steadfast বিচ্ছিন্ন করবেন?", "Disconnect Steadfast?"), tr("আগের পার্সেলের তথ্য থাকবে, তবে নতুন পার্সেল পাঠানো যাবে না।", "Past parcel data stays, but new parcels can't be sent."), [
+    const c = courier?.provider === "pathao" ? "Pathao" : "Steadfast";
+    Alert.alert(tr(`${c} বিচ্ছিন্ন করবেন?`, `Disconnect ${c}?`), tr("আগের পার্সেলের তথ্য থাকবে, তবে নতুন পার্সেল পাঠানো যাবে না।", "Past parcel data stays, but new parcels can't be sent."), [
       { text: tr("না", "No"), style: "cancel" },
       {
         text: tr("বিচ্ছিন্ন করুন", "Disconnect"),
@@ -93,6 +112,17 @@ export default function Connections() {
         },
       },
     ]);
+  }
+
+  async function chooseStore(id: number) {
+    setBusy("store");
+    try {
+      setCourier(await api<Courier>("/api/dashboard/courier", { body: { action: "pathao-store", pathaoStoreId: id } }));
+    } catch (e) {
+      Alert.alert(tr("হয়নি", "Failed"), errorText(e));
+    } finally {
+      setBusy("");
+    }
   }
 
   async function pref(key: "parcelSms" | "ndrSms" | "autoBook", value: boolean) {
@@ -189,13 +219,31 @@ export default function Connections() {
 
         {/* Courier */}
         <Card style={{ gap: 10 }}>
-          <Header icon="cube" color={colors.brand} title={tr("Steadfast কুরিয়ার", "Steadfast courier")} on={courier?.connected} />
+          <Header
+            icon="cube"
+            color={colors.brand}
+            title={courier?.connected ? tr(`${courier.provider === "pathao" ? "Pathao" : "Steadfast"} কুরিয়ার`, `${courier.provider === "pathao" ? "Pathao" : "Steadfast"} courier`) : tr("কুরিয়ার বুকিং", "Courier booking")}
+            on={courier?.connected}
+          />
           {courier?.connected ? (
             <>
               <Text style={styles.muted}>
-                API key {courier.apiKeyHint ?? ""}
+                {courier.provider === "pathao" ? courier.usernameHint ?? "" : `API key ${courier.apiKeyHint ?? ""}`}
                 {courier.balance !== null ? ` · ${tr("ব্যালান্স", "Balance")} ${taka(courier.balance)}` : ""}
               </Text>
+              {courier.provider === "pathao" && (courier.pathaoStores ?? []).filter((x) => x.active).length > 1 ? (
+                <>
+                  <Text style={styles.label}>{tr("কোন স্টোর থেকে পার্সেল যাবে", "Pickup store for parcels")}</Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                    {(courier.pathaoStores ?? [])
+                      .filter((x) => x.active)
+                      .map((x) => (
+                        <Chip key={x.id} label={x.name} active={courier.pathaoStoreId === x.id} onPress={() => void chooseStore(x.id)} />
+                      ))}
+                  </View>
+                </>
+              ) : null}
+              {courier.pathaoStoresError ? <Text style={styles.warn}>{courier.pathaoStoresError}</Text> : null}
               {courier.waiting > 0 ? (
                 <Pressable onPress={() => router.push("/parcels")} style={styles.notice}>
                   <Ionicons name="time" size={18} color={colors.amber} />
@@ -203,19 +251,54 @@ export default function Connections() {
                   <Ionicons name="chevron-forward" size={16} color={colors.amber} />
                 </Pressable>
               ) : null}
-              <Toggle title={tr("কল কনফার্ম হলেই পার্সেল বুক", "Book parcel when the call is confirmed")} sub={tr("'কনফার্ম' চাপলে নিজে থেকে Steadfast-এ যাবে", "Tapping 'Confirmed' sends it to Steadfast by itself")} value={courier.autoBook} onChange={(v) => void pref("autoBook", v)} />
+              <Toggle title={tr("কল কনফার্ম হলেই পার্সেল বুক", "Book parcel when the call is confirmed")} sub={tr("'কনফার্ম' চাপলে নিজে থেকে কুরিয়ারে যাবে", "Tapping 'Confirmed' sends it to the courier by itself")} value={courier.autoBook} onChange={(v) => void pref("autoBook", v)} />
               <Toggle title={tr("কাস্টমারকে পার্সেলের SMS", "Parcel SMS to customer")} sub={tr("পাঠানো হলে ট্র্যাকিং লিংকসহ SMS", "SMS with tracking link when sent")} value={courier.parcelSms} onChange={(v) => void pref("parcelSms", v)} />
               <Toggle title={tr("ডেলিভারি সমস্যায় SMS", "SMS on delivery problems")} sub={tr("হোল্ড বা ফেরত আসার সময় কাস্টমারকে জানাবে", "Tells the customer when it's on hold or coming back")} value={courier.ndrSms} onChange={(v) => void pref("ndrSms", v)} />
               {(courier.parcelSms || courier.ndrSms) && !courier.smsReady ? <Text style={styles.warn}>{tr("SMS যেতে হলে সেটিংসে SMS গেটওয়ে যুক্ত করুন।", "Add an SMS gateway in Settings for SMS to go.")}</Text> : null}
               <View style={styles.divider} />
               <Text style={styles.label}>{tr("ডেলিভারি আপডেট নিজে থেকে পেতে", "To get delivery updates by themselves")}</Text>
-              <Text style={styles.muted}>{tr("Steadfast প্যানেল → Settings → Webhook-এ এই দুটো বসান:", "Put these two in Steadfast panel → Settings → Webhook:")}</Text>
+              <Text style={styles.muted}>
+                {courier.provider === "pathao"
+                  ? tr("Pathao প্যানেল → Developer's API → Webhook Integration-এ এই দুটো বসান, সব ইভেন্ট চালু রাখুন:", "Put these two in Pathao panel → Developer's API → Webhook Integration, with all events on:")
+                  : tr("Steadfast প্যানেল → Settings → Webhook-এ এই দুটো বসান:", "Put these two in Steadfast panel → Settings → Webhook:")}
+              </Text>
               <CopyRow label="Callback URL" value={courier.webhookUrl} />
-              {courier.webhookToken ? <CopyRow label="Auth token" value={courier.webhookToken} secret /> : null}
+              {courier.webhookToken ? <CopyRow label={courier.provider === "pathao" ? "Secret" : "Auth token"} value={courier.webhookToken} secret /> : null}
               <Button label={tr("বিচ্ছিন্ন করুন", "Disconnect")} tone="soft" small onPress={disconnectCourier} />
             </>
           ) : (
             <>
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <Chip label="Steadfast" active={choice === "steadfast"} onPress={() => setChoice("steadfast")} />
+                <Chip label="Pathao" active={choice === "pathao"} onPress={() => setChoice("pathao")} />
+              </View>
+              {choice === "pathao" ? (
+                <>
+                  <Text style={styles.muted}>
+                    {tr(
+                      "merchant.pathao.com → Developer's API → Merchant API Credentials থেকে Client ID আর Client Secret দিন, সাথে Pathao-তে লগইনের ইমেইল আর পাসওয়ার্ড।",
+                      "From merchant.pathao.com → Developer's API → Merchant API Credentials, enter the Client ID and Client Secret, plus your Pathao login email and password.",
+                    )}
+                  </Text>
+                  <View style={styles.inputRow}>
+                    <TextInput value={clientId} onChangeText={setClientId} placeholder="Client ID" placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} style={styles.inputFlex} />
+                  </View>
+                  <View style={styles.inputRow}>
+                    <TextInput value={clientSecret} onChangeText={setClientSecret} placeholder="Client Secret" placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} secureTextEntry={!showKey} style={styles.inputFlex} />
+                  </View>
+                  <View style={styles.inputRow}>
+                    <TextInput value={pUser} onChangeText={setPUser} placeholder={tr("Pathao লগইন ইমেইল", "Pathao login email")} placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" style={styles.inputFlex} />
+                  </View>
+                  <View style={styles.inputRow}>
+                    <TextInput value={pPass} onChangeText={setPPass} placeholder={tr("Pathao পাসওয়ার্ড", "Pathao password")} placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} secureTextEntry={!showKey} style={styles.inputFlex} />
+                    <Pressable onPress={() => setShowKey(!showKey)} hitSlop={8}>
+                      <Ionicons name={showKey ? "eye-off" : "eye"} size={20} color={colors.muted} />
+                    </Pressable>
+                  </View>
+                  <Button label={tr("Pathao যুক্ত করুন", "Connect Pathao")} icon="link" onPress={connectCourier} loading={busy === "courier"} disabled={!clientId.trim() || !clientSecret.trim() || !pUser.trim() || !pPass} />
+                </>
+              ) : (
+              <>
               <Text style={styles.muted}>{tr("Steadfast প্যানেল → API-তে গিয়ে API key আর Secret key কপি করে এখানে দিন।", "In Steadfast panel → API, copy the API key and Secret key and put them here.")}</Text>
               <View style={styles.inputRow}>
                 <TextInput value={apiKey} onChangeText={setApiKey} placeholder="API key" placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} style={styles.inputFlex} />
@@ -236,6 +319,8 @@ export default function Connections() {
                 </Pressable>
               </View>
               <Button label={tr("Steadfast যুক্ত করুন", "Connect Steadfast")} icon="link" onPress={connectCourier} loading={busy === "courier"} disabled={!apiKey.trim() || !secret.trim()} />
+              </>
+              )}
             </>
           )}
         </Card>

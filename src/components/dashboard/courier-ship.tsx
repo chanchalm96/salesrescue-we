@@ -8,6 +8,15 @@ import { Check, ExternalLink, Link2, Printer, Truck, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 export const STEADFAST_COLOR = "#0F9D8A";
+export const PATHAO_COLOR = "#E3194F";
+
+export function courierLabel(provider: string | null | undefined): string {
+  return provider === "pathao" ? "Pathao" : "Steadfast";
+}
+
+export function courierColor(provider: string | null | undefined): string {
+  return provider === "pathao" ? PATHAO_COLOR : STEADFAST_COLOR;
+}
 
 type Tr = (bn: string, en: string) => string;
 
@@ -17,38 +26,107 @@ const AMBER = "bg-[#F59E0B]/15 text-[#FBBF24]";
 const TEAL = "bg-[#0F9D8A]/20 text-[#5EEAD4]";
 
 /** The chip on a lead for its parcel's courier status. */
-export function courierStatusBadge(status: string | null | undefined, tr: Tr): { label: string; className: string } {
+export function courierStatusBadge(status: string | null | undefined, tr: Tr, provider?: string | null): { label: string; className: string } {
+  const c = courierLabel(provider);
+  const label = (bn: string, en: string) => tr(bn.replace(/^Steadfast/, c), en.replace(/Steadfast/, c));
   switch (status ?? "") {
     case "booking":
       return { label: tr("কুরিয়ারে যাচ্ছে…", "Booking…"), className: TEAL };
     case "sent_elsewhere":
       return { label: tr("আগেই কুরিয়ারে পাঠানো", "Already sent to courier"), className: TEAL };
     case "in_review":
-      return { label: tr("Steadfast: রিভিউতে", "Steadfast: in review"), className: TEAL };
+      return { label: label("Steadfast: রিভিউতে", "Steadfast: in review"), className: TEAL };
     case "pending":
-      return { label: tr("Steadfast: পথে আছে", "Steadfast: on the way"), className: TEAL };
+      return { label: label("Steadfast: পথে আছে", "Steadfast: on the way"), className: TEAL };
     case "hold":
-      return { label: tr("Steadfast: হোল্ডে", "Steadfast: on hold"), className: AMBER };
+      return { label: label("Steadfast: হোল্ডে", "Steadfast: on hold"), className: AMBER };
     case "delivered_approval_pending":
     case "delivered":
-      return { label: tr("Steadfast: ডেলিভারি হয়েছে", "Steadfast: delivered"), className: GREEN };
+      return { label: label("Steadfast: ডেলিভারি হয়েছে", "Steadfast: delivered"), className: GREEN };
     case "partial_delivered_approval_pending":
     case "partial_delivered":
-      return { label: tr("Steadfast: আংশিক ডেলিভারি", "Steadfast: partly delivered"), className: AMBER };
+      return { label: label("Steadfast: আংশিক ডেলিভারি", "Steadfast: partly delivered"), className: AMBER };
     case "unknown_approval_pending":
     case "unknown":
-      return { label: tr("Steadfast: ডেলিভারি হয়নি, কল করুন", "Steadfast: not delivered, call"), className: AMBER };
+      return { label: label("Steadfast: ডেলিভারি হয়নি, কল করুন", "Steadfast: not delivered, call"), className: AMBER };
     case "cancelled_approval_pending":
-      return { label: tr("Steadfast: ফেরত আসছে, কল করুন", "Steadfast: returning, call"), className: RED };
+      return { label: label("Steadfast: ফেরত আসছে, কল করুন", "Steadfast: returning, call"), className: RED };
     case "cancelled":
-      return { label: tr("Steadfast: ফেরত/বাতিল", "Steadfast: returned"), className: RED };
+      return { label: label("Steadfast: ফেরত/বাতিল", "Steadfast: returned"), className: RED };
     default:
-      return { label: tr("Steadfast-এ পাঠানো", "Sent to Steadfast"), className: TEAL };
+      return { label: label("Steadfast-এ পাঠানো", "Sent to Steadfast"), className: TEAL };
   }
 }
 
-export function trackingUrl(code: string): string {
+export function trackingUrl(code: string, provider?: string | null): string {
+  if (provider === "pathao") return `https://merchant.pathao.com/tracking?consignment_id=${encodeURIComponent(code)}`;
   return `https://steadfast.com.bd/t/${encodeURIComponent(code)}`;
+}
+
+type Place = { id: number; name: string };
+
+/** Pathao only, optional: pick the city and zone yourself if Pathao can't read them from the address. */
+function PathaoPlacePicker({ cityId, zoneId, onChange }: { cityId: number | null; zoneId: number | null; onChange: (city: number | null, zone: number | null) => void }) {
+  const { tr, message } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [cities, setCities] = useState<Place[] | null>(null);
+  const [zoneList, setZoneList] = useState<{ city: number; places: Place[] } | null>(null);
+  const zones = zoneList && zoneList.city === cityId ? zoneList.places : null;
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!open || cities) return;
+    api<{ places: Place[] }>("/api/dashboard/courier?places=1")
+      .then((data) => setCities(data.places))
+      .catch((caught) => setError(caught instanceof Error ? caught.message : "তালিকা আনা যায়নি।"));
+  }, [open, cities]);
+
+  useEffect(() => {
+    if (!cityId) return;
+    api<{ places: Place[] }>(`/api/dashboard/courier?places=1&city=${cityId}`)
+      .then((data) => setZoneList({ city: cityId, places: data.places }))
+      .catch((caught) => setError(caught instanceof Error ? caught.message : "তালিকা আনা যায়নি।"));
+  }, [cityId]);
+
+  if (!open) {
+    return (
+      <button type="button" className="w-fit text-left text-xs font-semibold text-[#5EEAD4] underline-offset-2 hover:underline" onClick={() => setOpen(true)}>
+        {tr("শহর আর এলাকা নিজে বাছাই করুন (ঐচ্ছিক)", "Pick the city and zone yourself (optional)")}
+      </button>
+    );
+  }
+  return (
+    <div className="grid gap-2 rounded-2xl border border-white/10 p-3">
+      <p className="text-xs leading-5 text-[#94A3B8]">
+        {tr("না বাছলে Pathao ঠিকানা দেখে নিজেই শহর-এলাকা ধরে নেয়। ভুল ধরলে এখানে বাছাই করুন।", "If left empty, Pathao reads the city and zone from the address. Pick them here if it gets them wrong.")}
+      </p>
+      <label className="grid gap-1 text-sm font-semibold text-white">
+        {tr("শহর/জেলা", "City/district")}
+        <select className={darkField} value={cityId ?? ""} onChange={(event) => onChange(event.target.value ? Number(event.target.value) : null, null)}>
+          <option value="">{cities ? tr("— ঠিকানা থেকে ধরে নিক —", "— read from the address —") : tr("আনা হচ্ছে…", "Loading…")}</option>
+          {(cities ?? []).map((place) => (
+            <option key={place.id} value={place.id}>
+              {place.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {cityId ? (
+        <label className="grid gap-1 text-sm font-semibold text-white">
+          {tr("এলাকা/থানা", "Zone/thana")}
+          <select className={darkField} value={zoneId ?? ""} onChange={(event) => onChange(cityId, event.target.value ? Number(event.target.value) : null)}>
+            <option value="">{zones ? tr("— বাছাই করুন —", "— choose —") : tr("আনা হচ্ছে…", "Loading…")}</option>
+            {(zones ?? []).map((place) => (
+              <option key={place.id} value={place.id}>
+                {place.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {error ? <p className="text-xs text-[#FBBF24]">{message(error)}</p> : null}
+    </div>
+  );
 }
 
 /** What the rider collects: products + delivery − advance already paid. */
@@ -60,8 +138,21 @@ export function leadCod(lead: LeadView): number {
   return Math.max(0, Math.round(total - advance));
 }
 
-/** "Send to courier": shows what Steadfast will get, lets the owner fix it, then books. */
-export function CourierBookDialog({ lead, onClose, onDone }: { lead: LeadView; onClose: () => void; onDone: (lead: LeadView | null) => void }) {
+/** "Send to courier": shows what the courier will get, lets the owner fix it, then books. */
+export function CourierBookDialog({
+  lead,
+  provider,
+  onClose,
+  onDone,
+}: {
+  lead: LeadView;
+  provider?: string | null;
+  onClose: () => void;
+  onDone: (lead: LeadView | null) => void;
+}) {
+  const c = courierLabel(provider);
+  const [cityId, setCityId] = useState<number | null>(null);
+  const [zoneId, setZoneId] = useState<number | null>(null);
   const { tr, taka, message } = useI18n();
   const [name, setName] = useState(lead.customerName ?? "");
   const [phone, setPhone] = useState(lead.phoneNormalized ?? lead.phoneRaw ?? "");
@@ -96,7 +187,7 @@ export function CourierBookDialog({ lead, onClose, onDone }: { lead: LeadView; o
     try {
       const body = await api<{ lead: LeadView | null }>(`/api/dashboard/leads/${lead.id}/courier`, {
         method: "POST",
-        body: JSON.stringify({ name, phone, address, cod: cod === "" ? undefined : Number(cod), note }),
+        body: JSON.stringify({ name, phone, address, cod: cod === "" ? undefined : Number(cod), note, cityId, zoneId }),
       });
       setBooked(body.lead);
       onDone(body.lead);
@@ -119,7 +210,7 @@ export function CourierBookDialog({ lead, onClose, onDone }: { lead: LeadView; o
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="courier-book-title" className="text-lg font-semibold text-white">
-              {tr("Steadfast-এ পার্সেল বুক করুন", "Book the parcel with Steadfast")}
+              {tr(`${c}-এ পার্সেল বুক করুন`, `Book the parcel with ${c}`)}
             </h2>
             <p className="mt-1 text-sm text-[#94A3B8]">
               {tr("তথ্যগুলো একবার মিলিয়ে নিন। দরকার হলে এখানেই ঠিক করুন।", "Check the details once and fix anything here.")}
@@ -137,7 +228,7 @@ export function CourierBookDialog({ lead, onClose, onDone }: { lead: LeadView; o
               {tr("Consignment ID", "Consignment ID")}: <span className="font-numeric">{booked.courierConsignmentId}</span>
             </p>
             {booked.courierTrackingCode ? (
-              <a className="mt-2 inline-flex items-center gap-1.5 font-semibold underline" href={trackingUrl(booked.courierTrackingCode)} target="_blank" rel="noreferrer">
+              <a className="mt-2 inline-flex items-center gap-1.5 font-semibold underline" href={trackingUrl(booked.courierTrackingCode, booked.courierProvider ?? provider)} target="_blank" rel="noreferrer">
                 {tr("ট্র্যাকিং দেখুন", "Track the parcel")} <span className="font-numeric">{booked.courierTrackingCode}</span>
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
@@ -163,6 +254,16 @@ export function CourierBookDialog({ lead, onClose, onDone }: { lead: LeadView; o
                 <span className="text-xs font-normal text-[#FBBF24]">{tr("ঠিকানা অসম্পূর্ণ। এলাকা, থানা আর জেলা লিখুন, নইলে পার্সেল ফেরত আসতে পারে।", "The address looks incomplete. Add area, thana and district, or the parcel may come back.")}</span>
               ) : null}
             </label>
+            {provider === "pathao" ? (
+              <PathaoPlacePicker
+                cityId={cityId}
+                zoneId={zoneId}
+                onChange={(city, zone) => {
+                  setCityId(city);
+                  setZoneId(zone);
+                }}
+              />
+            ) : null}
             <label className="grid gap-1 text-sm font-semibold text-white">
               {tr("কাস্টমারের কাছ থেকে আদায় (COD, ৳)", "Collect from customer (COD, ৳)")}
               <input className={`${darkField} font-numeric`} inputMode="numeric" value={cod} onChange={(event) => setCod(event.target.value.replace(/[^\d]/g, ""))} />
@@ -194,7 +295,7 @@ export function CourierBookDialog({ lead, onClose, onDone }: { lead: LeadView; o
             <>
               <button type="button" className="glow-btn gap-1.5" disabled={pending || !phone.trim() || addressShort} onClick={() => void book()}>
                 <Truck className="h-4 w-4" aria-hidden="true" />
-                {pending ? tr("বুক করা হচ্ছে…", "Booking…") : tr("Steadfast-এ বুক করুন", "Book with Steadfast")}
+                {pending ? tr("বুক করা হচ্ছে…", "Booking…") : tr(`${c}-এ বুক করুন`, `Book with ${c}`)}
               </button>
               <button type="button" className="min-h-11 rounded-full border border-white/10 px-4 text-sm font-semibold text-white" onClick={onClose}>
                 {tr("বাতিল", "Cancel")}
@@ -213,6 +314,7 @@ type BulkResult = { id: string; ok: boolean; error?: string };
 export function CourierBulkBar({ refreshKey, onBooked }: { refreshKey: number; onBooked: () => void }) {
   const { tr, count, message } = useI18n();
   const [waiting, setWaiting] = useState(0);
+  const [provider, setProvider] = useState<string | null>(null);
   const [unprinted, setUnprinted] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
@@ -221,8 +323,11 @@ export function CourierBulkBar({ refreshKey, onBooked }: { refreshKey: number; o
 
   useEffect(() => {
     const controller = new AbortController();
-    api<{ connected: boolean; waiting: number }>("/api/dashboard/courier", { signal: controller.signal })
-      .then((data) => setWaiting(data.connected ? data.waiting : 0))
+    api<{ connected: boolean; waiting: number; provider: string | null }>("/api/dashboard/courier", { signal: controller.signal })
+      .then((data) => {
+        setWaiting(data.connected ? data.waiting : 0);
+        setProvider(data.provider);
+      })
       .catch(() => undefined);
     api<{ unprinted: number }>("/api/dashboard/labels", { signal: controller.signal })
       .then((data) => setUnprinted(data.unprinted))
@@ -270,7 +375,7 @@ export function CourierBulkBar({ refreshKey, onBooked }: { refreshKey: number; o
     );
   }
   return (
-    <section className={`${panel} p-4`} style={{ borderColor: `${STEADFAST_COLOR}66` }}>
+    <section className={`${panel} p-4`} style={{ borderColor: `${courierColor(provider)}66` }}>
       {waiting > 0 ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex items-center gap-2 text-sm font-semibold text-white">
@@ -279,7 +384,7 @@ export function CourierBulkBar({ refreshKey, onBooked }: { refreshKey: number; o
           </p>
           {confirming ? (
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-semibold text-white disabled:opacity-60" style={{ background: STEADFAST_COLOR }} disabled={pending} onClick={() => void sendAll()}>
+              <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-semibold text-white disabled:opacity-60" style={{ background: courierColor(provider) }} disabled={pending} onClick={() => void sendAll()}>
                 {pending ? tr("পাঠানো হচ্ছে…", "Sending…") : tr(`হ্যাঁ, ${count(Math.min(waiting, 30))}টা পাঠান`, `Yes, send ${Math.min(waiting, 30)}`)}
               </button>
               <button type="button" className="min-h-11 rounded-full border border-white/10 px-4 text-sm font-semibold text-white" disabled={pending} onClick={() => setConfirming(false)}>
@@ -289,9 +394,9 @@ export function CourierBulkBar({ refreshKey, onBooked }: { refreshKey: number; o
           ) : (
             <div className="flex flex-wrap gap-2">
               {labelsLink}
-              <button type="button" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white" style={{ background: STEADFAST_COLOR }} onClick={() => setConfirming(true)}>
+              <button type="button" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white" style={{ background: courierColor(provider) }} onClick={() => setConfirming(true)}>
                 <Truck className="h-4 w-4" aria-hidden="true" />
-                {tr("সব Steadfast-এ পাঠান", "Send all to Steadfast")}
+                {tr(`সব ${courierLabel(provider)}-এ পাঠান`, `Send all to ${courierLabel(provider)}`)}
               </button>
             </div>
           )}
@@ -377,7 +482,7 @@ export function CourierChip({ lead }: { lead: LeadView }) {
 function CourierChipInner({ lead }: { lead: LeadView }) {
   const { tr } = useI18n();
   if (lead.courierConsignmentId || lead.courierStatus === "booking" || lead.courierStatus === "sent_elsewhere") {
-    const badge = courierStatusBadge(lead.courierStatus, tr);
+    const badge = courierStatusBadge(lead.courierStatus, tr, lead.courierProvider);
     const inner = (
       <>
         <Truck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -387,7 +492,7 @@ function CourierChipInner({ lead }: { lead: LeadView }) {
     return lead.courierTrackingCode ? (
       <a
         className={`inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold underline-offset-2 hover:underline ${badge.className}`}
-        href={trackingUrl(lead.courierTrackingCode)}
+        href={trackingUrl(lead.courierTrackingCode, lead.courierProvider)}
         target="_blank"
         rel="noreferrer"
         title={tr(`ট্র্যাকিং: ${lead.courierTrackingCode}`, `Tracking: ${lead.courierTrackingCode}`)}

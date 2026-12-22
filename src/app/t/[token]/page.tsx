@@ -46,6 +46,8 @@ async function TrackGate({ params }: { params: Promise<{ token: string }> }) {
     cod: track.cod,
     status: track.status,
     trackingCode: track.trackingCode,
+    courierLink: track.courierLink,
+    courierName: track.courierName,
     bookedAt: track.bookedAt,
     statusAt: track.statusAt,
   };

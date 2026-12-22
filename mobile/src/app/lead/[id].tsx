@@ -13,6 +13,8 @@ import {
   STATUS_LABEL,
   cachedLead,
   courierLabel,
+  courierName,
+  courierTrackUrl,
   leadCod,
   ratioOf,
   updateCachedLead,
@@ -134,6 +136,7 @@ export default function LeadDetail() {
   const items = lead.cartItems ?? [];
   const cod = leadCod(lead);
   const closedOrBlocked = lead.status === "closed" || lead.status === "blocked";
+  const provider = typeof store?.courierBooking === "string" ? store.courierBooking : null;
 
   function bookCourier() {
     setBookOpen(true);
@@ -298,7 +301,7 @@ export default function LeadDetail() {
           <Text style={styles.section}>{tr("কুরিয়ার", "Courier")}</Text>
           {lead.courierConsignmentId || lead.courierStatus === "sent_elsewhere" ? (
             <>
-              <Badge label={courierLabel(lead.courierStatus).text} tone={courierLabel(lead.courierStatus).tone} />
+              <Badge label={courierLabel(lead.courierStatus, lead.courierProvider).text} tone={courierLabel(lead.courierStatus, lead.courierProvider).tone} />
               {lead.courierConsignmentId ? <Info icon="cube" text={`Consignment ${lead.courierConsignmentId}`} /> : null}
               {lead.courierCod ? <Info icon="cash" text={tr(`রাইডার নেবে ${taka(lead.courierCod)}`, `Rider collects ${taka(lead.courierCod)}`)} /> : null}
               {lead.courierTrackingCode ? (
@@ -307,7 +310,7 @@ export default function LeadDetail() {
                   icon="open-outline"
                   tone="outline"
                   small
-                  onPress={() => Linking.openURL(`https://steadfast.com.bd/t/${encodeURIComponent(lead.courierTrackingCode!)}`)}
+                  onPress={() => Linking.openURL(courierTrackUrl(lead.courierTrackingCode!, lead.courierProvider))}
                 />
               ) : null}
               {lead.courierConsignmentId ? (
@@ -321,7 +324,7 @@ export default function LeadDetail() {
             <>
               {lead.courierError ? <Text style={{ color: colors.red }}>{lead.courierError}</Text> : null}
               <Text style={styles.muted}>{tr(`রাইডার নেবে ${taka(cod)}`, `Rider collects ${taka(cod)}`)}</Text>
-              <Button label={tr("Steadfast-এ পাঠান", "Send to Steadfast")} icon="cube" onPress={bookCourier} loading={busy === "courier"} disabled={closedOrBlocked} />
+              <Button label={tr(`${courierName(provider)}-এ পাঠান`, `Send to ${courierName(provider)}`)} icon="cube" onPress={bookCourier} loading={busy === "courier"} disabled={closedOrBlocked} />
               <Button label={tr("অন্যভাবে পাঠিয়েছি", "Sent another way")} tone="soft" small onPress={() => void patch("elsewhere", { courierSentElsewhere: true })} loading={busy === "elsewhere"} />
             </>
           )}
@@ -369,6 +372,7 @@ export default function LeadDetail() {
       <WaPicker target={wa ? { phone, name: lead.customerName, product: lead.productSummary, price: lead.cartValue } : null} onClose={() => setWa(false)} />
       <CourierBookSheet<Lead>
         leadId={lead.id}
+        provider={provider}
         visible={bookOpen}
         initial={{ name: lead.customerName ?? "", phone, address: lead.address ?? "", cod }}
         onClose={() => setBookOpen(false)}

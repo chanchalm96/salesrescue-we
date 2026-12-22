@@ -374,6 +374,7 @@ export function DashboardApp({
               storeName={store.name}
               wooOrders={Boolean(store.wooOrders)}
               courierBooking={Boolean(store.courierBooking)}
+              courierProvider={store.courierBooking ?? null}
               manualOpen={leadOpen}
               onManualOpenChange={setLeadOpen}
               onChanged={() => setRefreshKey((value) => value + 1)}

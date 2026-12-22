@@ -2,7 +2,7 @@
 
 import { OrderLinkBar } from "@/components/dashboard/order-link-bar";
 import { CourierDetailDialog } from "@/components/dashboard/courier-detail";
-import { CourierBookDialog, CourierBulkBar, CourierChip, STEADFAST_COLOR } from "@/components/dashboard/courier-ship";
+import { CourierBookDialog, CourierBulkBar, CourierChip, courierColor } from "@/components/dashboard/courier-ship";
 import { WOO_CANCELLED_STATUSES, wooStatusSent } from "@/lib/woo-status";
 import { useI18n } from "@/components/dashboard/prefs";
 import { api } from "@/lib/api-client";
@@ -123,6 +123,7 @@ export function LeadsTab({
   storeName = "",
   wooOrders = false,
   courierBooking = false,
+  courierProvider = null,
   manualOpen = false,
   onManualOpenChange,
   onChanged,
@@ -135,6 +136,7 @@ export function LeadsTab({
   wooOrders?: boolean;
   /** A courier account is connected: show "Send to courier". */
   courierBooking?: boolean;
+  courierProvider?: string | null;
   manualOpen?: boolean;
   onManualOpenChange?: (open: boolean) => void;
   onChanged?: () => void;
@@ -409,8 +411,8 @@ export function LeadsTab({
       {status === "delivery_issue" ? (
         <p className="rounded-xl border border-[#EF4444]/25 bg-[#EF4444]/10 px-4 py-3 text-sm leading-6 text-[#FCA5A5]">
           {tr(
-            "কুরিয়ার এই পার্সেলগুলো ডেলিভারি দিতে পারেনি। পার্সেল ফেরত আসার আগে কাস্টমারকে কল করুন, তারপর Steadfast-এ আবার ডেলিভারির অনুরোধ দিন।",
-            "The courier couldn't deliver these parcels. Call the customer before the parcel comes back, then ask Steadfast to try again.",
+            "কুরিয়ার এই পার্সেলগুলো ডেলিভারি দিতে পারেনি। পার্সেল ফেরত আসার আগে কাস্টমারকে কল করুন, তারপর কুরিয়ারকে আবার ডেলিভারির অনুরোধ দিন।",
+            "The courier couldn't deliver these parcels. Call the customer before the parcel comes back, then ask the courier to try again.",
           )}
         </p>
       ) : null}
@@ -537,6 +539,7 @@ export function LeadsTab({
       {shipLead ? (
         <CourierBookDialog
           lead={shipLead}
+          provider={courierProvider}
           onClose={closeShip}
           onDone={(updated) => {
             if (updated) updateLocal(updated);
@@ -758,7 +761,7 @@ export function LeadsTab({
                   <button
                     type="button"
                     className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-white"
-                    style={{ background: STEADFAST_COLOR, color: "#ffffff" }}
+                    style={{ background: courierColor(courierProvider), color: "#ffffff" }}
                     onClick={() => setShipLead(lead)}
                   >
                     <Truck className="h-4 w-4" aria-hidden="true" />
@@ -1029,7 +1032,7 @@ function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) 
       {courierNote ? (
         <p className={`mt-2 rounded-xl px-3 py-2 text-xs leading-5 ${courierNote.booked ? "bg-[#10B981]/10 text-[#34D399]" : "bg-[#F59E0B]/10 text-[#FBBF24]"}`}>
           {courierNote.booked
-            ? tr("পার্সেল নিজে থেকে Steadfast-এ বুক হয়ে গেছে।", "The parcel was booked with Steadfast automatically.")
+            ? tr("পার্সেল নিজে থেকে কুরিয়ারে বুক হয়ে গেছে।", "The parcel was booked with the courier automatically.")
             : `${tr("পার্সেল নিজে থেকে বুক হয়নি:", "The parcel was not booked automatically:")} ${message(courierNote.error ?? "")}`}
         </p>
       ) : null}

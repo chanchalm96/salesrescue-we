@@ -131,12 +131,12 @@ export function MoneyTab({ onConnections }: { onConnections: () => void }) {
               <p className="font-semibold text-white">{tr("COD টাকার হিসাব নিজে থেকে হবে", "Your COD money, counted for you")}</p>
               <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
                 {tr(
-                  "Steadfast অ্যাকাউন্ট যুক্ত করে লিড থেকে পার্সেল পাঠালে এখানে দেখবেন কুরিয়ারের কাছে আপনার কত টাকা জমা, কত পার্সেল পথে আছে, ফেরতে কত খরচ হলো আর মাস শেষে আসল লাভ কত।",
-                  "Connect Steadfast and send parcels from your leads. You'll see how much money the courier is holding, what's on the way, what returns cost, and your real profit each month.",
+                  "Steadfast বা Pathao অ্যাকাউন্ট যুক্ত করে লিড থেকে পার্সেল পাঠালে এখানে দেখবেন কুরিয়ারের কাছে আপনার কত টাকা জমা, কত পার্সেল পথে আছে, ফেরতে কত খরচ হলো আর মাস শেষে আসল লাভ কত।",
+                  "Connect Steadfast or Pathao and send parcels from your leads. You'll see how much money the courier is holding, what's on the way, what returns cost, and your real profit each month.",
                 )}
               </p>
               <button type="button" className={`${quietBtn} mt-3`} onClick={onConnections}>
-                {tr("Steadfast যুক্ত করুন", "Connect Steadfast")}
+                {tr("কুরিয়ার যুক্ত করুন", "Connect a courier")}
               </button>
             </div>
           </div>
@@ -496,8 +496,8 @@ function ProfitCard({
                 </div>
                 <p className="text-xs leading-5 text-[#94A3B8]">
                   {tr(
-                    "Steadfast ওয়েবহুক চালু থাকলে প্রতিটা পার্সেলের আসল চার্জ নিজে থেকে আসে। ডেলিভারি চার্জের হার শুধু তখনই কাজে লাগে যখন আসল চার্জ জানা নেই।",
-                    "With the Steadfast webhook on, each parcel's real charge comes in by itself. These rates are only used when it isn't known.",
+                    "কুরিয়ারের ওয়েবহুক চালু থাকলে প্রতিটা পার্সেলের আসল চার্জ নিজে থেকে আসে। ডেলিভারি চার্জের হার শুধু তখনই কাজে লাগে যখন আসল চার্জ জানা নেই।",
+                    "With the courier webhook on, each parcel's real charge comes in by itself. These rates are only used when it isn't known.",
                   )}
                 </p>
                 <button type="submit" className={`${quietBtn} w-fit`} disabled={busy === "costs"}>

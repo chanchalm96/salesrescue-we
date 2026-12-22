@@ -7,6 +7,17 @@ import { findLead, PLACED_STATUS_SQL, type LeadRecord } from "@/lib/leads";
 import { normalizeBdPhone } from "@/lib/phone";
 import { DELIVERY_ISSUE_STATUSES, newTrackToken, notifyDeliveryIssue, notifyParcelSent } from "@/lib/parcel-notify";
 import { pushToStore } from "@/lib/push";
+import {
+  PathaoError,
+  pathaoCities,
+  pathaoCreateOrder,
+  pathaoOrderStatus,
+  pathaoStores,
+  pathaoZones,
+  type PathaoKeys,
+  type PathaoPlace,
+  type PathaoStore,
+} from "@/lib/pathao";
 import { seal, unseal } from "@/lib/seal";
 import {
   SteadfastError,
@@ -19,7 +30,7 @@ import type { StoreRecord } from "@/lib/stores";
 import { NOT_WOO_SENT_SQL, wooStatusSent } from "@/lib/woo-status";
 
 /**
- * Booking a lead's parcel with the shop's own courier account (Steadfast for now).
+ * Booking a lead's parcel with the shop's own courier account (Steadfast or Pathao, one at a time).
  *
  * The shop's keys are stored encrypted. A lead is "claimed" (courier_status = 'booking') before the
  * courier is called, so two clicks can't book it twice; the invoice is derived from the lead id, so
@@ -39,7 +50,25 @@ export const SENT_ELSEWHERE = "sent_elsewhere";
 /** Steadfast statuses after which the parcel no longer moves. */
 export const FINAL_COURIER_STATUSES = new Set(["delivered", "partial_delivered", "cancelled"]);
 
-type CourierRow = { provider: string | null; keys: SteadfastKeys | null; webhookToken: string | null };
+export type CourierProvider = "steadfast" | "pathao";
+
+export const COURIER_NAMES: Record<CourierProvider, string> = { steadfast: "Steadfast", pathao: "Pathao" };
+
+export function courierName(provider: string | null | undefined): string {
+  return provider === "pathao" ? "Pathao" : "Steadfast";
+}
+
+type CourierRow = {
+  provider: CourierProvider | null;
+  keys: SteadfastKeys | null;
+  pathao: PathaoKeys | null;
+  webhookToken: string | null;
+};
+
+/** Either courier's error type, so callers can tell "wrong keys" from "courier down". */
+function isCourierError(error: unknown): error is SteadfastError | PathaoError {
+  return error instanceof SteadfastError || error instanceof PathaoError;
+}
 
 async function loadCourier(storeId: string): Promise<CourierRow> {
   const rows = (await getSql().query(
@@ -47,32 +76,58 @@ async function loadCourier(storeId: string): Promise<CourierRow> {
     [storeId],
   )) as Record<string, unknown>[];
   const row = rows[0] ?? {};
+  const rawProvider = (row.courier_booking_provider as string | null) ?? null;
+  const provider: CourierProvider | null = rawProvider === "steadfast" || rawProvider === "pathao" ? rawProvider : null;
   let keys: SteadfastKeys | null = null;
+  let pathao: PathaoKeys | null = null;
   const opened = unseal(row.courier_booking_keys as string | null, KEYS_PURPOSE);
   if (opened) {
     try {
-      const parsed = JSON.parse(opened) as Partial<SteadfastKeys>;
-      if (parsed.apiKey && parsed.secretKey) keys = { apiKey: parsed.apiKey, secretKey: parsed.secretKey };
+      const parsed = JSON.parse(opened) as Partial<SteadfastKeys & PathaoKeys>;
+      if (provider === "pathao") {
+        if (parsed.clientId && parsed.clientSecret && parsed.username && parsed.password) {
+          pathao = {
+            clientId: parsed.clientId,
+            clientSecret: parsed.clientSecret,
+            username: parsed.username,
+            password: parsed.password,
+            storeId: typeof parsed.storeId === "number" ? parsed.storeId : null,
+          };
+        }
+      } else if (parsed.apiKey && parsed.secretKey) {
+        keys = { apiKey: parsed.apiKey, secretKey: parsed.secretKey };
+      }
     } catch {
       keys = null;
+      pathao = null;
     }
   }
   return {
-    provider: (row.courier_booking_provider as string | null) ?? null,
+    provider,
     keys,
+    pathao,
     webhookToken: unseal(row.courier_webhook_token as string | null, TOKEN_PURPOSE),
   };
 }
 
 export type CourierSettingsView = {
-  provider: string | null;
+  provider: CourierProvider | null;
   connected: boolean;
   balance: number | null;
   balanceError: string | null;
   webhookUrl: string;
   webhookToken: string | null;
   apiKeyHint: string | null;
+  /** Pathao only: the login's pickup stores (when asked for) and the one parcels go from. */
+  pathaoStores: PathaoStore[] | null;
+  pathaoStoreId: number | null;
+  pathaoStoresError: string | null;
+  usernameHint: string | null;
 };
+
+function connectedKeys(courier: CourierRow): boolean {
+  return courier.provider === "pathao" ? Boolean(courier.pathao) : courier.provider === "steadfast" ? Boolean(courier.keys) : false;
+}
 
 function hint(value: string): string {
   return value.length <= 6 ? "••••" : `${value.slice(0, 3)}••••${value.slice(-3)}`;
@@ -80,24 +135,38 @@ function hint(value: string): string {
 
 export async function courierSettings(storeId: string, origin: string, withBalance: boolean): Promise<CourierSettingsView> {
   const courier = await loadCourier(storeId);
-  const connected = Boolean(courier.provider && courier.keys);
+  const connected = connectedKeys(courier);
   let balance: number | null = null;
   let balanceError: string | null = null;
-  if (connected && withBalance && courier.keys) {
+  if (connected && withBalance && courier.provider === "steadfast" && courier.keys) {
     try {
       balance = await steadfastBalance(courier.keys);
     } catch (error) {
       balanceError = error instanceof Error ? error.message : "ব্যালান্স আনা যায়নি।";
     }
   }
+  let stores: PathaoStore[] | null = null;
+  let storesError: string | null = null;
+  if (connected && withBalance && courier.provider === "pathao" && courier.pathao) {
+    try {
+      stores = await pathaoStores(courier.pathao);
+    } catch (error) {
+      storesError = error instanceof Error ? error.message : "Pathao-র স্টোর আনা যায়নি।";
+    }
+  }
+  const path = courier.provider === "pathao" ? "pathao" : "steadfast";
   return {
     provider: connected ? courier.provider : null,
     connected,
     balance,
     balanceError,
-    webhookUrl: `${origin.replace(/\/$/, "")}/api/webhooks/steadfast/${storeId}`,
+    webhookUrl: `${origin.replace(/\/$/, "")}/api/webhooks/${path}/${storeId}`,
     webhookToken: connected ? courier.webhookToken : null,
     apiKeyHint: courier.keys ? hint(courier.keys.apiKey) : null,
+    pathaoStores: stores,
+    pathaoStoreId: courier.pathao?.storeId ?? null,
+    pathaoStoresError: storesError,
+    usernameHint: courier.pathao ? hint(courier.pathao.username) : null,
   };
 }
 
@@ -117,6 +186,62 @@ export async function connectSteadfast(storeId: string, keys: SteadfastKeys): Pr
     [storeId, seal(JSON.stringify(keys), KEYS_PURPOSE), seal(token, TOKEN_PURPOSE)],
   );
   return balance;
+}
+
+/**
+ * Logs in to Pathao with the shop's details first, so a typo is caught here. Picks the pickup store
+ * the shop chose, else Pathao's default store, else the first active one.
+ */
+export async function connectPathao(storeId: string, keys: PathaoKeys): Promise<PathaoStore[]> {
+  let stores: PathaoStore[];
+  try {
+    stores = await pathaoStores(keys);
+  } catch (error) {
+    if (error instanceof PathaoError) throw new HttpError(400, error.message);
+    throw error;
+  }
+  const active = stores.filter((store) => store.active);
+  if (!active.length) throw new HttpError(400, "Pathao অ্যাকাউন্টে কোনো চালু স্টোর নেই। আগে Pathao প্যানেলে একটা স্টোর বানান।");
+  const chosen =
+    active.find((store) => store.id === keys.storeId) ?? active.find((store) => store.isDefault) ?? active[0];
+  const current = await loadCourier(storeId);
+  const token = current.webhookToken ?? randomBytes(24).toString("hex");
+  const saved: PathaoKeys = { ...keys, storeId: chosen.id };
+  await getSql().query(
+    `UPDATE stores SET courier_booking_provider = 'pathao', courier_booking_keys = $2, courier_webhook_token = $3 WHERE id = $1`,
+    [storeId, seal(JSON.stringify(saved), KEYS_PURPOSE), seal(token, TOKEN_PURPOSE)],
+  );
+  return stores;
+}
+
+/** Changes which Pathao pickup store parcels are booked from. */
+export async function setPathaoStore(storeId: string, pathaoStoreId: number): Promise<void> {
+  const courier = await loadCourier(storeId);
+  if (courier.provider !== "pathao" || !courier.pathao) throw new HttpError(400, "Pathao যুক্ত নেই।");
+  let stores: PathaoStore[];
+  try {
+    stores = await pathaoStores(courier.pathao);
+  } catch (error) {
+    if (error instanceof PathaoError) throw new HttpError(400, error.message);
+    throw error;
+  }
+  if (!stores.some((store) => store.id === pathaoStoreId && store.active)) throw new HttpError(400, "এই স্টোরটা Pathao-তে চালু নেই।");
+  await getSql().query(`UPDATE stores SET courier_booking_keys = $2 WHERE id = $1`, [
+    storeId,
+    seal(JSON.stringify({ ...courier.pathao, storeId: pathaoStoreId }), KEYS_PURPOSE),
+  ]);
+}
+
+/** Pathao's cities, or a city's zones, for the booking form's optional pickers. */
+export async function pathaoPlaces(storeId: string, cityId?: number | null): Promise<PathaoPlace[]> {
+  const courier = await loadCourier(storeId);
+  if (courier.provider !== "pathao" || !courier.pathao) throw new HttpError(400, "Pathao যুক্ত নেই।");
+  try {
+    return cityId ? await pathaoZones(courier.pathao, cityId) : await pathaoCities(courier.pathao);
+  } catch (error) {
+    if (error instanceof PathaoError) throw new HttpError(error.auth ? 400 : 502, error.message);
+    throw error;
+  }
 }
 
 export async function disconnectCourier(storeId: string): Promise<void> {
@@ -146,13 +271,23 @@ export function courierBlocker(lead: LeadRecord): string | null {
   return null;
 }
 
-export type BookingInput = { name?: string; phone?: string; address?: string; cod?: number; note?: string | null };
+export type BookingInput = {
+  name?: string;
+  phone?: string;
+  address?: string;
+  cod?: number;
+  note?: string | null;
+  /** Pathao only, optional: Pathao works out the city and zone from the address when these are left out. */
+  cityId?: number | null;
+  zoneId?: number | null;
+};
 
 export async function bookLeadCourier(store: StoreRecord, leadId: string, input: BookingInput = {}): Promise<LeadRecord | null> {
   const courier = await loadCourier(store.id);
-  if (courier.provider !== "steadfast" || !courier.keys) {
-    throw new HttpError(400, "কুরিয়ার অ্যাকাউন্ট যুক্ত নেই। কানেকশন হাবে Steadfast-এর API Key বসান।");
+  if (!courier.provider || !connectedKeys(courier)) {
+    throw new HttpError(400, "কুরিয়ার অ্যাকাউন্ট যুক্ত নেই। কানেকশন হাবে Steadfast বা Pathao যুক্ত করুন।");
   }
+  const provider = courier.provider;
   const lead = await findLead(store.id, leadId);
   if (!lead) throw new HttpError(404, "লিড পাওয়া যায়নি।");
   if (lead.courierConsignmentId) throw new HttpError(409, "এই লিড আগেই কুরিয়ারে পাঠানো হয়েছে।");
@@ -170,23 +305,34 @@ export async function bookLeadCourier(store: StoreRecord, leadId: string, input:
 
   const sql = getSql();
   const claimed = (await sql.query(
-    `UPDATE leads SET courier_status = 'booking', courier_error = NULL, courier_provider = 'steadfast', updated_at = now()
+    `UPDATE leads SET courier_status = 'booking', courier_error = NULL, courier_provider = $3, updated_at = now()
      WHERE id = $2 AND store_id = $1 AND courier_consignment_id IS NULL
        AND (courier_status IS DISTINCT FROM 'booking' OR updated_at < now() - interval '2 minutes')
      RETURNING id`,
-    [store.id, leadId],
+    [store.id, leadId, provider],
   )) as unknown[];
   if (!claimed.length) throw new HttpError(409, "এই লিড এখন কুরিয়ারে পাঠানো হচ্ছে। একটু পর রিফ্রেশ করুন।");
 
   try {
-    const parcel = await steadfastCreateOrder(courier.keys, {
-      invoice: courierInvoice(lead.id),
-      name,
-      phone,
-      address,
-      cod,
-      note,
-    });
+    const parcel =
+      provider === "pathao" && courier.pathao
+        ? await (async () => {
+            const items = lead.cartItems;
+            const booked = await pathaoCreateOrder(courier.pathao!, {
+              merchantOrderId: courierInvoice(lead.id),
+              name,
+              phone,
+              address,
+              cod,
+              note,
+              description: (lead.productSummary ?? items.map((item) => `${item.name} x${item.qty}`).join(", ")) || null,
+              quantity: items.reduce((sum, item) => sum + item.qty, 0) || 1,
+              cityId: input.cityId ?? null,
+              zoneId: input.zoneId ?? null,
+            });
+            return { consignmentId: booked.consignmentId, trackingCode: booked.consignmentId, status: booked.status, charge: booked.deliveryFee };
+          })()
+        : { ...(await steadfastCreateOrder(courier.keys!, { invoice: courierInvoice(lead.id), name, phone, address, cod, note })), charge: null as number | null };
     await sql.query(
       `UPDATE leads SET courier_consignment_id = $3, courier_tracking_code = $4, courier_status = $5, courier_cod = $6,
          courier_booked_at = now(), courier_status_at = now(), courier_error = NULL,
@@ -198,6 +344,9 @@ export async function bookLeadCourier(store: StoreRecord, leadId: string, input:
        WHERE id = $2 AND store_id = $1`,
       [store.id, lead.id, parcel.consignmentId.slice(0, 40), parcel.trackingCode.slice(0, 60) || null, parcel.status.slice(0, 40), cod, input.name ? name : "", address.slice(0, 500), newTrackToken()],
     );
+    if (parcel.charge !== null && parcel.charge >= 0) {
+      await sql.query(`UPDATE leads SET courier_charge = $3 WHERE id = $2 AND store_id = $1`, [store.id, lead.id, Math.round(parcel.charge)]);
+    }
     void notifyParcelSent(store.id, lead.id);
   } catch (error) {
     const text = error instanceof Error ? error.message : "কুরিয়ারে পাঠানো যায়নি।";
@@ -206,7 +355,7 @@ export async function bookLeadCourier(store: StoreRecord, leadId: string, input:
       lead.id,
       text.slice(0, 300),
     ]);
-    if (error instanceof SteadfastError) throw new HttpError(error.auth ? 400 : 502, text);
+    if (isCourierError(error)) throw new HttpError(error.auth ? 400 : 502, text);
     throw error;
   }
   return findLead(store.id, lead.id);
@@ -246,9 +395,9 @@ export async function bookConfirmedLeads(store: StoreRecord): Promise<{ results:
     } catch (error) {
       const text = error instanceof Error ? error.message : "পাঠানো যায়নি।";
       results.push({ id: String(row.id), ok: false, error: text });
-      // Wrong keys or Steadfast down: the rest would fail the same way.
+      // Wrong keys or the courier down: the rest would fail the same way.
       if (error instanceof HttpError && error.status !== 400) break;
-      if (/API Key|Secret Key|পৌঁছানো যায়নি/.test(text)) break;
+      if (/API Key|Secret Key|Client ID|অনুমতি দেয়নি|পৌঁছানো যায়নি|কোন স্টোর/.test(text)) break;
     }
   }
   return { results, remaining: Math.max(0, rows.length - batch.length) };
@@ -319,7 +468,7 @@ export async function applyCourierStatus(
   const rows = (await getSql().query(
     `UPDATE leads SET courier_status = $3, courier_status_at = now(), updated_at = now()
      WHERE store_id = $1 AND courier_consignment_id = $2 AND courier_status IS DISTINCT FROM $3
-     RETURNING id, customer_name, phone_normalized, courier_cod`,
+     RETURNING id, customer_name, phone_normalized, courier_cod, courier_provider`,
     [storeId, consignmentId, status],
   )) as Record<string, unknown>[];
   const row = rows[0];
@@ -336,7 +485,7 @@ export async function applyCourierStatus(
     const who = String(row.customer_name || row.phone_normalized || "");
     const cod = Number(row.courier_cod ?? 0);
     void pushToStore(storeId, {
-      title: `Steadfast: ${label}`,
+      title: `${courierName(row.courier_provider as string | null)}: ${label}`,
       body: [who, cod > 0 ? `৳${cod.toLocaleString("en-US")}` : ""].filter(Boolean).join(" · "),
       url: "/dashboard?tab=leads&source=push",
       tag: `courier-${String(row.id)}`,
@@ -355,10 +504,16 @@ export async function storeWebhookToken(storeId: string): Promise<string | null>
   return courier.provider ? courier.webhookToken : null;
 }
 
+function parcelStatus(courier: CourierRow, consignmentId: string): Promise<string | null> {
+  if (courier.provider === "pathao" && courier.pathao) return pathaoOrderStatus(courier.pathao, consignmentId);
+  if (courier.provider === "steadfast" && courier.keys) return steadfastStatus(courier.keys, consignmentId);
+  return Promise.resolve(null);
+}
+
 const lastRefresh = new Map<string, number>();
 
 /**
- * Fallback for shops that didn't set up the webhook: while the panel is open, ask Steadfast about
+ * Fallback for shops that didn't set up the webhook: while the panel is open, ask the courier about
  * open parcels at most every 20 minutes per shop, each parcel at most hourly.
  */
 export async function refreshCourierStatuses(storeId: string): Promise<number> {
@@ -366,25 +521,25 @@ export async function refreshCourierStatuses(storeId: string): Promise<number> {
   if (now - (lastRefresh.get(storeId) ?? 0) < 20 * 60 * 1000) return 0;
   lastRefresh.set(storeId, now);
   const courier = await loadCourier(storeId);
-  if (courier.provider !== "steadfast" || !courier.keys) return 0;
+  if (!courier.provider || !connectedKeys(courier)) return 0;
   const rows = (await getSql().query(
     `SELECT courier_consignment_id FROM leads
-     WHERE store_id = $1 AND courier_provider = 'steadfast' AND courier_consignment_id IS NOT NULL
+     WHERE store_id = $1 AND courier_provider = $2 AND courier_consignment_id IS NOT NULL
        AND COALESCE(courier_status, '') NOT IN ('delivered', 'partial_delivered', 'cancelled')
        AND courier_booked_at >= now() - interval '30 days'
        AND (courier_status_at IS NULL OR courier_status_at < now() - interval '1 hour')
      ORDER BY courier_status_at ASC NULLS FIRST
      LIMIT 15`,
-    [storeId],
+    [storeId, courier.provider],
   )) as Record<string, unknown>[];
   let changed = 0;
   for (const row of rows) {
     const cid = String(row.courier_consignment_id);
     try {
-      const status = await steadfastStatus(courier.keys, cid);
+      const status = await parcelStatus(courier, cid);
       if (status && (await applyCourierStatus(storeId, cid, status))) changed += 1;
     } catch (error) {
-      if (error instanceof SteadfastError && error.auth) break;
+      if (isCourierError(error) && error.auth) break;
     }
   }
   return changed;
@@ -394,8 +549,13 @@ export async function refreshCourierStatuses(storeId: string): Promise<number> {
 export async function refreshOneParcel(storeId: string, consignmentId: string): Promise<void> {
   try {
     const courier = await loadCourier(storeId);
-    if (courier.provider !== "steadfast" || !courier.keys) return;
-    const status = await steadfastStatus(courier.keys, consignmentId);
+    if (!courier.provider || !connectedKeys(courier)) return;
+    const owner = (await getSql().query(`SELECT courier_provider FROM leads WHERE store_id = $1 AND courier_consignment_id = $2 LIMIT 1`, [
+      storeId,
+      consignmentId,
+    ])) as { courier_provider: string | null }[];
+    if ((owner[0]?.courier_provider ?? "steadfast") !== courier.provider) return;
+    const status = await parcelStatus(courier, consignmentId);
     if (status) await applyCourierStatus(storeId, consignmentId, status);
     else await getSql().query(`UPDATE leads SET courier_status_at = now() WHERE store_id = $1 AND courier_consignment_id = $2`, [storeId, consignmentId]);
   } catch {

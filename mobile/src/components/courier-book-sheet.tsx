@@ -8,15 +8,17 @@ import { colors, themed } from "@/lib/theme";
 
 type Initial = { name: string; phone: string; address: string; cod: number };
 
-/** "Send to Steadfast": shows what the courier will get, lets the owner fix it, then books. Same as the web dialog. */
+/** "Send to courier": shows what the courier will get, lets the owner fix it, then books. Same as the web dialog. */
 export function CourierBookSheet<L>({
   leadId,
+  provider,
   initial,
   visible,
   onClose,
   onBooked,
 }: {
   leadId: string;
+  provider?: string | null;
   initial: Initial;
   visible: boolean;
   onClose: () => void;
@@ -41,6 +43,7 @@ export function CourierBookSheet<L>({
   }, [visible, initial.name, initial.phone, initial.address, initial.cod]);
 
   const addressShort = address.trim().length < 8;
+  const c = provider === "pathao" ? "Pathao" : "Steadfast";
 
   async function book() {
     setBusy(true);
@@ -66,7 +69,7 @@ export function CourierBookSheet<L>({
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6, paddingBottom: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.title}>{tr("Steadfast-এ পার্সেল বুক করুন", "Book the parcel with Steadfast")}</Text>
+                <Text style={styles.title}>{tr(`${c}-এ পার্সেল বুক করুন`, `Book the parcel with ${c}`)}</Text>
                 <Text style={styles.muted}>{tr("একবার মিলিয়ে নিন, কিছু ভুল থাকলে এখানেই ঠিক করুন।", "Check the details once and fix anything here.")}</Text>
               </View>
               <Pressable onPress={onClose} style={styles.close} hitSlop={8} accessibilityLabel={tr("বন্ধ", "Close")}>
@@ -103,7 +106,7 @@ export function CourierBookSheet<L>({
             <TextInput value={note} onChangeText={setNote} placeholder={tr("যেমন: বিকেলে দিবেন", "e.g. deliver in the afternoon")} placeholderTextColor={colors.placeholder} style={styles.input} />
 
             {error ? <Text style={{ color: colors.red, marginTop: 6 }}>{error}</Text> : null}
-            <Button label={tr("Steadfast-এ বুক করুন", "Book with Steadfast")} icon="cube" onPress={() => void book()} loading={busy} disabled={!phone.trim() || !address.trim()} style={{ marginTop: 10 }} />
+            <Button label={tr(`${c}-এ বুক করুন`, `Book with ${c}`)} icon="cube" onPress={() => void book()} loading={busy} disabled={!phone.trim() || !address.trim()} style={{ marginTop: 10 }} />
             <Button label={tr("বাতিল", "Cancel")} tone="outline" onPress={onClose} />
           </ScrollView>
         </View>

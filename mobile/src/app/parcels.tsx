@@ -48,7 +48,7 @@ export default function Parcels() {
     if (!status?.waiting) return;
     Alert.alert(
       tr("সব পাঠাবেন?", "Send them all?"),
-      tr(`কনফার্ম হওয়া ${bn(status.waiting)}টি অর্ডার Steadfast-এ পার্সেল হিসেবে বুক হবে।`, `${status.waiting} confirmed orders will be booked as Steadfast parcels.`),
+      tr(`কনফার্ম হওয়া ${bn(status.waiting)}টি অর্ডার কুরিয়ারে পার্সেল হিসেবে বুক হবে।`, `${status.waiting} confirmed orders will be booked as courier parcels.`),
       [
         { text: tr("না", "No"), style: "cancel" },
         { text: tr("পাঠান", "Send"), onPress: () => void sendAll() },
@@ -107,8 +107,8 @@ export default function Parcels() {
       <View style={{ flex: 1, backgroundColor: colors.bg, padding: 16 }}>
         <Card style={{ gap: 10, alignItems: "center", paddingVertical: 24 }}>
           <Ionicons name="cube-outline" size={40} color={colors.brand} />
-          <Text style={styles.section}>{tr("Steadfast যুক্ত করা নেই", "Steadfast isn't connected")}</Text>
-          <Text style={[styles.muted, { textAlign: "center" }]}>{tr("পার্সেল পাঠাতে আগে কানেকশন পাতায় Steadfast-এর key দিন।", "To send parcels, first add your Steadfast keys on the Connections page.")}</Text>
+          <Text style={styles.section}>{tr("কুরিয়ার যুক্ত করা নেই", "No courier connected")}</Text>
+          <Text style={[styles.muted, { textAlign: "center" }]}>{tr("পার্সেল পাঠাতে আগে কানেকশন পাতায় Steadfast বা Pathao যুক্ত করুন।", "To send parcels, first connect Steadfast or Pathao on the Connections page.")}</Text>
           <Button label={tr("কানেকশনে যান", "Go to Connections")} icon="link" onPress={() => router.push("/connections")} />
         </Card>
       </View>
@@ -124,7 +124,7 @@ export default function Parcels() {
       <Card style={{ gap: 10 }}>
         <Text style={styles.section}>{tr("কনফার্ম অর্ডার কুরিয়ারে পাঠান", "Send confirmed orders to the courier")}</Text>
         <Text style={styles.big}>{status ? bn(status.waiting) : "…"}</Text>
-        <Text style={styles.muted}>{tr("টি কনফার্ম অর্ডার এখনো Steadfast-এ যায়নি (গত ৩০ দিনের)", "confirmed orders not yet sent to Steadfast (last 30 days)")}</Text>
+        <Text style={styles.muted}>{tr("টি কনফার্ম অর্ডার এখনো কুরিয়ারে যায়নি (গত ৩০ দিনের)", "confirmed orders not yet sent to the courier (last 30 days)")}</Text>
         <Button
           label={status?.waiting ? tr(`সব পাঠান (${bn(Math.min(status.waiting, 30))})`, `Send all (${Math.min(status.waiting, 30)})`) : tr("পাঠানোর মতো কিছু নেই", "Nothing to send")}
           icon="paper-plane"

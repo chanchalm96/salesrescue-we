@@ -328,6 +328,19 @@ const errorEn: Record<string, string> = {
   "Steadfast আপনার API Key বা Secret Key গ্রহণ করেনি। কানেকশন হাবে আবার বসান।": "Steadfast didn't accept your API Key or Secret Key. Enter them again in the connections hub.",
   "Steadfast অর্ডার নিয়েছে কিনা বোঝা যায়নি। Steadfast প্যানেলে একবার দেখে নিন।": "Couldn't tell whether Steadfast took the order. Check your Steadfast panel.",
   "Steadfast-এর API Key আর Secret Key দুটোই দিন।": "Enter both the Steadfast API Key and Secret Key.",
+  "কুরিয়ার অ্যাকাউন্ট যুক্ত নেই। কানেকশন হাবে Steadfast বা Pathao যুক্ত করুন।": "No courier account is connected. Connect Steadfast or Pathao in the connections hub.",
+  "Pathao-র সার্ভারে পৌঁছানো যায়নি। একটু পরে আবার চেষ্টা করুন।": "Couldn't reach Pathao. Please try again in a little while.",
+  "Pathao আপনার Client ID, Client Secret, ইমেইল বা পাসওয়ার্ড গ্রহণ করেনি। কানেকশন হাবে আবার বসান।": "Pathao didn't accept your Client ID, Client Secret, email or password. Enter them again in the connections hub.",
+  "Pathao আপনার অ্যাকাউন্টের অনুমতি দেয়নি। কানেকশন হাবে আবার যুক্ত করুন।": "Pathao refused access to your account. Connect it again in the connections hub.",
+  "Pathao-র কোন স্টোর থেকে পাঠাবেন সেটা কানেকশন হাবে বাছাই করুন।": "Choose which Pathao store to send from in the connections hub.",
+  "Pathao অর্ডার নিয়েছে কিনা বোঝা যায়নি। Pathao প্যানেলে একবার দেখে নিন।": "Couldn't tell whether Pathao took the order. Please check your Pathao panel.",
+  "Pathao অ্যাকাউন্টে কোনো চালু স্টোর নেই। আগে Pathao প্যানেলে একটা স্টোর বানান।": "Your Pathao account has no active store. Create one in your Pathao panel first.",
+  "Pathao যুক্ত নেই।": "Pathao isn't connected.",
+  "এই স্টোরটা Pathao-তে চালু নেই।": "This store isn't active in Pathao.",
+  "একটা স্টোর বাছাই করুন।": "Choose a store.",
+  "Pathao-র Client ID, Client Secret, লগইন ইমেইল আর পাসওয়ার্ড চারটাই দিন।": "Enter all four: Pathao Client ID, Client Secret, login email and password.",
+  "Pathao-র স্টোর আনা যায়নি।": "Couldn't load your Pathao stores.",
+  "তালিকা আনা যায়নি।": "Couldn't load the list.",
   "কুরিয়ারে পাঠানো যায়নি।": "Couldn't send to the courier.",
   "ব্যালান্স আনা যায়নি।": "Couldn't load the balance.",
   "কলের অবস্থা সঠিক নয়।": "That call status isn't valid.",
@@ -401,7 +414,6 @@ const errorEn: Record<string, string> = {
   "সর্বোচ্চ ২০০০০ জন পুরনো কাস্টমার রাখা যায়।": "You can keep up to 20000 past customers.",
   "কাস্টমারের তালিকা দিন।": "Paste your customer list.",
   "সঠিক মোবাইল নম্বর দিন।": "Enter a valid mobile number.",
-  "তালিকা আনা যায়নি।": "Couldn't load the list.",
   "সরানো যায়নি।": "Couldn't remove them.",
   "মোছা যায়নি।": "Couldn't remove them.",
   "ইমেইল/মোবাইল নম্বর বা পাসওয়ার্ড সঠিক নয়।": "Incorrect email/mobile number or password.",
@@ -471,6 +483,10 @@ export function translateMessage(message: string, locale: DashboardLocale): stri
   if (locale === "bn") return message;
   const known = errorEn[message];
   if (known) return known;
+  const courier = /^(Steadfast|Pathao): (.+)$/.exec(message);
+  if (courier) return `${courier[1]}: ${courier[2]}`;
+  const refused = /^(Steadfast|Pathao) অর্ডার নেয়নি \(কোড (\d+)\)।$/.exec(message);
+  if (refused) return `${refused[1]} didn't take the order (code ${refused[2]}).`;
   const fraud = /^এই নম্বরে মার্চেন্টরা (\d+)টি ফ্রড রিপোর্ট দিয়েছেন।$/.exec(message);
   if (fraud) {
     const count = Number(fraud[1]);

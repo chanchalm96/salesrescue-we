@@ -1,4 +1,6 @@
 import { tr } from "./prefs";
+
+const trBase = tr;
 /** Lead shape from /api/dashboard/leads, and a small cache so the detail screen opens instantly. */
 export type Lead = {
   id: string;
@@ -124,7 +126,19 @@ export const CALL_LABEL = labels({
   fake: ["ফেক", "Fake"],
 });
 
-export function courierLabel(status: string | null | undefined): { text: string; tone: "green" | "amber" | "red" | "blue" } {
+export function courierName(provider: string | null | undefined): string {
+  return provider === "pathao" ? "Pathao" : "Steadfast";
+}
+
+export function courierTrackUrl(code: string, provider: string | null | undefined): string {
+  return provider === "pathao"
+    ? `https://merchant.pathao.com/tracking?consignment_id=${encodeURIComponent(code)}`
+    : `https://steadfast.com.bd/t/${encodeURIComponent(code)}`;
+}
+
+export function courierLabel(status: string | null | undefined, provider?: string | null): { text: string; tone: "green" | "amber" | "red" | "blue" } {
+  const c = courierName(provider);
+  const tr = (bn: string, en: string) => trBase(bn.replace(/^Steadfast/, c), en.replace(/Steadfast/, c));
   switch (status) {
     case "sent_elsewhere":
       return { text: tr("আগেই কুরিয়ারে পাঠানো", "Already sent to courier"), tone: "blue" };

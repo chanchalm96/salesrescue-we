@@ -160,16 +160,25 @@ export type TrackView = {
   cod: number;
   status: string | null;
   trackingCode: string | null;
+  /** The courier's own tracking page, and its name for the button. */
+  courierLink: string | null;
+  courierName: string;
   bookedAt: string | null;
   statusAt: string | null;
 };
+
+function courierLinkFor(provider: string | null, code: string | null): string | null {
+  if (!code) return null;
+  if (provider === "pathao") return `https://merchant.pathao.com/tracking?consignment_id=${encodeURIComponent(code)}`;
+  return `https://steadfast.com.bd/t/${encodeURIComponent(code)}`;
+}
 
 /** What the public tracking page shows: no full name, phone or address. */
 export async function loadTrack(token: string): Promise<(TrackView & { storeId: string; consignmentId: string | null; stale: boolean }) | null> {
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(token)) return null;
   const rows = (await getSql().query(
     `SELECT l.store_id, l.customer_name, l.product_summary, l.courier_cod, l.courier_status, l.courier_tracking_code,
-       l.courier_consignment_id, l.courier_booked_at, l.courier_status_at,
+       l.courier_consignment_id, l.courier_provider, l.courier_booked_at, l.courier_status_at,
        (l.courier_status_at IS NULL OR l.courier_status_at < now() - interval '30 minutes') AS stale, s.name AS store_name, s.phone AS store_phone
      FROM leads l JOIN stores s ON s.id = l.store_id WHERE l.track_token = $1`,
     [token],
@@ -187,6 +196,8 @@ export async function loadTrack(token: string): Promise<(TrackView & { storeId: 
     cod: Number(r.courier_cod ?? 0),
     status: (r.courier_status as string | null) ?? null,
     trackingCode: (r.courier_tracking_code as string | null) ?? null,
+    courierLink: courierLinkFor(r.courier_provider as string | null, (r.courier_tracking_code as string | null) ?? null),
+    courierName: r.courier_provider === "pathao" ? "Pathao" : "Steadfast",
     bookedAt: r.courier_booked_at ? new Date(String(r.courier_booked_at)).toISOString() : null,
     statusAt: r.courier_status_at ? new Date(String(r.courier_status_at)).toISOString() : null,
     stale: r.stale === true,

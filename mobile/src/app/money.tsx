@@ -129,8 +129,8 @@ export default function MoneyScreen() {
       >
         {!data.connected ? (
           <Card style={{ gap: 8 }}>
-            <Text style={styles.section}>{tr("Steadfast যুক্ত করুন", "Connect Steadfast")}</Text>
-            <Text style={styles.muted}>{tr("কুরিয়ারের কাছে কত টাকা আছে, তা দেখতে Steadfast অ্যাকাউন্ট যুক্ত করতে হবে।", "Connect your Steadfast account to see how much money the courier holds.")}</Text>
+            <Text style={styles.section}>{tr("কুরিয়ার যুক্ত করুন", "Connect a courier")}</Text>
+            <Text style={styles.muted}>{tr("কুরিয়ারের কাছে কত টাকা আছে, তা দেখতে Steadfast বা Pathao অ্যাকাউন্ট যুক্ত করতে হবে।", "Connect Steadfast or Pathao to see how much money the courier holds.")}</Text>
             <Button label={tr("কানেকশনে যান", "Go to Connections")} tone="outline" onPress={() => router.push("/connections")} />
           </Card>
         ) : null}
