@@ -41,7 +41,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: tr("হোম", "Home"), tabBarIcon: icon("home-outline", "home") }} />
-      <Tabs.Screen name="leads" options={{ title: tr("অর্ডার", "Orders"), tabBarIcon: icon("call-outline", "call"), tabBarBadge: incomplete > 0 ? (incomplete > 99 ? "99+" : incomplete) : undefined, tabBarBadgeStyle: { backgroundColor: "#ea580c", color: "#fff", fontSize: 11 } }} />
+      <Tabs.Screen name="leads" options={{ title: tr("অর্ডার", "Orders"), tabBarIcon: icon("receipt-outline", "receipt"), tabBarBadge: incomplete > 0 ? (incomplete > 99 ? "99+" : incomplete) : undefined, tabBarBadgeStyle: { backgroundColor: "#ea580c", color: "#fff", fontSize: 11 } }} />
       <Tabs.Screen name="check" options={{ title: tr("চেক", "Check"), tabBarIcon: icon("shield-checkmark-outline", "shield-checkmark") }} />
       <Tabs.Screen name="more" options={{ title: tr("আরো", "More"), tabBarIcon: icon("grid-outline", "grid") }} />
     </Tabs>
