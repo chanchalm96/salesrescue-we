@@ -3,7 +3,8 @@
 import { useI18n } from "@/components/dashboard/prefs";
 import { darkField, panel, quietBtn } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
-import { FileUp, UserPlus } from "lucide-react";
+import { PastCustomersList } from "@/components/dashboard/past-customers-list";
+import { FileUp, List, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 type Summary = { total: number; recent: { phone: string; name: string | null }[] };
@@ -21,6 +22,7 @@ export function PastCustomersCard({ onChanged, highlight }: { onChanged: () => v
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
+  const [showList, setShowList] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -65,6 +67,7 @@ export function PastCustomersCard({ onChanged, highlight }: { onChanged: () => v
       await api("/api/dashboard/past-customers", { method: "DELETE" });
       setSummary({ total: 0, recent: [] });
       setConfirmClear(false);
+      setShowList(false);
       setNotice(tr("তালিকা খালি করা হয়েছে।", "The list is cleared."));
       onChanged();
     } catch (caught) {
@@ -72,6 +75,17 @@ export function PastCustomersCard({ onChanged, highlight }: { onChanged: () => v
     } finally {
       setBusy(false);
     }
+  }
+
+  /** After one customer is removed from the list: refresh the count and the campaign numbers. */
+  function afterRemove() {
+    api<Summary>("/api/dashboard/past-customers")
+      .then((fresh) => {
+        setSummary(fresh);
+        if (fresh.total === 0) setShowList(false);
+      })
+      .catch(() => undefined);
+    onChanged();
   }
 
   function readFile(file: File | undefined) {
@@ -115,7 +129,7 @@ export function PastCustomersCard({ onChanged, highlight }: { onChanged: () => v
           </div>
         </div>
         {!open ? (
-          <button type="button" className="glow-btn w-full shrink-0 sm:w-auto" onClick={() => { setOpen(true); setNotice(""); }}>
+          <button type="button" className="glow-btn w-full shrink-0 sm:w-auto" onClick={() => { setOpen(true); setShowList(false); setNotice(""); }}>
             {tr("কাস্টমার যোগ করুন", "Add customers")}
           </button>
         ) : null}
@@ -167,13 +181,29 @@ export function PastCustomersCard({ onChanged, highlight }: { onChanged: () => v
         </div>
       ) : null}
 
+      {total > 0 && !open && showList ? (
+        <PastCustomersList total={total} onRemoved={afterRemove} onClose={() => setShowList(false)} />
+      ) : null}
+
       {total > 0 && !open ? (
-        <div className="mt-4 flex flex-col gap-2 border-t border-white/[0.06] pt-3 text-xs text-[#94A3B8] sm:flex-row sm:items-center sm:justify-between">
-          <p className="truncate">
-            {tr("সর্বশেষ", "Latest")}: {summary?.recent.map((item) => item.name || digits(item.phone)).join(", ")}
-          </p>
+        <div className="mt-4 grid gap-3 border-t border-white/[0.06] pt-3">
+          {!showList ? (
+            <>
+              <p className="truncate text-xs text-[#94A3B8]">
+                {tr("সর্বশেষ", "Latest")}: {summary?.recent.map((item) => item.name || digits(item.phone)).join(", ")}
+              </p>
+              <button
+                type="button"
+                className={`${quietBtn} gap-2`}
+                onClick={() => { setShowList(true); setConfirmClear(false); setNotice(""); }}
+              >
+                <List className="h-4 w-4" aria-hidden="true" />
+                {tr(`তালিকা দেখুন ও সরান (${count(total)} জন)`, `See and remove (${total})`)}
+              </button>
+            </>
+          ) : null}
           {confirmClear ? (
-            <span className="flex shrink-0 items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
               {tr("সব মুছে ফেলবেন?", "Remove everyone?")}
               <button type="button" className="font-semibold text-[#FCA5A5] hover:underline" disabled={busy} onClick={() => void clearAll()}>
                 {tr("হ্যাঁ, মুছুন", "Yes, remove")}
@@ -183,7 +213,7 @@ export function PastCustomersCard({ onChanged, highlight }: { onChanged: () => v
               </button>
             </span>
           ) : (
-            <button type="button" className="shrink-0 text-left hover:text-white hover:underline" onClick={() => setConfirmClear(true)}>
+            <button type="button" className="justify-self-start text-left text-xs text-[#94A3B8] hover:text-white hover:underline" onClick={() => setConfirmClear(true)}>
               {tr("তালিকা খালি করুন", "Clear the list")}
             </button>
           )}

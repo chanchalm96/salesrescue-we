@@ -1,12 +1,34 @@
 import { connection } from "next/server";
 import { requireStore } from "@/lib/auth";
-import { HttpError, json, readJson, toErrorResponse } from "@/lib/http";
-import { addPastCustomers, clearPastCustomers, countPastCustomers, recentPastCustomers } from "@/lib/past-customers";
+import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
+import { normalizeBdPhone } from "@/lib/phone";
+import {
+  addPastCustomers,
+  clearPastCustomers,
+  countPastCustomers,
+  listPastCustomers,
+  recentPastCustomers,
+  removePastCustomer,
+} from "@/lib/past-customers";
 
-export async function GET() {
+/**
+ * Without parameters: the count and the newest few.
+ * With ?list=1 (optional &q= search and &offset=): one page of the full list.
+ */
+export async function GET(request: Request) {
   await connection();
   try {
     const store = await requireStore();
+    const params = new URL(request.url).searchParams;
+    if (params.get("list") === "1") {
+      const query = textField(params.get("q"), 60);
+      const offset = Number.parseInt(params.get("offset") ?? "0", 10);
+      const [total, page] = await Promise.all([
+        countPastCustomers(store.id),
+        listPastCustomers(store.id, { query, offset: Number.isFinite(offset) ? offset : 0 }),
+      ]);
+      return json({ ok: true, total, ...page });
+    }
     const [total, recent] = await Promise.all([countPastCustomers(store.id), recentPastCustomers(store.id)]);
     return json({ ok: true, total, recent });
   } catch (error) {
@@ -30,10 +52,18 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE() {
+/** With ?phone=: removes that one customer. Without it: clears the whole list. */
+export async function DELETE(request: Request) {
   await connection();
   try {
     const store = await requireStore();
+    const rawPhone = new URL(request.url).searchParams.get("phone");
+    if (rawPhone !== null) {
+      const phone = normalizeBdPhone(textField(rawPhone, 30));
+      if (!phone.ok) throw new HttpError(400, "সঠিক মোবাইল নম্বর দিন।");
+      await removePastCustomer(store.id, phone.phone);
+      return json({ ok: true, total: await countPastCustomers(store.id) });
+    }
     await clearPastCustomers(store.id);
     return json({ ok: true, total: 0 });
   } catch (error) {

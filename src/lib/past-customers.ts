@@ -2,7 +2,7 @@ import "server-only";
 
 import { asText, getSql } from "@/lib/db";
 import { HttpError } from "@/lib/http";
-import { normalizeBdPhone } from "@/lib/phone";
+import { digitsOnly, normalizeBdPhone } from "@/lib/phone";
 
 /** Most customers one paste or file can add, and most a shop can keep. */
 export const PAST_CUSTOMERS_PER_IMPORT = 5000;
@@ -75,6 +75,60 @@ export async function addPastCustomers(storeId: string, text: string): Promise<{
   );
   const added = (Array.isArray(rows) ? rows : []).filter((row) => (row as { inserted?: boolean }).inserted).length;
   return { added, skipped, total: await countPastCustomers(storeId) };
+}
+
+/** Removes one number from the list. Returns whether it was there. */
+export async function removePastCustomer(storeId: string, phone: string): Promise<boolean> {
+  const rows = await getSql().query(
+    `DELETE FROM past_customers WHERE store_id = $1 AND phone_normalized = $2 RETURNING phone_normalized`,
+    [storeId, phone],
+  );
+  return Array.isArray(rows) && rows.length > 0;
+}
+
+/** How many rows one page of the list shows. */
+export const PAST_CUSTOMERS_PAGE = 50;
+
+export type PastCustomerRow = { phone: string; name: string | null };
+
+/**
+ * One page of the list, newest first. `query` matches part of the name or part of the
+ * number (English or Bangla digits).
+ */
+export async function listPastCustomers(
+  storeId: string,
+  options: { query?: string; offset?: number },
+): Promise<{ items: PastCustomerRow[]; matched: number }> {
+  const query = (options.query ?? "").trim().slice(0, 60);
+  const offset = Math.max(0, Math.min(Math.floor(options.offset ?? 0), PAST_CUSTOMERS_MAX));
+  const params: unknown[] = [storeId];
+  let where = "store_id = $1";
+  if (query) {
+    // Escape LIKE wildcards so "%" or "_" in the search box match themselves.
+    params.push(`%${query.replace(/[\\%_]/g, (char) => `\\${char}`)}%`);
+    const nameIndex = params.length;
+    const digits = digitsOnly(query);
+    if (digits.length >= 3) {
+      params.push(`%${digits}%`);
+      where += ` AND (customer_name ILIKE $${nameIndex} OR phone_normalized LIKE $${params.length})`;
+    } else {
+      where += ` AND customer_name ILIKE $${nameIndex}`;
+    }
+  }
+  const sql = getSql();
+  const [rows, countRows] = await Promise.all([
+    sql.query(
+      `SELECT phone_normalized, customer_name FROM past_customers WHERE ${where}
+       ORDER BY created_at DESC, phone_normalized LIMIT ${PAST_CUSTOMERS_PAGE} OFFSET ${offset}`,
+      params,
+    ),
+    sql.query(`SELECT count(*)::int AS n FROM past_customers WHERE ${where}`, params),
+  ]);
+  const items = (Array.isArray(rows) ? rows : []).map((row) => {
+    const record = row as Record<string, unknown>;
+    return { phone: String(record.phone_normalized), name: asText(record.customer_name) };
+  });
+  return { items, matched: Number((countRows[0] as { n?: number } | undefined)?.n ?? 0) };
 }
 
 export async function clearPastCustomers(storeId: string): Promise<void> {
