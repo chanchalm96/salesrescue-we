@@ -4,8 +4,9 @@ import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Card, IconTile, type IconName } from "@/components/ui";
 import { useSession } from "@/lib/session";
-import { colors } from "@/lib/theme";
+import { colors, themed } from "@/lib/theme";
 import { useAppLock } from "@/lib/app-lock";
+import { tr } from "@/lib/prefs";
 
 type Item = { icon: IconName; label: string; sub: string; bg: string; fg: string; path?: string; route?: string; onPress?: () => void };
 
@@ -14,20 +15,20 @@ export default function MoreScreen() {
   const { store, logout } = useSession();
 
   const panel: Item[] = [
-    { icon: "shield", label: "ঝুঁকি ও ব্ল্যাকলিস্ট", sub: "ঝুঁকির নিয়ম, ব্লক করা নম্বর", bg: colors.redSoft, fg: colors.red, route: "/risk" },
-    { icon: "megaphone", label: "ক্যাম্পেইন", sub: "পুরনো কাস্টমারকে SMS / Messenger", bg: colors.blueSoft, fg: colors.blue, route: "/campaigns" },
-    { icon: "wallet", label: "টাকার হিসাব", sub: "COD পাওনা, লাভ-ক্ষতি", bg: colors.greenSoft, fg: colors.green, route: "/money" },
-    { icon: "git-network", label: "কানেকশন", sub: "ওয়েবসাইট, Facebook পেজ, কুরিয়ার", bg: colors.amberSoft, fg: colors.amber, route: "/connections" },
-    { icon: "settings", label: "সেটিংস", sub: "SMS, অগ্রিম টাকা, নোটিফিকেশন", bg: "#f1f5f9", fg: colors.muted, route: "/settings" },
-    { icon: "card", label: "প্ল্যান ও বিল", sub: "আপনার প্ল্যান, পেমেন্ট", bg: "#f1f5f9", fg: colors.muted, route: "/billing" },
-    { icon: "desktop-outline", label: "ওয়েব প্যানেল", sub: "কম্পিউটারের মতো পুরো প্যানেল", bg: "#f1f5f9", fg: colors.muted, path: "/dashboard" },
+    { icon: "shield", label: tr("ঝুঁকি ও ব্ল্যাকলিস্ট", "Risk & blacklist"), sub: tr("ঝুঁকির নিয়ম, ব্লক করা নম্বর", "Risk rules, blocked numbers"), bg: colors.redSoft, fg: colors.red, route: "/risk" },
+    { icon: "megaphone", label: tr("ক্যাম্পেইন", "Campaigns"), sub: tr("পুরনো কাস্টমারকে SMS / Messenger", "SMS / Messenger to past customers"), bg: colors.blueSoft, fg: colors.blue, route: "/campaigns" },
+    { icon: "wallet", label: tr("টাকার হিসাব", "Money"), sub: tr("COD পাওনা, লাভ-ক্ষতি", "COD due, profit and loss"), bg: colors.greenSoft, fg: colors.green, route: "/money" },
+    { icon: "git-network", label: tr("কানেকশন", "Connections"), sub: tr("ওয়েবসাইট, Facebook পেজ, কুরিয়ার", "Website, Facebook page, courier"), bg: colors.amberSoft, fg: colors.amber, route: "/connections" },
+    { icon: "settings", label: tr("সেটিংস", "Settings"), sub: tr("SMS, অগ্রিম টাকা, নোটিফিকেশন", "SMS, advance, notifications"), bg: colors.soft2, fg: colors.muted, route: "/settings" },
+    { icon: "card", label: tr("প্ল্যান ও বিল", "Plan & billing"), sub: tr("আপনার প্ল্যান, পেমেন্ট", "Your plan, payments"), bg: colors.soft2, fg: colors.muted, route: "/billing" },
+    { icon: "desktop-outline", label: tr("ওয়েব প্যানেল", "Web panel"), sub: tr("কম্পিউটারের মতো পুরো প্যানেল", "The full panel, like on a computer"), bg: colors.soft2, fg: colors.muted, path: "/dashboard" },
   ];
 
   const lockRow: Item | null = lock.available
     ? {
         icon: "finger-print",
-        label: "আঙুলের ছাপে অ্যাপ লক",
-        sub: lock.enabled ? "চালু · অ্যাপ খুলতে আঙুলের ছাপ লাগবে" : "বন্ধ · চালু করলে অন্য কেউ অ্যাপ খুলতে পারবে না",
+        label: tr("আঙুলের ছাপে অ্যাপ লক", "Fingerprint app lock"),
+        sub: lock.enabled ? tr("চালু · অ্যাপ খুলতে আঙুলের ছাপ লাগবে", "On · fingerprint needed to open") : tr("বন্ধ · চালু করলে অন্য কেউ অ্যাপ খুলতে পারবে না", "Off · turn on so no one else can open the app"),
         bg: colors.brandSoft,
         fg: colors.brand,
         onPress: () => void lock.setEnabled(!lock.enabled),
@@ -36,17 +37,18 @@ export default function MoreScreen() {
 
   const help: Item[] = [
     ...(lockRow ? [lockRow] : []),
-    { icon: "chatbubbles", label: "সাহায্য ও অ্যাকাউন্ট", sub: "সমস্যা জানান, পাসওয়ার্ড বদলান", bg: colors.greenSoft, fg: colors.green, route: "/account" },
+    { icon: "chatbubbles", label: tr("সাহায্য দরকার?", "Need help?"), sub: tr("WhatsApp, ফোন, সমস্যা জানান", "WhatsApp, phone, report a problem"), bg: colors.greenSoft, fg: colors.green, route: "/support" },
+    { icon: "person-circle", label: tr("অ্যাকাউন্ট", "Account"), sub: tr("লোগো, পাসওয়ার্ড, অ্যাকাউন্ট মুছে ফেলা", "Logo, password, delete account"), bg: colors.soft2, fg: colors.muted, route: "/account" },
     {
       icon: "log-out",
-      label: "লগআউট",
+      label: tr("লগআউট", "Log out"),
       sub: store?.email ?? "",
       bg: colors.redSoft,
       fg: colors.red,
       onPress: () =>
-        Alert.alert("লগআউট করবেন?", "", [
-          { text: "না", style: "cancel" },
-          { text: "লগআউট", style: "destructive", onPress: () => void logout() },
+        Alert.alert(tr("লগআউট করবেন?", "Log out?"), "", [
+          { text: tr("না", "No"), style: "cancel" },
+          { text: tr("লগআউট", "Log out"), style: "destructive", onPress: () => void logout() },
         ]),
     },
   ];
@@ -67,7 +69,7 @@ export default function MoreScreen() {
               <Text style={styles.label}>{item.label}</Text>
               {item.sub ? <Text style={styles.sub} numberOfLines={1}>{item.sub}</Text> : null}
             </View>
-            <Ionicons name="chevron-forward" size={20} color="#94a3b8" />
+            <Ionicons name="chevron-forward" size={20} color={colors.placeholder} />
           </Pressable>
         ))}
       </Card>
@@ -93,13 +95,15 @@ export default function MoreScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() =>
+  StyleSheet.create({
   profile: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 8 },
   avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center" },
   avatarText: { color: "#fff", fontSize: 22, fontWeight: "800" },
   name: { fontSize: 20, fontWeight: "800", color: colors.text },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12 },
-  border: { borderBottomWidth: 1, borderBottomColor: "#eef2f1" },
+  border: { borderBottomWidth: 1, borderBottomColor: colors.divider },
   label: { fontSize: 16, fontWeight: "700", color: colors.text },
   sub: { fontSize: 13, color: colors.muted, marginTop: 1 },
-});
+  }),
+);

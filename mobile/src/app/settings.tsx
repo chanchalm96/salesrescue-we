@@ -5,7 +5,8 @@ import { router, useFocusEffect } from "expo-router";
 import { Button, Card, Chip } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { colors } from "@/lib/theme";
+import { colors, themed } from "@/lib/theme";
+import { tr } from "@/lib/prefs";
 
 type S = {
   name: string;
@@ -46,7 +47,7 @@ const KEYS: (keyof S)[] = [
 ];
 
 const PROVIDERS = [
-  { id: "none", label: "বন্ধ" },
+  { id: "none", get label() { return tr("বন্ধ", "Off"); } },
   { id: "greenweb", label: "GreenWeb" },
   { id: "bulksmsbd", label: "BulkSMSBD" },
 ];
@@ -71,7 +72,7 @@ export default function Settings() {
       setS(pick(data.settings));
       setSaved(pick(data.settings));
     } catch (e) {
-      Alert.alert("লোড হয়নি", errorText(e));
+      Alert.alert(tr("লোড হয়নি", "Couldn't load"), errorText(e));
     } finally {
       setRefreshing(false);
     }
@@ -98,9 +99,9 @@ export default function Settings() {
       setS(pick(data.settings));
       setSaved(pick(data.settings));
       if ("name" in changes || "ownerName" in changes) void refresh();
-      Alert.alert("সেভ হয়েছে", "আপনার সেটিংস সেভ হয়েছে।");
+      Alert.alert(tr("সেভ হয়েছে", "Saved"), tr("আপনার সেটিংস সেভ হয়েছে।", "Your settings are saved."));
     } catch (e) {
-      Alert.alert("সেভ হয়নি", errorText(e));
+      Alert.alert(tr("সেভ হয়নি", "Not saved"), errorText(e));
     } finally {
       setBusy(false);
     }
@@ -119,12 +120,12 @@ export default function Settings() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}
       >
         <Card style={{ gap: 10 }}>
-          <Text style={styles.section}>দোকানের তথ্য</Text>
-          <Field label="দোকানের নাম" value={s.name} onChange={(v) => up("name", v)} />
-          <Field label="আপনার নাম" value={s.ownerName} onChange={(v) => up("ownerName", v)} />
-          <Field label="দোকানের ফোন" value={s.phone ?? ""} onChange={(v) => up("phone", v)} keyboard="phone-pad" />
+          <Text style={styles.section}>{tr("দোকানের তথ্য", "Shop details")}</Text>
+          <Field label={tr(tr("দোকানের নাম", "Shop name"), "Shop name")} value={s.name} onChange={(v) => up("name", v)} />
+          <Field label={tr(tr("আপনার নাম", "Your name"), "Your name")} value={s.ownerName} onChange={(v) => up("ownerName", v)} />
+          <Field label={tr(tr("দোকানের ফোন", "Shop phone"), "Shop phone")} value={s.phone ?? ""} onChange={(v) => up("phone", v)} keyboard="phone-pad" />
           <Field
-            label="একটা পার্সেল ফেরত এলে গড় ক্ষতি (৳)"
+            label={tr(tr("একটা পার্সেল ফেরত এলে গড় ক্ষতি (৳)", "Average loss per returned parcel (৳)"), "Average loss per returned parcel (৳)")}
             value={String(s.avgReturnCost)}
             onChange={(v) => up("avgReturnCost", Number(v.replace(/[^0-9]/g, "")) || 0)}
             keyboard="numeric"
@@ -132,14 +133,14 @@ export default function Settings() {
         </Card>
 
         <Card style={{ gap: 10 }}>
-          <Text style={styles.section}>অসম্পূর্ণ অর্ডারে SMS</Text>
-          <Text style={styles.muted}>চেকআউট শুরু করে শেষ না করলে কাস্টমারকে বাংলায় SMS যাবে।</Text>
-          <Text style={styles.label}>SMS কোম্পানি</Text>
+          <Text style={styles.section}>{tr("অসম্পূর্ণ অর্ডারে SMS", "SMS for incomplete orders")}</Text>
+          <Text style={styles.muted}>{tr("চেকআউট শুরু করে শেষ না করলে কাস্টমারকে বাংলায় SMS যাবে।", "Customers who start checkout but don't finish get a Bangla SMS.")}</Text>
+          <Text style={styles.label}>{tr("SMS কোম্পানি", "SMS company")}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {PROVIDERS.map((p) => (
               <Chip key={p.id} label={p.label} active={s.smsProvider === p.id} onPress={() => up("smsProvider", p.id)} />
             ))}
-            {customProvider ? <Chip label="নিজস্ব (ওয়েবে সেট করা)" active onPress={() => undefined} /> : null}
+            {customProvider ? <Chip label={tr(tr("নিজস্ব (ওয়েবে সেট করা)", "Custom (set on web)"), "Custom (set on web)")} active onPress={() => undefined} /> : null}
           </View>
           {s.smsProvider !== "none" ? (
             <>
@@ -159,52 +160,52 @@ export default function Settings() {
                   </Pressable>
                 </View>
               </View>
-              <Field label="Sender ID (থাকলে)" value={s.smsSenderId} onChange={(v) => up("smsSenderId", v)} />
+              <Field label={tr(tr("Sender ID (থাকলে)", "Sender ID (if any)"), "Sender ID (if any)")} value={s.smsSenderId} onChange={(v) => up("smsSenderId", v)} />
               <Field
-                label="কত মিনিট পর SMS যাবে"
+                label={tr(tr("কত মিনিট পর SMS যাবে", "Minutes before the SMS goes"), "Minutes before the SMS goes")}
                 value={String(s.smsDelayMinutes)}
                 onChange={(v) => up("smsDelayMinutes", Math.min(1440, Number(v.replace(/[^0-9]/g, "")) || 1))}
                 keyboard="numeric"
               />
-              <Field label="SMS-এর লেখা (খালি রাখলে আমাদের লেখা যাবে)" value={s.smsTemplateBn} onChange={(v) => up("smsTemplateBn", v)} multiline />
+              <Field label={tr(tr("SMS-এর লেখা (খালি রাখলে আমাদের লেখা যাবে)", "SMS text (leave empty for ours)"), "SMS text (leave empty for ours)")} value={s.smsTemplateBn} onChange={(v) => up("smsTemplateBn", v)} multiline />
             </>
           ) : null}
           <View style={styles.divider} />
-          <Row title="২য় SMS (ফলো-আপ)" sub="বড় অর্ডারে কিছু ঘণ্টা পর আরেকবার মনে করিয়ে দেবে" value={s.followupEnabled} onChange={(v) => up("followupEnabled", v)} />
+          <Row title={tr(tr("২য় SMS (ফলো-আপ)", "2nd SMS (follow-up)"), "2nd SMS (follow-up)")} sub={tr(tr("বড় অর্ডারে কিছু ঘণ্টা পর আরেকবার মনে করিয়ে দেবে", "Reminds again a few hours later on big orders"), "Reminds again a few hours later on big orders")} value={s.followupEnabled} onChange={(v) => up("followupEnabled", v)} />
           {s.followupEnabled ? (
             <>
               <View style={{ flexDirection: "row", gap: 10 }}>
                 <View style={{ flex: 1 }}>
-                  <Field label="কমপক্ষে কত টাকার অর্ডারে" value={String(s.followupMinCart)} onChange={(v) => up("followupMinCart", Number(v.replace(/[^0-9]/g, "")) || 0)} keyboard="numeric" />
+                  <Field label={tr(tr("কমপক্ষে কত টাকার অর্ডারে", "Orders of at least (৳)"), "Orders of at least (৳)")} value={String(s.followupMinCart)} onChange={(v) => up("followupMinCart", Number(v.replace(/[^0-9]/g, "")) || 0)} keyboard="numeric" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Field label="কত ঘণ্টা পর" value={String(s.followupDelayHours)} onChange={(v) => up("followupDelayHours", Math.min(72, Number(v.replace(/[^0-9]/g, "")) || 1))} keyboard="numeric" />
+                  <Field label={tr(tr("কত ঘণ্টা পর", "After how many hours"), "After how many hours")} value={String(s.followupDelayHours)} onChange={(v) => up("followupDelayHours", Math.min(72, Number(v.replace(/[^0-9]/g, "")) || 1))} keyboard="numeric" />
                 </View>
               </View>
-              <Field label="২য় SMS-এর লেখা (ঐচ্ছিক)" value={s.followupTemplateBn} onChange={(v) => up("followupTemplateBn", v)} multiline />
+              <Field label={tr(tr("২য় SMS-এর লেখা (ঐচ্ছিক)", "2nd SMS text (optional)"), "2nd SMS text (optional)")} value={s.followupTemplateBn} onChange={(v) => up("followupTemplateBn", v)} multiline />
             </>
           ) : null}
         </Card>
 
         <Card style={{ gap: 10 }}>
-          <Text style={styles.section}>অন্যান্য</Text>
-          <Field label="Facebook পেজের রিভিউ লিংক" value={s.reviewLink} onChange={(v) => up("reviewLink", v)} placeholder="https://facebook.com/…/reviews" />
-          <Field label="Telegram chat ID (সাপ্তাহিক রিপোর্টের জন্য)" value={s.telegramChatId} onChange={(v) => up("telegramChatId", v)} />
-          <Field label="আপনার ওয়েবসাইটের ডোমেইন (কমা দিয়ে আলাদা)" value={s.allowedDomains} onChange={(v) => up("allowedDomains", v)} placeholder="myshop.com, www.myshop.com" />
+          <Text style={styles.section}>{tr("অন্যান্য", "Other")}</Text>
+          <Field label={tr(tr("Facebook পেজের রিভিউ লিংক", "Facebook page review link"), "Facebook page review link")} value={s.reviewLink} onChange={(v) => up("reviewLink", v)} placeholder="https://facebook.com/…/reviews" />
+          <Field label={tr(tr("Telegram chat ID (সাপ্তাহিক রিপোর্টের জন্য)", "Telegram chat ID (for the weekly report)"), "Telegram chat ID (for the weekly report)")} value={s.telegramChatId} onChange={(v) => up("telegramChatId", v)} />
+          <Field label={tr(tr("আপনার ওয়েবসাইটের ডোমেইন (কমা দিয়ে আলাদা)", "Your website domains (comma separated)"), "Your website domains (comma separated)")} value={s.allowedDomains} onChange={(v) => up("allowedDomains", v)} placeholder="myshop.com, www.myshop.com" />
           <Pressable style={styles.link} onPress={() => router.push("/wa-templates")}>
-            <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>WhatsApp-এর তৈরি মেসেজ</Text>
+            <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>{tr("WhatsApp-এর তৈরি মেসেজ", "WhatsApp ready messages")}</Text>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
           <Pressable style={styles.link} onPress={() => router.push("/account")}>
-            <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>পাসওয়ার্ড ও অ্যাকাউন্ট</Text>
+            <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>{tr("পাসওয়ার্ড ও অ্যাকাউন্ট", "Password & account")}</Text>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
         </Card>
       </ScrollView>
       {dirty ? (
         <View style={styles.saveBar}>
-          <Button label="পরিবর্তন সেভ করুন" icon="checkmark" onPress={save} loading={busy} style={{ flex: 1 }} />
-          <Button label="বাদ" tone="soft" onPress={() => setS(saved)} style={{ width: 80 }} />
+          <Button label={tr(tr("পরিবর্তন সেভ করুন", "Save changes"), "Save changes")} icon="checkmark" onPress={save} loading={busy} style={{ flex: 1 }} />
+          <Button label={tr(tr("বাদ", "Discard"), "Discard")} tone="soft" onPress={() => setS(saved)} style={{ width: 80 }} />
         </View>
       ) : null}
     </KeyboardAvoidingView>
@@ -218,7 +219,7 @@ function Row({ title, sub, value, onChange }: { title: string; sub?: string; val
         <Text style={{ fontSize: 15.5, fontWeight: "700", color: colors.text }}>{title}</Text>
         {sub ? <Text style={styles.muted}>{sub}</Text> : null}
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.brand, false: "#cbd5e1" }} thumbColor="#fff" />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.brand, false: colors.track }} thumbColor="#fff" />
     </Pressable>
   );
 }
@@ -246,7 +247,7 @@ function Field({
         onChangeText={onChange}
         keyboardType={keyboard}
         placeholder={placeholder}
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor={colors.placeholder}
         multiline={multiline}
         autoCapitalize={placeholder?.startsWith("http") ? "none" : undefined}
         style={[styles.input, multiline ? { minHeight: 80, textAlignVertical: "top" } : null]}
@@ -255,13 +256,15 @@ function Field({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() =>
+  StyleSheet.create({
   section: { fontSize: 17, fontWeight: "800", color: colors.text },
   label: { fontSize: 14, fontWeight: "700", color: colors.text },
   muted: { fontSize: 13.5, color: colors.muted },
-  divider: { height: 1, backgroundColor: "#eef2f1" },
-  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, fontSize: 15.5, color: colors.text, backgroundColor: "#fff" },
-  inputRow: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 12, backgroundColor: "#fff" },
-  link: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: "#eef2f1", paddingTop: 12 },
-  saveBar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", gap: 8, padding: 12, paddingBottom: 20, backgroundColor: "#fff", borderTopWidth: 1, borderTopColor: colors.border },
-});
+  divider: { height: 1, backgroundColor: colors.divider },
+  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, fontSize: 15.5, color: colors.text, backgroundColor: colors.card },
+  inputRow: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 12, backgroundColor: colors.card },
+  link: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 12 },
+  saveBar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", gap: 8, padding: 12, paddingBottom: 20, backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border },
+  }),
+);

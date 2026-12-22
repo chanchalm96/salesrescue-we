@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/lib/api";
 import { bn, taka } from "@/lib/format";
 import { announceNewLeads } from "@/lib/leads";
-import { colors } from "@/lib/theme";
+import { colors, themed } from "@/lib/theme";
+import { tr } from "@/lib/prefs";
 
 type LiveLead = { id: string; customerName: string; phone: string; status: string; productSummary: string; cartValue: number; source: string };
 
@@ -73,7 +74,7 @@ export function LiveAlerts() {
 
   if (!alert) return null;
   const { lead, total } = alert;
-  const title = lead.status === "incomplete" ? "নতুন অসম্পূর্ণ অর্ডার" : "নতুন অর্ডার";
+  const title = lead.status === "incomplete" ? tr("নতুন অসম্পূর্ণ অর্ডার", "New incomplete order") : tr("নতুন অর্ডার", "New order");
   return (
     <Animated.View style={[styles.wrap, { top: insets.top + 8, transform: [{ translateY: slide }] }]}>
       <Pressable
@@ -103,13 +104,14 @@ export function LiveAlerts() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() =>
+  StyleSheet.create({
   wrap: { position: "absolute", left: 12, right: 12, zIndex: 100 },
   card: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "#fff",
+    backgroundColor: colors.card,
     borderRadius: 18,
     padding: 12,
     shadowColor: "#000",
@@ -121,4 +123,5 @@ const styles = StyleSheet.create({
   icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center" },
   title: { fontSize: 15.5, fontWeight: "800", color: colors.text },
   sub: { fontSize: 13.5, color: colors.muted },
-});
+  }),
+);

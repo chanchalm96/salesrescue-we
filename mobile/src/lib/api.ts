@@ -1,3 +1,5 @@
+import { currentLocale } from "./prefs";
+import { errorEn } from "./shared/error-en";
 /**
  * Talks to the same API as the web panel. The session cookie that /api/auth/login sets is kept
  * by Android's cookie store, which the in-app web panel shares, so one login covers both.
@@ -48,6 +50,15 @@ export async function api<T = Record<string, unknown>>(
   return data as T;
 }
 
+/** The error to show, in English when the owner chose English (server messages are Bangla). */
 export function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : "কিছু একটা সমস্যা হয়েছে।";
+  const message = error instanceof Error ? error.message : "কিছু একটা সমস্যা হয়েছে।";
+  if (currentLocale() !== "en") return message;
+  return errorEn[message] ?? FALLBACK_EN[message] ?? message;
 }
+
+const FALLBACK_EN: Record<string, string> = {
+  "ইন্টারনেট সংযোগ নেই। আবার চেষ্টা করুন।": "No internet connection. Please try again.",
+  "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।": "Something went wrong. Please try again.",
+  "কিছু একটা সমস্যা হয়েছে।": "Something went wrong.",
+};

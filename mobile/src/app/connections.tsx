@@ -8,7 +8,8 @@ import { Badge, Button, Card } from "@/components/ui";
 import { api, errorText, SITE } from "@/lib/api";
 import { bn, taka, timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { colors } from "@/lib/theme";
+import { colors, themed } from "@/lib/theme";
+import { tr } from "@/lib/prefs";
 
 type Courier = {
   connected: boolean;
@@ -28,7 +29,7 @@ type Messenger = { configured: boolean; pages: Page[]; defaultReply: string };
 
 async function copy(text: string, what: string) {
   await Clipboard.setStringAsync(text);
-  Alert.alert("কপি হয়েছে", what);
+  Alert.alert(tr("কপি হয়েছে", "Copied"), what);
 }
 
 export default function Connections() {
@@ -66,26 +67,26 @@ export default function Connections() {
       setApiKey("");
       setSecret("");
       void refresh();
-      Alert.alert("যুক্ত হয়েছে", "Steadfast অ্যাকাউন্ট যুক্ত হয়েছে। এখন অর্ডার থেকেই পার্সেল পাঠাতে পারবেন।");
+      Alert.alert(tr("যুক্ত হয়েছে", "Connected"), tr("Steadfast অ্যাকাউন্ট যুক্ত হয়েছে। এখন অর্ডার থেকেই পার্সেল পাঠাতে পারবেন।", "Steadfast is connected. You can now send parcels right from an order."));
     } catch (e) {
-      Alert.alert("যুক্ত হয়নি", errorText(e));
+      Alert.alert(tr("যুক্ত হয়নি", "Not connected"), errorText(e));
     } finally {
       setBusy("");
     }
   }
 
   function disconnectCourier() {
-    Alert.alert("Steadfast বিচ্ছিন্ন করবেন?", "আগের পার্সেলের তথ্য থাকবে, তবে নতুন পার্সেল পাঠানো যাবে না।", [
-      { text: "না", style: "cancel" },
+    Alert.alert(tr("Steadfast বিচ্ছিন্ন করবেন?", "Disconnect Steadfast?"), tr("আগের পার্সেলের তথ্য থাকবে, তবে নতুন পার্সেল পাঠানো যাবে না।", "Past parcel data stays, but new parcels can't be sent."), [
+      { text: tr("না", "No"), style: "cancel" },
       {
-        text: "বিচ্ছিন্ন করুন",
+        text: tr("বিচ্ছিন্ন করুন", "Disconnect"),
         style: "destructive",
         onPress: async () => {
           try {
             setCourier(await api<Courier>("/api/dashboard/courier", { body: { action: "disconnect" } }));
             void refresh();
           } catch (e) {
-            Alert.alert("হয়নি", errorText(e));
+            Alert.alert(tr("হয়নি", "Failed"), errorText(e));
           }
         },
       },
@@ -98,7 +99,7 @@ export default function Connections() {
       await api("/api/dashboard/courier", { body: { action: "prefs", [key]: value } });
     } catch (e) {
       setCourier((c) => (c ? { ...c, [key]: !value } : c));
-      Alert.alert("সেভ হয়নি", errorText(e));
+      Alert.alert(tr("সেভ হয়নি", "Not saved"), errorText(e));
     }
   }
 
@@ -107,7 +108,7 @@ export default function Connections() {
       const r = await api<{ pages: Page[] }>("/api/dashboard/messenger", { body: { action, pageId: page.pageId } });
       setMessenger((m) => (m ? { ...m, pages: r.pages } : m));
     } catch (e) {
-      Alert.alert("হয়নি", errorText(e));
+      Alert.alert(tr("হয়নি", "Failed"), errorText(e));
     }
   }
 
@@ -131,43 +132,43 @@ export default function Connections() {
       >
         {/* Courier */}
         <Card style={{ gap: 10 }}>
-          <Header icon="cube" color={colors.brand} title="Steadfast কুরিয়ার" on={courier?.connected} />
+          <Header icon="cube" color={colors.brand} title={tr(tr("Steadfast কুরিয়ার", "Steadfast courier"), "Steadfast courier")} on={courier?.connected} />
           {courier?.connected ? (
             <>
               <Text style={styles.muted}>
                 API key {courier.apiKeyHint ?? ""}
-                {courier.balance !== null ? ` · ব্যালান্স ${taka(courier.balance)}` : ""}
+                {courier.balance !== null ? ` · ${tr("ব্যালান্স", "Balance")} ${taka(courier.balance)}` : ""}
               </Text>
               {courier.waiting > 0 ? (
                 <Pressable onPress={() => router.push({ pathname: "/leads", params: { call: "confirmed" } })} style={styles.notice}>
                   <Ionicons name="time" size={18} color={colors.amber} />
-                  <Text style={{ flex: 1, color: colors.amber, fontWeight: "700" }}>{bn(courier.waiting)}টি কনফার্ম অর্ডার এখনো কুরিয়ারে যায়নি</Text>
+                  <Text style={{ flex: 1, color: colors.amber, fontWeight: "700" }}>{tr(`${bn(courier.waiting)}টি কনফার্ম অর্ডার এখনো কুরিয়ারে যায়নি`, `${courier.waiting} confirmed orders not sent to the courier yet`)}</Text>
                   <Ionicons name="chevron-forward" size={16} color={colors.amber} />
                 </Pressable>
               ) : null}
-              <Toggle title="কল কনফার্ম হলেই পার্সেল বুক" sub="'কনফার্ম' চাপলে নিজে থেকে Steadfast-এ যাবে" value={courier.autoBook} onChange={(v) => void pref("autoBook", v)} />
-              <Toggle title="কাস্টমারকে পার্সেলের SMS" sub="পাঠানো হলে ট্র্যাকিং লিংকসহ SMS" value={courier.parcelSms} onChange={(v) => void pref("parcelSms", v)} />
-              <Toggle title="ডেলিভারি সমস্যায় SMS" sub="হোল্ড বা ফেরত আসার সময় কাস্টমারকে জানাবে" value={courier.ndrSms} onChange={(v) => void pref("ndrSms", v)} />
-              {(courier.parcelSms || courier.ndrSms) && !courier.smsReady ? <Text style={styles.warn}>SMS যেতে হলে সেটিংসে SMS গেটওয়ে যুক্ত করুন।</Text> : null}
+              <Toggle title={tr(tr("কল কনফার্ম হলেই পার্সেল বুক", "Book parcel when the call is confirmed"), "Book parcel when the call is confirmed")} sub={tr(tr("'কনফার্ম' চাপলে নিজে থেকে Steadfast-এ যাবে", "Tapping 'Confirmed' sends it to Steadfast by itself"), "Tapping 'Confirmed' sends it to Steadfast by itself")} value={courier.autoBook} onChange={(v) => void pref("autoBook", v)} />
+              <Toggle title={tr(tr("কাস্টমারকে পার্সেলের SMS", "Parcel SMS to customer"), "Parcel SMS to customer")} sub={tr(tr("পাঠানো হলে ট্র্যাকিং লিংকসহ SMS", "SMS with tracking link when sent"), "SMS with tracking link when sent")} value={courier.parcelSms} onChange={(v) => void pref("parcelSms", v)} />
+              <Toggle title={tr(tr("ডেলিভারি সমস্যায় SMS", "SMS on delivery problems"), "SMS on delivery problems")} sub={tr(tr("হোল্ড বা ফেরত আসার সময় কাস্টমারকে জানাবে", "Tells the customer when it's on hold or coming back"), "Tells the customer when it's on hold or coming back")} value={courier.ndrSms} onChange={(v) => void pref("ndrSms", v)} />
+              {(courier.parcelSms || courier.ndrSms) && !courier.smsReady ? <Text style={styles.warn}>{tr("SMS যেতে হলে সেটিংসে SMS গেটওয়ে যুক্ত করুন।", "Add an SMS gateway in Settings for SMS to go.")}</Text> : null}
               <View style={styles.divider} />
-              <Text style={styles.label}>ডেলিভারি আপডেট নিজে থেকে পেতে</Text>
-              <Text style={styles.muted}>Steadfast প্যানেল → Settings → Webhook-এ এই দুটো বসান:</Text>
+              <Text style={styles.label}>{tr("ডেলিভারি আপডেট নিজে থেকে পেতে", "To get delivery updates by themselves")}</Text>
+              <Text style={styles.muted}>{tr("Steadfast প্যানেল → Settings → Webhook-এ এই দুটো বসান:", "Put these two in Steadfast panel → Settings → Webhook:")}</Text>
               <CopyRow label="Callback URL" value={courier.webhookUrl} />
               {courier.webhookToken ? <CopyRow label="Auth token" value={courier.webhookToken} secret /> : null}
-              <Button label="বিচ্ছিন্ন করুন" tone="soft" small onPress={disconnectCourier} />
+              <Button label={tr(tr("বিচ্ছিন্ন করুন", "Disconnect"), "Disconnect")} tone="soft" small onPress={disconnectCourier} />
             </>
           ) : (
             <>
-              <Text style={styles.muted}>Steadfast প্যানেল → API-তে গিয়ে API key আর Secret key কপি করে এখানে দিন।</Text>
+              <Text style={styles.muted}>{tr("Steadfast প্যানেল → API-তে গিয়ে API key আর Secret key কপি করে এখানে দিন।", "In Steadfast panel → API, copy the API key and Secret key and put them here.")}</Text>
               <View style={styles.inputRow}>
-                <TextInput value={apiKey} onChangeText={setApiKey} placeholder="API key" placeholderTextColor="#94a3b8" autoCapitalize="none" autoCorrect={false} style={styles.inputFlex} />
+                <TextInput value={apiKey} onChangeText={setApiKey} placeholder="API key" placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} style={styles.inputFlex} />
               </View>
               <View style={styles.inputRow}>
                 <TextInput
                   value={secret}
                   onChangeText={setSecret}
                   placeholder="Secret key"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={colors.placeholder}
                   autoCapitalize="none"
                   autoCorrect={false}
                   secureTextEntry={!showKey}
@@ -177,73 +178,74 @@ export default function Connections() {
                   <Ionicons name={showKey ? "eye-off" : "eye"} size={20} color={colors.muted} />
                 </Pressable>
               </View>
-              <Button label="Steadfast যুক্ত করুন" icon="link" onPress={connectCourier} loading={busy === "courier"} disabled={!apiKey.trim() || !secret.trim()} />
+              <Button label={tr(tr("Steadfast যুক্ত করুন", "Connect Steadfast"), "Connect Steadfast")} icon="link" onPress={connectCourier} loading={busy === "courier"} disabled={!apiKey.trim() || !secret.trim()} />
             </>
           )}
         </Card>
 
         {/* Facebook */}
         <Card style={{ gap: 10 }}>
-          <Header icon="logo-facebook" color="#0866FF" title="Facebook পেজ" on={Boolean(messenger?.pages.some((p) => p.active))} />
-          <Text style={styles.label}>১-পেজ অর্ডার লিংক</Text>
-          <Text style={styles.muted}>পেজের পোস্ট, কমেন্ট বা ইনবক্সে এই লিংক দিন। কাস্টমার নিজেই নাম-ঠিকানা দিয়ে অর্ডার করবে, সাথে ঝুঁকিও চেক হবে।</Text>
+          <Header icon="logo-facebook" color="#0866FF" title={tr(tr("Facebook পেজ", "Facebook page"), "Facebook page")} on={Boolean(messenger?.pages.some((p) => p.active))} />
+          <Text style={styles.label}>{tr("১-পেজ অর্ডার লিংক", "1-page order link")}</Text>
+          <Text style={styles.muted}>{tr("পেজের পোস্ট, কমেন্ট বা ইনবক্সে এই লিংক দিন। কাস্টমার নিজেই নাম-ঠিকানা দিয়ে অর্ডার করবে, সাথে ঝুঁকিও চেক হবে।", "Share this link in posts, comments or the inbox. Customers order with their own name and address, and the risk is checked too.")}</Text>
           <Text style={styles.code} selectable>{orderLink}</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Button label="কপি" icon="copy-outline" tone="outline" small onPress={() => void copy(orderLink, "অর্ডার লিংক")} style={{ flex: 1 }} />
-            <Button label="শেয়ার" icon="share-social" small onPress={() => void Share.share({ message: `অর্ডার করতে এই লিংকে যান: ${orderLink}` })} style={{ flex: 1 }} />
+            <Button label={tr(tr("কপি", "Copy"), "Copy")} icon="copy-outline" tone="outline" small onPress={() => void copy(orderLink, tr("অর্ডার লিংক", "Order link"))} style={{ flex: 1 }} />
+            <Button label={tr(tr("শেয়ার", "Share"), "Share")} icon="share-social" small onPress={() => void Share.share({ message: tr(`অর্ডার করতে এই লিংকে যান: ${orderLink}`, `Order here: ${orderLink}`) })} style={{ flex: 1 }} />
           </View>
           <View style={styles.divider} />
-          <Text style={styles.label}>Messenger থেকে নিজে থেকে লিড</Text>
+          <Text style={styles.label}>{tr("Messenger থেকে নিজে থেকে লিড", "Leads from Messenger by themselves")}</Text>
           {messenger?.pages.length ? (
             messenger.pages.map((p) => (
               <View key={p.pageId} style={styles.page}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontWeight: "700", color: colors.text, fontSize: 15 }}>{p.pageName}</Text>
                   <Text style={styles.muted}>
-                    {bn(p.leadsCount)}টি লিড{p.lastMessageAt ? ` · শেষ মেসেজ ${timeAgo(p.lastMessageAt)}` : ""}
+                    {tr(`${bn(p.leadsCount)}টি লিড`, `${p.leadsCount} leads`)}
+                    {p.lastMessageAt ? tr(` · শেষ মেসেজ ${timeAgo(p.lastMessageAt)}`, ` · last message ${timeAgo(p.lastMessageAt)}`) : ""}
                   </Text>
                   {p.lastError ? <Text style={{ color: colors.red, fontSize: 13 }}>{p.lastError}</Text> : null}
                 </View>
                 <Switch
                   value={p.active}
                   onValueChange={(v) => void pageAction(p, v ? "activate" : "deactivate")}
-                  trackColor={{ true: colors.brand, false: "#cbd5e1" }}
+                  trackColor={{ true: colors.brand, false: colors.track }}
                   thumbColor="#fff"
                 />
               </View>
             ))
           ) : (
-            <Text style={styles.muted}>পেজ যুক্ত করলে ইনবক্সে কেউ নম্বর দিলেই লিড হিসেবে সেভ হবে, আর কাস্টমার একটা ধন্যবাদ মেসেজ পাবে।</Text>
+            <Text style={styles.muted}>{tr("পেজ যুক্ত করলে ইনবক্সে কেউ নম্বর দিলেই লিড হিসেবে সেভ হবে, আর কাস্টমার একটা ধন্যবাদ মেসেজ পাবে।", "Once a page is connected, anyone who sends a number in the inbox is saved as a lead and gets a thank-you message.")}</Text>
           )}
           {messenger && !messenger.configured ? (
-            <Text style={styles.warn}>Messenger সংযোগ এখনো চালু হয়নি (শীঘ্রই)।</Text>
+            <Text style={styles.warn}>{tr("Messenger সংযোগ এখনো চালু হয়নি (শীঘ্রই)।", "Messenger connection isn't on yet (coming soon).")}</Text>
           ) : (
-            <Button label={messenger?.pages.length ? "আরেকটা পেজ যুক্ত করুন" : "Facebook পেজ যুক্ত করুন"} icon="logo-facebook" tone="outline" onPress={() => void connectFacebook()} />
+            <Button label={messenger?.pages.length ? tr("আরেকটা পেজ যুক্ত করুন", "Add another page") : tr("Facebook পেজ যুক্ত করুন", "Connect a Facebook page")} icon="logo-facebook" tone="outline" onPress={() => void connectFacebook()} />
           )}
-          <Text style={styles.small}>Facebook-এর লগইন ব্রাউজারে খুলবে। সেখানে SalesRescue-এ লগইন করা না থাকলে আগে লগইন করতে হবে।</Text>
+          <Text style={styles.small}>{tr("Facebook-এর লগইন ব্রাউজারে খুলবে। সেখানে SalesRescue-এ লগইন করা না থাকলে আগে লগইন করতে হবে।", "Facebook login opens in the browser. If you're not logged in to SalesRescue there, log in first.")}</Text>
         </Card>
 
         {/* Website */}
         <Card style={{ gap: 10 }}>
-          <Header icon="globe" color={colors.amber} title="ওয়েবসাইট" on={pluginOn} />
-          <Text style={styles.label}>WooCommerce প্লাগইন</Text>
+          <Header icon="globe" color={colors.amber} title={tr(tr("ওয়েবসাইট", "Website"), "Website")} on={pluginOn} />
+          <Text style={styles.label}>{tr("WooCommerce প্লাগইন", "WooCommerce plugin")}</Text>
           <Text style={styles.muted}>
             {pluginOn
-              ? "প্লাগইন যুক্ত আছে। অসম্পূর্ণ চেকআউট আর অর্ডার নিজে থেকে আসছে।"
-              : "WordPress → Plugins → Add New → Upload করে প্লাগইন বসান, তারপর নিচের key দিন।"}
+              ? tr("প্লাগইন যুক্ত আছে। অসম্পূর্ণ চেকআউট আর অর্ডার নিজে থেকে আসছে।", "The plugin is connected. Incomplete checkouts and orders arrive by themselves.")
+              : tr("WordPress → Plugins → Add New → Upload করে প্লাগইন বসান, তারপর নিচের key দিন।", "Install the plugin via WordPress → Plugins → Add New → Upload, then enter the key below.")}
           </Text>
-          <CopyRow label="আপনার API key" value={store.apiKey ?? ""} secret />
+          <CopyRow label={tr(tr("আপনার API key", "Your API key"), "Your API key")} value={store.apiKey ?? ""} secret />
           {!pluginOn ? (
-            <Button label="প্লাগইন ডাউনলোড লিংক কপি" icon="download" tone="outline" small onPress={() => void copy(`${SITE}/downloads/salesrescue-for-woocommerce.zip`, "প্লাগইনের লিংক, কম্পিউটারে খুলুন")} />
+            <Button label={tr(tr("প্লাগইন ডাউনলোড লিংক কপি", "Copy plugin download link"), "Copy plugin download link")} icon="download" tone="outline" small onPress={() => void copy(`${SITE}/downloads/salesrescue-for-woocommerce.zip`, tr("প্লাগইনের লিংক, কম্পিউটারে খুলুন", "Plugin link, open it on a computer"))} />
           ) : null}
           <Pressable
             style={styles.link}
-            onPress={() => router.push({ pathname: "/web", params: { path: "/dashboard?tab=connections", title: "ওয়েবসাইট সংযোগ" } })}
+            onPress={() => router.push({ pathname: "/web", params: { path: "/dashboard?tab=connections", title: tr("ওয়েবসাইট সংযোগ", "Website connection") } })}
           >
-            <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>Shopify, নিজের ওয়েবসাইট (স্ক্রিপ্ট), Webhook</Text>
+            <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>{tr("Shopify, নিজের ওয়েবসাইট (স্ক্রিপ্ট), Webhook", "Shopify, your own website (script), Webhook")}</Text>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
-          <Text style={styles.small}>ওয়েবসাইটে কোড বসানোর কাজ কম্পিউটারে করা সহজ।</Text>
+          <Text style={styles.small}>{tr("ওয়েবসাইটে কোড বসানোর কাজ কম্পিউটারে করা সহজ।", "Adding code to a website is easier on a computer.")}</Text>
         </Card>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -257,7 +259,7 @@ function Header({ icon, color, title, on }: { icon: React.ComponentProps<typeof 
         <Ionicons name={icon} size={20} color={color} />
       </View>
       <Text style={{ flex: 1, fontSize: 17, fontWeight: "800", color: colors.text }}>{title}</Text>
-      <Badge label={on ? "যুক্ত" : "যুক্ত নয়"} tone={on ? "green" : "gray"} />
+      <Badge label={on ? tr("যুক্ত", "Connected") : tr("যুক্ত নয়", "Not connected")} tone={on ? "green" : "gray"} />
     </View>
   );
 }
@@ -269,7 +271,7 @@ function Toggle({ title, sub, value, onChange }: { title: string; sub: string; v
         <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }}>{title}</Text>
         <Text style={styles.muted}>{sub}</Text>
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.brand, false: "#cbd5e1" }} thumbColor="#fff" />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.brand, false: colors.track }} thumbColor="#fff" />
     </Pressable>
   );
 }
@@ -297,18 +299,20 @@ function CopyRow({ label, value, secret }: { label: string; value: string; secre
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() =>
+  StyleSheet.create({
   label: { fontSize: 14.5, fontWeight: "700", color: colors.text },
   muted: { fontSize: 13.5, color: colors.muted },
   small: { fontSize: 12.5, color: colors.muted },
   warn: { fontSize: 13.5, color: colors.amber, backgroundColor: colors.amberSoft, borderRadius: 12, padding: 10 },
-  divider: { height: 1, backgroundColor: "#eef2f1" },
+  divider: { height: 1, backgroundColor: colors.divider },
   notice: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.amberSoft, borderRadius: 12, padding: 10 },
   iconBox: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  inputRow: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 12, backgroundColor: "#fff" },
+  inputRow: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 12, backgroundColor: colors.card },
   inputFlex: { flex: 1, fontSize: 15, color: colors.text, paddingVertical: 12 },
-  code: { backgroundColor: "#f8faf9", borderRadius: 12, padding: 10, fontSize: 13.5, color: colors.text },
-  copyRow: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#f8faf9", borderRadius: 12, padding: 10 },
-  page: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#f8faf9", borderRadius: 12, padding: 10 },
-  link: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: "#eef2f1", paddingTop: 12 },
-});
+  code: { backgroundColor: colors.soft, borderRadius: 12, padding: 10, fontSize: 13.5, color: colors.text },
+  copyRow: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.soft, borderRadius: 12, padding: 10 },
+  page: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.soft, borderRadius: 12, padding: 10 },
+  link: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 12 },
+  }),
+);

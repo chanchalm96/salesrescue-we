@@ -8,7 +8,8 @@ import { Card, IconTile, type IconName } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { bn, greeting, taka } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { colors } from "@/lib/theme";
+import { tr, usePrefs } from "@/lib/prefs";
+import { colors, themed } from "@/lib/theme";
 
 type Overview = {
   week: { leads: number; recovered: number; recoveredValue: number; highRisk: number; incomplete: number };
@@ -21,6 +22,7 @@ type Row = { icon: IconName; bg: string; fg: string; title: string; sub?: string
 
 export default function HomeScreen() {
   const { store } = useSession();
+  const { theme, locale, setTheme, setLocale } = usePrefs();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [leads, setLeads] = useState<LeadSummary | null>(null);
   const [risky, setRisky] = useState(0);
@@ -64,8 +66,8 @@ export default function HomeScreen() {
       icon: "call",
       bg: colors.amberSoft,
       fg: colors.amber,
-      title: "কল করা বাকি",
-      sub: "নতুন অর্ডার, এখনো কল হয়নি",
+      title: tr("কল করা বাকি", "To call"),
+      sub: tr("নতুন অর্ডার, এখনো কল হয়নি", "New orders not called yet"),
       count: leads?.callCounts.pending ?? 0,
       go: () => router.push({ pathname: "/leads", params: { call: "pending" } }),
     },
@@ -73,8 +75,8 @@ export default function HomeScreen() {
       icon: "alarm",
       bg: colors.blueSoft,
       fg: colors.blue,
-      title: "আজকের কলব্যাক",
-      sub: "যাদের আবার কল করার সময় হয়েছে",
+      title: tr("আজকের কলব্যাক", "Today's callbacks"),
+      sub: tr("যাদের আবার কল করার সময় হয়েছে", "Time to call them again"),
       count: leads?.dueCallbacks ?? 0,
       go: () => router.push({ pathname: "/leads", params: { call: "callback" } }),
     },
@@ -82,8 +84,8 @@ export default function HomeScreen() {
       icon: "warning",
       bg: colors.redSoft,
       fg: colors.red,
-      title: "ঝুঁকিপূর্ণ অর্ডার",
-      sub: "কম ডেলিভারি রেশিও, আগে দেখে নিন",
+      title: tr("ঝুঁকিপূর্ণ অর্ডার", "Risky orders"),
+      sub: tr("কম ডেলিভারি রেশিও, আগে দেখে নিন", "Low delivery ratio, check first"),
       count: risky,
       go: () => router.push({ pathname: "/leads", params: { risk: "1" } }),
     },
@@ -91,18 +93,18 @@ export default function HomeScreen() {
       icon: "cart",
       bg: colors.greenSoft,
       fg: colors.green,
-      title: "অসম্পূর্ণ অর্ডার (৭ দিন)",
-      sub: "চেকআউট শুরু করে শেষ করেনি",
+      title: tr("অসম্পূর্ণ অর্ডার (৭ দিন)", "Incomplete orders (7 days)"),
+      sub: tr("চেকআউট শুরু করে শেষ করেনি", "Started checkout but didn't finish"),
       count: overview?.week.incomplete ?? 0,
       go: () => router.push({ pathname: "/leads", params: { status: "incomplete" } }),
     },
   ];
 
   const actions: { icon: IconName; label: string; bg: string; fg: string; go: () => void }[] = [
-    { icon: "shield-checkmark", label: "নম্বর চেক", bg: colors.brandSoft, fg: colors.brand, go: () => router.push("/check") },
-    { icon: "clipboard", label: "নতুন লিড", bg: colors.amberSoft, fg: colors.amber, go: () => router.push("/new-lead") },
-    { icon: "megaphone", label: "ক্যাম্পেইন", bg: colors.blueSoft, fg: colors.blue, go: () => router.push("/campaigns") },
-    { icon: "wallet", label: "টাকার হিসাব", bg: colors.greenSoft, fg: colors.green, go: () => router.push("/money") },
+    { icon: "shield-checkmark", label: tr("নম্বর চেক", "Check number"), bg: colors.brandSoft, fg: colors.brand, go: () => router.push("/check") },
+    { icon: "clipboard", label: tr("নতুন লিড", "New lead"), bg: colors.amberSoft, fg: colors.amber, go: () => router.push("/new-lead") },
+    { icon: "megaphone", label: tr("ক্যাম্পেইন", "Campaigns"), bg: colors.blueSoft, fg: colors.blue, go: () => router.push("/campaigns") },
+    { icon: "wallet", label: tr("টাকার হিসাব", "Money"), bg: colors.greenSoft, fg: colors.green, go: () => router.push("/money") },
   ];
 
   return (
@@ -117,6 +119,18 @@ export default function HomeScreen() {
               <Ionicons name="storefront" size={16} color={colors.brand} />
               <Text style={styles.storeName} numberOfLines={1}>{store?.name}</Text>
             </View>
+            <View style={{ flex: 1 }} />
+            <Pressable
+              onPress={() => setTheme(theme === "dark" ? "light" : "dark")}
+              style={styles.toggle}
+              hitSlop={6}
+              accessibilityLabel={tr("আলো বা অন্ধকার", "Light or dark")}
+            >
+              <Ionicons name={theme === "dark" ? "sunny" : "moon"} size={18} color="#fff" />
+            </Pressable>
+            <Pressable onPress={() => setLocale(locale === "en" ? "bn" : "en")} style={styles.toggle} hitSlop={6} accessibilityLabel="Language">
+              <Text style={{ color: "#fff", fontWeight: "800", fontSize: locale === "en" ? 14 : 12.5 }}>{locale === "en" ? "বাং" : "EN"}</Text>
+            </Pressable>
           </View>
           <Text style={styles.hello}>{greeting()}</Text>
           <Text style={styles.name} numberOfLines={1}>{name}</Text>
@@ -128,10 +142,13 @@ export default function HomeScreen() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
             <IconTile icon="trending-up" bg={colors.brandSoft} fg={colors.brand} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.cardLabel}>গত ৭ দিনে ফেরত আনা</Text>
+              <Text style={styles.cardLabel}>{tr("গত ৭ দিনে ফেরত আনা", "Won back in the last 7 days")}</Text>
               <Text style={styles.big}>{taka(overview?.week.recoveredValue ?? 0)}</Text>
               <Text style={styles.small}>
-                {bn(overview?.week.recovered ?? 0)}টি অর্ডার রিকভার · {bn(overview?.week.leads ?? 0)}টি নতুন লিড
+                {tr(
+                  `${bn(overview?.week.recovered ?? 0)}টি অর্ডার রিকভার · ${bn(overview?.week.leads ?? 0)}টি নতুন লিড`,
+                  `${overview?.week.recovered ?? 0} orders recovered · ${overview?.week.leads ?? 0} new leads`,
+                )}
               </Text>
             </View>
           </View>
@@ -139,7 +156,10 @@ export default function HomeScreen() {
             <View style={styles.saved}>
               <Ionicons name="shield-checkmark" size={16} color={colors.green} />
               <Text style={{ color: colors.green, fontWeight: "600", fontSize: 13 }}>
-                ঝুঁকিপূর্ণ অর্ডার আটকে আনুমানিক {taka(overview.estimatedReturnCostSaved)} রিটার্ন খরচ বেঁচেছে
+                {tr(
+                  `ঝুঁকিপূর্ণ অর্ডার আটকে আনুমানিক ${taka(overview.estimatedReturnCostSaved)} রিটার্ন খরচ বেঁচেছে`,
+                  `About ${taka(overview.estimatedReturnCostSaved)} in return costs saved by stopping risky orders`,
+                )}
               </Text>
             </View>
           ) : null}
@@ -149,9 +169,9 @@ export default function HomeScreen() {
 
         <Card style={{ paddingVertical: 8 }}>
           <View style={styles.sectionRow}>
-            <Text style={styles.section}>এখনই যা করবেন</Text>
+            <Text style={styles.section}>{tr("এখনই যা করবেন", "To do now")}</Text>
             <Pressable onPress={() => router.push("/leads")}>
-              <Text style={styles.viewAll}>সব দেখুন</Text>
+              <Text style={styles.viewAll}>{tr("সব দেখুন", "See all")}</Text>
             </Pressable>
           </View>
           {rows.map((row, i) => (
@@ -161,13 +181,13 @@ export default function HomeScreen() {
                 <Text style={styles.rowTitle}>{row.title}</Text>
                 {row.sub ? <Text style={styles.small}>{row.sub}</Text> : null}
               </View>
-              <Text style={[styles.count, row.count === 0 && { color: "#94a3b8" }]}>{bn(row.count)}</Text>
-              <Ionicons name="chevron-forward" size={20} color="#94a3b8" />
+              <Text style={[styles.count, row.count === 0 && { color: colors.placeholder }]}>{bn(row.count)}</Text>
+              <Ionicons name="chevron-forward" size={20} color={colors.placeholder} />
             </Pressable>
           ))}
         </Card>
 
-        <Text style={[styles.section, { marginLeft: 4 }]}>দ্রুত কাজ</Text>
+        <Text style={[styles.section, { marginLeft: 4 }]}>{tr("দ্রুত কাজ", "Quick actions")}</Text>
         <View style={{ flexDirection: "row", gap: 10 }}>
           {actions.map((a) => (
             <Pressable key={a.label} onPress={a.go} style={styles.action}>
@@ -179,7 +199,10 @@ export default function HomeScreen() {
 
         {overview?.usage.leadLimit ? (
           <Text style={[styles.small, { textAlign: "center" }]}>
-            এই মাসে {bn(overview.usage.leadsUsed)} / {bn(overview.usage.leadLimit)} লিড ব্যবহার হয়েছে
+            {tr(
+              `এই মাসে ${bn(overview.usage.leadsUsed)} / ${bn(overview.usage.leadLimit)} লিড ব্যবহার হয়েছে`,
+              `${overview.usage.leadsUsed} / ${overview.usage.leadLimit} leads used this month`,
+            )}
           </Text>
         ) : null}
       </View>
@@ -187,12 +210,14 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  header: { backgroundColor: colors.brand, paddingHorizontal: 20, paddingBottom: 64, borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+const styles = themed(() =>
+  StyleSheet.create({
+  header: { backgroundColor: colors.hero, paddingHorizontal: 20, paddingBottom: 64, borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
   topRow: { flexDirection: "row", alignItems: "center", marginTop: 12 },
-  storePill: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#fff", paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, maxWidth: "80%" },
+  storePill: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.card, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, maxWidth: "62%" },
+  toggle: { width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center", marginLeft: 8 },
   storeName: { color: colors.brand, fontWeight: "700", fontSize: 15 },
-  hello: { color: "#d1f0ea", fontSize: 16, marginTop: 22 },
+  hello: { color: colors.heroText, fontSize: 16, marginTop: 22 },
   name: { color: "#fff", fontSize: 30, fontWeight: "800", marginTop: 2 },
   cardLabel: { color: colors.muted, fontSize: 13, fontWeight: "600" },
   big: { color: colors.text, fontSize: 26, fontWeight: "800", marginTop: 2 },
@@ -202,9 +227,10 @@ const styles = StyleSheet.create({
   section: { fontSize: 19, fontWeight: "800", color: colors.text },
   viewAll: { color: colors.brand, fontWeight: "700", fontSize: 15 },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14 },
-  rowBorder: { borderBottomWidth: 1, borderBottomColor: "#eef2f1" },
+  rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.divider },
   rowTitle: { fontSize: 16, fontWeight: "700", color: colors.text },
   count: { fontSize: 22, fontWeight: "800", color: colors.text },
-  action: { flex: 1, backgroundColor: "#fff", borderRadius: 18, paddingVertical: 14, alignItems: "center", gap: 8, borderWidth: 1, borderColor: "#eef2f1" },
+  action: { flex: 1, backgroundColor: colors.card, borderRadius: 18, paddingVertical: 14, alignItems: "center", gap: 8, borderWidth: 1, borderColor: colors.divider },
   actionText: { fontSize: 12.5, fontWeight: "600", color: colors.text, textAlign: "center" },
-});
+  }),
+);

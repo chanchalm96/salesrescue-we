@@ -3,6 +3,7 @@ import { ActivityIndicator, Linking, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { WebView, type WebViewNavigation } from "react-native-webview";
 import { SITE } from "@/lib/api";
+import { currentLocale } from "@/lib/prefs";
 import { colors } from "@/lib/theme";
 
 /** Opens a page of the web panel inside the app, logged in with the same cookie. */
@@ -26,7 +27,7 @@ export default function WebScreen() {
       <WebView
         source={{ uri: url }}
         // The app is in Bangla, so the web pages it opens are too.
-        injectedJavaScriptBeforeContentLoaded={`try{localStorage.setItem("sr-dashboard-locale:v1","bn")}catch(e){}true;`}
+        injectedJavaScriptBeforeContentLoaded={`try{localStorage.setItem("sr-dashboard-locale:v1","${currentLocale()}")}catch(e){}true;`}
         sharedCookiesEnabled
         thirdPartyCookiesEnabled
         domStorageEnabled

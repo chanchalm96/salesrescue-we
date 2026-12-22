@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { LiveAlerts } from "@/components/live-alerts";
 import { AppLockProvider } from "@/lib/app-lock";
+import { PrefsProvider, Repaint, tr, usePrefs } from "@/lib/prefs";
 import { SessionProvider, useSession } from "@/lib/session";
 import { colors } from "@/lib/theme";
 
@@ -19,19 +20,28 @@ function RootStack() {
   const signedIn = Boolean(store);
   return (
     <>
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.bg },
+        headerStyle: { backgroundColor: colors.card },
+        headerTitleStyle: { color: colors.text },
+        headerTintColor: colors.brand,
+      }}
+    >
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="lead/[id]" options={{ headerShown: true, title: "অর্ডার", headerTintColor: colors.brand }} />
-        <Stack.Screen name="new-lead" options={{ headerShown: true, title: "নতুন লিড", headerTintColor: colors.brand }} />
-        <Stack.Screen name="risk" options={{ headerShown: true, title: "ঝুঁকি ও ব্ল্যাকলিস্ট", headerTintColor: colors.brand }} />
-        <Stack.Screen name="money" options={{ headerShown: true, title: "টাকার হিসাব", headerTintColor: colors.brand }} />
-        <Stack.Screen name="campaigns" options={{ headerShown: true, title: "ক্যাম্পেইন", headerTintColor: colors.brand }} />
-        <Stack.Screen name="settings" options={{ headerShown: true, title: "সেটিংস", headerTintColor: colors.brand }} />
-        <Stack.Screen name="billing" options={{ headerShown: true, title: "প্ল্যান ও বিল", headerTintColor: colors.brand }} />
-        <Stack.Screen name="connections" options={{ headerShown: true, title: "কানেকশন", headerTintColor: colors.brand }} />
-        <Stack.Screen name="wa-templates" options={{ headerShown: true, title: "WhatsApp মেসেজ", headerTintColor: colors.brand }} />
-        <Stack.Screen name="account" options={{ headerShown: true, title: "অ্যাকাউন্ট ও সাহায্য", headerTintColor: colors.brand }} />
+        <Stack.Screen name="lead/[id]" options={{ headerShown: true, title: tr("অর্ডার", "Order"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="new-lead" options={{ headerShown: true, title: tr("নতুন লিড", "New lead"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="risk" options={{ headerShown: true, title: tr("ঝুঁকি ও ব্ল্যাকলিস্ট", "Risk & blacklist"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="money" options={{ headerShown: true, title: tr("টাকার হিসাব", "Money"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="campaigns" options={{ headerShown: true, title: tr("ক্যাম্পেইন", "Campaigns"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="settings" options={{ headerShown: true, title: tr("সেটিংস", "Settings"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="billing" options={{ headerShown: true, title: tr("প্ল্যান ও বিল", "Plan & billing"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="connections" options={{ headerShown: true, title: tr("কানেকশন", "Connections"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="wa-templates" options={{ headerShown: true, title: tr("WhatsApp মেসেজ", "WhatsApp messages"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="support" options={{ headerShown: true, title: tr("সাহায্য", "Help") }} />
+        <Stack.Screen name="account" options={{ headerShown: true, title: tr("অ্যাকাউন্ট", "Account"), headerTintColor: colors.brand }} />
         <Stack.Screen name="web" options={{ headerShown: true, title: "" , headerTintColor: colors.brand }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
@@ -43,15 +53,24 @@ function RootStack() {
   );
 }
 
+function ThemedStatusBar() {
+  const { theme } = usePrefs();
+  return <StatusBar style={theme === "dark" ? "light" : "dark"} />;
+}
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <SessionProvider>
-        <StatusBar style="dark" />
-        <AppLockProvider>
-          <RootStack />
-        </AppLockProvider>
-      </SessionProvider>
+      <PrefsProvider>
+        <SessionProvider>
+          <ThemedStatusBar />
+          <AppLockProvider>
+            <Repaint>
+              <RootStack />
+            </Repaint>
+          </AppLockProvider>
+        </SessionProvider>
+      </PrefsProvider>
     </SafeAreaProvider>
   );
 }

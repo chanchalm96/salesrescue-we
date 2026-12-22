@@ -1,3 +1,4 @@
+import { tr } from "./prefs";
 /** Lead shape from /api/dashboard/leads, and a small cache so the detail screen opens instantly. */
 export type Lead = {
   id: string;
@@ -81,60 +82,73 @@ export function leadCod(lead: Lead): number {
   return Math.max(0, Math.round(total - advance));
 }
 
-export const SOURCE_LABEL: Record<string, string> = {
-  manual: "ম্যানুয়াল",
-  paste: "মেসেজ থেকে",
-  messenger: "Messenger",
-  woocommerce: "WooCommerce",
-  shopify: "Shopify",
-  snippet: "ওয়েবসাইট",
-  facebook: "ফেসবুক",
-  order: "ফেসবুক",
-  webhook: "ওয়েবহুক",
-  test: "টেস্ট",
-};
+/** A label table that answers in the owner's language each time it is read. */
+function labels(table: Record<string, [string, string]>): Record<string, string> {
+  return new Proxy({} as Record<string, string>, {
+    get(_t, key) {
+      const row = table[String(key)];
+      return row ? tr(row[0], row[1]) : undefined;
+    },
+    has(_t, key) {
+      return String(key) in table;
+    },
+  });
+}
 
-export const STATUS_LABEL: Record<string, string> = {
-  incomplete: "অসম্পূর্ণ",
-  recovered: "রিকভার হয়েছে",
-  ordered: "অর্ডার হয়েছে",
-  blocked: "ব্লক",
-  closed: "বন্ধ",
-};
+export const SOURCE_LABEL = labels({
+  manual: ["ম্যানুয়াল", "Manual"],
+  paste: ["মেসেজ থেকে", "From message"],
+  messenger: ["Messenger", "Messenger"],
+  woocommerce: ["WooCommerce", "WooCommerce"],
+  shopify: ["Shopify", "Shopify"],
+  snippet: ["ওয়েবসাইট", "Website"],
+  facebook: ["ফেসবুক", "Facebook"],
+  order: ["ফেসবুক", "Facebook"],
+  webhook: ["ওয়েবহুক", "Webhook"],
+  test: ["টেস্ট", "Test"],
+});
 
-export const CALL_LABEL: Record<string, string> = {
-  pending: "কল বাকি",
-  no_answer: "ধরেনি",
-  callback: "পরে কল",
-  confirmed: "কনফার্ম",
-  fake: "ফেক",
-};
+export const STATUS_LABEL = labels({
+  incomplete: ["অসম্পূর্ণ", "Incomplete"],
+  recovered: ["রিকভার হয়েছে", "Recovered"],
+  ordered: ["অর্ডার হয়েছে", "Ordered"],
+  blocked: ["ব্লক", "Blocked"],
+  closed: ["বন্ধ", "Closed"],
+});
+
+export const CALL_LABEL = labels({
+  pending: ["কল বাকি", "To call"],
+  no_answer: ["ধরেনি", "No answer"],
+  callback: ["পরে কল", "Call back"],
+  confirmed: ["কনফার্ম", "Confirmed"],
+  fake: ["ফেক", "Fake"],
+});
 
 export function courierLabel(status: string | null | undefined): { text: string; tone: "green" | "amber" | "red" | "blue" } {
   switch (status) {
     case "sent_elsewhere":
-      return { text: "আগেই কুরিয়ারে পাঠানো", tone: "blue" };
+      return { text: tr("আগেই কুরিয়ারে পাঠানো", "Already sent to courier"), tone: "blue" };
     case "in_review":
-      return { text: "Steadfast: রিভিউতে", tone: "blue" };
+      return { text: tr("Steadfast: রিভিউতে", "Steadfast: in review"), tone: "blue" };
     case "pending":
-      return { text: "Steadfast: পথে আছে", tone: "blue" };
+      return { text: tr("Steadfast: পথে আছে", "Steadfast: on the way"), tone: "blue" };
     case "hold":
-      return { text: "Steadfast: হোল্ডে", tone: "amber" };
+      return { text: tr("Steadfast: হোল্ডে", "Steadfast: on hold"), tone: "amber" };
     case "delivered_approval_pending":
     case "delivered":
-      return { text: "Steadfast: ডেলিভারি হয়েছে", tone: "green" };
+      return { text: tr("Steadfast: ডেলিভারি হয়েছে", "Steadfast: delivered"), tone: "green" };
     case "partial_delivered_approval_pending":
     case "partial_delivered":
-      return { text: "Steadfast: আংশিক ডেলিভারি", tone: "amber" };
+      return { text: tr("Steadfast: আংশিক ডেলিভারি", "Steadfast: partly delivered"), tone: "amber" };
     case "unknown_approval_pending":
     case "unknown":
-      return { text: "ডেলিভারি হয়নি, কল করুন", tone: "amber" };
+      return { text: tr("ডেলিভারি হয়নি, কল করুন", "Not delivered, call them"), tone: "amber" };
     case "cancelled_approval_pending":
-      return { text: "ফেরত আসছে, কল করুন", tone: "red" };
+      return { text: tr("ফেরত আসছে, কল করুন", "Coming back, call them"), tone: "red" };
     case "cancelled":
-      return { text: "ফেরত/বাতিল", tone: "red" };
+      return { text: tr("ফেরত/বাতিল", "Returned/cancelled"), tone: "red" };
     default:
-      return { text: "Steadfast-এ পাঠানো", tone: "blue" };
+      return { text: tr("Steadfast-এ পাঠানো", "Sent to Steadfast"), tone: "blue" };
   }
 }
 

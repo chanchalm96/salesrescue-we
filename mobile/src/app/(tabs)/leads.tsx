@@ -7,37 +7,25 @@ import { Badge, Chip, EmptyState } from "@/components/ui";
 import { WaPicker } from "@/components/wa-picker";
 import { api, errorText } from "@/lib/api";
 import { bn, dialNumber, prettyPhone, taka, timeAgo } from "@/lib/format";
-import { colors } from "@/lib/theme";
-import { onLeadUpdate, onNewLeads, rememberLeads, type Lead } from "@/lib/leads";
+import { colors, themed } from "@/lib/theme";
+import { CALL_LABEL, SOURCE_LABEL, onLeadUpdate, onNewLeads, rememberLeads, type Lead } from "@/lib/leads";
+import { tr } from "@/lib/prefs";
 
 
 const CALL_FILTERS = [
-  { id: "", label: "সব" },
-  { id: "pending", label: "কল বাকি" },
-  { id: "no_answer", label: "ধরেনি" },
-  { id: "callback", label: "পরে কল" },
-  { id: "confirmed", label: "কনফার্ম" },
-  { id: "fake", label: "ফেক" },
+  { id: "", get label() { return tr("সব", "All"); } },
+  { id: "pending", get label() { return CALL_LABEL.pending; } },
+  { id: "no_answer", get label() { return CALL_LABEL.no_answer; } },
+  { id: "callback", get label() { return CALL_LABEL.callback; } },
+  { id: "confirmed", get label() { return CALL_LABEL.confirmed; } },
+  { id: "fake", get label() { return CALL_LABEL.fake; } },
 ];
 
 const CALL_ACTIONS = [
-  { id: "no_answer", label: "ধরেনি", icon: "call-outline" },
-  { id: "confirmed", label: "কনফার্ম", icon: "checkmark-circle-outline" },
-  { id: "fake", label: "ফেক", icon: "close-circle-outline" },
+  { id: "no_answer", get label() { return CALL_LABEL.no_answer; }, icon: "call-outline" },
+  { id: "confirmed", get label() { return CALL_LABEL.confirmed; }, icon: "checkmark-circle-outline" },
+  { id: "fake", get label() { return CALL_LABEL.fake; }, icon: "close-circle-outline" },
 ] as const;
-
-const SOURCE: Record<string, string> = {
-  manual: "ম্যানুয়াল",
-  paste: "মেসেজ থেকে",
-  messenger: "Messenger",
-  woocommerce: "WooCommerce",
-  shopify: "Shopify",
-  snippet: "ওয়েবসাইট",
-  facebook: "ফেসবুক",
-  order: "ফেসবুক",
-  webhook: "ওয়েবহুক",
-  test: "টেস্ট",
-};
 
 function ratioOf(lead: Lead): number | null {
   const value = lead.courierSummary?.successRatio;
@@ -45,11 +33,11 @@ function ratioOf(lead: Lead): number | null {
 }
 
 function riskBadge(lead: Lead) {
-  if (lead.riskLevel === "blocked") return <Badge label="ব্লক" tone="red" />;
+  if (lead.riskLevel === "blocked") return <Badge label={tr(tr("ব্লক", "Blocked"), "Blocked")} tone="red" />;
   const ratio = ratioOf(lead);
-  if (ratio === null) return <Badge label="নতুন নম্বর" tone="gray" />;
+  if (ratio === null) return <Badge label={tr(tr("নতুন নম্বর", "New number"), "New number")} tone="gray" />;
   const tone = lead.riskLevel === "high" ? "red" : lead.riskLevel === "medium" ? "amber" : "green";
-  return <Badge label={`রেশিও ${bn(Math.round(ratio))}%`} tone={tone} />;
+  return <Badge label={`${tr("রেশিও", "Ratio")} ${bn(Math.round(ratio))}%`} tone={tone} />;
 }
 
 function whatsappNumber(phone: string | null): string {
@@ -152,15 +140,15 @@ export default function LeadsScreen() {
         );
         void load();
       } catch (e) {
-        Alert.alert("হয়নি", errorText(e));
+        Alert.alert(tr("হয়নি", "Failed"), errorText(e));
       } finally {
         setBusyId("");
       }
     };
     if (next === "fake") {
-      Alert.alert("ফেক অর্ডার?", "এই অর্ডারটা ফেক হিসেবে চিহ্নিত হবে।", [
-        { text: "না", style: "cancel" },
-        { text: "হ্যাঁ, ফেক", style: "destructive", onPress: () => void apply() },
+      Alert.alert(tr("ফেক অর্ডার?", "Fake order?"), tr("এই অর্ডারটা ফেক হিসেবে চিহ্নিত হবে।", "This order will be marked as fake."), [
+        { text: tr("না", "No"), style: "cancel" },
+        { text: tr("হ্যাঁ, ফেক", "Yes, fake"), style: "destructive", onPress: () => void apply() },
       ]);
     } else {
       await apply();
@@ -178,25 +166,25 @@ export default function LeadsScreen() {
             <Text style={styles.avatarText}>{(item.customerName || "?").trim().charAt(0).toUpperCase()}</Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.name} numberOfLines={1}>{item.customerName || "নাম নেই"}</Text>
+            <Text style={styles.name} numberOfLines={1}>{item.customerName || tr("নাম নেই", "No name")}</Text>
             <Text style={styles.phone}>{prettyPhone(phone)}</Text>
           </View>
           {riskBadge(item)}
-          <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+          <Ionicons name="chevron-forward" size={18} color={colors.placeholder} />
         </View>
         <Text style={styles.product} numberOfLines={2}>
-          {item.productSummary || "পণ্যের নাম লেখা নেই"}
+          {item.productSummary || tr("পণ্যের নাম লেখা নেই", "No product name")}
           {total ? <Text style={{ fontWeight: "800" }}> · {total}</Text> : null}
         </Text>
         <Text style={styles.meta} numberOfLines={1}>
-          {item.isDhaka ? "ঢাকার ভেতরে" : "ঢাকার বাইরে"} · {SOURCE[item.source ?? ""] ?? item.source ?? ""} · {timeAgo(item.createdAt)}
-          {item.priorOrders > 0 ? ` · আগে ${bn(item.priorOrders)}টি অর্ডার` : ""}
+          {item.isDhaka ? tr("ঢাকার ভেতরে", "Inside Dhaka") : tr("ঢাকার বাইরে", "Outside Dhaka")} · {SOURCE_LABEL[item.source ?? ""] ?? item.source ?? ""} · {timeAgo(item.createdAt)}
+          {item.priorOrders > 0 ? tr(` · আগে ${bn(item.priorOrders)}টি অর্ডার`, ` · ${item.priorOrders} earlier orders`) : ""}
         </Text>
         </Pressable>
         <View style={styles.actions}>
           <Pressable style={[styles.bigBtn, { backgroundColor: colors.brand }]} onPress={() => Linking.openURL(`tel:${dialNumber(phone)}`)}>
             <Ionicons name="call" size={18} color="#fff" />
-            <Text style={styles.bigBtnText}>কল</Text>
+            <Text style={styles.bigBtnText}>{tr("কল", "Call")}</Text>
           </Pressable>
           <Pressable
             style={[styles.bigBtn, { backgroundColor: colors.whatsapp }]}
@@ -226,7 +214,7 @@ export default function LeadsScreen() {
     );
   }
 
-  const title = risk ? "ঝুঁকিপূর্ণ অর্ডার" : status === "incomplete" ? "অসম্পূর্ণ অর্ডার" : "অর্ডার ও লিড";
+  const title = risk ? tr("ঝুঁকিপূর্ণ অর্ডার", "Risky orders") : status === "incomplete" ? tr("অসম্পূর্ণ অর্ডার", "Incomplete orders") : tr("অর্ডার ও লিড", "Orders & leads");
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -238,7 +226,7 @@ export default function LeadsScreen() {
             style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.brand, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}
           >
             <Ionicons name="add" size={18} color="#fff" />
-            <Text style={{ color: "#fff", fontWeight: "700" }}>নতুন</Text>
+            <Text style={{ color: "#fff", fontWeight: "700" }}>{tr("নতুন", "New")}</Text>
           </Pressable>
         </View>
         <View style={styles.search}>
@@ -252,8 +240,8 @@ export default function LeadsScreen() {
               void load();
             }}
             returnKeyType="search"
-            placeholder="নাম বা ফোন নম্বর"
-            placeholderTextColor="#94a3b8"
+            placeholder={tr(tr("নাম বা ফোন নম্বর", "Name or phone number"), "Name or phone number")}
+            placeholderTextColor={colors.placeholder}
             style={{ flex: 1, fontSize: 15, color: colors.text, paddingVertical: 10 }}
           />
         </View>
@@ -266,7 +254,7 @@ export default function LeadsScreen() {
               onPress={() => pickCall(f.id)}
             />
           ))}
-          <Chip label="ঝুঁকিপূর্ণ" active={risk} onPress={() => { setRisk(true); setCall(""); setStatus(""); setLoading(true); }} />
+          <Chip label={tr(tr("ঝুঁকিপূর্ণ", "Risky"), "Risky")} active={risk} onPress={() => { setRisk(true); setCall(""); setStatus(""); setLoading(true); }} />
         </ScrollView>
       </View>
       {error ? <Text style={{ color: colors.red, textAlign: "center", padding: 8 }}>{error}</Text> : null}
@@ -277,7 +265,7 @@ export default function LeadsScreen() {
         contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.brand]} />}
         ListEmptyComponent={
-          loading ? undefined : <EmptyState icon="checkmark-done" title="কিছু নেই" text="এই তালিকায় এখন কোনো অর্ডার নেই।" />
+          loading ? undefined : <EmptyState icon="checkmark-done" title={tr(tr("কিছু নেই", "Nothing here"), "Nothing here")} text={tr(tr("এই তালিকায় এখন কোনো অর্ডার নেই।", "No orders in this list right now."), "No orders in this list right now.")} />
         }
       />
       <WaPicker target={wa} onClose={() => setWa(null)} />
@@ -285,11 +273,12 @@ export default function LeadsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() =>
+  StyleSheet.create({
   header: { paddingHorizontal: 16, paddingTop: 12, gap: 10, backgroundColor: colors.bg },
   title: { fontSize: 24, fontWeight: "800", color: colors.text },
-  search: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#fff", borderRadius: 14, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border },
-  card: { backgroundColor: "#fff", borderRadius: 20, padding: 16, gap: 8, borderWidth: 1, borderColor: "#eef2f1" },
+  search: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.card, borderRadius: 14, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border },
+  card: { backgroundColor: colors.card, borderRadius: 20, padding: 16, gap: 8, borderWidth: 1, borderColor: colors.divider },
   cardTop: { flexDirection: "row", alignItems: "center", gap: 12 },
   avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.brandSoft, alignItems: "center", justifyContent: "center" },
   avatarText: { color: colors.brand, fontWeight: "800", fontSize: 17 },
@@ -304,4 +293,5 @@ const styles = StyleSheet.create({
   callBtn: { flex: 1, height: 38, borderRadius: 12, borderWidth: 1, borderColor: colors.border, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
   callBtnActive: { backgroundColor: colors.brand, borderColor: colors.brand },
   callText: { fontSize: 13.5, fontWeight: "700", color: colors.text },
-});
+  }),
+);

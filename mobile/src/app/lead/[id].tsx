@@ -19,7 +19,8 @@ import {
   type Lead,
 } from "@/lib/leads";
 import { useSession } from "@/lib/session";
-import { colors } from "@/lib/theme";
+import { colors, themed } from "@/lib/theme";
+import { tr } from "@/lib/prefs";
 
 type History = {
   stats: { total: number; ordered: number; incomplete: number; blocked: number; orderedValue: number };
@@ -37,9 +38,9 @@ function callbackChoices(): { label: string; at: Date }[] {
   const tomorrow = new Date(now);
   tomorrow.setDate(tomorrow.getDate() + 1);
   tomorrow.setHours(10, 0, 0, 0);
-  const list = [{ label: "১ ঘণ্টা পরে", at: inHour }];
-  if (evening.getTime() - now.getTime() > 90 * 60 * 1000) list.push({ label: "আজ সন্ধ্যা ৭টা", at: evening });
-  list.push({ label: "কাল সকাল ১০টা", at: tomorrow });
+  const list = [{ label: tr("১ ঘণ্টা পরে", "In 1 hour"), at: inHour }];
+  if (evening.getTime() - now.getTime() > 90 * 60 * 1000) list.push({ label: tr("আজ সন্ধ্যা ৭টা", "Today 7 PM"), at: evening });
+  list.push({ label: tr("কাল সকাল ১০টা", "Tomorrow 10 AM"), at: tomorrow });
   return list;
 }
 
@@ -48,10 +49,10 @@ function whenText(iso: string): string {
   const today = new Date();
   const sameDay = d.toDateString() === today.toDateString();
   const time = `${bn(((d.getHours() + 11) % 12) + 1)}:${bn(String(d.getMinutes()).padStart(2, "0"))} ${d.getHours() < 12 ? "AM" : "PM"}`;
-  if (sameDay) return `আজ ${time}`;
+  if (sameDay) return tr(`আজ ${time}`, `Today ${time}`);
   const tomorrow = new Date(today);
   tomorrow.setDate(today.getDate() + 1);
-  if (d.toDateString() === tomorrow.toDateString()) return `কাল ${time}`;
+  if (d.toDateString() === tomorrow.toDateString()) return tr(`কাল ${time}`, `Tomorrow ${time}`);
   return `${bn(d.getDate())}/${bn(d.getMonth() + 1)} ${time}`;
 }
 
@@ -88,10 +89,10 @@ export default function LeadDetail() {
         { method: "PATCH", body },
       );
       apply(data.lead);
-      if (data.courier && !data.courier.booked && data.courier.error) Alert.alert("কুরিয়ারে যায়নি", data.courier.error);
+      if (data.courier && !data.courier.booked && data.courier.error) Alert.alert(tr("কুরিয়ারে যায়নি", "Not sent to courier"), data.courier.error);
       return data;
     } catch (e) {
-      Alert.alert("হয়নি", errorText(e));
+      Alert.alert(tr("হয়নি", "Failed"), errorText(e));
       return null;
     } finally {
       setBusy("");
@@ -101,9 +102,9 @@ export default function LeadDetail() {
   if (!lead) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
-        <Stack.Screen options={{ title: "অর্ডার" }} />
-        <Text style={{ color: colors.muted, fontSize: 16, textAlign: "center" }}>এই অর্ডারটা খুঁজে পাওয়া যায়নি। তালিকায় ফিরে আবার খুলুন।</Text>
-        <Button label="ফিরে যান" onPress={() => router.back()} style={{ marginTop: 16 }} />
+        <Stack.Screen options={{ title: tr("অর্ডার", "Order") }} />
+        <Text style={{ color: colors.muted, fontSize: 16, textAlign: "center" }}>{tr("এই অর্ডারটা খুঁজে পাওয়া যায়নি। তালিকায় ফিরে আবার খুলুন।", "Couldn't find this order. Go back to the list and open it again.")}</Text>
+        <Button label={tr(tr("ফিরে যান", "Go back"), "Go back")} onPress={() => router.back()} style={{ marginTop: 16 }} />
       </View>
     );
   }
@@ -118,19 +119,22 @@ export default function LeadDetail() {
 
   function bookCourier() {
     Alert.alert(
-      "Steadfast-এ পাঠাবেন?",
-      `${lead!.customerName || "কাস্টমার"} · ${prettyPhone(phone)}\nরাইডার নেবে: ${taka(cod)}`,
+      tr("Steadfast-এ পাঠাবেন?", "Send to Steadfast?"),
+      tr(
+        `${lead!.customerName || "কাস্টমার"} · ${prettyPhone(phone)}\nরাইডার নেবে: ${taka(cod)}`,
+        `${lead!.customerName || "Customer"} · ${prettyPhone(phone)}\nRider collects: ${taka(cod)}`,
+      ),
       [
-        { text: "না", style: "cancel" },
+        { text: tr("না", "No"), style: "cancel" },
         {
-          text: "পাঠান",
+          text: tr("পাঠান", "Send"),
           onPress: async () => {
             setBusy("courier");
             try {
               const data = await api<{ lead: Lead }>(`/api/dashboard/leads/${lead!.id}/courier`, { body: { cod } });
               apply(data.lead);
             } catch (e) {
-              Alert.alert("কুরিয়ারে যায়নি", errorText(e));
+              Alert.alert(tr("কুরিয়ারে যায়নি", "Not sent to courier"), errorText(e));
             } finally {
               setBusy("");
             }
@@ -146,23 +150,23 @@ export default function LeadDetail() {
       const data = await api<{ lead: Lead }>(`/api/dashboard/leads/${lead!.id}/woo-order`, { body: {} });
       apply(data.lead);
     } catch (e) {
-      Alert.alert("WooCommerce অর্ডার হয়নি", errorText(e));
+      Alert.alert(tr("WooCommerce অর্ডার হয়নি", "WooCommerce order failed"), errorText(e));
     } finally {
       setBusy("");
     }
   }
 
   function blacklist() {
-    Alert.alert("ব্ল্যাকলিস্টে দেবেন?", "এই নম্বর থেকে আর অর্ডার নেওয়া হবে না।", [
-      { text: "না", style: "cancel" },
-      { text: "ব্ল্যাকলিস্ট", style: "destructive", onPress: () => void patch("blacklist", { blacklist: true }) },
+    Alert.alert(tr("ব্ল্যাকলিস্টে দেবেন?", "Add to blacklist?"), tr("এই নম্বর থেকে আর অর্ডার নেওয়া হবে না।", "No more orders will be taken from this number."), [
+      { text: tr("না", "No"), style: "cancel" },
+      { text: tr("ব্ল্যাকলিস্ট", "Blacklist"), style: "destructive", onPress: () => void patch("blacklist", { blacklist: true }) },
     ]);
   }
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={90}>
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: lead.customerName || "অর্ডার" }} />
+      <Stack.Screen options={{ title: lead.customerName || tr(tr("অর্ডার", "Order"), "Order") }} />
 
       {/* Who */}
       <Card style={{ gap: 12 }}>
@@ -171,34 +175,39 @@ export default function LeadDetail() {
             <Text style={styles.avatarText}>{(lead.customerName || "?").trim().charAt(0).toUpperCase()}</Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.name}>{lead.customerName || "নাম নেই"}</Text>
+            <Text style={styles.name}>{lead.customerName || tr("নাম নেই", "No name")}</Text>
             <Text style={styles.muted}>{prettyPhone(phone)}</Text>
           </View>
           <Badge label={STATUS_LABEL[lead.status] ?? lead.status} tone={lead.status === "blocked" ? "red" : lead.status === "closed" ? "gray" : lead.status === "incomplete" ? "amber" : "green"} />
         </View>
         <View style={styles.stats}>
-          <Stat label="রেশিও" value={ratio === null ? "—" : `${bn(Math.round(ratio))}%`} color={lead.riskLevel === "high" || lead.riskLevel === "blocked" ? colors.red : lead.riskLevel === "medium" ? colors.amber : colors.green} />
-          <Stat label="মোট" value={bn(total)} />
-          <Stat label="ডেলিভারি" value={bn(delivered)} color={colors.green} />
-          <Stat label="বাতিল" value={bn(cancelled)} color={colors.red} />
+          <Stat label={tr(tr("রেশিও", "Ratio"), "Ratio")} value={ratio === null ? "—" : `${bn(Math.round(ratio))}%`} color={lead.riskLevel === "high" || lead.riskLevel === "blocked" ? colors.red : lead.riskLevel === "medium" ? colors.amber : colors.green} />
+          <Stat label={tr(tr("মোট", "Total"), "Total")} value={bn(total)} />
+          <Stat label={tr(tr("ডেলিভারি", "Delivered"), "Delivered")} value={bn(delivered)} color={colors.green} />
+          <Stat label={tr(tr("বাতিল", "Cancelled"), "Cancelled")} value={bn(cancelled)} color={colors.red} />
         </View>
         {lead.codDecision === "partial_cod" && lead.advanceRequired > 0 ? (
           <View style={[styles.note, { backgroundColor: colors.amberSoft }]}>
             <Ionicons name="wallet" size={16} color={colors.amber} />
             <Text style={{ color: colors.amber, fontWeight: "600", flex: 1 }}>
-              {lead.advanceTrxId ? `অগ্রিম ${taka(lead.advanceRequired)} দিয়েছে (TrxID ${lead.advanceTrxId})` : `আগে ${taka(lead.advanceRequired)} অগ্রিম নিন`}
+              {lead.advanceTrxId
+                ? tr(`অগ্রিম ${taka(lead.advanceRequired)} দিয়েছে (TrxID ${lead.advanceTrxId})`, `Paid ${taka(lead.advanceRequired)} in advance (TrxID ${lead.advanceTrxId})`)
+                : tr(`আগে ${taka(lead.advanceRequired)} অগ্রিম নিন`, `Take ${taka(lead.advanceRequired)} in advance first`)}
             </Text>
           </View>
         ) : null}
         {history && history.stats.total > 1 ? (
           <Text style={styles.muted}>
-            আপনার দোকানে আগে: {bn(history.stats.total)}টি লিড, {bn(history.stats.ordered)}টি অর্ডার ({taka(history.stats.orderedValue)})
-            {history.stats.blocked ? `, ${bn(history.stats.blocked)}টি ব্লক` : ""}
+            {tr(
+              `আপনার দোকানে আগে: ${bn(history.stats.total)}টি লিড, ${bn(history.stats.ordered)}টি অর্ডার (${taka(history.stats.orderedValue)})`,
+              `Before at your shop: ${history.stats.total} leads, ${history.stats.ordered} orders (${taka(history.stats.orderedValue)})`,
+            )}
+            {history.stats.blocked ? tr(`, ${bn(history.stats.blocked)}টি ব্লক`, `, ${history.stats.blocked} blocked`) : ""}
           </Text>
         ) : null}
-        {history?.blacklisted ? <Text style={{ color: colors.red, fontWeight: "700" }}>ব্ল্যাকলিস্টে আছে{history.blacklistReason ? `: ${history.blacklistReason}` : ""}</Text> : null}
+        {history?.blacklisted ? <Text style={{ color: colors.red, fontWeight: "700" }}>{tr("ব্ল্যাকলিস্টে আছে", "On the blacklist")}{history.blacklistReason ? `: ${history.blacklistReason}` : ""}</Text> : null}
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <Button label="কল" icon="call" onPress={() => Linking.openURL(`tel:${dialNumber(phone)}`)} style={{ flex: 1 }} />
+          <Button label={tr(tr("কল", "Call"), "Call")} icon="call" onPress={() => Linking.openURL(`tel:${dialNumber(phone)}`)} style={{ flex: 1 }} />
           <Button label="WhatsApp" icon="logo-whatsapp" tone="whatsapp" onPress={() => setWa(true)} style={{ flex: 1 }} />
           <Button label="" icon="chatbubble-ellipses" tone="outline" onPress={() => Linking.openURL(`sms:${dialNumber(phone)}`)} style={{ width: 52, paddingHorizontal: 0 }} />
         </View>
@@ -206,7 +215,7 @@ export default function LeadDetail() {
 
       {/* What */}
       <Card style={{ gap: 10 }}>
-        <Text style={styles.section}>অর্ডার</Text>
+        <Text style={styles.section}>{tr("অর্ডার", "Order")}</Text>
         {items.length ? (
           items.map((item, i) => (
             <View key={`${item.productId}-${item.variationId}-${i}`} style={styles.itemRow}>
@@ -215,27 +224,27 @@ export default function LeadDetail() {
             </View>
           ))
         ) : (
-          <Text style={{ fontSize: 15, color: lead.productSummary ? colors.text : colors.muted }}>{lead.productSummary || "পণ্যের নাম লেখা নেই"}</Text>
+          <Text style={{ fontSize: 15, color: lead.productSummary ? colors.text : colors.muted }}>{lead.productSummary || tr("পণ্যের নাম লেখা নেই", "No product name")}</Text>
         )}
         {items.length && lead.shippingCost ? (
           <View style={styles.itemRow}>
-            <Text style={{ flex: 1, color: colors.muted }}>ডেলিভারি চার্জ</Text>
+            <Text style={{ flex: 1, color: colors.muted }}>{tr("ডেলিভারি চার্জ", "Delivery charge")}</Text>
             <Text style={{ color: colors.muted }}>{taka(lead.shippingCost)}</Text>
           </View>
         ) : null}
-        <View style={[styles.itemRow, { borderTopWidth: 1, borderTopColor: "#eef2f1", paddingTop: 8 }]}>
-          <Text style={{ flex: 1, fontWeight: "700", color: colors.text }}>মোট</Text>
+        <View style={[styles.itemRow, { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 8 }]}>
+          <Text style={{ flex: 1, fontWeight: "700", color: colors.text }}>{tr("মোট", "Total")}</Text>
           <Text style={{ fontWeight: "800", fontSize: 17, color: colors.text }}>{taka(lead.cartValue)}</Text>
         </View>
-        <Info icon="location" text={lead.address || "ঠিকানা লেখা নেই"} muted={!lead.address} />
-        <Info icon="navigate" text={lead.isDhaka ? "ঢাকার ভেতরে" : "ঢাকার বাইরে"} />
+        <Info icon="location" text={lead.address || tr("ঠিকানা লেখা নেই", "No address")} muted={!lead.address} />
+        <Info icon="navigate" text={lead.isDhaka ? tr("ঢাকার ভেতরে", "Inside Dhaka") : tr("ঢাকার বাইরে", "Outside Dhaka")} />
         <Info icon="time" text={`${SOURCE_LABEL[lead.source ?? ""] ?? lead.source ?? ""} · ${timeAgo(lead.createdAt)}`} />
-        {lead.otpVerified ? <Info icon="shield-checkmark" text="SMS কোড দিয়ে নম্বর যাচাই করা" /> : null}
+        {lead.otpVerified ? <Info icon="shield-checkmark" text={tr(tr("SMS কোড দিয়ে নম্বর যাচাই করা", "Number verified by SMS code"), "Number verified by SMS code")} /> : null}
       </Card>
 
       {/* Call */}
       <Card style={{ gap: 12 }}>
-        <Text style={styles.section}>কলের অবস্থা</Text>
+        <Text style={styles.section}>{tr("কলের অবস্থা", "Call status")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {CALL_ORDER.map((s) => (
             <Chip
@@ -245,55 +254,55 @@ export default function LeadDetail() {
               onPress={() => {
                 if (busy || lead.callStatus === s) return;
                 if (s === "fake") {
-                  Alert.alert("ফেক অর্ডার?", "এই অর্ডারটা ফেক হিসেবে চিহ্নিত হবে।", [
-                    { text: "না", style: "cancel" },
-                    { text: "হ্যাঁ, ফেক", style: "destructive", onPress: () => void patch("call", { callStatus: s }) },
+                  Alert.alert(tr("ফেক অর্ডার?", "Fake order?"), tr("এই অর্ডারটা ফেক হিসেবে চিহ্নিত হবে।", "This order will be marked as fake."), [
+                    { text: tr("না", "No"), style: "cancel" },
+                    { text: tr("হ্যাঁ, ফেক", "Yes, fake"), style: "destructive", onPress: () => void patch("call", { callStatus: s }) },
                   ]);
                 } else void patch("call", { callStatus: s });
               }}
             />
           ))}
         </View>
-        {lead.attemptCount > 0 ? <Text style={styles.muted}>{bn(lead.attemptCount)} বার কল করা হয়েছে</Text> : null}
-        <Text style={styles.label}>আবার কল করবেন কখন?</Text>
+        {lead.attemptCount > 0 ? <Text style={styles.muted}>{tr(`${bn(lead.attemptCount)} বার কল করা হয়েছে`, `Called ${lead.attemptCount} times`)}</Text> : null}
+        <Text style={styles.label}>{tr("আবার কল করবেন কখন?", "When to call again?")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {callbackChoices().map((c) => (
             <Chip key={c.label} label={c.label} onPress={() => void patch("callback", { callStatus: "callback", callbackAt: c.at.toISOString() })} />
           ))}
-          {lead.callbackAt ? <Chip label="বাদ দিন" onPress={() => void patch("callback", { callbackAt: null })} /> : null}
+          {lead.callbackAt ? <Chip label={tr(tr("বাদ দিন", "Clear"), "Clear")} onPress={() => void patch("callback", { callbackAt: null })} /> : null}
         </View>
         {lead.callbackAt ? (
           <View style={[styles.note, { backgroundColor: colors.blueSoft }]}>
             <Ionicons name="alarm" size={16} color={colors.blue} />
-            <Text style={{ color: colors.blue, fontWeight: "600" }}>কলব্যাক: {whenText(lead.callbackAt)}</Text>
+            <Text style={{ color: colors.blue, fontWeight: "600" }}>{tr("কলব্যাক", "Callback")}: {whenText(lead.callbackAt)}</Text>
           </View>
         ) : null}
-        <Text style={styles.label}>নোট</Text>
+        <Text style={styles.label}>{tr("নোট", "Note")}</Text>
         <TextInput
           value={note}
           onChangeText={setNote}
-          placeholder="যেমন: বিকেলে কল করতে বলেছে, সাইজ L চায়"
-          placeholderTextColor="#94a3b8"
+          placeholder={tr(tr("যেমন: বিকেলে কল করতে বলেছে, সাইজ L চায়", "e.g. asked for a call in the afternoon, wants size L"), "e.g. asked for a call in the afternoon, wants size L")}
+          placeholderTextColor={colors.placeholder}
           multiline
           style={styles.input}
         />
         {note !== (lead.callNote ?? "") ? (
-          <Button label="নোট সেভ করুন" small onPress={() => void patch("note", { callNote: note })} loading={busy === "note"} />
+          <Button label={tr(tr("নোট সেভ করুন", "Save note"), "Save note")} small onPress={() => void patch("note", { callNote: note })} loading={busy === "note"} />
         ) : null}
       </Card>
 
       {/* Courier */}
       {store?.courierBooking ? (
         <Card style={{ gap: 10 }}>
-          <Text style={styles.section}>কুরিয়ার</Text>
+          <Text style={styles.section}>{tr("কুরিয়ার", "Courier")}</Text>
           {lead.courierConsignmentId || lead.courierStatus === "sent_elsewhere" ? (
             <>
               <Badge label={courierLabel(lead.courierStatus).text} tone={courierLabel(lead.courierStatus).tone} />
               {lead.courierConsignmentId ? <Info icon="cube" text={`Consignment ${lead.courierConsignmentId}`} /> : null}
-              {lead.courierCod ? <Info icon="cash" text={`রাইডার নেবে ${taka(lead.courierCod)}`} /> : null}
+              {lead.courierCod ? <Info icon="cash" text={tr(`রাইডার নেবে ${taka(lead.courierCod)}`, `Rider collects ${taka(lead.courierCod)}`)} /> : null}
               {lead.courierTrackingCode ? (
                 <Button
-                  label="ট্র্যাক করুন"
+                  label={tr(tr("ট্র্যাক করুন", "Track"), "Track")}
                   icon="open-outline"
                   tone="outline"
                   small
@@ -301,15 +310,15 @@ export default function LeadDetail() {
                 />
               ) : null}
               {lead.courierStatus === "sent_elsewhere" ? (
-                <Button label="চিহ্ন তুলে দিন" tone="soft" small onPress={() => void patch("elsewhere", { courierSentElsewhere: false })} loading={busy === "elsewhere"} />
+                <Button label={tr(tr("চিহ্ন তুলে দিন", "Undo"), "Undo")} tone="soft" small onPress={() => void patch("elsewhere", { courierSentElsewhere: false })} loading={busy === "elsewhere"} />
               ) : null}
             </>
           ) : (
             <>
               {lead.courierError ? <Text style={{ color: colors.red }}>{lead.courierError}</Text> : null}
-              <Text style={styles.muted}>রাইডার নেবে {taka(cod)}</Text>
-              <Button label="Steadfast-এ পাঠান" icon="cube" onPress={bookCourier} loading={busy === "courier"} disabled={closedOrBlocked} />
-              <Button label="অন্যভাবে পাঠিয়েছি" tone="soft" small onPress={() => void patch("elsewhere", { courierSentElsewhere: true })} loading={busy === "elsewhere"} />
+              <Text style={styles.muted}>{tr(`রাইডার নেবে ${taka(cod)}`, `Rider collects ${taka(cod)}`)}</Text>
+              <Button label={tr(tr("Steadfast-এ পাঠান", "Send to Steadfast"), "Send to Steadfast")} icon="cube" onPress={bookCourier} loading={busy === "courier"} disabled={closedOrBlocked} />
+              <Button label={tr(tr("অন্যভাবে পাঠিয়েছি", "Sent another way"), "Sent another way")} tone="soft" small onPress={() => void patch("elsewhere", { courierSentElsewhere: true })} loading={busy === "elsewhere"} />
             </>
           )}
         </Card>
@@ -320,12 +329,12 @@ export default function LeadDetail() {
         <Card style={{ gap: 10 }}>
           <Text style={styles.section}>WooCommerce</Text>
           {lead.wcOrderNumber ? (
-            <Info icon="checkmark-circle" text={`অর্ডার #${lead.wcOrderNumber} তৈরি হয়েছে`} />
+            <Info icon="checkmark-circle" text={tr(`অর্ডার #${lead.wcOrderNumber} তৈরি হয়েছে`, `Order #${lead.wcOrderNumber} created`)} />
           ) : (
             <>
               {lead.wcOrderError ? <Text style={{ color: colors.red }}>{lead.wcOrderError}</Text> : null}
-              {lead.wcOrderState === "pending" ? <Text style={styles.muted}>অর্ডার তৈরি হচ্ছে…</Text> : null}
-              <Button label="WooCommerce-এ অর্ডার তৈরি করুন" icon="cart" tone="outline" onPress={createWoo} loading={busy === "woo"} disabled={closedOrBlocked} />
+              {lead.wcOrderState === "pending" ? <Text style={styles.muted}>{tr("অর্ডার তৈরি হচ্ছে…", "Creating order…")}</Text> : null}
+              <Button label={tr(tr("WooCommerce-এ অর্ডার তৈরি করুন", "Create WooCommerce order"), "Create WooCommerce order")} icon="cart" tone="outline" onPress={createWoo} loading={busy === "woo"} disabled={closedOrBlocked} />
             </>
           )}
         </Card>
@@ -333,16 +342,16 @@ export default function LeadDetail() {
 
       {/* Lead status */}
       <Card style={{ gap: 10 }}>
-        <Text style={styles.section}>আরো</Text>
+        <Text style={styles.section}>{tr("আরো", "More")}</Text>
         {lead.status === "incomplete" ? (
-          <Button label="রিকভার হয়েছে" icon="checkmark-done" tone="outline" onPress={() => void patch("status", { status: "recovered" })} loading={busy === "status"} />
+          <Button label={tr(tr("রিকভার হয়েছে", "Recovered"), "Recovered")} icon="checkmark-done" tone="outline" onPress={() => void patch("status", { status: "recovered" })} loading={busy === "status"} />
         ) : null}
         {lead.status === "closed" ? (
-          <Button label="আবার খুলুন" icon="refresh" tone="outline" onPress={() => void patch("status", { status: "ordered" })} loading={busy === "status"} />
+          <Button label={tr(tr("আবার খুলুন", "Reopen"), "Reopen")} icon="refresh" tone="outline" onPress={() => void patch("status", { status: "ordered" })} loading={busy === "status"} />
         ) : (
-          <Button label="বন্ধ করুন (তালিকা থেকে সরান)" icon="close" tone="soft" onPress={() => void patch("status", { status: "closed" })} loading={busy === "status"} />
+          <Button label={tr(tr("বন্ধ করুন (তালিকা থেকে সরান)", "Close (remove from list)"), "Close (remove from list)")} icon="close" tone="soft" onPress={() => void patch("status", { status: "closed" })} loading={busy === "status"} />
         )}
-        {lead.status !== "blocked" ? <Button label="ব্ল্যাকলিস্টে দিন" icon="ban" tone="danger" onPress={blacklist} loading={busy === "blacklist"} /> : null}
+        {lead.status !== "blocked" ? <Button label={tr(tr("ব্ল্যাকলিস্টে দিন", "Add to blacklist"), "Add to blacklist")} icon="ban" tone="danger" onPress={blacklist} loading={busy === "blacklist"} /> : null}
       </Card>
       <WaPicker target={wa ? { phone, name: lead.customerName, product: lead.productSummary, price: lead.cartValue } : null} onClose={() => setWa(false)} />
     </ScrollView>
@@ -368,15 +377,17 @@ function Info({ icon, text, muted }: { icon: React.ComponentProps<typeof Ionicon
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() =>
+  StyleSheet.create({
   avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.brandSoft, alignItems: "center", justifyContent: "center" },
   avatarText: { color: colors.brand, fontWeight: "800", fontSize: 19 },
   name: { fontSize: 20, fontWeight: "800", color: colors.text },
   muted: { fontSize: 14, color: colors.muted },
   section: { fontSize: 17, fontWeight: "800", color: colors.text },
   label: { fontSize: 14, fontWeight: "700", color: colors.text, marginTop: 4 },
-  stats: { flexDirection: "row", backgroundColor: "#f8faf9", borderRadius: 14, paddingVertical: 12 },
+  stats: { flexDirection: "row", backgroundColor: colors.soft, borderRadius: 14, paddingVertical: 12 },
   note: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, padding: 10 },
   itemRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  input: { minHeight: 70, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, fontSize: 15, color: colors.text, textAlignVertical: "top", backgroundColor: "#fff" },
-});
+  input: { minHeight: 70, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, fontSize: 15, color: colors.text, textAlignVertical: "top", backgroundColor: colors.card },
+  }),
+);

@@ -5,7 +5,8 @@ import { useFocusEffect } from "expo-router";
 import { Button, Card, Chip } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { bn, prettyPhone, timeAgo } from "@/lib/format";
-import { colors } from "@/lib/theme";
+import { colors, themed } from "@/lib/theme";
+import { tr } from "@/lib/prefs";
 
 type RiskSettings = {
   partialCodEnabled: boolean;
@@ -23,9 +24,9 @@ type RiskSettings = {
 type Entry = { id: string; phoneNormalized: string; reason: string | null; createdAt: string };
 
 const RED_ACTIONS: { id: RiskSettings["redAction"]; label: string }[] = [
-  { id: "advance", label: "ডেলিভারি চার্জ অগ্রিম" },
-  { id: "full", label: "পুরো টাকা অগ্রিম" },
-  { id: "block", label: "অর্ডার নেবেন না" },
+  { id: "advance", get label() { return tr("ডেলিভারি চার্জ অগ্রিম", "Delivery charge in advance"); } },
+  { id: "full", get label() { return tr("পুরো টাকা অগ্রিম", "Full amount in advance"); } },
+  { id: "block", get label() { return tr("অর্ডার নেবেন না", "Don't take the order"); } },
 ];
 
 export default function RiskScreen() {
@@ -47,7 +48,7 @@ export default function RiskScreen() {
       setSaved(JSON.stringify(pick(s.settings)));
       setEntries(b.entries);
     } catch (e) {
-      Alert.alert("লোড হয়নি", errorText(e));
+      Alert.alert(tr("লোড হয়নি", "Couldn't load"), errorText(e));
     } finally {
       setRefreshing(false);
     }
@@ -70,9 +71,9 @@ export default function RiskScreen() {
       const data = await api<{ settings: RiskSettings }>("/api/dashboard/settings", { method: "PATCH", body: pick(settings) });
       if (data.settings) setSettings(data.settings);
       setSaved(JSON.stringify(pick(data.settings ?? settings)));
-      Alert.alert("সেভ হয়েছে", "নতুন নিয়ম এখন থেকে কাজ করবে।");
+      Alert.alert(tr("সেভ হয়েছে", "Saved"), tr("নতুন নিয়ম এখন থেকে কাজ করবে।", "The new rules work from now on."));
     } catch (e) {
-      Alert.alert("সেভ হয়নি", errorText(e));
+      Alert.alert(tr("সেভ হয়নি", "Not saved"), errorText(e));
     } finally {
       setBusy("");
     }
@@ -87,24 +88,24 @@ export default function RiskScreen() {
       setPhone("");
       setReason("");
     } catch (e) {
-      Alert.alert("যোগ হয়নি", errorText(e));
+      Alert.alert(tr("যোগ হয়নি", "Not added"), errorText(e));
     } finally {
       setBusy("");
     }
   }
 
   function removeBlack(entry: Entry) {
-    Alert.alert("ব্ল্যাকলিস্ট থেকে সরাবেন?", prettyPhone(entry.phoneNormalized), [
-      { text: "না", style: "cancel" },
+    Alert.alert(tr("ব্ল্যাকলিস্ট থেকে সরাবেন?", "Remove from blacklist?"), prettyPhone(entry.phoneNormalized), [
+      { text: tr("না", "No"), style: "cancel" },
       {
-        text: "সরান",
+        text: tr("সরান", "Remove"),
         style: "destructive",
         onPress: async () => {
           try {
             await api(`/api/dashboard/blacklist/${entry.id}`, { method: "DELETE" });
             setEntries((list) => list.filter((e) => e.id !== entry.id));
           } catch (e) {
-            Alert.alert("হয়নি", errorText(e));
+            Alert.alert(tr("হয়নি", "Failed"), errorText(e));
           }
         },
       },
@@ -123,55 +124,55 @@ export default function RiskScreen() {
       >
         {settings ? (
           <Card style={{ gap: 12 }}>
-            <Text style={styles.section}>আংশিক COD ও অগ্রিম</Text>
+            <Text style={styles.section}>{tr("আংশিক COD ও অগ্রিম", "Partial COD & advance")}</Text>
             <Row
-              title="আংশিক COD চালু"
-              sub="ঝুঁকিপূর্ণ কাস্টমারকে আগে bKash/Nagad-এ অগ্রিম দিতে বলা হবে"
+              title={tr(tr("আংশিক COD চালু", "Partial COD on"), "Partial COD on")}
+              sub={tr(tr("ঝুঁকিপূর্ণ কাস্টমারকে আগে bKash/Nagad-এ অগ্রিম দিতে বলা হবে", "Risky customers are asked to pay an advance by bKash/Nagad first"), "Risky customers are asked to pay an advance by bKash/Nagad first")}
               value={settings.partialCodEnabled}
               onChange={(v) => update("partialCodEnabled", v)}
             />
-            <NumField label="রেশিও কত % এর নিচে হলে ঝুঁকিপূর্ণ" value={settings.riskThreshold} max={100} onChange={(v) => update("riskThreshold", v)} />
+            <NumField label={tr(tr("রেশিও কত % এর নিচে হলে ঝুঁকিপূর্ণ", "Risky when the ratio is below (%)"), "Risky when the ratio is below (%)")} value={settings.riskThreshold} max={100} onChange={(v) => update("riskThreshold", v)} />
             <View style={{ flexDirection: "row", gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <NumField label="ঢাকার অগ্রিম (৳)" value={settings.dhakaAdvance} onChange={(v) => update("dhakaAdvance", v)} />
+                <NumField label={tr(tr("ঢাকার অগ্রিম (৳)", "Dhaka advance (৳)"), "Dhaka advance (৳)")} value={settings.dhakaAdvance} onChange={(v) => update("dhakaAdvance", v)} />
               </View>
               <View style={{ flex: 1 }}>
-                <NumField label="ঢাকার বাইরে (৳)" value={settings.outsideDhakaAdvance} onChange={(v) => update("outsideDhakaAdvance", v)} />
+                <NumField label={tr(tr("ঢাকার বাইরে (৳)", "Outside Dhaka (৳)"), "Outside Dhaka (৳)")} value={settings.outsideDhakaAdvance} onChange={(v) => update("outsideDhakaAdvance", v)} />
               </View>
             </View>
             {Math.max(settings.dhakaAdvance, settings.outsideDhakaAdvance) > 150 ? (
-              <Text style={[styles.warn]}>ডেলিভারি চার্জের চেয়ে বেশি অগ্রিম নিলে ৪৮ ঘণ্টার মধ্যে কুরিয়ারে দিতে হয় (ডিজিটাল কমার্স নির্দেশিকা)। ডেলিভারি চার্জের সমান রাখাই নিরাপদ।</Text>
+              <Text style={[styles.warn]}>{tr("ডেলিভারি চার্জের চেয়ে বেশি অগ্রিম নিলে ৪৮ ঘণ্টার মধ্যে কুরিয়ারে দিতে হয় (ডিজিটাল কমার্স নির্দেশিকা)। ডেলিভারি চার্জের সমান রাখাই নিরাপদ।", "An advance above the delivery charge must be handed to the courier within 48 hours (Digital Commerce Guidelines). Keeping it equal to the delivery charge is safest.")}</Text>
             ) : null}
             <View style={styles.divider} />
-            <Text style={styles.label}>খুব ঝুঁকির নম্বর</Text>
-            <NumField label="রেশিও কত % এর নিচে হলে" value={settings.redThreshold} max={100} onChange={(v) => update("redThreshold", v)} />
+            <Text style={styles.label}>{tr("খুব ঝুঁকির নম্বর", "Very risky numbers")}</Text>
+            <NumField label={tr(tr("রেশিও কত % এর নিচে হলে", "When the ratio is below (%)"), "When the ratio is below (%)")} value={settings.redThreshold} max={100} onChange={(v) => update("redThreshold", v)} />
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {RED_ACTIONS.map((a) => (
                 <Chip key={a.id} label={a.label} active={settings.redAction === a.id} onPress={() => update("redAction", a.id)} />
               ))}
             </View>
-            {settings.redAction === "block" ? <Text style={styles.muted}>কিছু আসল কাস্টমারও ফিরে যেতে পারেন। আগে "পুরো টাকা অগ্রিম" চেষ্টা করুন।</Text> : null}
-            {settings.redAction === "full" ? <Text style={styles.muted}>পুরো টাকা নিলে ৪৮ ঘণ্টার মধ্যে কুরিয়ারে দিন।</Text> : null}
+            {settings.redAction === "block" ? <Text style={styles.muted}>{tr('কিছু আসল কাস্টমারও ফিরে যেতে পারেন। আগে "পুরো টাকা অগ্রিম" চেষ্টা করুন।', 'Some real customers may leave too. Try "Full amount in advance" first.')}</Text> : null}
+            {settings.redAction === "full" ? <Text style={styles.muted}>{tr("পুরো টাকা নিলে ৪৮ ঘণ্টার মধ্যে কুরিয়ারে দিন।", "If you take the full amount, hand it to the courier within 48 hours.")}</Text> : null}
             <View style={styles.divider} />
             <Row
-              title="নতুন বা ঝুঁকির নম্বরে SMS কোড"
-              sub="অর্ডার পেজে কাস্টমারের ফোনে কোড যাবে, কোড দিলে তবেই অর্ডার সেভ হবে"
+              title={tr(tr("নতুন বা ঝুঁকির নম্বরে SMS কোড", "SMS code for new or risky numbers"), "SMS code for new or risky numbers")}
+              sub={tr(tr("অর্ডার পেজে কাস্টমারের ফোনে কোড যাবে, কোড দিলে তবেই অর্ডার সেভ হবে", "A code goes to the customer's phone on the order page; the order saves only after they enter it"), "A code goes to the customer's phone on the order page; the order saves only after they enter it")}
               value={settings.otpRisky}
               onChange={(v) => update("otpRisky", v)}
             />
-            {settings.otpRisky && settings.smsProvider === "none" ? <Text style={styles.warn}>কাজ করতে হলে সেটিংসে SMS গেটওয়ে যুক্ত করুন।</Text> : null}
-            <TextField label="bKash নম্বর" value={settings.bkashNumber} onChange={(v) => update("bkashNumber", v)} />
-            <TextField label="Nagad নম্বর" value={settings.nagadNumber} onChange={(v) => update("nagadNumber", v)} />
-            <Button label={dirty ? "সেভ করুন" : "সব সেভ করা আছে"} icon="checkmark" onPress={save} loading={busy === "save"} disabled={!dirty} />
+            {settings.otpRisky && settings.smsProvider === "none" ? <Text style={styles.warn}>{tr("কাজ করতে হলে সেটিংসে SMS গেটওয়ে যুক্ত করুন।", "Add an SMS gateway in Settings for this to work.")}</Text> : null}
+            <TextField label={tr(tr("bKash নম্বর", "bKash number"), "bKash number")} value={settings.bkashNumber} onChange={(v) => update("bkashNumber", v)} />
+            <TextField label={tr(tr("Nagad নম্বর", "Nagad number"), "Nagad number")} value={settings.nagadNumber} onChange={(v) => update("nagadNumber", v)} />
+            <Button label={dirty ? tr("সেভ করুন", "Save") : tr("সব সেভ করা আছে", "All saved")} icon="checkmark" onPress={save} loading={busy === "save"} disabled={!dirty} />
           </Card>
         ) : null}
 
         <Card style={{ gap: 12 }}>
-          <Text style={styles.section}>ব্ল্যাকলিস্ট {entries.length ? `(${bn(entries.length)})` : ""}</Text>
-          <Text style={styles.muted}>এই নম্বরগুলো থেকে অর্ডার নেওয়া হবে না।</Text>
-          <TextField label="মোবাইল নম্বর" value={phone} onChange={setPhone} keyboard="phone-pad" placeholder="01XXXXXXXXX" />
-          <TextField label="কারণ (ইচ্ছামতো)" value={reason} onChange={setReason} placeholder="যেমন: পার্সেল ফেরত দিয়েছে" />
-          <Button label="ব্ল্যাকলিস্টে যোগ করুন" icon="ban" tone="danger" onPress={addBlack} loading={busy === "add"} disabled={!phone.trim()} />
+          <Text style={styles.section}>{tr("ব্ল্যাকলিস্ট", "Blacklist")} {entries.length ? `(${bn(entries.length)})` : ""}</Text>
+          <Text style={styles.muted}>{tr("এই নম্বরগুলো থেকে অর্ডার নেওয়া হবে না।", "Orders from these numbers won't be taken.")}</Text>
+          <TextField label={tr(tr("মোবাইল নম্বর", "Mobile number"), "Mobile number")} value={phone} onChange={setPhone} keyboard="phone-pad" placeholder="01XXXXXXXXX" />
+          <TextField label={tr(tr("কারণ (ইচ্ছামতো)", "Reason (optional)"), "Reason (optional)")} value={reason} onChange={setReason} placeholder={tr(tr("যেমন: পার্সেল ফেরত দিয়েছে", "e.g. returned a parcel"), "e.g. returned a parcel")} />
+          <Button label={tr(tr("ব্ল্যাকলিস্টে যোগ করুন", "Add to blacklist"), "Add to blacklist")} icon="ban" tone="danger" onPress={addBlack} loading={busy === "add"} disabled={!phone.trim()} />
           {entries.map((e) => (
             <View key={e.id} style={styles.entry}>
               <View style={{ flex: 1 }}>
@@ -210,7 +211,7 @@ function Row({ title, sub, value, onChange }: { title: string; sub?: string; val
         <Text style={{ fontSize: 15.5, fontWeight: "700", color: colors.text }}>{title}</Text>
         {sub ? <Text style={styles.muted}>{sub}</Text> : null}
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.brand, false: "#cbd5e1" }} thumbColor="#fff" />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.brand, false: colors.track }} thumbColor="#fff" />
     </Pressable>
   );
 }
@@ -245,17 +246,19 @@ function TextField({
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput value={value} onChangeText={onChange} keyboardType={keyboard} placeholder={placeholder} placeholderTextColor="#94a3b8" style={styles.input} />
+      <TextInput value={value} onChangeText={onChange} keyboardType={keyboard} placeholder={placeholder} placeholderTextColor={colors.placeholder} style={styles.input} />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() =>
+  StyleSheet.create({
   section: { fontSize: 17, fontWeight: "800", color: colors.text },
   label: { fontSize: 14, fontWeight: "700", color: colors.text },
   muted: { fontSize: 13.5, color: colors.muted },
   warn: { fontSize: 13.5, color: colors.amber, backgroundColor: colors.amberSoft, borderRadius: 12, padding: 10 },
-  divider: { height: 1, backgroundColor: "#eef2f1" },
-  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, fontSize: 15.5, color: colors.text, backgroundColor: "#fff" },
-  entry: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: "#eef2f1", paddingTop: 10 },
-});
+  divider: { height: 1, backgroundColor: colors.divider },
+  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, fontSize: 15.5, color: colors.text, backgroundColor: colors.card },
+  entry: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 10 },
+  }),
+);

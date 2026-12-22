@@ -6,8 +6,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { whatsappNumber } from "@/lib/leads";
 import { renderWaTemplate, type WaTemplate } from "@/lib/shared/wa-templates";
 import { useSession } from "@/lib/session";
-import { colors } from "@/lib/theme";
+import { colors, themed } from "@/lib/theme";
 import { waTemplates } from "@/lib/wa";
+import { tr } from "@/lib/prefs";
 
 type Target = { phone: string; name?: string | null; product?: string | null; price?: number };
 
@@ -34,7 +35,7 @@ export function WaPicker({ target, onClose }: { target: Target | null; onClose: 
       <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
         <View style={styles.handle} />
         <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
-          <Text style={{ flex: 1, fontSize: 18, fontWeight: "800", color: colors.text }}>WhatsApp মেসেজ বেছে নিন</Text>
+          <Text style={{ flex: 1, fontSize: 18, fontWeight: "800", color: colors.text }}>{tr("WhatsApp মেসেজ বেছে নিন", "Pick a WhatsApp message")}</Text>
           <Pressable
             hitSlop={10}
             onPress={() => {
@@ -42,7 +43,7 @@ export function WaPicker({ target, onClose }: { target: Target | null; onClose: 
               router.push("/wa-templates");
             }}
           >
-            <Text style={{ color: colors.brand, fontWeight: "700" }}>বদলান</Text>
+            <Text style={{ color: colors.brand, fontWeight: "700" }}>{tr("বদলান", "Edit")}</Text>
           </Pressable>
         </View>
         <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 8 }}>
@@ -62,7 +63,7 @@ export function WaPicker({ target, onClose }: { target: Target | null; onClose: 
             );
           })}
           <Pressable onPress={() => open(null)} style={[styles.item, { alignItems: "center" }]}>
-            <Text style={{ fontWeight: "700", color: colors.text }}>খালি চ্যাট খুলুন</Text>
+            <Text style={{ fontWeight: "700", color: colors.text }}>{tr("খালি চ্যাট খুলুন", "Open an empty chat")}</Text>
           </Pressable>
         </ScrollView>
       </View>
@@ -70,9 +71,11 @@ export function WaPicker({ target, onClose }: { target: Target | null; onClose: 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() =>
+  StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)" },
-  sheet: { backgroundColor: "#fff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, gap: 8 },
-  handle: { alignSelf: "center", width: 44, height: 5, borderRadius: 3, backgroundColor: "#e2e8f0", marginBottom: 6 },
-  item: { backgroundColor: "#f8faf9", borderRadius: 14, padding: 12, gap: 4 },
-});
+  sheet: { backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, gap: 8 },
+  handle: { alignSelf: "center", width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: 6 },
+  item: { backgroundColor: colors.soft, borderRadius: 14, padding: 12, gap: 4 },
+  }),
+);

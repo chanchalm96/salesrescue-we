@@ -5,7 +5,9 @@ import { router, useFocusEffect } from "expo-router";
 import { Button, Card } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { bn, taka, timeAgo } from "@/lib/format";
-import { colors } from "@/lib/theme";
+import { currentLocale } from "@/lib/prefs";
+import { colors, themed } from "@/lib/theme";
+import { tr } from "@/lib/prefs";
 
 type Summary = { due: number; dueDelivered: number; dueReturned: number; dueEstimated: number; transitCount: number; transitCod: number; lastSettledAt: string | null };
 type Settlement = { id: string; expected: number; received: number; parcels: number; note: string | null; createdAt: string; undoable: boolean };
@@ -37,9 +39,11 @@ type Money = {
 
 const MONTHS = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
 
+const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
 function monthName(m: string) {
   const [y, mo] = m.split("-").map(Number);
-  return `${MONTHS[(mo || 1) - 1]} ${bn(y)}`;
+  return currentLocale() === "en" ? `${MONTHS_EN[(mo || 1) - 1]} ${y}` : `${MONTHS[(mo || 1) - 1]} ${bn(y)}`;
 }
 
 function shiftMonth(m: string, by: number) {
@@ -78,7 +82,7 @@ export default function MoneyScreen() {
         take(next);
         setMonth(next.profit.month);
       } catch (e) {
-        Alert.alert("লোড হয়নি", errorText(e));
+        Alert.alert(tr("লোড হয়নি", "Couldn't load"), errorText(e));
       } finally {
         setRefreshing(false);
       }
@@ -99,7 +103,7 @@ export default function MoneyScreen() {
       take(next);
       return true;
     } catch (e) {
-      Alert.alert("হয়নি", errorText(e));
+      Alert.alert(tr("হয়নি", "Failed"), errorText(e));
       return false;
     } finally {
       setBusy("");
@@ -125,29 +129,32 @@ export default function MoneyScreen() {
       >
         {!data.connected ? (
           <Card style={{ gap: 8 }}>
-            <Text style={styles.section}>Steadfast যুক্ত করুন</Text>
-            <Text style={styles.muted}>কুরিয়ারের কাছে কত টাকা আছে, তা দেখতে Steadfast অ্যাকাউন্ট যুক্ত করতে হবে।</Text>
-            <Button label="কানেকশনে যান" tone="outline" onPress={() => router.push("/connections")} />
+            <Text style={styles.section}>{tr("Steadfast যুক্ত করুন", "Connect Steadfast")}</Text>
+            <Text style={styles.muted}>{tr("কুরিয়ারের কাছে কত টাকা আছে, তা দেখতে Steadfast অ্যাকাউন্ট যুক্ত করতে হবে।", "Connect your Steadfast account to see how much money the courier holds.")}</Text>
+            <Button label={tr(tr("কানেকশনে যান", "Go to Connections"), "Go to Connections")} tone="outline" onPress={() => router.push("/connections")} />
           </Card>
         ) : null}
 
         {/* COD due */}
         <View style={styles.hero}>
-          <Text style={{ color: "#d1fae5", fontSize: 14 }}>কুরিয়ারের কাছে আপনার টাকা</Text>
+          <Text style={{ color: "#d1fae5", fontSize: 14 }}>{tr("কুরিয়ারের কাছে আপনার টাকা", "Your money with the courier")}</Text>
           <Text style={{ color: "#fff", fontSize: 34, fontWeight: "800" }}>{taka(s.due)}</Text>
           <Text style={{ color: "#d1fae5", fontSize: 13.5 }}>
-            {bn(s.dueDelivered)}টি ডেলিভারির টাকা, {bn(s.dueReturned)}টি ফেরতের চার্জ বাদ দিয়ে
+            {tr(
+              `${bn(s.dueDelivered)}টি ডেলিভারির টাকা, ${bn(s.dueReturned)}টি ফেরতের চার্জ বাদ দিয়ে`,
+              `Money for ${s.dueDelivered} deliveries, minus charges for ${s.dueReturned} returns`,
+            )}
           </Text>
-          {s.dueEstimated > 0 ? <Text style={{ color: "#a7f3d0", fontSize: 12.5 }}>{bn(s.dueEstimated)}টি পার্সেলের চার্জ আনুমানিক</Text> : null}
-          {data.balance !== null ? <Text style={{ color: "#fff", fontSize: 13.5, marginTop: 4 }}>Steadfast প্যানেলে এখন ব্যালান্স: {taka(data.balance)}</Text> : null}
+          {s.dueEstimated > 0 ? <Text style={{ color: "#a7f3d0", fontSize: 12.5 }}>{tr(`${bn(s.dueEstimated)}টি পার্সেলের চার্জ আনুমানিক`, `Charges estimated for ${s.dueEstimated} parcels`)}</Text> : null}
+          {data.balance !== null ? <Text style={{ color: "#fff", fontSize: 13.5, marginTop: 4 }}>{tr("Steadfast প্যানেলে এখন ব্যালান্স", "Balance in Steadfast now")}: {taka(data.balance)}</Text> : null}
           <View style={styles.heroRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.heroLabel}>পথে আছে</Text>
-              <Text style={styles.heroValue}>{bn(s.transitCount)}টি · {taka(s.transitCod)}</Text>
+              <Text style={styles.heroLabel}>{tr("পথে আছে", "On the way")}</Text>
+              <Text style={styles.heroValue}>{tr(`${bn(s.transitCount)}টি`, `${s.transitCount}`)} · {taka(s.transitCod)}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.heroLabel}>শেষ পেমেন্ট</Text>
-              <Text style={styles.heroValue}>{s.lastSettledAt ? timeAgo(s.lastSettledAt) : "এখনো নেই"}</Text>
+              <Text style={styles.heroLabel}>{tr("শেষ পেমেন্ট", "Last payout")}</Text>
+              <Text style={styles.heroValue}>{s.lastSettledAt ? timeAgo(s.lastSettledAt) : tr("এখনো নেই", "None yet")}</Text>
             </View>
           </View>
         </View>
@@ -156,7 +163,7 @@ export default function MoneyScreen() {
           {!settleOpen ? (
             <>
               <Button
-                label="কুরিয়ার থেকে টাকা পেয়েছি"
+                label={tr(tr("কুরিয়ার থেকে টাকা পেয়েছি", "I got money from the courier"), "I got money from the courier")}
                 icon="cash"
                 disabled={!canSettle}
                 onPress={() => {
@@ -165,38 +172,41 @@ export default function MoneyScreen() {
                   setSettleOpen(true);
                 }}
               />
-              {!canSettle ? <Text style={styles.muted}>নতুন পার্সেল ডেলিভারি বা ফেরত হলে বোতামটা চালু হবে।</Text> : null}
+              {!canSettle ? <Text style={styles.muted}>{tr("নতুন পার্সেল ডেলিভারি বা ফেরত হলে বোতামটা চালু হবে।", "The button turns on when new parcels are delivered or returned.")}</Text> : null}
             </>
           ) : (
             <>
-              <Field label="কত টাকা হাতে পেলেন?" value={received} onChange={(v) => setReceived(v.replace(/[^0-9-]/g, ""))} numeric />
-              <Field label="নোট (ঐচ্ছিক)" value={note} onChange={setNote} placeholder="যেমন: bKash এ পেয়েছি" />
+              <Field label={tr(tr("কত টাকা হাতে পেলেন?", "How much did you receive?"), "How much did you receive?")} value={received} onChange={(v) => setReceived(v.replace(/[^0-9-]/g, ""))} numeric />
+              <Field label={tr(tr("নোট (ঐচ্ছিক)", "Note (optional)"), "Note (optional)")} value={note} onChange={setNote} placeholder={tr(tr("যেমন: bKash এ পেয়েছি", "e.g. got it by bKash"), "e.g. got it by bKash")} />
               {received && Number(received) !== s.due ? (
-                <Text style={styles.warn}>হিসাবে {taka(s.due)} পাওয়ার কথা, পেয়েছেন {taka(Number(received) || 0)}। পার্থক্য: {taka((Number(received) || 0) - s.due)}</Text>
+                <Text style={styles.warn}>{tr(
+                    `হিসাবে ${taka(s.due)} পাওয়ার কথা, পেয়েছেন ${taka(Number(received) || 0)}। পার্থক্য: ${taka((Number(received) || 0) - s.due)}`,
+                    `Expected ${taka(s.due)}, received ${taka(Number(received) || 0)}. Difference: ${taka((Number(received) || 0) - s.due)}`,
+                  )}</Text>
               ) : null}
               <View style={{ flexDirection: "row", gap: 8 }}>
                 <Button
-                  label="হিসাব মেলান"
+                  label={tr(tr("হিসাব মেলান", "Settle"), "Settle")}
                   style={{ flex: 1 }}
                   loading={busy === "settle"}
                   onPress={async () => {
                     if (await post("settle", { received, note })) setSettleOpen(false);
                   }}
                 />
-                <Button label="থাক" tone="soft" style={{ flex: 1 }} onPress={() => setSettleOpen(false)} />
+                <Button label={tr(tr("থাক", "Cancel"), "Cancel")} tone="soft" style={{ flex: 1 }} onPress={() => setSettleOpen(false)} />
               </View>
             </>
           )}
-          {data.settlements.length ? <Text style={[styles.label, { marginTop: 6 }]}>আগের পেমেন্ট</Text> : null}
+          {data.settlements.length ? <Text style={[styles.label, { marginTop: 6 }]}>{tr("আগের পেমেন্ট", "Earlier payouts")}</Text> : null}
           {data.settlements.slice(0, 10).map((t) => (
             <View key={t.id} style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontWeight: "700", color: colors.text, fontSize: 15 }}>
-                  {taka(t.received)} <Text style={styles.muted}>· {bn(t.parcels)}টি পার্সেল</Text>
+                  {taka(t.received)} <Text style={styles.muted}>· {tr(`${bn(t.parcels)}টি পার্সেল`, `${t.parcels} parcels`)}</Text>
                 </Text>
                 <Text style={styles.muted}>
                   {timeAgo(t.createdAt)}
-                  {t.received !== t.expected ? ` · হিসাবে ছিল ${taka(t.expected)}` : ""}
+                  {t.received !== t.expected ? tr(` · হিসাবে ছিল ${taka(t.expected)}`, ` · expected ${taka(t.expected)}`) : ""}
                   {t.note ? ` · ${t.note}` : ""}
                 </Text>
               </View>
@@ -204,13 +214,13 @@ export default function MoneyScreen() {
                 <Pressable
                   hitSlop={8}
                   onPress={() =>
-                    Alert.alert("এই পেমেন্ট বাতিল করবেন?", "পার্সেলগুলো আবার পাওনার হিসাবে ফিরে আসবে।", [
-                      { text: "না", style: "cancel" },
-                      { text: "বাতিল করুন", style: "destructive", onPress: () => void post("undo", { id: t.id }) },
+                    Alert.alert(tr("এই পেমেন্ট বাতিল করবেন?", "Undo this payout?"), tr("পার্সেলগুলো আবার পাওনার হিসাবে ফিরে আসবে।", "The parcels go back into what's due."), [
+                      { text: tr("না", "No"), style: "cancel" },
+                      { text: tr("বাতিল করুন", "Undo"), style: "destructive", onPress: () => void post("undo", { id: t.id }) },
                     ])
                   }
                 >
-                  <Text style={{ color: colors.red, fontWeight: "700" }}>বাতিল</Text>
+                  <Text style={{ color: colors.red, fontWeight: "700" }}>{tr("বাতিল", "Undo")}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -223,32 +233,33 @@ export default function MoneyScreen() {
             <Pressable hitSlop={10} onPress={() => void load(shiftMonth(month, -1))} style={styles.arrow}>
               <Ionicons name="chevron-back" size={20} color={colors.brand} />
             </Pressable>
-            <Text style={[styles.section, { flex: 1, textAlign: "center" }]}>{monthName(month)}-এর আসল লাভ</Text>
+            <Text style={[styles.section, { flex: 1, textAlign: "center" }]}>{tr(`${monthName(month)}-এর আসল লাভ`, `Real profit, ${monthName(month)}`)}</Text>
             <Pressable hitSlop={10} disabled={isCurrent} onPress={() => void load(shiftMonth(month, 1))} style={[styles.arrow, isCurrent && { opacity: 0.3 }]}>
               <Ionicons name="chevron-forward" size={20} color={colors.brand} />
             </Pressable>
           </View>
           <Text style={{ fontSize: 30, fontWeight: "800", textAlign: "center", color: p.profit >= 0 ? colors.green : colors.red }}>{taka(p.profit)}</Text>
           <Text style={[styles.muted, { textAlign: "center" }]}>
-            {bn(p.delivered)}টি ডেলিভারি · {bn(p.returned)}টি ফেরত{p.returnRate !== null ? ` · ফেরতের হার ${bn(Math.round(p.returnRate))}%` : ""}
+            {tr(`${bn(p.delivered)}টি ডেলিভারি · ${bn(p.returned)}টি ফেরত`, `${p.delivered} delivered · ${p.returned} returned`)}
+            {p.returnRate !== null ? tr(` · ফেরতের হার ${bn(Math.round(p.returnRate))}%`, ` · return rate ${Math.round(p.returnRate)}%`) : ""}
           </Text>
-          <Line label="বিক্রি" value={p.sales} plus />
-          <Line label="পণ্যের খরচ" value={p.productCost} />
-          <Line label="ডেলিভারি চার্জ" value={p.deliveryCost} />
-          <Line label="ফেরতের চার্জ" value={p.returnCost} />
-          <Line label="প্যাকেজিং" value={p.packCost} />
-          <Line label="বিজ্ঞাপন" value={p.adSpend} />
-          <Line label="অন্যান্য খরচ" value={p.otherCost} />
+          <Line label={tr(tr("বিক্রি", "Sales"), "Sales")} value={p.sales} plus />
+          <Line label={tr(tr("পণ্যের খরচ", "Product cost"), "Product cost")} value={p.productCost} />
+          <Line label={tr(tr("ডেলিভারি চার্জ", "Delivery charge"), "Delivery charge")} value={p.deliveryCost} />
+          <Line label={tr(tr("ফেরতের চার্জ", "Return charge"), "Return charge")} value={p.returnCost} />
+          <Line label={tr(tr("প্যাকেজিং", "Packaging"), "Packaging")} value={p.packCost} />
+          <Line label={tr(tr("বিজ্ঞাপন", "Ads"), "Ads")} value={p.adSpend} />
+          <Line label={tr(tr("অন্যান্য খরচ", "Other costs"), "Other costs")} value={p.otherCost} />
           <View style={{ flexDirection: "row", gap: 10 }}>
             <View style={{ flex: 1 }}>
-              <Field label="এই মাসে বিজ্ঞাপন (৳)" value={adSpend} onChange={(v) => setAdSpend(v.replace(/[^0-9]/g, ""))} numeric />
+              <Field label={tr(tr("এই মাসে বিজ্ঞাপন (৳)", "Ads this month (৳)"), "Ads this month (৳)")} value={adSpend} onChange={(v) => setAdSpend(v.replace(/[^0-9]/g, ""))} numeric />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label="অন্যান্য খরচ (৳)" value={otherCost} onChange={(v) => setOtherCost(v.replace(/[^0-9]/g, ""))} numeric />
+              <Field label={tr(tr("অন্যান্য খরচ (৳)", "Other costs (৳)"), "Other costs (৳)")} value={otherCost} onChange={(v) => setOtherCost(v.replace(/[^0-9]/g, ""))} numeric />
             </View>
           </View>
           {Number(adSpend || 0) !== p.adSpend || Number(otherCost || 0) !== p.otherCost ? (
-            <Button label="খরচ সেভ করুন" small loading={busy === "month"} onPress={() => void post("month", { adSpend: Number(adSpend || 0), otherCost: Number(otherCost || 0) })} />
+            <Button label={tr(tr("খরচ সেভ করুন", "Save costs"), "Save costs")} small loading={busy === "month"} onPress={() => void post("month", { adSpend: Number(adSpend || 0), otherCost: Number(otherCost || 0) })} />
           ) : null}
         </Card>
 
@@ -257,24 +268,24 @@ export default function MoneyScreen() {
           <Card style={{ gap: 10 }}>
             <Pressable onPress={() => setCostsOpen(!costsOpen)} style={{ flexDirection: "row", alignItems: "center" }}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.section}>খরচের হার</Text>
-                <Text style={styles.muted}>লাভ হিসাবের জন্য পণ্যের খরচ আর ডেলিভারি চার্জ</Text>
+                <Text style={styles.section}>{tr("খরচের হার", "Cost rates")}</Text>
+                <Text style={styles.muted}>{tr("লাভ হিসাবের জন্য পণ্যের খরচ আর ডেলিভারি চার্জ", "Product cost and delivery charges for the profit sum")}</Text>
               </View>
               <Ionicons name={costsOpen ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
             </Pressable>
             {costsOpen ? (
               <>
-                <Field label="পণ্যের খরচ (দামের %)" value={String(costs.productCostPct)} onChange={(v) => setCosts({ ...costs, productCostPct: Math.min(95, Number(v.replace(/[^0-9]/g, "")) || 0) })} numeric />
-                <Field label="প্রতি পার্সেলে প্যাকেজিং (৳)" value={String(costs.packCost)} onChange={(v) => setCosts({ ...costs, packCost: Number(v.replace(/[^0-9]/g, "")) || 0 })} numeric />
+                <Field label={tr(tr("পণ্যের খরচ (দামের %)", "Product cost (% of price)"), "Product cost (% of price)")} value={String(costs.productCostPct)} onChange={(v) => setCosts({ ...costs, productCostPct: Math.min(95, Number(v.replace(/[^0-9]/g, "")) || 0) })} numeric />
+                <Field label={tr(tr("প্রতি পার্সেলে প্যাকেজিং (৳)", "Packaging per parcel (৳)"), "Packaging per parcel (৳)")} value={String(costs.packCost)} onChange={(v) => setCosts({ ...costs, packCost: Number(v.replace(/[^0-9]/g, "")) || 0 })} numeric />
                 <View style={{ flexDirection: "row", gap: 10 }}>
                   <View style={{ flex: 1 }}>
-                    <Field label="ঢাকায় চার্জ (৳)" value={String(costs.chargeDhaka)} onChange={(v) => setCosts({ ...costs, chargeDhaka: Number(v.replace(/[^0-9]/g, "")) || 0 })} numeric />
+                    <Field label={tr(tr("ঢাকায় চার্জ (৳)", "Dhaka charge (৳)"), "Dhaka charge (৳)")} value={String(costs.chargeDhaka)} onChange={(v) => setCosts({ ...costs, chargeDhaka: Number(v.replace(/[^0-9]/g, "")) || 0 })} numeric />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Field label="ঢাকার বাইরে (৳)" value={String(costs.chargeOutside)} onChange={(v) => setCosts({ ...costs, chargeOutside: Number(v.replace(/[^0-9]/g, "")) || 0 })} numeric />
+                    <Field label={tr(tr("ঢাকার বাইরে (৳)", "Outside Dhaka (৳)"), "Outside Dhaka (৳)")} value={String(costs.chargeOutside)} onChange={(v) => setCosts({ ...costs, chargeOutside: Number(v.replace(/[^0-9]/g, "")) || 0 })} numeric />
                   </View>
                 </View>
-                <Button label="হার সেভ করুন" small loading={busy === "costs"} onPress={() => void post("costs", costs)} />
+                <Button label={tr(tr("হার সেভ করুন", "Save rates"), "Save rates")} small loading={busy === "costs"} onPress={() => void post("costs", costs)} />
               </>
             ) : null}
           </Card>
@@ -305,7 +316,7 @@ function Field({ label, value, onChange, placeholder, numeric }: { label: string
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor={colors.placeholder}
         keyboardType={numeric ? "numeric" : undefined}
         style={styles.input}
       />
@@ -313,8 +324,9 @@ function Field({ label, value, onChange, placeholder, numeric }: { label: string
   );
 }
 
-const styles = StyleSheet.create({
-  hero: { backgroundColor: colors.brand, borderRadius: 22, padding: 18, gap: 4 },
+const styles = themed(() =>
+  StyleSheet.create({
+  hero: { backgroundColor: colors.hero, borderRadius: 22, padding: 18, gap: 4 },
   heroRow: { flexDirection: "row", marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.2)" },
   heroLabel: { color: "#a7f3d0", fontSize: 12.5 },
   heroValue: { color: "#fff", fontSize: 15, fontWeight: "700" },
@@ -322,7 +334,8 @@ const styles = StyleSheet.create({
   label: { fontSize: 14, fontWeight: "700", color: colors.text },
   muted: { fontSize: 13.5, color: colors.muted, fontWeight: "400" },
   warn: { fontSize: 13.5, color: colors.amber, backgroundColor: colors.amberSoft, borderRadius: 12, padding: 10 },
-  row: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: "#eef2f1", paddingTop: 10 },
+  row: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 10 },
   arrow: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.brandSoft, alignItems: "center", justifyContent: "center" },
-  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, fontSize: 15.5, color: colors.text, backgroundColor: "#fff" },
-});
+  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, fontSize: 15.5, color: colors.text, backgroundColor: colors.card },
+  }),
+);

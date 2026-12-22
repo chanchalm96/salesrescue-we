@@ -7,7 +7,8 @@ import { Button, Card, Chip } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { bn, prettyPhone, taka } from "@/lib/format";
 import { DISTRICT_BN, parseCustomerMessage } from "@/lib/shared/message-parse";
-import { colors } from "@/lib/theme";
+import { colors, themed } from "@/lib/theme";
+import { tr } from "@/lib/prefs";
 
 type SavedRisk = {
   riskLevel: string;
@@ -48,7 +49,7 @@ export default function NewLead() {
   async function pasteFromClipboard() {
     const text = await Clipboard.getStringAsync().catch(() => "");
     if (!text.trim()) {
-      Alert.alert("কিছু কপি করা নেই", "কাস্টমারের মেসেজটা আগে কপি করুন, তারপর এখানে চাপুন।");
+      Alert.alert(tr("কিছু কপি করা নেই", "Nothing copied"), tr("কাস্টমারের মেসেজটা আগে কপি করুন, তারপর এখানে চাপুন।", "Copy the customer's message first, then tap here."));
       return;
     }
     fill(text);
@@ -69,7 +70,7 @@ export default function NewLead() {
 
   async function save() {
     if (!phone.trim()) {
-      Alert.alert("নম্বর দিন", "কাস্টমারের মোবাইল নম্বর লাগবে।");
+      Alert.alert(tr("নম্বর দিন", "Enter a number"), tr("কাস্টমারের মোবাইল নম্বর লাগবে।", "The customer's mobile number is needed."));
       return;
     }
     setSaving(true);
@@ -89,7 +90,7 @@ export default function NewLead() {
       });
       setResult({ name, phone, risk: data.risk });
     } catch (e) {
-      Alert.alert("সেভ হয়নি", errorText(e));
+      Alert.alert(tr("সেভ হয়নি", "Not saved"), errorText(e));
     } finally {
       setSaving(false);
     }
@@ -99,30 +100,33 @@ export default function NewLead() {
     const r = result.risk;
     const ratio = r.courier?.successRatio;
     const verdict = r.blacklisted
-      ? { text: "ব্ল্যাকলিস্টে আছে, পাঠাবেন না", color: colors.red, bg: colors.redSoft, icon: "ban" as const }
+      ? { text: tr("ব্ল্যাকলিস্টে আছে, পাঠাবেন না", "On the blacklist, don't send"), color: colors.red, bg: colors.redSoft, icon: "ban" as const }
       : r.codDecision === "block"
-        ? { text: "খুব ঝুঁকিপূর্ণ, পাঠানোর আগে ভাবুন", color: colors.red, bg: colors.redSoft, icon: "warning" as const }
+        ? { text: tr("খুব ঝুঁকিপূর্ণ, পাঠানোর আগে ভাবুন", "Very risky, think before sending"), color: colors.red, bg: colors.redSoft, icon: "warning" as const }
         : r.codDecision === "partial_cod"
-          ? { text: `আগে ${taka(r.advanceRequired)} অগ্রিম নিন`, color: colors.amber, bg: colors.amberSoft, icon: "wallet" as const }
-          : { text: "পুরো COD-তে পাঠাতে পারেন", color: colors.green, bg: colors.greenSoft, icon: "checkmark-circle" as const };
+          ? { text: tr(`আগে ${taka(r.advanceRequired)} অগ্রিম নিন`, `Take ${taka(r.advanceRequired)} in advance first`), color: colors.amber, bg: colors.amberSoft, icon: "wallet" as const }
+          : { text: tr("পুরো COD-তে পাঠাতে পারেন", "Fine to send on full COD"), color: colors.green, bg: colors.greenSoft, icon: "checkmark-circle" as const };
     return (
       <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14 }}>
         <Card style={{ alignItems: "center", gap: 10, paddingVertical: 24 }}>
           <Ionicons name="checkmark-circle" size={52} color={colors.brand} />
-          <Text style={styles.title}>লিড সেভ হয়েছে</Text>
-          <Text style={styles.muted}>{result.name || "কাস্টমার"} · {prettyPhone(result.phone)}</Text>
+          <Text style={styles.title}>{tr("লিড সেভ হয়েছে", "Lead saved")}</Text>
+          <Text style={styles.muted}>{result.name || tr("কাস্টমার", "Customer")} · {prettyPhone(result.phone)}</Text>
           <View style={[styles.verdict, { backgroundColor: verdict.bg }]}>
             <Ionicons name={verdict.icon} size={20} color={verdict.color} />
             <Text style={{ color: verdict.color, fontWeight: "700", fontSize: 15, flex: 1 }}>{verdict.text}</Text>
           </View>
           {typeof ratio === "number" ? (
-            <Text style={styles.muted}>কুরিয়ার রেশিও {bn(Math.round(ratio))}% · মোট {bn(r.courier?.totalOrders ?? 0)}টি অর্ডার</Text>
+            <Text style={styles.muted}>{tr(
+              `কুরিয়ার রেশিও ${bn(Math.round(ratio))}% · মোট ${bn(r.courier?.totalOrders ?? 0)}টি অর্ডার`,
+              `Courier ratio ${Math.round(ratio)}% · ${r.courier?.totalOrders ?? 0} orders in total`,
+            )}</Text>
           ) : (
-            <Text style={styles.muted}>এই নম্বরের কুরিয়ার রেকর্ড নেই (নতুন কাস্টমার)</Text>
+            <Text style={styles.muted}>{tr("এই নম্বরের কুরিয়ার রেকর্ড নেই (নতুন কাস্টমার)", "No courier record for this number (new customer)")}</Text>
           )}
         </Card>
-        <Button label="আরেকটা লিড যোগ করুন" icon="add" onPress={reset} />
-        <Button label="অর্ডারের তালিকায় যান" tone="outline" onPress={() => router.replace("/leads")} />
+        <Button label={tr(tr("আরেকটা লিড যোগ করুন", "Add another lead"), "Add another lead")} icon="add" onPress={reset} />
+        <Button label={tr(tr("অর্ডারের তালিকায় যান", "Go to orders"), "Go to orders")} tone="outline" onPress={() => router.replace("/leads")} />
       </ScrollView>
     );
   }
@@ -131,20 +135,20 @@ export default function NewLead() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Card style={{ gap: 10 }}>
-          <Text style={styles.section}>কাস্টমারের মেসেজ</Text>
-          <Text style={styles.muted}>Messenger বা WhatsApp থেকে পুরো মেসেজ কপি করে দিন। নাম, নম্বর, ঠিকানা নিজে থেকে বসে যাবে।</Text>
-          <Button label="কপি করা মেসেজ বসান" icon="clipboard" onPress={pasteFromClipboard} />
+          <Text style={styles.section}>{tr("কাস্টমারের মেসেজ", "Customer's message")}</Text>
+          <Text style={styles.muted}>{tr("Messenger বা WhatsApp থেকে পুরো মেসেজ কপি করে দিন। নাম, নম্বর, ঠিকানা নিজে থেকে বসে যাবে।", "Copy the whole message from Messenger or WhatsApp. Name, number and address fill in by themselves.")}</Text>
+          <Button label={tr(tr("কপি করা মেসেজ বসান", "Paste copied message"), "Paste copied message")} icon="clipboard" onPress={pasteFromClipboard} />
           <TextInput
             value={pasted}
             onChangeText={fill}
-            placeholder="অথবা এখানে মেসেজ লিখুন বা পেস্ট করুন"
-            placeholderTextColor="#94a3b8"
+            placeholder={tr(tr("অথবা এখানে মেসেজ লিখুন বা পেস্ট করুন", "Or type or paste the message here"), "Or type or paste the message here")}
+            placeholderTextColor={colors.placeholder}
             multiline
             style={[styles.input, { minHeight: 90 }]}
           />
           {pasted.trim() ? (
             <Text style={{ color: phones.length ? colors.brand : colors.amber, fontWeight: "600" }}>
-              {phones.length ? "তথ্য বসানো হয়েছে, নিচে মিলিয়ে নিন" : "মেসেজে কোনো নম্বর পাওয়া যায়নি, নিচে নিজে লিখুন"}
+              {phones.length ? tr("তথ্য বসানো হয়েছে, নিচে মিলিয়ে নিন", "Details filled in, check them below") : tr("মেসেজে কোনো নম্বর পাওয়া যায়নি, নিচে নিজে লিখুন", "No number found in the message, type it below")}
             </Text>
           ) : null}
           {phones.length > 1 ? (
@@ -157,25 +161,25 @@ export default function NewLead() {
         </Card>
 
         <Card style={{ gap: 10 }}>
-          <Text style={styles.section}>অর্ডারের তথ্য</Text>
-          <Field label="মোবাইল নম্বর *" value={phone} onChange={setPhone} keyboard="phone-pad" placeholder="01XXXXXXXXX" />
-          <Field label="নাম" value={name} onChange={setName} placeholder="কাস্টমারের নাম" />
-          <Field label="ঠিকানা" value={address} onChange={setAddress} placeholder="বাসা, রোড, এলাকা" multiline />
-          {district ? <Text style={styles.muted}>জেলা: {DISTRICT_BN[district] ?? district}</Text> : null}
+          <Text style={styles.section}>{tr("অর্ডারের তথ্য", "Order details")}</Text>
+          <Field label={tr(tr("মোবাইল নম্বর *", "Mobile number *"), "Mobile number *")} value={phone} onChange={setPhone} keyboard="phone-pad" placeholder="01XXXXXXXXX" />
+          <Field label={tr(tr("নাম", "Name"), "Name")} value={name} onChange={setName} placeholder={tr(tr("কাস্টমারের নাম", "Customer's name"), "Customer's name")} />
+          <Field label={tr(tr("ঠিকানা", "Address"), "Address")} value={address} onChange={setAddress} placeholder={tr(tr("বাসা, রোড, এলাকা", "House, road, area"), "House, road, area")} multiline />
+          {district ? <Text style={styles.muted}>{tr("জেলা", "District")}: {DISTRICT_BN[district] ?? district}</Text> : null}
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Chip label="ঢাকার ভেতরে" active={isDhaka} onPress={() => setIsDhaka(true)} />
-            <Chip label="ঢাকার বাইরে" active={!isDhaka} onPress={() => setIsDhaka(false)} />
+            <Chip label={tr(tr("ঢাকার ভেতরে", "Inside Dhaka"), "Inside Dhaka")} active={isDhaka} onPress={() => setIsDhaka(true)} />
+            <Chip label={tr(tr("ঢাকার বাইরে", "Outside Dhaka"), "Outside Dhaka")} active={!isDhaka} onPress={() => setIsDhaka(false)} />
           </View>
-          <Field label="পণ্য" value={product} onChange={setProduct} placeholder="যেমন: লাল শাড়ি ১টা" />
-          <Field label="দাম (টাকা)" value={price} onChange={(v) => setPrice(v.replace(/[^0-9০-৯.]/g, ""))} keyboard="numeric" placeholder="0" />
-          <Text style={styles.label}>অবস্থা</Text>
+          <Field label={tr(tr("পণ্য", "Product"), "Product")} value={product} onChange={setProduct} placeholder={tr(tr("যেমন: লাল শাড়ি ১টা", "e.g. 1 red saree"), "e.g. 1 red saree")} />
+          <Field label={tr(tr("দাম (টাকা)", "Price (taka)"), "Price (taka)")} value={price} onChange={(v) => setPrice(v.replace(/[^0-9০-৯.]/g, ""))} keyboard="numeric" placeholder="0" />
+          <Text style={styles.label}>{tr("অবস্থা", "Status")}</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Chip label="অর্ডার কনফার্ম" active={status === "ordered"} onPress={() => setStatus("ordered")} />
-            <Chip label="এখনো অসম্পূর্ণ" active={status === "incomplete"} onPress={() => setStatus("incomplete")} />
+            <Chip label={tr(tr("অর্ডার কনফার্ম", "Order confirmed"), "Order confirmed")} active={status === "ordered"} onPress={() => setStatus("ordered")} />
+            <Chip label={tr(tr("এখনো অসম্পূর্ণ", "Still incomplete"), "Still incomplete")} active={status === "incomplete"} onPress={() => setStatus("incomplete")} />
           </View>
         </Card>
 
-        <Button label="সেভ করুন ও ঝুঁকি দেখুন" icon="shield-checkmark" onPress={save} loading={saving} />
+        <Button label={tr(tr("সেভ করুন ও ঝুঁকি দেখুন", "Save and check risk"), "Save and check risk")} icon="shield-checkmark" onPress={save} loading={saving} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -203,7 +207,7 @@ function Field({
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor={colors.placeholder}
         keyboardType={keyboard}
         multiline={multiline}
         style={[styles.input, multiline ? { minHeight: 60 } : null]}
@@ -212,11 +216,13 @@ function Field({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() =>
+  StyleSheet.create({
   title: { fontSize: 20, fontWeight: "800", color: colors.text },
   section: { fontSize: 17, fontWeight: "800", color: colors.text },
   label: { fontSize: 14, fontWeight: "700", color: colors.text },
   muted: { fontSize: 14, color: colors.muted },
-  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, fontSize: 15.5, color: colors.text, backgroundColor: "#fff", textAlignVertical: "top" },
+  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, fontSize: 15.5, color: colors.text, backgroundColor: colors.card, textAlignVertical: "top" },
   verdict: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, padding: 12, alignSelf: "stretch" },
-});
+  }),
+);

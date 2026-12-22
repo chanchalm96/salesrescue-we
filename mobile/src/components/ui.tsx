@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { colors, radius } from "@/lib/theme";
+import { colors, radius, themed } from "@/lib/theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -30,9 +30,9 @@ export function Button({
 }) {
   const palette = {
     brand: { bg: colors.brand, fg: "#fff", border: colors.brand },
-    outline: { bg: "#fff", fg: colors.brand, border: "#b7ddd6" },
-    soft: { bg: "#f1f5f4", fg: colors.text, border: colors.border },
-    danger: { bg: colors.redSoft, fg: colors.red, border: "#f6c9c9" },
+    outline: { bg: colors.card, fg: colors.brand, border: colors.outlineBorder },
+    soft: { bg: colors.soft2, fg: colors.text, border: colors.border },
+    danger: { bg: colors.redSoft, fg: colors.red, border: colors.redBorder },
     whatsapp: { bg: colors.whatsapp, fg: "#fff", border: colors.whatsapp },
   }[tone];
   return (
@@ -72,7 +72,7 @@ export function Badge({ label, tone }: { label: string; tone: "green" | "red" | 
     red: [colors.redSoft, colors.red],
     amber: [colors.amberSoft, colors.amber],
     blue: [colors.blueSoft, colors.blue],
-    gray: ["#f1f5f9", colors.muted],
+    gray: [colors.soft2, colors.muted],
   }[tone];
   return (
     <View style={[styles.badge, { backgroundColor: map[0] }]}>
@@ -99,7 +99,8 @@ export function EmptyState({ icon, title, text }: { icon: IconName; title: strin
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() =>
+  StyleSheet.create({
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.card,
@@ -128,10 +129,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: "#fff",
+    backgroundColor: colors.card,
   },
   chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
   chipText: { fontSize: 14, fontWeight: "600", color: colors.text },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
   badgeText: { fontSize: 12, fontWeight: "700" },
-});
+  }),
+);

@@ -6,7 +6,8 @@ import { StatusBar } from "expo-status-bar";
 import { Button } from "@/components/ui";
 import { errorText, SITE } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { colors } from "@/lib/theme";
+import { colors, themed } from "@/lib/theme";
+import { tr } from "@/lib/prefs";
 
 export default function LoginScreen() {
   const { login } = useSession();
@@ -18,7 +19,7 @@ export default function LoginScreen() {
 
   async function submit() {
     if (!identifier.trim() || !password) {
-      setError("ইমেইল/মোবাইল নম্বর ও পাসওয়ার্ড দিন।");
+      setError(tr("ইমেইল/মোবাইল নম্বর ও পাসওয়ার্ড দিন।", "Enter your email/mobile number and password."));
       return;
     }
     setBusy(true);
@@ -33,7 +34,7 @@ export default function LoginScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.brand }}>
+    <View style={{ flex: 1, backgroundColor: colors.hero }}>
       <StatusBar style="light" />
       <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
@@ -43,11 +44,11 @@ export default function LoginScreen() {
                 <Ionicons name="shield-checkmark" size={34} color={colors.brand} />
               </View>
               <Text style={styles.brand}>SalesRescue</Text>
-              <Text style={styles.tagline}>হারানো অর্ডার ফেরত আনুন, ফেক অর্ডার আটকান</Text>
+              <Text style={styles.tagline}>{tr("হারানো অর্ডার ফেরত আনুন, ফেক অর্ডার আটকান", "Win back lost orders, stop fake ones")}</Text>
             </View>
             <View style={styles.sheet}>
-              <Text style={styles.title}>লগইন করুন</Text>
-              <Text style={styles.label}>ইমেইল বা মোবাইল নম্বর</Text>
+              <Text style={styles.title}>{tr("লগইন করুন", "Log in")}</Text>
+              <Text style={styles.label}>{tr("ইমেইল বা মোবাইল নম্বর", "Email or mobile number")}</Text>
               <TextInput
                 value={identifier}
                 onChangeText={setIdentifier}
@@ -55,10 +56,10 @@ export default function LoginScreen() {
                 autoComplete="username"
                 keyboardType="email-address"
                 placeholder="example@gmail.com / 017xxxxxxxx"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor={colors.placeholder}
                 style={styles.input}
               />
-              <Text style={styles.label}>পাসওয়ার্ড</Text>
+              <Text style={styles.label}>{tr("পাসওয়ার্ড", "Password")}</Text>
               <View>
                 <TextInput
                   value={password}
@@ -66,7 +67,7 @@ export default function LoginScreen() {
                   secureTextEntry={!showPassword}
                   autoComplete="password"
                   placeholder="••••••••"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={colors.placeholder}
                   style={[styles.input, { paddingRight: 52 }]}
                   onSubmitEditing={submit}
                 />
@@ -75,14 +76,14 @@ export default function LoginScreen() {
                 </Pressable>
               </View>
               {error ? <Text style={styles.error}>{error}</Text> : null}
-              <Button label="লগইন" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
+              <Button label={tr(tr("লগইন", "Log in"), "Log in")} onPress={submit} loading={busy} style={{ marginTop: 8 }} />
               <Pressable onPress={() => Linking.openURL(`${SITE}/forgot-password`)} style={{ alignSelf: "center", padding: 12 }}>
-                <Text style={styles.link}>পাসওয়ার্ড ভুলে গেছেন?</Text>
+                <Text style={styles.link}>{tr("পাসওয়ার্ড ভুলে গেছেন?", "Forgot password?")}</Text>
               </Pressable>
               <View style={styles.signupRow}>
-                <Text style={{ color: colors.muted, fontSize: 15 }}>অ্যাকাউন্ট নেই?</Text>
+                <Text style={{ color: colors.muted, fontSize: 15 }}>{tr("অ্যাকাউন্ট নেই?", "No account?")}</Text>
                 <Pressable onPress={() => Linking.openURL(`${SITE}/signup`)}>
-                  <Text style={[styles.link, { marginLeft: 6 }]}>১৪ দিন ফ্রি শুরু করুন</Text>
+                  <Text style={[styles.link, { marginLeft: 6 }]}>{tr("১৪ দিন ফ্রি শুরু করুন", "Start 14 days free")}</Text>
                 </Pressable>
               </View>
             </View>
@@ -93,16 +94,17 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() =>
+  StyleSheet.create({
   hero: { alignItems: "center", paddingTop: 48, paddingBottom: 36, gap: 8 },
-  logo: { width: 72, height: 72, borderRadius: 22, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" },
+  logo: { width: 72, height: 72, borderRadius: 22, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
   brand: { color: "#fff", fontSize: 28, fontWeight: "800", marginTop: 8 },
-  tagline: { color: "#d1f0ea", fontSize: 15 },
+  tagline: { color: colors.heroText, fontSize: 15 },
   sheet: { flex: 1, backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, gap: 6 },
   title: { fontSize: 22, fontWeight: "800", color: colors.text, marginBottom: 12 },
   label: { fontSize: 14, fontWeight: "600", color: colors.text, marginTop: 8 },
   input: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 14,
@@ -116,4 +118,5 @@ const styles = StyleSheet.create({
   error: { color: colors.red, fontSize: 14, marginTop: 8 },
   link: { color: colors.brand, fontSize: 15, fontWeight: "700" },
   signupRow: { flexDirection: "row", justifyContent: "center", marginTop: 4 },
-});
+  }),
+);

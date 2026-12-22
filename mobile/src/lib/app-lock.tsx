@@ -3,7 +3,8 @@ import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "./theme";
+import { colors, themed } from "./theme";
+import { tr } from "./prefs";
 
 /** Optional fingerprint / face / PIN lock. Off unless the owner turns it on in "More". */
 const KEY = "sr-app-lock";
@@ -18,7 +19,7 @@ export function useAppLock() {
 }
 
 async function ask(reason: string): Promise<boolean> {
-  const r = await LocalAuthentication.authenticateAsync({ promptMessage: reason, cancelLabel: "বাতিল", disableDeviceFallback: false });
+  const r = await LocalAuthentication.authenticateAsync({ promptMessage: reason, cancelLabel: tr("বাতিল", "Cancel"), disableDeviceFallback: false });
   return r.success;
 }
 
@@ -44,7 +45,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const unlock = useCallback(async () => {
-    if (await ask("SalesRescue খুলতে আঙুলের ছাপ দিন")) setLocked(false);
+    if (await ask(tr("SalesRescue খুলতে আঙুলের ছাপ দিন", "Use your fingerprint to open SalesRescue"))) setLocked(false);
   }, []);
 
   useEffect(() => {
@@ -63,7 +64,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
 
   const setEnabled = useCallback(async (on: boolean) => {
     // Confirm with the fingerprint before changing it, so someone else can't switch it off.
-    if (!(await ask(on ? "অ্যাপ লক চালু করতে আঙুলের ছাপ দিন" : "অ্যাপ লক বন্ধ করতে আঙুলের ছাপ দিন"))) return false;
+    if (!(await ask(on ? tr("অ্যাপ লক চালু করতে আঙুলের ছাপ দিন", "Use your fingerprint to turn on app lock") : tr("অ্যাপ লক বন্ধ করতে আঙুলের ছাপ দিন", "Use your fingerprint to turn off app lock")))) return false;
     await SecureStore.setItemAsync(KEY, on ? "1" : "0");
     setEnabledState(on);
     return true;
@@ -77,10 +78,10 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
           <View style={styles.icon}>
             <Ionicons name="finger-print" size={46} color={colors.brand} />
           </View>
-          <Text style={styles.title}>SalesRescue লক করা</Text>
-          <Text style={styles.sub}>খুলতে আঙুলের ছাপ বা ফোনের লক দিন</Text>
+          <Text style={styles.title}>{tr("SalesRescue লক করা", "SalesRescue is locked")}</Text>
+          <Text style={styles.sub}>{tr("খুলতে আঙুলের ছাপ বা ফোনের লক দিন", "Use your fingerprint or phone lock to open")}</Text>
           <Pressable onPress={() => void unlock()} style={styles.btn}>
-            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 16 }}>আনলক করুন</Text>
+            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 16 }}>{tr("আনলক করুন", "Unlock")}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -88,10 +89,12 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() =>
+  StyleSheet.create({
   cover: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
   icon: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.brandSoft, alignItems: "center", justifyContent: "center", marginBottom: 8 },
   title: { fontSize: 22, fontWeight: "800", color: colors.text },
   sub: { fontSize: 15, color: colors.muted },
   btn: { backgroundColor: colors.brand, borderRadius: 16, paddingHorizontal: 28, paddingVertical: 14, marginTop: 12 },
-});
+  }),
+);

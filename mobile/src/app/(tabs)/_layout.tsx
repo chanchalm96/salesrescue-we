@@ -2,6 +2,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Tabs } from "expo-router/tabs";
 import type { ColorValue } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { tr } from "@/lib/prefs";
 import { colors } from "@/lib/theme";
 import type { IconName } from "@/components/ui";
 
@@ -18,17 +19,17 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.brand,
-        tabBarInactiveTintColor: "#94a3b8",
+        tabBarInactiveTintColor: colors.placeholder,
         tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
         // Room for the phone's gesture bar so labels are never hidden under it.
-        tabBarStyle: { height: 62 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 6, borderTopColor: colors.border },
+        tabBarStyle: { height: 62 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 6, borderTopColor: colors.border, backgroundColor: colors.card },
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "হোম", tabBarIcon: icon("home-outline", "home") }} />
-      <Tabs.Screen name="leads" options={{ title: "অর্ডার", tabBarIcon: icon("call-outline", "call") }} />
-      <Tabs.Screen name="check" options={{ title: "চেক", tabBarIcon: icon("shield-checkmark-outline", "shield-checkmark") }} />
-      <Tabs.Screen name="more" options={{ title: "আরো", tabBarIcon: icon("grid-outline", "grid") }} />
+      <Tabs.Screen name="index" options={{ title: tr("হোম", "Home"), tabBarIcon: icon("home-outline", "home") }} />
+      <Tabs.Screen name="leads" options={{ title: tr("অর্ডার", "Orders"), tabBarIcon: icon("call-outline", "call") }} />
+      <Tabs.Screen name="check" options={{ title: tr("চেক", "Check"), tabBarIcon: icon("shield-checkmark-outline", "shield-checkmark") }} />
+      <Tabs.Screen name="more" options={{ title: tr("আরো", "More"), tabBarIcon: icon("grid-outline", "grid") }} />
     </Tabs>
   );
 }
