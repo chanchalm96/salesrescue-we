@@ -32,12 +32,12 @@ export function Hero() {
             {t("বাংলাদেশের অনলাইন স্টোর ও F-Commerce-এর জন্য", "For Bangladeshi online stores and F-Commerce")}
           </p>
           <h1 id="hero-title" className="mt-4 text-[2.1rem] font-semibold leading-[1.25] tracking-tight text-balance text-white sm:text-[3.4rem] sm:leading-[1.15]">
-            {t("অসম্পূর্ণ অর্ডার ফিরিয়ে আনুন, ফেক COD রিটার্ন থামান।", "Win back abandoned orders. Stop fake COD returns.")}
+            {t("ফেক অর্ডার আটকান, হারানো অর্ডার ফেরত আনুন।", "Stop fake orders. Win back lost ones.")}
           </h1>
           <p className="mt-6 max-w-xl text-[17px] leading-8 text-ivory/75">
             {t(
-              "অর্ডার নেওয়ার আগেই নম্বরের ৫ কুরিয়ারের হিস্ট্রি দেখুন, ঝুঁকিপূর্ণ অর্ডারে শুধু ডেলিভারি চার্জ অগ্রিম নিন, আর অসম্পূর্ণ চেকআউটে ৩০ মিনিটে বাংলা SMS পাঠান। সব এক ড্যাশবোর্ডে।",
-              "See a number's history across 5 couriers before you accept the order, ask for the delivery fee upfront only on risky orders, and send a Bangla SMS to abandoned checkouts within 30 minutes. All in one dashboard.",
+              "অর্ডার নেওয়ার আগেই নম্বরের ৫ কুরিয়ারের হিস্ট্রি দেখুন, অসম্পূর্ণ চেকআউটে বাংলা SMS পাঠান, এক ক্লিকে পার্সেল বুক করুন আর প্রতিটি পার্সেলের টাকা বুঝে নিন। ওয়েবসাইট হোক বা শুধু Facebook পেজ।",
+              "See a number's history across 5 couriers before you accept, send a Bangla SMS to abandoned checkouts, book parcels in one click and track the money for every parcel. Website or just a Facebook page.",
             )}
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">

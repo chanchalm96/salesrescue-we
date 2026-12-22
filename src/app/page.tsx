@@ -9,6 +9,7 @@ import { Footer } from "@/components/footer";
 import { Hero } from "@/components/hero";
 import { HowItWorks } from "@/components/how-it-works";
 import { WooPlugin } from "@/components/woo-plugin";
+import { OrderLoop } from "@/components/order-loop";
 import { MobileCtaBar } from "@/components/mobile-cta";
 import { Navbar } from "@/components/navbar";
 import { Pricing } from "@/components/pricing";
@@ -25,6 +26,9 @@ export default function HomePage() {
       <Navbar />
       <main id="main">
         <Hero />
+        <Reveal>
+          <OrderLoop />
+        </Reveal>
         <FraudCheckSection />
         <Reveal>
           <DemoConsole />
