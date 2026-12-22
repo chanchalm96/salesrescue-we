@@ -12,6 +12,8 @@ export type SessionStore = {
   apiKey?: string;
   platform?: string;
   platforms?: string[];
+  dhakaAdvance?: number;
+  outsideDhakaAdvance?: number;
   alsoFacebook?: boolean;
   courierBooking?: string | boolean | null;
   wooOrders?: boolean;

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, Card, Chip, IconTile } from "@/components/ui";
+import { Button, Card, IconTile } from "@/components/ui";
+import { useSession } from "@/lib/session";
 import { api, errorText } from "@/lib/api";
 import { bn, prettyPhone, taka } from "@/lib/format";
 import { colors, themed } from "@/lib/theme";
@@ -13,6 +14,7 @@ type RiskAnswer = {
     codDecision: "blocked" | "full_cod" | "partial_cod";
     riskLevel: "blocked" | "low" | "medium" | "high";
     advanceRequired: number;
+    fullPrepay?: boolean;
     duplicateWarning: boolean;
     blacklisted: boolean;
     courier: { successRatio: number | null; totalOrders: number; deliveredOrders: number; cancelledOrders: number; label?: string };
@@ -20,8 +22,8 @@ type RiskAnswer = {
 };
 
 export default function CheckScreen() {
+  const { store } = useSession();
   const [phone, setPhone] = useState("");
-  const [isDhaka, setIsDhaka] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [answer, setAnswer] = useState<RiskAnswer | null>(null);
@@ -32,7 +34,7 @@ export default function CheckScreen() {
     setError("");
     setAnswer(null);
     try {
-      setAnswer(await api<RiskAnswer>("/api/dashboard/risk-check", { body: { phone, isDhaka } }));
+      setAnswer(await api<RiskAnswer>("/api/dashboard/risk-check", { body: { phone, isDhaka: true } }));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -46,7 +48,7 @@ export default function CheckScreen() {
     : risk.codDecision === "blocked"
       ? { icon: "close-circle" as const, bg: colors.redSoft, fg: colors.red, title: tr("এই নম্বরে অর্ডার নেবেন না", "Don't take orders from this number"), text: risk.blacklisted ? tr("নম্বরটা আপনার ব্ল্যাকলিস্টে আছে।", "This number is on your blacklist.") : tr("ডেলিভারি রেশিও খুব কম।", "Delivery ratio is very low.") }
       : risk.codDecision === "partial_cod"
-        ? { icon: "warning" as const, bg: colors.amberSoft, fg: colors.amber, title: tr(`আগে ${taka(risk.advanceRequired)} অগ্রিম নিন`, `Take ${taka(risk.advanceRequired)} in advance first`), text: tr("রেশিও কম, বাকিটা ক্যাশ অন ডেলিভারি।", "Low ratio, the rest is cash on delivery.") }
+        ? { icon: "warning" as const, bg: colors.amberSoft, fg: colors.amber, title: tr("আগে অগ্রিম নিয়ে পাঠান", "Take an advance first"), text: risk.fullPrepay ? tr("রেশিও খুব কম, পুরো টাকা আগে নিন।", "Ratio is very low, take the full amount first.") : tr(`ঢাকায় ${taka(store?.dhakaAdvance ?? risk.advanceRequired)}, ঢাকার বাইরে ${taka(store?.outsideDhakaAdvance ?? risk.advanceRequired)} অগ্রিম। বাকিটা ক্যাশ অন ডেলিভারি।`, `${taka(store?.dhakaAdvance ?? risk.advanceRequired)} inside Dhaka, ${taka(store?.outsideDhakaAdvance ?? risk.advanceRequired)} outside. The rest is cash on delivery.`) }
         : { icon: "checkmark-circle" as const, bg: colors.greenSoft, fg: colors.green, title: tr("নিশ্চিন্তে পাঠাতে পারেন", "Safe to send"), text: tr("পুরো ক্যাশ অন ডেলিভারি দেওয়া যায়।", "Full cash on delivery is fine.") };
 
   return (
@@ -64,10 +66,6 @@ export default function CheckScreen() {
             style={styles.input}
             onSubmitEditing={check}
           />
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Chip label={tr("ঢাকার ভেতরে", "Inside Dhaka")} active={isDhaka} onPress={() => setIsDhaka(true)} />
-            <Chip label={tr("ঢাকার বাইরে", "Outside Dhaka")} active={!isDhaka} onPress={() => setIsDhaka(false)} />
-          </View>
           <Button label={tr("চেক করুন", "Check")} icon="search" onPress={check} loading={busy} disabled={phone.replace(/\D/g, "").length < 11} />
           {error ? <Text style={{ color: colors.red }}>{error}</Text> : null}
         </Card>
