@@ -41,6 +41,8 @@ export default function Connections() {
   const [busy, setBusy] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [platforms, setPlatforms] = useState<PlatformId[]>(() => initialPlatforms(store));
+  const [savingPlat, setSavingPlat] = useState(false);
 
   const load = useCallback(async () => {
     const [c, m] = await Promise.allSettled([
@@ -118,8 +120,35 @@ export default function Connections() {
     void load();
   }
 
+  async function togglePlatform(id: PlatformId) {
+    const on = platforms.includes(id);
+    if (on && platforms.length === 1) {
+      Alert.alert(tr("অন্তত একটা থাকতে হবে", "Keep at least one"), tr("কোথায় বিক্রি করেন, তার অন্তত একটা বাছাই থাকতে হবে।", "At least one place you sell must stay ticked."));
+      return;
+    }
+    const next = PLATFORMS.map((p) => p.id).filter((p) => (p === id ? !on : platforms.includes(p)));
+    const before = platforms;
+    setPlatforms(next);
+    setSavingPlat(true);
+    try {
+      await api("/api/dashboard/settings", { method: "PATCH", body: { platforms: next } });
+      void refresh();
+    } catch (e) {
+      setPlatforms(before);
+      Alert.alert(tr("সেভ হয়নি", "Not saved"), errorText(e));
+    } finally {
+      setSavingPlat(false);
+    }
+  }
+
   if (!store) return null;
   const orderLink = `${SITE}/order/${store.slug}`;
+  const apiKeyValue = store.apiKey ?? "";
+  const snippet = `<script src="${SITE}/api/snippet/${apiKeyValue}" defer></script>`;
+  const webhook = `${SITE}/api/webhook/order-complete`;
+  const hookUrl = `${webhook}?key=${apiKeyValue}`;
+  const has = (id: PlatformId) => platforms.includes(id);
+  const devText = developerText({ platforms, storeName: store.name, snippet, webhook, hookUrl, apiKey: apiKeyValue });
   const pluginOn = Boolean(store.wooOrders);
 
   return (
@@ -130,6 +159,27 @@ export default function Connections() {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}
       >
+        {/* Where do you sell? */}
+        <Card style={{ gap: 10 }}>
+          <Text style={{ fontSize: 17, fontWeight: "800", color: colors.text }}>{tr("আপনি কোথায় বিক্রি করেন?", "Where do you sell?")}</Text>
+          <Text style={styles.muted}>{tr("যেগুলোতে বিক্রি করেন সবগুলোতে টিক দিন। নিচে শুধু সেগুলোর সেটআপ দেখাবে।", "Tick every place you sell. Only their setup is shown below.")}</Text>
+          {PLATFORMS.map((p) => {
+            const on = has(p.id);
+            return (
+              <Pressable key={p.id} disabled={savingPlat} onPress={() => void togglePlatform(p.id)} style={[styles.platform, on && { borderColor: colors.brand, backgroundColor: colors.brandSoft }]}>
+                <View style={[styles.iconBox, { backgroundColor: p.color + "1A" }]}>
+                  <Ionicons name={p.icon} size={20} color={p.color} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 15, fontWeight: "700", color: colors.text }}>{p.label}</Text>
+                  <Text style={styles.small}>{p.hint}</Text>
+                </View>
+                <Ionicons name={on ? "checkbox" : "square-outline"} size={24} color={on ? colors.brand : colors.placeholder} />
+              </Pressable>
+            );
+          })}
+        </Card>
+
         {/* Courier */}
         <Card style={{ gap: 10 }}>
           <Header icon="cube" color={colors.brand} title={tr("Steadfast কুরিয়ার", "Steadfast courier")} on={courier?.connected} />
@@ -184,6 +234,7 @@ export default function Connections() {
         </Card>
 
         {/* Facebook */}
+        {has("facebook") ? (
         <Card style={{ gap: 10 }}>
           <Header icon="logo-facebook" color="#0866FF" title={tr("Facebook পেজ", "Facebook page")} on={Boolean(messenger?.pages.some((p) => p.active))} />
           <Text style={styles.label}>{tr("১-পেজ অর্ডার লিংক", "1-page order link")}</Text>
@@ -224,31 +275,112 @@ export default function Connections() {
           )}
           <Text style={styles.small}>{tr("Facebook-এর লগইন ব্রাউজারে খুলবে। সেখানে SalesRescue-এ লগইন করা না থাকলে আগে লগইন করতে হবে।", "Facebook login opens in the browser. If you're not logged in to SalesRescue there, log in first.")}</Text>
         </Card>
+        ) : null}
 
-        {/* Website */}
-        <Card style={{ gap: 10 }}>
-          <Header icon="globe" color={colors.amber} title={tr("ওয়েবসাইট", "Website")} on={pluginOn} />
-          <Text style={styles.label}>{tr("WooCommerce প্লাগইন", "WooCommerce plugin")}</Text>
-          <Text style={styles.muted}>
-            {pluginOn
-              ? tr("প্লাগইন যুক্ত আছে। অসম্পূর্ণ চেকআউট আর অর্ডার নিজে থেকে আসছে।", "The plugin is connected. Incomplete checkouts and orders arrive by themselves.")
-              : tr("WordPress → Plugins → Add New → Upload করে প্লাগইন বসান, তারপর নিচের key দিন।", "Install the plugin via WordPress → Plugins → Add New → Upload, then enter the key below.")}
-          </Text>
-          <CopyRow label={tr("আপনার API key", "Your API key")} value={store.apiKey ?? ""} secret />
-          {!pluginOn ? (
-            <Button label={tr("প্লাগইন ডাউনলোড লিংক কপি", "Copy plugin download link")} icon="download" tone="outline" small onPress={() => void copy(`${SITE}/downloads/salesrescue-for-woocommerce.zip`, tr("প্লাগইনের লিংক, কম্পিউটারে খুলুন", "Plugin link, open it on a computer"))} />
-          ) : null}
-          <Pressable
-            style={styles.link}
-            onPress={() => router.push({ pathname: "/web", params: { path: "/dashboard?tab=connections", title: tr("ওয়েবসাইট সংযোগ", "Website connection") } })}
-          >
-            <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>{tr("Shopify, নিজের ওয়েবসাইট (স্ক্রিপ্ট), Webhook", "Shopify, your own website (script), Webhook")}</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-          </Pressable>
-          <Text style={styles.small}>{tr("ওয়েবসাইটে কোড বসানোর কাজ কম্পিউটারে করা সহজ।", "Adding code to a website is easier on a computer.")}</Text>
-        </Card>
+        {/* WooCommerce */}
+        {has("woocommerce") ? (
+          <Card style={{ gap: 10 }}>
+            <Header icon="logo-wordpress" color="#7F54B3" title="WooCommerce" on={pluginOn} />
+            <Text style={styles.muted}>
+              {pluginOn
+                ? tr("প্লাগইন যুক্ত আছে। অসম্পূর্ণ চেকআউট আর অর্ডার নিজে থেকে আসছে।", "The plugin is connected. Incomplete checkouts and orders arrive by themselves.")
+                : tr("WordPress → Plugins → Add New → Upload করে প্লাগইন বসান, তারপর প্লাগইনের সেটিংসে নিচের key দিন।", "Install the plugin via WordPress → Plugins → Add New → Upload, then enter the key below in its settings.")}
+            </Text>
+            <CopyRow label={tr("আপনার API key", "Your API key")} value={apiKeyValue} secret />
+            {!pluginOn ? (
+              <Button label={tr("প্লাগইন ডাউনলোড লিংক কপি", "Copy plugin download link")} icon="download" tone="outline" small onPress={() => void copy(`${SITE}/downloads/salesrescue-for-woocommerce.zip`, tr("প্লাগইনের লিংক, কম্পিউটারে খুলুন", "Plugin link, open it on a computer"))} />
+            ) : null}
+          </Card>
+        ) : null}
+
+        {/* Shopify */}
+        {has("shopify") ? (
+          <Card style={{ gap: 10 }}>
+            <Header icon="bag-handle" color="#5E8E3E" title="Shopify" />
+            <Text style={styles.label}>{tr("ধাপ ১: থিমে স্ক্রিপ্ট বসান", "Step 1: Add the script to your theme")}</Text>
+            <Text style={styles.muted}>{tr("প্রোডাক্ট পেজের COD অর্ডার ফর্মে নম্বর দিলেই অসম্পূর্ণ লিড সেভ হবে।", "A number typed into a COD order form on your product page is saved as an incomplete lead.")}</Text>
+            <Steps lines={[
+              "Shopify admin → Online Store → Themes → ⋯ → Edit code",
+              tr("layout/theme.liquid ফাইলটা খুলুন", "Open layout/theme.liquid"),
+              tr("নিচের লাইনটা </head>-এর ঠিক উপরে বসিয়ে Save করুন", "Paste the line below just above </head>, then Save"),
+            ]} />
+            <CopyRow label={tr("স্ক্রিপ্ট", "Script")} value={snippet} />
+            <View style={styles.divider} />
+            <Text style={styles.label}>{tr("ধাপ ২: Webhook (অর্ডার ও অসম্পূর্ণ চেকআউট)", "Step 2: Webhooks (orders and abandoned checkouts)")}</Text>
+            <Text style={styles.muted}>{tr("Shopify চেকআউট পেজে বাইরের স্ক্রিপ্ট চলতে দেয় না, তাই অসম্পূর্ণ চেকআউট এই Webhook দিয়ে আসবে।", "Shopify doesn't run outside scripts on checkout, so abandoned checkouts arrive through these webhooks.")}</Text>
+            <Steps lines={[
+              "Shopify admin → Settings → Notifications → Webhooks → Create webhook",
+              tr("Event: Order creation · Format: JSON · URL: নিচের লিংক · Save", "Event: Order creation · Format: JSON · URL: the link below · Save"),
+              tr("একই লিংক দিয়ে আরও দুটো বানান: Checkout creation আর Checkout update", "Create two more with the same link: Checkout creation and Checkout update"),
+            ]} />
+            <CopyRow label="Webhook URL" value={hookUrl} secret />
+          </Card>
+        ) : null}
+
+        {/* Own website */}
+        {has("custom") ? (
+          <Card style={{ gap: 10 }}>
+            <Header icon="code-slash" color={colors.amber} title={tr("নিজের ওয়েবসাইট", "Your own website")} />
+            <Text style={styles.label}>{tr("ধাপ ১: সাইটে এক লাইনের স্ক্রিপ্ট", "Step 1: One-line script on your site")}</Text>
+            <Text style={styles.muted}>{tr("চেকআউট পেজে এই লাইনটা বসান। কাস্টমার ফোন নম্বর দিলেই অসম্পূর্ণ লিড সেভ হবে।", "Put this line on your checkout page. A phone number typed there saves an incomplete lead.")}</Text>
+            <CopyRow label={tr("স্ক্রিপ্ট", "Script")} value={snippet} />
+            <View style={styles.divider} />
+            <Text style={styles.label}>{tr("ধাপ ২: অর্ডার হলে Webhook", "Step 2: Webhook when an order is placed")}</Text>
+            <Text style={styles.muted}>{tr("অর্ডার সম্পন্ন হলে এই ঠিকানায় POST করুন। বডিতে apiKey আর phone, চাইলে externalOrderId।", "POST here when an order is completed, with apiKey and phone in the body, optionally externalOrderId.")}</Text>
+            <CopyRow label="Webhook URL" value={webhook} />
+            <CopyRow label={tr("বডির উদাহরণ", "Body example")} value={`{"apiKey":"${apiKeyValue}","phone":"01XXXXXXXXX"}`} secret />
+            <CopyRow label="API key" value={apiKeyValue} secret />
+          </Card>
+        ) : null}
+
+        {has("shopify") || has("custom") ? (
+          <Card style={{ gap: 8 }}>
+            <Text style={styles.label}>{tr("কোড বসানো ডেভেলপার করবেন?", "Will a developer add the code?")}</Text>
+            <Text style={styles.muted}>{tr("সব নির্দেশনা আর কোড একটা মেসেজে চলে যাবে, WhatsApp বা অন্য যেকোনো অ্যাপে পাঠাতে পারবেন।", "All the steps and code go in one message you can send on WhatsApp or any app.")}</Text>
+            <Button label={tr("ডেভেলপারকে পাঠান", "Send to developer")} icon="share-social" onPress={() => void Share.share({ message: devText })} />
+          </Card>
+        ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+type PlatformId = "facebook" | "woocommerce" | "shopify" | "custom";
+const PLATFORMS: { id: PlatformId; label: string; hint: string; icon: React.ComponentProps<typeof Ionicons>["name"]; color: string }[] = [
+  { id: "facebook", get label() { return tr("Facebook পেজ", "Facebook page"); }, get hint() { return tr("পেজ আর ইনবক্সে বিক্রি", "Selling on the page and inbox"); }, icon: "logo-facebook", color: "#0866FF" },
+  { id: "woocommerce", label: "WordPress / WooCommerce", get hint() { return tr("একটা প্লাগইনেই সব", "One plugin does it all"); }, icon: "logo-wordpress", color: "#7F54B3" },
+  { id: "shopify", label: "Shopify", get hint() { return tr("থিমে স্ক্রিপ্ট আর Webhook", "Theme script and webhooks"); }, icon: "bag-handle", color: "#5E8E3E" },
+  { id: "custom", get label() { return tr("নিজের ওয়েবসাইট", "Your own website"); }, get hint() { return tr("স্ক্রিপ্ট আর Webhook", "Script and webhook"); }, icon: "code-slash", color: "#D97706" },
+];
+
+function initialPlatforms(store: { platform?: string; platforms?: string[]; alsoFacebook?: boolean } | null | undefined): PlatformId[] {
+  const ids = PLATFORMS.map((p) => p.id) as string[];
+  const saved = (store?.platforms ?? []).filter((p) => ids.includes(p)) as PlatformId[];
+  if (saved.length) return saved;
+  const main = (ids.includes(store?.platform ?? "") ? store!.platform : "woocommerce") as PlatformId;
+  return main !== "facebook" && store?.alsoFacebook ? ["facebook", main] : [main];
+}
+
+function developerText({ platforms, storeName, snippet, webhook, hookUrl, apiKey }: { platforms: PlatformId[]; storeName: string; snippet: string; webhook: string; hookUrl: string; apiKey: string }): string {
+  const lines = [tr(`${storeName} — SalesRescue সংযোগ`, `${storeName} — SalesRescue connection`), ""];
+  if (platforms.includes("shopify")) {
+    lines.push("Shopify:", tr("১) layout/theme.liquid-এ </head>-এর ঠিক উপরে:", "1) In layout/theme.liquid just above </head>:"), snippet, tr("২) Settings → Notifications → Webhooks: Order creation, Checkout creation, Checkout update (JSON) এই URL-এ:", "2) Settings → Notifications → Webhooks: Order creation, Checkout creation, Checkout update (JSON) to:"), hookUrl, "");
+  }
+  if (platforms.includes("custom")) {
+    lines.push(tr("নিজের ওয়েবসাইট:", "Custom website:"), tr("১) চেকআউট পেজে:", "1) On the checkout page:"), snippet, tr("২) অর্ডার হলে POST (JSON):", "2) When an order is placed, POST (JSON):"), webhook, `{"apiKey":"${apiKey}","phone":"01XXXXXXXXX","externalOrderId":"123"}`, "");
+  }
+  return lines.join("\n").trim();
+}
+
+function Steps({ lines }: { lines: string[] }) {
+  return (
+    <View style={{ gap: 4 }}>
+      {lines.map((line, i) => (
+        <Text key={line} style={{ fontSize: 13.5, color: colors.text, lineHeight: 20 }}>
+          {`${bn(i + 1)}. ${line}`}
+        </Text>
+      ))}
+    </View>
   );
 }
 
@@ -313,6 +445,6 @@ const styles = themed(() =>
   code: { backgroundColor: colors.soft, borderRadius: 12, padding: 10, fontSize: 13.5, color: colors.text },
   copyRow: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.soft, borderRadius: 12, padding: 10 },
   page: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.soft, borderRadius: 12, padding: 10 },
-  link: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 12 },
+  platform: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 10 },
   }),
 );

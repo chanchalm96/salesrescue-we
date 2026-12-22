@@ -23,7 +23,6 @@ export default function MoreScreen() {
     { icon: "git-network", label: tr("কানেকশন", "Connections"), sub: tr("ওয়েবসাইট, Facebook পেজ, কুরিয়ার", "Website, Facebook page, courier"), bg: colors.amberSoft, fg: colors.amber, route: "/connections" },
     { icon: "settings", label: tr("সেটিংস", "Settings"), sub: tr("SMS, অগ্রিম টাকা, নোটিফিকেশন", "SMS, advance, notifications"), bg: colors.soft2, fg: colors.muted, route: "/settings" },
     { icon: "card", label: tr("প্ল্যান ও বিল", "Plan & billing"), sub: tr("আপনার প্ল্যান, পেমেন্ট", "Your plan, payments"), bg: colors.soft2, fg: colors.muted, route: "/billing" },
-    { icon: "desktop-outline", label: tr("ওয়েব প্যানেল", "Web panel"), sub: tr("কম্পিউটারের মতো পুরো প্যানেল", "The full panel, like on a computer"), bg: colors.soft2, fg: colors.muted, path: "/dashboard" },
   ];
 
   const lockRow: Item | null = lock.available
@@ -99,6 +98,10 @@ export default function MoreScreen() {
         </View>
         {group(panel)}
         {group(help)}
+        {/* Everything is in the app now; the browser panel stays only as a quiet fallback. */}
+        <Pressable onPress={() => router.push({ pathname: "/web", params: { path: "/dashboard", title: tr("ওয়েব প্যানেল", "Web panel") } })} style={{ alignItems: "center", paddingVertical: 6 }}>
+          <Text style={{ color: colors.muted, fontSize: 13 }}>{tr("কম্পিউটারের প্যানেল খুলুন", "Open the computer panel")}</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );

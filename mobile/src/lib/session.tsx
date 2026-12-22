@@ -11,6 +11,8 @@ export type SessionStore = {
   slug: string;
   apiKey?: string;
   platform?: string;
+  platforms?: string[];
+  alsoFacebook?: boolean;
   courierBooking?: string | boolean | null;
   wooOrders?: boolean;
   autoWcOrder?: boolean;
