@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -41,7 +41,7 @@ export default function LoginScreen() {
           <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
             <View style={styles.hero}>
               <View style={styles.logo}>
-                <Ionicons name="shield-checkmark" size={34} color={colors.brand} />
+                <Image source={require("../../assets/splash-icon.png")} style={{ width: 84, height: 84 }} accessibilityLabel="SalesRescue" />
               </View>
               <Text style={styles.brand}>SalesRescue</Text>
               <Text style={styles.tagline}>{tr("হারানো অর্ডার ফেরত আনুন, ফেক অর্ডার আটকান", "Win back lost orders, stop fake ones")}</Text>
@@ -97,7 +97,7 @@ export default function LoginScreen() {
 const styles = themed(() =>
   StyleSheet.create({
   hero: { alignItems: "center", paddingTop: 48, paddingBottom: 36, gap: 8 },
-  logo: { width: 72, height: 72, borderRadius: 22, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
+  logo: { width: 96, height: 96, borderRadius: 28, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
   brand: { color: "#fff", fontSize: 28, fontWeight: "800", marginTop: 8 },
   tagline: { color: colors.heroText, fontSize: 15 },
   sheet: { flex: 1, backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, gap: 6 },
