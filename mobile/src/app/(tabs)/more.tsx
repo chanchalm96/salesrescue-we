@@ -1,6 +1,7 @@
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Card, IconTile, type IconName } from "@/components/ui";
 import { useSession } from "@/lib/session";
@@ -8,12 +9,19 @@ import { logoSource } from "@/lib/logo";
 import { colors, themed } from "@/lib/theme";
 import { useAppLock } from "@/lib/app-lock";
 import { tr } from "@/lib/prefs";
+import { fetchAccess, planLine, type Access } from "@/lib/plan-status";
 
 type Item = { icon: IconName; label: string; sub: string; bg: string; fg: string; path?: string; route?: string; onPress?: () => void };
 
 export default function MoreScreen() {
   const lock = useAppLock();
   const { store, logout } = useSession();
+  const [access, setAccess] = useState<Access | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      void fetchAccess().then(setAccess);
+    }, []),
+  );
 
   const panel: Item[] = [
     { icon: "shield", label: tr("ঝুঁকি ও ব্ল্যাকলিস্ট", "Risk & blacklist"), sub: tr("ঝুঁকির নিয়ম, ব্লক করা নম্বর", "Risk rules, blocked numbers"), bg: colors.redSoft, fg: colors.red, route: "/risk" },
@@ -22,7 +30,7 @@ export default function MoreScreen() {
     ...(store?.courierBooking ? [{ icon: "cube" as const, label: tr("পার্সেল ও লেবেল", "Parcels & labels"), sub: tr("সব কনফার্ম অর্ডার একসাথে পাঠান, লেবেল প্রিন্ট", "Send all confirmed orders, print labels"), bg: colors.brandSoft, fg: colors.brand, route: "/parcels" }] : []),
     { icon: "git-network", label: tr("কানেকশন", "Connections"), sub: tr("ওয়েবসাইট, Facebook পেজ, কুরিয়ার", "Website, Facebook page, courier"), bg: colors.amberSoft, fg: colors.amber, route: "/connections" },
     { icon: "settings", label: tr("সেটিংস", "Settings"), sub: tr("SMS, অগ্রিম টাকা, নোটিফিকেশন", "SMS, advance, notifications"), bg: colors.soft2, fg: colors.muted, route: "/settings" },
-    { icon: "card", label: tr("প্ল্যান ও বিল", "Plan & billing"), sub: tr("আপনার প্ল্যান, পেমেন্ট", "Your plan, payments"), bg: colors.soft2, fg: colors.muted, route: "/billing" },
+    { icon: "card", label: tr("প্ল্যান ও বিল", "Plan & billing"), sub: access ? planLine(access).text : tr("আপনার প্ল্যান, পেমেন্ট", "Your plan, payments"), bg: colors.soft2, fg: colors.muted, route: "/billing" },
   ];
 
   const lockRow: Item | null = lock.available

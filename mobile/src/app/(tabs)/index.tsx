@@ -10,6 +10,7 @@ import { bn, greeting, taka } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { tr, usePrefs } from "@/lib/prefs";
 import { colors, themed } from "@/lib/theme";
+import { fetchAccess, planLine, type Access } from "@/lib/plan-status";
 
 type Overview = {
   week: { leads: number; recovered: number; recoveredValue: number; highRisk: number; incomplete: number };
@@ -26,6 +27,7 @@ export default function HomeScreen() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [leads, setLeads] = useState<LeadSummary | null>(null);
   const [risky, setRisky] = useState(0);
+  const [access, setAccess] = useState<Access | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
@@ -40,6 +42,7 @@ export default function HomeScreen() {
       setLeads(l);
       setRisky(r.leads.length);
       setError("");
+      void fetchAccess().then(setAccess);
     } catch (e) {
       setError(errorText(e));
     }
@@ -197,13 +200,31 @@ export default function HomeScreen() {
           ))}
         </View>
 
-        {overview?.usage.leadLimit ? (
-          <Text style={[styles.small, { textAlign: "center" }]}>
-            {tr(
-              `এই মাসে ${bn(overview.usage.leadsUsed)} / ${bn(overview.usage.leadLimit)} লিড ব্যবহার হয়েছে`,
-              `${overview.usage.leadsUsed} / ${overview.usage.leadLimit} leads used this month`,
-            )}
-          </Text>
+        {access || overview?.usage.leadLimit ? (
+          <Pressable onPress={() => router.push("/billing")} style={styles.planCard}>
+            <View style={{ flex: 1, gap: 6 }}>
+              {access ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <View style={[styles.planDot, { backgroundColor: planLine(access).color }]} />
+                  <Text style={[styles.planText, { color: planLine(access).color }]} numberOfLines={1}>{planLine(access).text}</Text>
+                </View>
+              ) : null}
+              {overview?.usage.leadLimit ? (
+                <>
+                  <View style={styles.barTrack}>
+                    <View style={[styles.barFill, { width: `${Math.min(100, Math.round((overview.usage.leadsUsed / overview.usage.leadLimit) * 100))}%`, backgroundColor: overview.usage.leadsUsed >= overview.usage.leadLimit * 0.9 ? colors.amber : colors.brand }]} />
+                  </View>
+                  <Text style={styles.small}>
+                    {tr(
+                      `এই মাসে ${bn(overview.usage.leadsUsed)} / ${bn(overview.usage.leadLimit)} লিড ব্যবহার হয়েছে`,
+                      `${overview.usage.leadsUsed} / ${overview.usage.leadLimit} leads used this month`,
+                    )}
+                  </Text>
+                </>
+              ) : null}
+            </View>
+            <Text style={styles.planLink}>{access && planLine(access).urgent ? tr("প্ল্যান নিন ›", "Get a plan ›") : tr("প্ল্যান ›", "Plan ›")}</Text>
+          </Pressable>
         ) : null}
       </View>
     </ScrollView>
@@ -222,6 +243,12 @@ const styles = themed(() =>
   cardLabel: { color: colors.muted, fontSize: 13, fontWeight: "600" },
   big: { color: colors.text, fontSize: 26, fontWeight: "800", marginTop: 2 },
   small: { color: colors.muted, fontSize: 13, marginTop: 2 },
+  planCard: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.card, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: colors.border },
+  planDot: { width: 8, height: 8, borderRadius: 4 },
+  planText: { fontSize: 15, fontWeight: "800" },
+  planLink: { color: colors.brand, fontWeight: "700", fontSize: 14 },
+  barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.soft2, overflow: "hidden" },
+  barFill: { height: 6, borderRadius: 3 },
   saved: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.greenSoft, borderRadius: 12, padding: 10, marginTop: 14 },
   sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 10 },
   section: { fontSize: 19, fontWeight: "800", color: colors.text },
