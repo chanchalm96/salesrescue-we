@@ -12,7 +12,7 @@ import { darkField, panel } from "@/components/dashboard/theme";
 import type { LeadView } from "@/lib/view-types";
 import { DISTRICT_BN, parseCustomerMessage } from "@/lib/message-parse";
 import { DEFAULT_WA_TEMPLATES, normalizeWaTemplates, renderWaTemplate, type WaTemplate } from "@/lib/wa-templates";
-import { Check, BellRing, ChevronDown, ClipboardPaste, ShoppingCart, Truck, Flame, History, MessageCircle, NotebookPen, Phone, RotateCcw, Search, X } from "lucide-react";
+import { BellRing, Check, ChevronDown, ClipboardPaste, Download, Flame, History, MessageCircle, NotebookPen, Phone, RotateCcw, Search, ShoppingCart, Truck, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked" | "closed" | "delivery_issue";
@@ -438,6 +438,27 @@ export function LeadsTab({
           {copy.search}
         </button>
       </form>
+
+      <details className="group -mt-1 text-sm">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 font-semibold text-[#94A3B8] hover:text-white">
+          <Download className="h-4 w-4" aria-hidden="true" />
+          {tr("অর্ডারের তালিকা Excel/Google Sheet-এ নামান", "Download orders for Excel / Google Sheets")}
+        </summary>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {[7, 30, 90, 365].map((days) => (
+            <a
+              key={days}
+              href={`/api/dashboard/leads/export?days=${days}`}
+              className="inline-flex min-h-9 items-center rounded-full border border-white/10 px-3.5 font-semibold text-white hover:bg-white/5"
+            >
+              {days === 365 ? tr("গত ১ বছর", "Last year") : tr(`গত ${count(days)} দিন`, `Last ${days} days`)}
+            </a>
+          ))}
+        </div>
+        <p className="mt-1.5 text-xs text-[#94A3B8]">
+          {tr("CSV ফাইল নামবে। Google Sheet-এ File → Import দিয়ে খুলুন।", "A CSV file downloads. In Google Sheets, open it with File → Import.")}
+        </p>
+      </details>
 
       {dueCallbacks > 0 && call !== "callback" ? (
         <div className="flex flex-col gap-2 rounded-2xl border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-4 py-3 text-sm text-[#7DD3FC] sm:flex-row sm:items-center sm:justify-between">
