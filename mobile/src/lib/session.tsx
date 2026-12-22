@@ -27,6 +27,8 @@ type SessionState = {
   login: (identifier: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
+  /** After signup or a password reset the server already logged the shop in. */
+  accept: (store: SessionStore) => void;
 };
 
 const SessionContext = createContext<SessionState | null>(null);
@@ -66,7 +68,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ store, login, logout, refresh }), [store, login, logout, refresh]);
+  const accept = useCallback((next: SessionStore) => setStore(next), []);
+  const value = useMemo(() => ({ store, login, logout, refresh, accept }), [store, login, logout, refresh, accept]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
