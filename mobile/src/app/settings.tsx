@@ -188,11 +188,15 @@ export default function Settings() {
           <Text style={styles.section}>অন্যান্য</Text>
           <Field label="Facebook পেজের রিভিউ লিংক" value={s.reviewLink} onChange={(v) => up("reviewLink", v)} placeholder="https://facebook.com/…/reviews" />
           <Field label="Telegram chat ID (সাপ্তাহিক রিপোর্টের জন্য)" value={s.telegramChatId} onChange={(v) => up("telegramChatId", v)} />
+          <Pressable style={styles.link} onPress={() => router.push("/wa-templates")}>
+            <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>WhatsApp-এর তৈরি মেসেজ</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
           <Pressable
             style={styles.link}
             onPress={() => router.push({ pathname: "/web", params: { path: "/dashboard?tab=settings", title: "আরো সেটিংস" } })}
           >
-            <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>WhatsApp টেমপ্লেট, ওয়েবসাইট ডোমেইন, নোটিফিকেশন</Text>
+            <Text style={{ flex: 1, color: colors.text, fontWeight: "600" }}>ওয়েবসাইট ডোমেইন, ইমেইল নোটিফিকেশন</Text>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
         </Card>

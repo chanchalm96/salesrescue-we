@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Badge, Chip, EmptyState } from "@/components/ui";
+import { WaPicker } from "@/components/wa-picker";
 import { api, errorText } from "@/lib/api";
 import { bn, dialNumber, prettyPhone, taka, timeAgo } from "@/lib/format";
 import { colors } from "@/lib/theme";
@@ -65,6 +66,7 @@ export default function LeadsScreen() {
   const [status, setStatus] = useState(params.status ?? "");
   const [query, setQuery] = useState("");
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [wa, setWa] = useState<{ phone: string; name: string | null; product: string | null; price: number } | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -198,7 +200,7 @@ export default function LeadsScreen() {
           </Pressable>
           <Pressable
             style={[styles.bigBtn, { backgroundColor: colors.whatsapp }]}
-            onPress={() => Linking.openURL(`https://wa.me/${whatsappNumber(phone)}`)}
+            onPress={() => setWa({ phone: phone ?? "", name: item.customerName, product: item.productSummary, price: item.cartValue })}
           >
             <Ionicons name="logo-whatsapp" size={18} color="#fff" />
             <Text style={styles.bigBtnText}>WhatsApp</Text>
@@ -278,6 +280,7 @@ export default function LeadsScreen() {
           loading ? undefined : <EmptyState icon="checkmark-done" title="কিছু নেই" text="এই তালিকায় এখন কোনো অর্ডার নেই।" />
         }
       />
+      <WaPicker target={wa} onClose={() => setWa(null)} />
     </SafeAreaView>
   );
 }

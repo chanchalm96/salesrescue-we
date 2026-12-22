@@ -3,6 +3,7 @@ import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { Badge, Button, Card, Chip } from "@/components/ui";
+import { WaPicker } from "@/components/wa-picker";
 import { api, errorText } from "@/lib/api";
 import { bn, dialNumber, prettyPhone, taka, timeAgo } from "@/lib/format";
 import {
@@ -61,6 +62,7 @@ export default function LeadDetail() {
   const [history, setHistory] = useState<History | null>(null);
   const [note, setNote] = useState(lead?.callNote ?? "");
   const [busy, setBusy] = useState("");
+  const [wa, setWa] = useState(false);
 
   const phone = lead?.phoneNormalized || lead?.phoneRaw || "";
 
@@ -197,7 +199,7 @@ export default function LeadDetail() {
         {history?.blacklisted ? <Text style={{ color: colors.red, fontWeight: "700" }}>ব্ল্যাকলিস্টে আছে{history.blacklistReason ? `: ${history.blacklistReason}` : ""}</Text> : null}
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Button label="কল" icon="call" onPress={() => Linking.openURL(`tel:${dialNumber(phone)}`)} style={{ flex: 1 }} />
-          <Button label="WhatsApp" icon="logo-whatsapp" tone="whatsapp" onPress={() => Linking.openURL(`https://wa.me/${whatsappNumber(phone)}`)} style={{ flex: 1 }} />
+          <Button label="WhatsApp" icon="logo-whatsapp" tone="whatsapp" onPress={() => setWa(true)} style={{ flex: 1 }} />
           <Button label="" icon="chatbubble-ellipses" tone="outline" onPress={() => Linking.openURL(`sms:${dialNumber(phone)}`)} style={{ width: 52, paddingHorizontal: 0 }} />
         </View>
       </Card>
@@ -342,6 +344,7 @@ export default function LeadDetail() {
         )}
         {lead.status !== "blocked" ? <Button label="ব্ল্যাকলিস্টে দিন" icon="ban" tone="danger" onPress={blacklist} loading={busy === "blacklist"} /> : null}
       </Card>
+      <WaPicker target={wa ? { phone, name: lead.customerName, product: lead.productSummary, price: lead.cartValue } : null} onClose={() => setWa(false)} />
     </ScrollView>
     </KeyboardAvoidingView>
   );
