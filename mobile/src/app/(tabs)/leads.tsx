@@ -1,32 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, FlatList, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Badge, Chip, EmptyState } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { bn, dialNumber, prettyPhone, taka, timeAgo } from "@/lib/format";
 import { colors } from "@/lib/theme";
+import { onLeadUpdate, rememberLeads, type Lead } from "@/lib/leads";
 
-type Lead = {
-  id: string;
-  source: string | null;
-  customerName: string | null;
-  phoneRaw: string | null;
-  phoneNormalized: string | null;
-  address: string | null;
-  isDhaka: boolean;
-  productSummary: string | null;
-  cartValue: number;
-  status: string;
-  riskLevel: string;
-  courierSummary: Record<string, unknown>;
-  callStatus: string;
-  callbackAt: string | null;
-  attemptCount: number;
-  priorOrders: number;
-  createdAt: string;
-};
 
 const CALL_FILTERS = [
   { id: "", label: "সব" },
@@ -112,6 +94,7 @@ export default function LeadsScreen() {
       }
       const data = await api<{ leads: Lead[]; callCounts?: Record<string, number> }>(path);
       if (id !== requestId.current) return;
+      rememberLeads(data.leads);
       setLeads(data.leads);
       if (data.callCounts) setCounts(data.callCounts);
       setError("");
@@ -140,6 +123,16 @@ export default function LeadsScreen() {
     setCall(id);
     setLoading(true);
   }
+
+  useEffect(
+    () =>
+      onLeadUpdate((next) => {
+        setLeads((list) => list.map((l) => (l.id === next.id ? { ...l, ...next } : l)));
+        void load();
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
   async function setCallStatus(lead: Lead, next: string) {
     const apply = async () => {
@@ -171,6 +164,7 @@ export default function LeadsScreen() {
     const total = item.cartValue > 0 ? taka(item.cartValue) : "";
     return (
       <View style={styles.card}>
+        <Pressable onPress={() => router.push({ pathname: "/lead/[id]", params: { id: item.id } })} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, gap: 8 })}>
         <View style={styles.cardTop}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>{(item.customerName || "?").trim().charAt(0).toUpperCase()}</Text>
@@ -180,6 +174,7 @@ export default function LeadsScreen() {
             <Text style={styles.phone}>{prettyPhone(phone)}</Text>
           </View>
           {riskBadge(item)}
+          <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
         </View>
         <Text style={styles.product} numberOfLines={2}>
           {item.productSummary || "পণ্যের নাম লেখা নেই"}
@@ -189,6 +184,7 @@ export default function LeadsScreen() {
           {item.isDhaka ? "ঢাকার ভেতরে" : "ঢাকার বাইরে"} · {SOURCE[item.source ?? ""] ?? item.source ?? ""} · {timeAgo(item.createdAt)}
           {item.priorOrders > 0 ? ` · আগে ${bn(item.priorOrders)}টি অর্ডার` : ""}
         </Text>
+        </Pressable>
         <View style={styles.actions}>
           <Pressable style={[styles.bigBtn, { backgroundColor: colors.brand }]} onPress={() => Linking.openURL(`tel:${dialNumber(phone)}`)}>
             <Ionicons name="call" size={18} color="#fff" />
@@ -227,7 +223,16 @@ export default function LeadsScreen() {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={styles.header}>
-        <Text style={styles.title}>{title}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <Text style={[styles.title, { flex: 1 }]}>{title}</Text>
+          <Pressable
+            onPress={() => router.push("/new-lead")}
+            style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.brand, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}
+          >
+            <Ionicons name="add" size={18} color="#fff" />
+            <Text style={{ color: "#fff", fontWeight: "700" }}>নতুন</Text>
+          </Pressable>
+        </View>
         <View style={styles.search}>
           <Ionicons name="search" size={18} color={colors.muted} />
           <TextInput

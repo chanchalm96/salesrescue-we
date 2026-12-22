@@ -19,6 +19,8 @@ function RootStack() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="lead/[id]" options={{ headerShown: true, title: "অর্ডার", headerTintColor: colors.brand }} />
+        <Stack.Screen name="new-lead" options={{ headerShown: true, title: "নতুন লিড", headerTintColor: colors.brand }} />
         <Stack.Screen name="web" options={{ headerShown: true, title: "" , headerTintColor: colors.brand }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>

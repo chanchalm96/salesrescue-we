@@ -100,7 +100,7 @@ export default function HomeScreen() {
 
   const actions: { icon: IconName; label: string; bg: string; fg: string; go: () => void }[] = [
     { icon: "shield-checkmark", label: "নম্বর চেক", bg: colors.brandSoft, fg: colors.brand, go: () => router.push("/check") },
-    { icon: "clipboard", label: "নতুন লিড", bg: colors.amberSoft, fg: colors.amber, go: () => router.push({ pathname: "/web", params: { path: "/dashboard?tab=leads" } }) },
+    { icon: "clipboard", label: "নতুন লিড", bg: colors.amberSoft, fg: colors.amber, go: () => router.push("/new-lead") },
     { icon: "megaphone", label: "ক্যাম্পেইন", bg: colors.blueSoft, fg: colors.blue, go: () => router.push({ pathname: "/web", params: { path: "/dashboard?tab=campaigns" } }) },
     { icon: "wallet", label: "টাকার হিসাব", bg: colors.greenSoft, fg: colors.green, go: () => router.push({ pathname: "/web", params: { path: "/dashboard?tab=money" } }) },
   ];
