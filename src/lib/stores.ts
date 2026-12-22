@@ -73,6 +73,8 @@ export type StoreRecord = {
   pluginVersion: string | null;
   /** The courier whose account is connected for booking parcels ("steadfast"), or null. */
   courierBooking: string | null;
+  /** When the shop's logo was last set, or null for none. */
+  logoUpdatedAt: string | null;
   createdAt: string;
 };
 
@@ -143,6 +145,7 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     pluginSiteUrl: asText(row.plugin_site_url),
     pluginVersion: asText(row.plugin_version),
     courierBooking: asText(row.courier_booking_provider),
+    logoUpdatedAt: row.logo_updated_at ? new Date(String(row.logo_updated_at)).toISOString() : null,
     createdAt: String(row.created_at ?? ""),
   };
 }
@@ -185,6 +188,7 @@ export function sessionStore(store: StoreRecord) {
     autoWcOrder: store.autoWcOrder,
     alsoFacebook: store.alsoFacebook,
     courierBooking: store.courierBooking,
+    logoUrl: store.logoUpdatedAt ? `/api/public/logo/${store.id}?v=${new Date(store.logoUpdatedAt).getTime()}` : null,
     access: { ...storeAccess(store), trial: store.onTrial, planName: store.planName },
   };
 }

@@ -561,3 +561,12 @@ CREATE TABLE IF NOT EXISTS order_otps (
 );
 CREATE INDEX IF NOT EXISTS order_otps_lookup_idx ON order_otps (store_id, phone_normalized, created_at DESC);
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS otp_verified BOOLEAN NOT NULL DEFAULT false;
+
+-- Shop logo, set from the app. Kept in its own table so store queries stay small.
+CREATE TABLE IF NOT EXISTS store_logos (
+  store_id UUID PRIMARY KEY REFERENCES stores (id) ON DELETE CASCADE,
+  mime TEXT NOT NULL,
+  data_base64 TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS logo_updated_at TIMESTAMPTZ;
