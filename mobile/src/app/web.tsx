@@ -25,6 +25,8 @@ export default function WebScreen() {
       <Stack.Screen options={{ title: params.title ?? "SalesRescue" }} />
       <WebView
         source={{ uri: url }}
+        // The app is in Bangla, so the web pages it opens are too.
+        injectedJavaScriptBeforeContentLoaded={`try{localStorage.setItem("sr-dashboard-locale:v1","bn")}catch(e){}true;`}
         sharedCookiesEnabled
         thirdPartyCookiesEnabled
         domStorageEnabled

@@ -21,6 +21,11 @@ function RootStack() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="lead/[id]" options={{ headerShown: true, title: "অর্ডার", headerTintColor: colors.brand }} />
         <Stack.Screen name="new-lead" options={{ headerShown: true, title: "নতুন লিড", headerTintColor: colors.brand }} />
+        <Stack.Screen name="risk" options={{ headerShown: true, title: "ঝুঁকি ও ব্ল্যাকলিস্ট", headerTintColor: colors.brand }} />
+        <Stack.Screen name="money" options={{ headerShown: true, title: "টাকার হিসাব", headerTintColor: colors.brand }} />
+        <Stack.Screen name="campaigns" options={{ headerShown: true, title: "ক্যাম্পেইন", headerTintColor: colors.brand }} />
+        <Stack.Screen name="settings" options={{ headerShown: true, title: "সেটিংস", headerTintColor: colors.brand }} />
+        <Stack.Screen name="billing" options={{ headerShown: true, title: "প্ল্যান ও বিল", headerTintColor: colors.brand }} />
         <Stack.Screen name="web" options={{ headerShown: true, title: "" , headerTintColor: colors.brand }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>

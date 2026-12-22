@@ -6,19 +6,19 @@ import { Card, IconTile, type IconName } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { colors } from "@/lib/theme";
 
-type Item = { icon: IconName; label: string; sub: string; bg: string; fg: string; path?: string; onPress?: () => void };
+type Item = { icon: IconName; label: string; sub: string; bg: string; fg: string; path?: string; route?: string; onPress?: () => void };
 
 export default function MoreScreen() {
   const { store, logout } = useSession();
 
   const panel: Item[] = [
     { icon: "grid", label: "পুরো প্যানেল", sub: "ওয়েবের সব ফিচার এক জায়গায়", bg: colors.brandSoft, fg: colors.brand, path: "/dashboard" },
-    { icon: "shield", label: "ঝুঁকি ও ব্ল্যাকলিস্ট", sub: "ঝুঁকির নিয়ম, ব্লক করা নম্বর", bg: colors.redSoft, fg: colors.red, path: "/dashboard?tab=risk" },
-    { icon: "megaphone", label: "ক্যাম্পেইন", sub: "পুরনো কাস্টমারকে SMS / Messenger", bg: colors.blueSoft, fg: colors.blue, path: "/dashboard?tab=campaigns" },
-    { icon: "wallet", label: "টাকার হিসাব", sub: "COD পাওনা, লাভ-ক্ষতি", bg: colors.greenSoft, fg: colors.green, path: "/dashboard?tab=money" },
+    { icon: "shield", label: "ঝুঁকি ও ব্ল্যাকলিস্ট", sub: "ঝুঁকির নিয়ম, ব্লক করা নম্বর", bg: colors.redSoft, fg: colors.red, route: "/risk" },
+    { icon: "megaphone", label: "ক্যাম্পেইন", sub: "পুরনো কাস্টমারকে SMS / Messenger", bg: colors.blueSoft, fg: colors.blue, route: "/campaigns" },
+    { icon: "wallet", label: "টাকার হিসাব", sub: "COD পাওনা, লাভ-ক্ষতি", bg: colors.greenSoft, fg: colors.green, route: "/money" },
     { icon: "git-network", label: "কানেকশন", sub: "ওয়েবসাইট, Facebook পেজ, কুরিয়ার", bg: colors.amberSoft, fg: colors.amber, path: "/dashboard?tab=connections" },
-    { icon: "settings", label: "সেটিংস", sub: "SMS, অগ্রিম টাকা, নোটিফিকেশন", bg: "#f1f5f9", fg: colors.muted, path: "/dashboard?tab=settings" },
-    { icon: "card", label: "প্ল্যান ও বিল", sub: "আপনার প্ল্যান, পেমেন্ট", bg: "#f1f5f9", fg: colors.muted, path: "/dashboard?tab=billing" },
+    { icon: "settings", label: "সেটিংস", sub: "SMS, অগ্রিম টাকা, নোটিফিকেশন", bg: "#f1f5f9", fg: colors.muted, route: "/settings" },
+    { icon: "card", label: "প্ল্যান ও বিল", sub: "আপনার প্ল্যান, পেমেন্ট", bg: "#f1f5f9", fg: colors.muted, route: "/billing" },
   ];
 
   const help: Item[] = [
@@ -39,6 +39,7 @@ export default function MoreScreen() {
 
   function open(item: Item) {
     if (item.onPress) item.onPress();
+    else if (item.route) router.push(item.route as never);
     else if (item.path) router.push({ pathname: "/web", params: { path: item.path, title: item.label } });
   }
 

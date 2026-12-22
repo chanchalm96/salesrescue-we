@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { Badge, Button, Card, Chip } from "@/components/ui";
@@ -158,6 +158,7 @@ export default function LeadDetail() {
   }
 
   return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={90}>
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: lead.customerName || "অর্ডার" }} />
 
@@ -342,6 +343,7 @@ export default function LeadDetail() {
         {lead.status !== "blocked" ? <Button label="ব্ল্যাকলিস্টে দিন" icon="ban" tone="danger" onPress={blacklist} loading={busy === "blacklist"} /> : null}
       </Card>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
