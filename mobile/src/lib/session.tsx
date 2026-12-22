@@ -7,6 +7,9 @@ export type SessionStore = {
   email: string;
   ownerName: string | null;
   phone: string | null;
+  slug: string;
+  apiKey?: string;
+  platform?: string;
   courierBooking?: string | boolean | null;
   wooOrders?: boolean;
   autoWcOrder?: boolean;

@@ -137,3 +137,13 @@ export function courierLabel(status: string | null | undefined): { text: string;
       return { text: "Steadfast-এ পাঠানো", tone: "blue" };
   }
 }
+
+const newLeadListeners = new Set<() => void>();
+/** Lets open lists reload when live alerts see new leads. */
+export function onNewLeads(fn: () => void): () => void {
+  newLeadListeners.add(fn);
+  return () => newLeadListeners.delete(fn);
+}
+export function announceNewLeads() {
+  for (const fn of newLeadListeners) fn();
+}

@@ -127,7 +127,7 @@ export default function MoneyScreen() {
           <Card style={{ gap: 8 }}>
             <Text style={styles.section}>Steadfast যুক্ত করুন</Text>
             <Text style={styles.muted}>কুরিয়ারের কাছে কত টাকা আছে, তা দেখতে Steadfast অ্যাকাউন্ট যুক্ত করতে হবে।</Text>
-            <Button label="কানেকশনে যান" tone="outline" onPress={() => router.push({ pathname: "/web", params: { path: "/dashboard?tab=connections", title: "কানেকশন" } })} />
+            <Button label="কানেকশনে যান" tone="outline" onPress={() => router.push("/connections")} />
           </Card>
         ) : null}
 

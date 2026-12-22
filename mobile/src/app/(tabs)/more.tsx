@@ -5,10 +5,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Card, IconTile, type IconName } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { colors } from "@/lib/theme";
+import { useAppLock } from "@/lib/app-lock";
 
 type Item = { icon: IconName; label: string; sub: string; bg: string; fg: string; path?: string; route?: string; onPress?: () => void };
 
 export default function MoreScreen() {
+  const lock = useAppLock();
   const { store, logout } = useSession();
 
   const panel: Item[] = [
@@ -16,12 +18,24 @@ export default function MoreScreen() {
     { icon: "shield", label: "ঝুঁকি ও ব্ল্যাকলিস্ট", sub: "ঝুঁকির নিয়ম, ব্লক করা নম্বর", bg: colors.redSoft, fg: colors.red, route: "/risk" },
     { icon: "megaphone", label: "ক্যাম্পেইন", sub: "পুরনো কাস্টমারকে SMS / Messenger", bg: colors.blueSoft, fg: colors.blue, route: "/campaigns" },
     { icon: "wallet", label: "টাকার হিসাব", sub: "COD পাওনা, লাভ-ক্ষতি", bg: colors.greenSoft, fg: colors.green, route: "/money" },
-    { icon: "git-network", label: "কানেকশন", sub: "ওয়েবসাইট, Facebook পেজ, কুরিয়ার", bg: colors.amberSoft, fg: colors.amber, path: "/dashboard?tab=connections" },
+    { icon: "git-network", label: "কানেকশন", sub: "ওয়েবসাইট, Facebook পেজ, কুরিয়ার", bg: colors.amberSoft, fg: colors.amber, route: "/connections" },
     { icon: "settings", label: "সেটিংস", sub: "SMS, অগ্রিম টাকা, নোটিফিকেশন", bg: "#f1f5f9", fg: colors.muted, route: "/settings" },
     { icon: "card", label: "প্ল্যান ও বিল", sub: "আপনার প্ল্যান, পেমেন্ট", bg: "#f1f5f9", fg: colors.muted, route: "/billing" },
   ];
 
+  const lockRow: Item | null = lock.available
+    ? {
+        icon: "finger-print",
+        label: "আঙুলের ছাপে অ্যাপ লক",
+        sub: lock.enabled ? "চালু · অ্যাপ খুলতে আঙুলের ছাপ লাগবে" : "বন্ধ · চালু করলে অন্য কেউ অ্যাপ খুলতে পারবে না",
+        bg: colors.brandSoft,
+        fg: colors.brand,
+        onPress: () => void lock.setEnabled(!lock.enabled),
+      }
+    : null;
+
   const help: Item[] = [
+    ...(lockRow ? [lockRow] : []),
     { icon: "mail", label: "সাহায্য দরকার?", sub: "support@salesrescue.com", bg: colors.greenSoft, fg: colors.green, onPress: () => Linking.openURL("mailto:support@salesrescue.com") },
     {
       icon: "log-out",

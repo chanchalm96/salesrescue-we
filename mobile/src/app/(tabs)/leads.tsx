@@ -7,7 +7,7 @@ import { Badge, Chip, EmptyState } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { bn, dialNumber, prettyPhone, taka, timeAgo } from "@/lib/format";
 import { colors } from "@/lib/theme";
-import { onLeadUpdate, rememberLeads, type Lead } from "@/lib/leads";
+import { onLeadUpdate, onNewLeads, rememberLeads, type Lead } from "@/lib/leads";
 
 
 const CALL_FILTERS = [
@@ -130,6 +130,12 @@ export default function LeadsScreen() {
         setLeads((list) => list.map((l) => (l.id === next.id ? { ...l, ...next } : l)));
         void load();
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  useEffect(
+    () => onNewLeads(() => void load()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );

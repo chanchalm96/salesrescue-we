@@ -2,6 +2,8 @@ import { ActivityIndicator, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { LiveAlerts } from "@/components/live-alerts";
+import { AppLockProvider } from "@/lib/app-lock";
 import { SessionProvider, useSession } from "@/lib/session";
 import { colors } from "@/lib/theme";
 
@@ -16,6 +18,7 @@ function RootStack() {
   }
   const signedIn = Boolean(store);
   return (
+    <>
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
@@ -26,12 +29,15 @@ function RootStack() {
         <Stack.Screen name="campaigns" options={{ headerShown: true, title: "ক্যাম্পেইন", headerTintColor: colors.brand }} />
         <Stack.Screen name="settings" options={{ headerShown: true, title: "সেটিংস", headerTintColor: colors.brand }} />
         <Stack.Screen name="billing" options={{ headerShown: true, title: "প্ল্যান ও বিল", headerTintColor: colors.brand }} />
+        <Stack.Screen name="connections" options={{ headerShown: true, title: "কানেকশন", headerTintColor: colors.brand }} />
         <Stack.Screen name="web" options={{ headerShown: true, title: "" , headerTintColor: colors.brand }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" />
       </Stack.Protected>
     </Stack>
+    {signedIn ? <LiveAlerts /> : null}
+    </>
   );
 }
 
@@ -40,7 +46,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <SessionProvider>
         <StatusBar style="dark" />
-        <RootStack />
+        <AppLockProvider>
+          <RootStack />
+        </AppLockProvider>
       </SessionProvider>
     </SafeAreaProvider>
   );
