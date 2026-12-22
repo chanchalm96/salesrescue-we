@@ -8,7 +8,7 @@ import { normalizeBdPhone } from "@/lib/phone";
 import { card, textField } from "@/lib/ui";
 import type { CustomerRisk, PublicStore } from "@/lib/view-types";
 import { Check } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 type Phase = "form" | "success";
 
@@ -45,6 +45,24 @@ export function OrderForm({ store }: { store: PublicStore }) {
   const [phase, setPhase] = useState<Phase>("form");
   const [otpNote, setOtpNote] = useState("");
   const [otpCode, setOtpCode] = useState("");
+  // The draft saved by the phone check; if the buyer leaves without finishing, the shop gets an alert.
+  const draftLeadId = useRef("");
+  const done = useRef(false);
+
+  useEffect(() => {
+    const left = (event: Event) => {
+      if (event.type === "visibilitychange" && document.visibilityState !== "hidden") return;
+      if (!draftLeadId.current || done.current) return;
+      const data = new Blob([JSON.stringify({ leadId: draftLeadId.current })], { type: "application/json" });
+      navigator.sendBeacon?.(`/api/public/order/${store.slug}/left`, data);
+    };
+    document.addEventListener("visibilitychange", left);
+    window.addEventListener("pagehide", left);
+    return () => {
+      document.removeEventListener("visibilitychange", left);
+      window.removeEventListener("pagehide", left);
+    };
+  }, [store.slug]);
   const locale = useSiteLocale();
   const t: T = (bn, en) => (locale === "en" ? en : bn);
 
@@ -73,6 +91,8 @@ export function OrderForm({ store }: { store: PublicStore }) {
         }),
       });
       setRisk(result);
+      const id = (result as { leadId?: unknown }).leadId;
+      if (typeof id === "string") draftLeadId.current = id;
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "রিস্ক চেক করা যায়নি।";
       if (message.includes("অর্ডার নেওয়া যাচ্ছে না")) {
@@ -115,6 +135,7 @@ export function OrderForm({ store }: { store: PublicStore }) {
         return;
       }
       if (!response.ok || !data) throw new Error(data?.error || data?.message || "অর্ডার সেভ করা যায়নি।");
+      done.current = true;
       setPhase("success");
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "অর্ডার সেভ করা যায়নি।";

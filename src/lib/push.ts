@@ -134,6 +134,16 @@ export function announceNewLead(lead: LeadRecord): void {
   // On the 1-page order link the lead is saved as incomplete while the buyer is still typing
   // (phone risk check). Wait for the finished order instead of alerting mid-form.
   if (lead.status === "incomplete" && lead.source === "facebook") return;
+  sendLeadAlert(lead);
+}
+
+/** The buyer left the 1-page order link without finishing: alert the shop once. */
+export function announceLeftOrder(lead: LeadRecord): void {
+  if (lead.status !== "incomplete") return;
+  sendLeadAlert(lead);
+}
+
+function sendLeadAlert(lead: LeadRecord): void {
   const incomplete = lead.status === "incomplete";
   const value = lead.cartValue > 0 ? `৳${lead.cartValue.toLocaleString("en-US")}` : "";
   const message: PushMessage = {
