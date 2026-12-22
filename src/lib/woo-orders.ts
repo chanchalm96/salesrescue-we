@@ -51,7 +51,7 @@ export function wooJob(lead: LeadRecord): WooJob {
 export function wooOrderBlocker(store: StoreRecord, lead: LeadRecord): string | null {
   if (!store.pluginVersion) return "WordPress plugin যুক্ত নেই। কানেকশন হাব থেকে plugin লাগান।";
   if (lead.status === "blocked") return "ব্লক করা লিড থেকে অর্ডার বানানো যায় না।";
-  if (!lead.cartItems.length) return "এই লিডে পণ্যের তথ্য নেই। plugin 1.3-এ আপডেট করার পরের লিডে এটা কাজ করবে।";
+  if (!lead.cartItems.length) return "এই লিডে কোন পণ্য সেটা লেখা নেই, তাই WooCommerce অর্ডার বানানো যাবে না। শুধু ওয়েবসাইটের চেকআউট থেকে আসা লিডে পণ্যসহ আসে।";
   if (!lead.phoneNormalized) return "লিডে সঠিক ফোন নম্বর নেই।";
   return null;
 }

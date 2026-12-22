@@ -1476,8 +1476,8 @@ function WooOrderDialog({ lead, onClose, onDone }: { lead: LeadView; onClose: ()
           ) : (
             <p className="mt-3 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 py-2 text-[#FBBF24]">
               {tr(
-                "এই লিডে কার্টের পণ্যের তথ্য নেই, তাই অর্ডার বানানো যাবে না। WordPress plugin 1.3-এ আপডেট করার পর চেকআউট থেকে আসা লিডে পণ্যসহ আসবে।",
-                "This lead has no cart products, so the order can't be created. After updating the WordPress plugin to 1.3, checkout leads arrive with their products.",
+                "এই লিডে কোন পণ্য সেটা লেখা নেই, তাই WooCommerce অর্ডার বানানো যাবে না। শুধু ওয়েবসাইটের চেকআউট থেকে আসা লিডে পণ্যসহ আসে।",
+                "This lead doesn't say which products, so a WooCommerce order can't be made. Only leads from your website checkout come with products.",
               )}
             </p>
           )}

@@ -535,8 +535,8 @@ function PluginCard({ keyBlock, autoWcOrder }: { keyBlock: ReactNode; autoWcOrde
         <p className="text-sm font-semibold text-white">{tr("কলে কনফার্ম হলে WooCommerce অর্ডার", "WooCommerce order after a confirm call")}</p>
         <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
           {tr(
-            "অসম্পূর্ণ লিডের কাস্টমার ফোনে রাজি হলে লিডের \"Woo-তে অর্ডার বানান\" বোতাম চাপুন, পণ্যসহ অর্ডার আপনার সাইটে তৈরি হবে (plugin 1.3 লাগবে)।",
-            "When an abandoned-checkout customer agrees on the phone, click \"Create Woo order\" on the lead and the order is made on your site with its products (needs plugin 1.3).",
+            "অসম্পূর্ণ লিডের কাস্টমার ফোনে রাজি হলে লিডের \"Woo-তে অর্ডার বানান\" বোতাম চাপুন, পণ্যসহ অর্ডার আপনার সাইটে তৈরি হবে (plugin 2.0 বা নতুন লাগবে)।",
+            "When an abandoned-checkout customer agrees on the phone, click \"Create Woo order\" on the lead and the order is made on your site with its products (needs plugin 2.0 or newer).",
           )}
         </p>
         <label className="mt-3 flex items-start gap-2 text-sm text-white">

@@ -441,6 +441,7 @@ const errorEn: Record<string, string> = {
   "আপনার নাম দিন।": "Enter your name.",
   "প্ল্যাটফর্ম সঠিক নয়।": "That platform is not valid.",
   "অন্তত একটা প্ল্যাটফর্ম বাছাই করুন।": "Pick at least one platform.",
+  "এই লিডে কোন পণ্য সেটা লেখা নেই, তাই WooCommerce অর্ডার বানানো যাবে না। শুধু ওয়েবসাইটের চেকআউট থেকে আসা লিডে পণ্যসহ আসে।": "This lead doesn't say which products, so a WooCommerce order can't be made. Only leads from your website checkout come with products.",
   "SMS প্রোভাইডার সঠিক নয়।": "That SMS provider is not valid.",
   "কুরিয়ার প্রোভাইডার সঠিক নয়।": "That courier provider is not valid.",
   "স্টোর পাওয়া যায়নি।": "Store not found.",
