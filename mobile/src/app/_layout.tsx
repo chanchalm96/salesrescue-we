@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { LiveAlerts } from "@/components/live-alerts";
+import { OrderNotifications } from "@/components/order-notifications";
 import { AppLockProvider } from "@/lib/app-lock";
 import { PrefsProvider, Repaint, tr, usePrefs } from "@/lib/prefs";
 import { SessionProvider, useSession } from "@/lib/session";
@@ -50,6 +51,7 @@ function RootStack() {
       </Stack.Protected>
     </Stack>
     {signedIn ? <LiveAlerts /> : null}
+    {signedIn ? <OrderNotifications /> : null}
     </>
   );
 }

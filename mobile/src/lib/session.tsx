@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, setUnauthorizedHandler } from "./api";
+import { unregisterOrderNotifications } from "./notifications";
 
 export type SessionStore = {
   id: string;
@@ -56,6 +57,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      await unregisterOrderNotifications();
       await api("/api/auth/logout", { method: "POST", body: {} });
     } finally {
       setStore(null);
