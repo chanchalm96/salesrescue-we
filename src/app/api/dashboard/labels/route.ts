@@ -1,13 +1,18 @@
 import { connection } from "next/server";
 import { requireStore } from "@/lib/auth";
 import { json, readJson, toErrorResponse } from "@/lib/http";
-import { markLabelsPrinted, parseLabelIds, unprintedLabelCount } from "@/lib/labels";
+import { labelLeads, markLabelsPrinted, parseLabelIds, unprintedLabelCount } from "@/lib/labels";
 
-export async function GET() {
+/** The unprinted count; with ?list=1 also the labels to print (the ids given, or every unprinted one), for the app. */
+export async function GET(request: Request) {
   await connection();
   try {
     const store = await requireStore();
-    return json({ ok: true, unprinted: await unprintedLabelCount(store.id) });
+    const url = new URL(request.url);
+    const unprinted = await unprintedLabelCount(store.id);
+    if (url.searchParams.get("list") !== "1") return json({ ok: true, unprinted });
+    const leads = await labelLeads(store.id, parseLabelIds(url.searchParams.get("ids")));
+    return json({ ok: true, unprinted, store: { name: store.name, phone: store.phone }, leads });
   } catch (error) {
     return toErrorResponse(error);
   }
