@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 import { Button, Card, EmptyState } from "@/components/ui";
@@ -22,6 +22,28 @@ type Summary = {
 };
 
 const COURIER_ORDER = ["steadfast", "pathao", "redx", "paperfly", "carrybee"];
+
+const LOGOS: Record<string, number> = {
+  steadfast: require("../../assets/couriers/steadfast.png"),
+  pathao: require("../../assets/couriers/pathao.png"),
+  redx: require("../../assets/couriers/redx.png"),
+  paperfly: require("../../assets/couriers/paperfly.png"),
+  carrybee: require("../../assets/couriers/carrybee.png"),
+};
+
+/** The courier's logo, or its first letters in a tile when we don't have one. */
+function CourierLogo({ id, label, dim }: { id: string; label: string; dim: boolean }) {
+  const logo = LOGOS[id.toLowerCase()];
+  return (
+    <View style={[styles.logo, dim && { opacity: 0.45 }]}>
+      {logo ? (
+        <Image source={logo} style={{ width: 34, height: 34, borderRadius: 8 }} resizeMode="contain" />
+      ) : (
+        <Text style={{ fontWeight: "800", color: colors.muted, fontSize: 13 }}>{label.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase() || "?"}</Text>
+      )}
+    </View>
+  );
+}
 
 function toneOf(ratio: number | null | undefined): string {
   if (ratio === null || ratio === undefined) return colors.placeholder;
@@ -106,7 +128,7 @@ export default function CourierRecord() {
             const tone = empty ? colors.placeholder : toneOf(stat.ratio);
             return (
               <View key={key} style={[styles.courier, i > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }]}>
-                <View style={[styles.dot, { backgroundColor: tone }]} />
+                <CourierLogo id={key} label={label} dim={empty} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.courierName}>{label.charAt(0).toUpperCase() + label.slice(1)}</Text>
                   <Text style={styles.muted}>
@@ -173,6 +195,7 @@ const styles = themed(() =>
     section: { fontSize: 15, fontWeight: "700", color: colors.text, marginTop: 4 },
     courier: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
     dot: { width: 10, height: 10, borderRadius: 5 },
+    logo: { width: 42, height: 42, borderRadius: 12, backgroundColor: "#ffffff", borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
     courierName: { fontSize: 15, fontWeight: "700", color: colors.text },
     courierRatio: { fontSize: 17, fontWeight: "800" },
     report: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
