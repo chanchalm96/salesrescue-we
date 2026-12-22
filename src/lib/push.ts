@@ -3,6 +3,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import webpush from "web-push";
 import { getSql } from "@/lib/db";
+import { fcmToStore } from "@/lib/fcm";
 import type { LeadRecord } from "@/lib/leads";
 
 // VAPID keys are made once and kept in the database, sealed with SESSION_SECRET,
@@ -91,10 +92,11 @@ export type PushMessage = { title: string; body: string; url: string; tag?: stri
 /** Sends to every device of a shop; drops devices the push service says are gone. */
 export async function pushToStore(storeId: string, message: PushMessage): Promise<number> {
   const sql = getSql();
+  const app = fcmToStore(storeId, message).catch(() => 0);
   const rows = (await sql.query(`SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE store_id = $1 LIMIT 20`, [
     storeId,
   ])) as Record<string, unknown>[];
-  if (!rows.length) return 0;
+  if (!rows.length) return app;
   const keys = await vapid();
   const options = {
     vapidDetails: { subject: vapidSubject(), ...keys },
@@ -121,7 +123,7 @@ export async function pushToStore(storeId: string, message: PushMessage): Promis
       }
     }),
   );
-  return sent;
+  return sent + (await app);
 }
 
 const QUIET_SOURCES = new Set(["manual", "paste"]);

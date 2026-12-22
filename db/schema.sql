@@ -570,3 +570,14 @@ CREATE TABLE IF NOT EXISTS store_logos (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS logo_updated_at TIMESTAMPTZ;
+
+-- Phones running the SalesRescue app, for Firebase (FCM) notifications.
+CREATE TABLE IF NOT EXISTS app_push_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  token TEXT NOT NULL UNIQUE,
+  platform TEXT NOT NULL DEFAULT 'android',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_sent_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS app_push_tokens_store_idx ON app_push_tokens (store_id);
