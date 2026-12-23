@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -11,6 +11,7 @@ import { useSession } from "@/lib/session";
 import { tr, usePrefs } from "@/lib/prefs";
 import { colors, themed } from "@/lib/theme";
 import { fetchAccess, planLine, type Access } from "@/lib/plan-status";
+import { findUpdate, skipUpdate, type AppUpdate } from "@/lib/app-update";
 
 type Overview = {
   week: { leads: number; recovered: number; recoveredValue: number; highRisk: number; incomplete: number };
@@ -46,6 +47,11 @@ export default function HomeScreen() {
     } catch (e) {
       setError(errorText(e));
     }
+  }, []);
+
+  const [update, setUpdate] = useState<AppUpdate | null>(null);
+  useEffect(() => {
+    void findUpdate().then(setUpdate);
   }, []);
 
   useFocusEffect(
@@ -141,6 +147,34 @@ export default function HomeScreen() {
       </View>
 
       <View style={{ paddingHorizontal: 16, marginTop: -44, gap: 16, paddingBottom: 28 }}>
+        {update ? (
+          <Card style={styles.update}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <IconTile icon="cloud-download" bg={colors.brandSoft} fg={colors.brand} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.updateTitle}>{tr("অ্যাপের নতুন আপডেট এসেছে", "A new app update is out")}</Text>
+                <Text style={styles.small}>
+                  {tr(`ভার্সন ${bn(update.version)}${update.sizeMb ? ` · ${bn(update.sizeMb)} MB` : ""}। পুরনোটা মুছতে হবে না।`, `Version ${update.version}${update.sizeMb ? ` · ${update.sizeMb} MB` : ""}. No need to remove the old one.`)}
+                </Text>
+              </View>
+            </View>
+            <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
+              <Pressable style={[styles.updateBtn, { backgroundColor: colors.brand }]} onPress={() => void Linking.openURL(update.url)}>
+                <Ionicons name="download" size={16} color="#fff" />
+                <Text style={{ color: "#fff", fontWeight: "700" }}>{tr("ডাউনলোড করুন", "Download")}</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.updateBtn, { borderWidth: 1, borderColor: colors.border }]}
+                onPress={() => {
+                  void skipUpdate(update.version);
+                  setUpdate(null);
+                }}
+              >
+                <Text style={{ color: colors.text, fontWeight: "600" }}>{tr("পরে", "Later")}</Text>
+              </Pressable>
+            </View>
+          </Card>
+        ) : null}
         <Card>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
             <IconTile icon="trending-up" bg={colors.brandSoft} fg={colors.brand} />
@@ -250,6 +284,9 @@ const styles = themed(() =>
   barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.soft2, overflow: "hidden" },
   barFill: { height: 6, borderRadius: 3 },
   saved: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.greenSoft, borderRadius: 12, padding: 10, marginTop: 14 },
+  update: { borderWidth: 1.5, borderColor: colors.brand },
+  updateTitle: { fontSize: 16, fontWeight: "800", color: colors.text },
+  updateBtn: { flex: 1, minHeight: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 10 },
   section: { fontSize: 19, fontWeight: "800", color: colors.text },
   viewAll: { color: colors.brand, fontWeight: "700", fontSize: 15 },
