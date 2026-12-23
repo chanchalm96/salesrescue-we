@@ -21,9 +21,11 @@ export async function GET() {
   await connection();
   try {
     const store = await requireStore();
-    const lossAllowed = hasFeature(await storePlanLimits(store), "loss_report");
-    const [week, all, activity, funnel, hours, loss, usage] = await Promise.all([
+    const limits = await storePlanLimits(store);
+    const lossAllowed = hasFeature(limits, "loss_report");
+    const [week, month, all, activity, funnel, hours, loss, usage] = await Promise.all([
       overviewStats(store.id, 7),
+      overviewStats(store.id, 30),
       overviewStats(store.id, null),
       dailyActivity(store.id),
       funnel30d(store.id),
@@ -39,6 +41,14 @@ export async function GET() {
       estimatedReturnCostSaved: week.highRisk * Math.max(0, store.avgReturnCost),
       week,
       all,
+      // What the tool brought back in the last 30 days, set against what it costs.
+      value30d: {
+        recoveredValue: month.recoveredValue,
+        recovered: month.recovered,
+        returnSaved: month.highRisk * Math.max(0, store.avgReturnCost),
+        highRisk: month.highRisk,
+        planPrice: limits.plan && !limits.plan.isTrial ? limits.plan.priceMonthly : 0,
+      },
       dailyActivity: activity,
       funnel30d: funnel,
       peakHours: hours,

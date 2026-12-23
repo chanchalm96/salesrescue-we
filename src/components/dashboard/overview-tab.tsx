@@ -11,6 +11,7 @@ export type OverviewPayload = {
   estimatedReturnCostSaved: number;
   week: OverviewStats;
   all: OverviewStats;
+  value30d?: { recoveredValue: number; recovered: number; returnSaved: number; highRisk: number; planPrice: number };
   dailyActivity: DailyActivityPoint[];
   funnel30d: Funnel30d;
   peakHours: PeakHours;
@@ -78,6 +79,8 @@ export function OverviewTab({
           note={copy.savingsNote(count(data.week.highRisk), taka(data.avgReturnCost))}
         />
       </section>
+
+      {data.value30d ? <ValueCard value={data.value30d} /> : null}
 
       <p className="px-1 text-xs leading-5 text-[#94A3B8]">{copy.totals(count(data.all.leads), taka(data.all.recoveredValue))}</p>
 
@@ -477,6 +480,39 @@ function LockedLossTeaser({ onUpgrade }: { onUpgrade: () => void }) {
           {bn ? "আপগ্রেড করুন" : "Upgrade"}
         </button>
       </div>
+    </section>
+  );
+}
+
+/** Last 30 days of value in taka, set against the plan price: why the subscription pays for itself. */
+function ValueCard({ value }: { value: NonNullable<OverviewPayload["value30d"]> }) {
+  const { tr, taka, count } = useI18n();
+  const total = value.recoveredValue + value.returnSaved;
+  if (total <= 0) return null;
+  const times = value.planPrice > 0 ? Math.floor(total / value.planPrice) : 0;
+  return (
+    <section className="rounded-[1.25rem] border border-emerald/30 bg-emerald/[0.08] px-4 py-4 sm:px-5">
+      <p className="text-sm text-[#A7F3D0]">{tr("গত ৩০ দিনে SalesRescue আপনার জন্য", "In the last 30 days SalesRescue brought you")}</p>
+      <p className="mt-1 font-numeric text-3xl font-semibold tabular-nums text-white">{taka(total)}</p>
+      <p className="mt-2 text-sm leading-6 text-[#CBD5E1]">
+        {value.recoveredValue > 0
+          ? tr(`${count(value.recovered)}টি হারানো অর্ডার ফেরত এসেছে (${taka(value.recoveredValue)})`, `${count(value.recovered)} lost orders came back (${taka(value.recoveredValue)})`)
+          : null}
+        {value.recoveredValue > 0 && value.returnSaved > 0 ? tr(", আর ", ", and ") : null}
+        {value.returnSaved > 0
+          ? tr(
+              `${count(value.highRisk)}টি ঝুঁকির অর্ডার ধরা পড়ায় আনুমানিক ${taka(value.returnSaved)} রিটার্ন খরচ বেঁচেছে`,
+              `${count(value.highRisk)} risky orders caught saved about ${taka(value.returnSaved)} in returns`,
+            )
+          : null}
+        {tr("।", ".")}
+        {times >= 2 ? (
+          <span className="font-semibold text-emerald">
+            {" "}
+            {tr(`এটা আপনার প্যাকেজের দামের ${count(times)} গুণ।`, `That is ${times}× your plan price.`)}
+          </span>
+        ) : null}
+      </p>
     </section>
   );
 }
