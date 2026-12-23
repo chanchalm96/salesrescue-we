@@ -1,3 +1,4 @@
+import { addressNeedsDetail } from "@/lib/place-suggest";
 import { connection } from "next/server";
 import { requireStore } from "@/lib/auth";
 import { draftFromBody } from "@/lib/draft";
@@ -35,7 +36,12 @@ export async function GET(request: Request) {
       dueCallbackCount(store.id),
       closedLeadCount(store.id),
     ]);
-    return json({ ok: true, leads, callCounts, dueCallbacks, closedCount });
+    // Flag short addresses on orders that aren't with a courier yet, so the shop asks for the thana on the call.
+    const flagged = leads.map((lead) => ({
+      ...lead,
+      addressIncomplete: !lead.courierConsignmentId && lead.status !== "closed" && lead.status !== "blocked" && addressNeedsDetail(lead.address),
+    }));
+    return json({ ok: true, leads: flagged, callCounts, dueCallbacks, closedCount });
   } catch (error) {
     return toErrorResponse(error);
   }

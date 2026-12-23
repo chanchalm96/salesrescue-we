@@ -9,6 +9,8 @@ export type Lead = {
   phoneRaw: string | null;
   phoneNormalized: string | null;
   address: string | null;
+  /** Server flag: no thana or area yet, ask on the call (absent on older servers). */
+  addressIncomplete?: boolean;
   isDhaka: boolean;
   productSummary: string | null;
   cartValue: number;

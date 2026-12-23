@@ -221,6 +221,11 @@ export default function LeadsScreen() {
         </Text>
         <View style={styles.metaRow}>
         {statusBadge(item)}
+        {item.addressIncomplete ? (
+          <Text style={{ fontSize: 11, fontWeight: "700", color: colors.amber, backgroundColor: colors.amber + "22", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 99, overflow: "hidden" }}>
+            {tr("ঠিকানা অসম্পূর্ণ", "Address incomplete")}
+          </Text>
+        ) : null}
         <Text style={[styles.meta, { flex: 1 }]} numberOfLines={1}>
           {item.isDhaka ? tr("ঢাকার ভেতরে", "Inside Dhaka") : tr("ঢাকার বাইরে", "Outside Dhaka")} · {SOURCE_LABEL[item.source ?? ""] ?? item.source ?? ""} · {timeAgo(item.createdAt)}
           {item.priorOrders > 0 ? tr(` · আগে ${bn(item.priorOrders)}টি অর্ডার`, ` · ${item.priorOrders} earlier orders`) : ""}

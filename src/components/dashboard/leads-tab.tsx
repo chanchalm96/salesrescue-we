@@ -714,6 +714,14 @@ export function LeadsTab({
               </p>
               <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{summaryLabel}</p>
               <p className="text-xs leading-5 text-[#94A3B8]">
+                {lead.addressIncomplete ? (
+                  <span
+                    className="mr-1.5 inline-flex items-center rounded-full bg-[#F59E0B]/15 px-2 py-0.5 font-semibold text-[#FBBF24]"
+                    title={tr("ঠিকানায় থানা বা এলাকা নেই। কলে জিজ্ঞেস করে নিন।", "No thana or area in the address. Ask on the call.")}
+                  >
+                    {tr("ঠিকানা অসম্পূর্ণ", "Address incomplete")}
+                  </span>
+                ) : null}
                 {lead.isDhaka ? copy.inside : copy.outside} · {source}
                 {lead.advanceRequired > 0 ? (
                   <>

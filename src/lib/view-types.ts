@@ -49,6 +49,8 @@ export type PublicStore = {
 
 export type LeadView = {
   id: string;
+  /** Set by the leads list API: the address has no thana or area yet. */
+  addressIncomplete?: boolean;
   source: string | null;
   customerName: string | null;
   phoneRaw: string | null;

@@ -201,15 +201,50 @@ function startsLike(name: string, word: string): boolean {
   return n === word || n.startsWith(word) || n.split(" ").some((part) => part === word || (word.length >= 4 && part.startsWith(word)));
 }
 
+/**
+ * True when an address is too short for a courier: no thana/union/city area, or only "Mirpur".
+ * No database calls, so it is cheap enough for every row of the leads list.
+ */
+export function addressNeedsDetail(address: string | null): boolean {
+  if (!address || norm(address).length < 3) return false;
+  const r = classify(address);
+  return !r.complete;
+}
+
 export async function checkAddress(address: string): Promise<AddressCheck> {
+  const first = classify(address);
+  if (first.complete || first.askPart || first.stop) return first.result;
+  return suggest(address, first);
+}
+
+type Classified = {
+  complete: boolean;
+  askPart: boolean;
+  stop: boolean;
+  result: AddressCheck;
+  text: string;
+  bangla: boolean;
+  district: string | null;
+  dIdx: number;
+  empty: AddressCheck;
+};
+
+function classify(address: string): Classified {
   const text = norm(address);
   const bangla = hasBangla(address);
   const area = cityArea(norm(address));
   const found = districtFromText(address);
   // "Kamrangirchar" alone is Dhaka; an area name doesn't override a district that is written.
-  const district = found && found !== "Dhaka" && found !== "Chattogram" ? found : area?.city ?? found;
+  let district = found && found !== "Dhaka" && found !== "Chattogram" ? found : area?.city ?? found;
+  // No district written, but a thana that exists in only one district ("থানা: ধামরাই") → that district.
+  if (!district) {
+    const t0 = norm(address);
+    const ds = new Set(DATA.upazilas.filter(([en, bn]) => written(t0, en) || written(t0, bn)).map(([, , d]) => d));
+    if (ds.size === 1) district = DATA.districts[[...ds][0]][0];
+  }
   const empty: AddressCheck = { district, complete: false, askPart: null, askThana: false, suggestions: [] };
-  if (text.length < 3) return empty;
+  const base = { text, bangla, district, dIdx: -1, empty };
+  if (text.length < 3) return { ...base, complete: false, askPart: false, stop: true, result: empty };
 
   // Big Dhaka area alone: ask which part.
   // Another Dhaka thana written too ("Shah Ali, Mirpur") is enough: no need to ask.
@@ -220,9 +255,9 @@ export async function checkAddress(address: string): Promise<AddressCheck> {
     const partWritten = area.parts.some(([en, bn]) => written(text, en) || written(text, bn) || written(text, en.replace(" Sector", "")));
     if (partWritten) {
       const part = area.parts.find(([en, bn]) => written(text, en) || written(text, bn) || written(text, en.replace(" Sector", "")));
-      return { ...empty, district: "Dhaka", complete: true, found: part ? `${bangla ? part[1] : part[0]}, ${bangla ? "ঢাকা" : "Dhaka"}` : null };
+      return { ...base, complete: true, askPart: false, stop: true, result: { ...empty, district: "Dhaka", complete: true, found: part ? `${bangla ? part[1] : part[0]}, ${bangla ? "ঢাকা" : "Dhaka"}` : null } };
     }
-    return {
+    return { ...base, complete: false, askPart: true, stop: true, result: {
       district: "Dhaka",
       complete: false,
       askThana: false,
@@ -232,7 +267,7 @@ export async function checkAddress(address: string): Promise<AddressCheck> {
         address: withPart(address, [key, area.bn], bangla ? bn : en, bangla ? "ঢাকা" : "Dhaka"),
         kind: "area" as const,
       })),
-    };
+    } };
   }
 
   const dIdx = district && district !== "Dhaka" ? districtIndex(district) : district === "Dhaka" ? districtIndex("Dhaka") : -1;
@@ -248,8 +283,14 @@ export async function checkAddress(address: string): Promise<AddressCheck> {
     const place = cityAreaWritten && area
       ? area.name[bangla ? 1 : 0]
       : [...new Set([union ? union[bangla ? 1 : 0] : "", thana ? thana[bangla ? 1 : 0] : union ? DATA.upazilas[union[2]][bangla ? 1 : 0] : ""])].filter(Boolean).join(", ");
-    return { ...empty, complete: true, found: [place, districtLabel].filter(Boolean).join(", ") };
+    return { ...base, dIdx, complete: true, askPart: false, stop: true, result: { ...empty, complete: true, found: [place, districtLabel].filter(Boolean).join(", ") } };
   }
+  return { ...base, dIdx, complete: false, askPart: false, stop: false, result: empty };
+}
+
+async function suggest(address: string, c: Classified): Promise<AddressCheck> {
+  const { text, bangla, district, dIdx, empty } = c;
+  void text;
 
   const typed = words(address).filter((word) => {
     // Skip the district itself and filler words.
