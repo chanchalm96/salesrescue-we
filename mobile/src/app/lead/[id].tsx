@@ -304,8 +304,20 @@ export default function LeadDetail() {
           {lead.courierConsignmentId || lead.courierStatus === "sent_elsewhere" ? (
             <>
               <Badge label={courierLabel(lead.courierStatus, lead.courierProvider).text} tone={courierLabel(lead.courierStatus, lead.courierProvider).tone} />
-              {lead.courierConsignmentId ? <Info icon="cube" text={`Consignment ${lead.courierConsignmentId}`} /> : null}
-              {lead.courierCod ? <Info icon="cash" text={tr(`রাইডার নেবে ${taka(lead.courierCod)}`, `Rider collects ${taka(lead.courierCod)}`)} /> : null}
+              {lead.courierConsignmentId ? <Info icon="cube" text={tr(`কনসাইনমেন্ট ${lead.courierConsignmentId}`, `Consignment ${lead.courierConsignmentId}`)} /> : null}
+              {lead.courierCod ? (
+                <Info
+                  icon="cash"
+                  text={
+                    lead.courierStatus === "delivered" || lead.courierStatus === "partial_delivered"
+                      ? tr(`কাস্টমারের কাছ থেকে আদায় হয়েছে ${taka(lead.courierCod)}`, `Collected from customer ${taka(lead.courierCod)}`)
+                      : lead.courierStatus === "cancelled"
+                        ? tr(`ফেরত এসেছে, ${taka(lead.courierCod)} আদায় হয়নি`, `Came back, ${taka(lead.courierCod)} not collected`)
+                        : tr(`রাইডার নেবে ${taka(lead.courierCod)}`, `Rider collects ${taka(lead.courierCod)}`)
+                  }
+                />
+              ) : null}
+              {lead.courierCharge !== null && lead.courierCharge !== undefined ? <Info icon="bicycle" text={tr(`কুরিয়ার চার্জ ${taka(lead.courierCharge)}`, `Courier charge ${taka(lead.courierCharge)}`)} /> : null}
               {lead.courierTrackingCode ? (
                 <Button
                   label={tr("ট্র্যাক করুন", "Track")}

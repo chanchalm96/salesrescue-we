@@ -6,7 +6,8 @@ import { Button, Card, IconTile } from "@/components/ui";
 import { errorText } from "@/lib/api";
 import { findUpdate, type AppUpdate } from "@/lib/app-update";
 import { bn, taka, timeAgo } from "@/lib/format";
-import { lastSeen, markSeen, recentLeads, type InboxLead } from "@/lib/inbox";
+import { lastSeen, markSeen, recentLeads, type InboxLead, type ParcelNews } from "@/lib/inbox";
+import { courierLabel } from "@/lib/leads";
 import { notificationsAllowed, registerForOrderNotifications } from "@/lib/notifications";
 import { tr } from "@/lib/prefs";
 import { colors, themed } from "@/lib/theme";
@@ -14,6 +15,7 @@ import { colors, themed } from "@/lib/theme";
 /** The bell on home: new orders of the last week, whether notifications are on, and app updates. */
 export default function NotificationsScreen() {
   const [leads, setLeads] = useState<InboxLead[] | null>(null);
+  const [parcels, setParcels] = useState<ParcelNews[]>([]);
   const [seen, setSeen] = useState("");
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [update, setUpdate] = useState<AppUpdate | null>(null);
@@ -27,6 +29,7 @@ export default function NotificationsScreen() {
       const [data, ok, up] = await Promise.all([recentLeads(), notificationsAllowed(), findUpdate()]);
       setSeen(before);
       setLeads(data.leads);
+      setParcels(data.parcels ?? []);
       setAllowed(ok);
       setUpdate(up);
       setError("");
@@ -100,6 +103,31 @@ export default function NotificationsScreen() {
           </View>
           <Button label={tr("ডাউনলোড করুন", "Download")} icon="download" onPress={() => void Linking.openURL(update.url)} />
         </Card>
+      ) : null}
+
+      {parcels.length > 0 ? (
+        <>
+          <Text style={styles.section}>{tr("পার্সেলের খবর (৭ দিন)", "Parcel news (7 days)")}</Text>
+          <Card style={{ paddingVertical: 4 }}>
+            {parcels.map((parcel, index) => {
+              const label = courierLabel(parcel.courierStatus, parcel.courierProvider);
+              const tint = label.tone === "green" ? colors.green : label.tone === "red" ? colors.red : label.tone === "amber" ? colors.amber : colors.blue;
+              return (
+                <Pressable key={parcel.id} onPress={() => router.push(`/lead/${parcel.id}`)} style={[styles.row, index > 0 && styles.divider]}>
+                  <View style={[styles.dot, { backgroundColor: seen && parcel.at > seen ? colors.brand : "transparent" }]} />
+                  <Ionicons name={label.tone === "green" ? "checkmark-circle" : label.tone === "red" ? "return-down-back" : "alert-circle"} size={20} color={tint} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.name, { color: tint }]} numberOfLines={1}>{label.text}</Text>
+                    <Text style={styles.muted} numberOfLines={1}>
+                      {[parcel.customerName || bn(parcel.phone), parcel.cod ? taka(parcel.cod) : ""].filter(Boolean).join(" · ")}
+                    </Text>
+                  </View>
+                  <Text style={styles.time}>{parcel.at ? timeAgo(parcel.at) : ""}</Text>
+                </Pressable>
+              );
+            })}
+          </Card>
+        </>
       ) : null}
 
       <Text style={styles.section}>{tr("গত ৭ দিনের নতুন অর্ডার", "New orders, last 7 days")}</Text>

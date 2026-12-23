@@ -870,3 +870,31 @@ export async function newLeadsSince(storeId: string, since: string | null, limit
   const total = rows.length ? Number((rows[0] as Record<string, unknown>).total) || leads.length : 0;
   return { now, leads, total };
 }
+
+export type ParcelNews = { id: string; customerName: string; phone: string; courierStatus: string; courierProvider: string; cod: number; at: string };
+
+/** Parcels that reached an end or ran into trouble after `since` (newest first), for the app's bell. */
+export async function parcelNewsSince(storeId: string, since: string, limit = 30): Promise<{ parcels: ParcelNews[]; alerts: number }> {
+  const sinceDate = new Date(since);
+  if (Number.isNaN(sinceDate.getTime())) return { parcels: [], alerts: 0 };
+  const rows = (await getSql().query(
+    `SELECT id, customer_name, phone_raw, phone_normalized, courier_status, courier_provider, courier_cod, courier_status_at,
+            COUNT(*) FILTER (WHERE courier_status NOT IN ('delivered', 'partial_delivered')) OVER () AS alerts
+       FROM leads
+      WHERE store_id = $1 AND courier_consignment_id IS NOT NULL AND courier_status_at > $2
+        AND courier_status IN ('delivered', 'partial_delivered', 'cancelled', 'hold', 'cancelled_approval_pending', 'unknown_approval_pending', 'unknown')
+      ORDER BY courier_status_at DESC
+      LIMIT $3`,
+    [storeId, sinceDate.toISOString(), Math.min(Math.max(Math.round(limit) || 30, 1), 30)],
+  )) as Record<string, unknown>[];
+  const parcels = rows.map((row) => ({
+    id: asText(row.id) ?? "",
+    customerName: asText(row.customer_name) ?? "",
+    phone: asText(row.phone_normalized) || asText(row.phone_raw) || "",
+    courierStatus: asText(row.courier_status) ?? "",
+    courierProvider: asText(row.courier_provider) ?? "steadfast",
+    cod: asNumber(row.courier_cod, 0),
+    at: row.courier_status_at ? new Date(String(row.courier_status_at)).toISOString() : "",
+  }));
+  return { parcels, alerts: rows.length ? Number(rows[0].alerts) || 0 : 0 };
+}

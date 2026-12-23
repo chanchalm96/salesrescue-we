@@ -166,7 +166,8 @@ export async function fcmToStore(storeId: string, message: AppPushMessage): Prom
   const rows = (await sql.query(`SELECT id, token FROM app_push_tokens WHERE store_id = $1 LIMIT 20`, [storeId])) as { id: string; token: string }[];
   if (!rows.length) return 0;
   const bearer = await accessToken(account);
-  const leadId = message.tag?.startsWith("lead-") ? message.tag.slice(5) : "";
+  // lead-<id> (new order), courier-<id> (parcel status), ndr-<id> (delivery problem): open that order.
+  const leadId = /^(lead|courier|ndr)-([0-9a-f-]{36})$/.exec(message.tag ?? "")?.[2] ?? "";
   let sent = 0;
   await Promise.all(
     rows.map(async (row) => {

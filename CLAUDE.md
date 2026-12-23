@@ -66,7 +66,19 @@ checks, courier booking, and COD money tracking. Customers are small shop owners
   risky numbers on the order page.
 - Courier: Steadfast, Pathao or Carrybee booking (single, bulk, optional auto-book on call confirm), delivery webhook,
   buyer parcel SMS + tracking page, delivery-problem SMS, printable labels with Code 128 barcode.
-- Money tab: COD due, payouts/undo, monthly real profit.
+  Steadfast extras: call a rider (pickup request with saved thana/address), self-drop list,
+  second phone number. Parcels booked in the courier's own app (e.g. Steadfast pick and drop)
+  can be put on a lead by consignment ID ("আইডি বসান"); it is checked on the connected account.
+- Money tab: COD due, payouts/undo, monthly real profit, dated ad/other expense entries
+  (`store_expenses`), per-parcel courier charge and per-order supplier price
+  (`leads.supplier_cost`, used instead of the product cost %).
+- Android app (`mobile/`, Expo/React Native, APK on `/app`, version in `src/lib/app-release.ts`):
+  home update banner (`/api/public/app-version`), phones report their version and older ones get
+  one "update is out" notification per version (`sendUpdateNotices`, from 2.1.7), bell next to
+  EN with new orders + parcel news (`/api/dashboard/live?limit=&parcels=1`). Notification taps
+  open the order (tags `lead-`, `courier-`, `ndr-`). Build: `expo prebuild` then gradle
+  `assembleRelease` with `SR_KEY_PROPS` and `SR_GOOGLE_SERVICES` pointing outside the repo;
+  check the signing cert matches the previous APK before publishing.
 - Messenger auto lead collection (needs Meta App Review to work for all shops), Telegram weekly
   report and alerts, email notifications, web push, Android app, super-admin billing and plans.
 - Business details (trade license) shown in the footer and legal pages; Meta domain
