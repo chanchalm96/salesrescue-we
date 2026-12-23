@@ -118,6 +118,9 @@ export default function MoneyScreen() {
   const p = data.profit;
   const canSettle = s.dueDelivered + s.dueReturned > 0;
   const isCurrent = month === data.currentMonth;
+  // While new ad/other costs are typed but not saved, show the profit they would give.
+  const costsDirty = Number(adSpend || 0) !== p.adSpend || Number(otherCost || 0) !== p.otherCost;
+  const shownProfit = costsDirty ? p.profit + p.adSpend + p.otherCost - Number(adSpend || 0) - Number(otherCost || 0) : p.profit;
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={90}>
@@ -238,7 +241,12 @@ export default function MoneyScreen() {
               <Ionicons name="chevron-forward" size={20} color={colors.brand} />
             </Pressable>
           </View>
-          <Text style={{ fontSize: 30, fontWeight: "800", textAlign: "center", color: p.profit >= 0 ? colors.green : colors.red }}>{taka(p.profit)}</Text>
+          <Text style={{ fontSize: 30, fontWeight: "800", textAlign: "center", color: shownProfit >= 0 ? colors.green : colors.red }}>{taka(shownProfit)}</Text>
+          {costsDirty ? (
+            <Text style={[styles.muted, { textAlign: "center", color: colors.amber }]}>
+              {tr("নতুন খরচ ধরে হিসাব। রাখতে নিচে \"খরচ সেভ করুন\" চাপুন।", "Includes the new costs. Tap \"Save costs\" below to keep them.")}
+            </Text>
+          ) : null}
           <Text style={[styles.muted, { textAlign: "center" }]}>
             {tr(`${bn(p.delivered)}টি ডেলিভারি · ${bn(p.returned)}টি ফেরত`, `${p.delivered} delivered · ${p.returned} returned`)}
             {p.returnRate !== null ? tr(` · ফেরতের হার ${bn(Math.round(p.returnRate))}%`, ` · return rate ${Math.round(p.returnRate)}%`) : ""}
@@ -258,7 +266,7 @@ export default function MoneyScreen() {
               <Field label={tr("অন্যান্য খরচ (৳)", "Other costs (৳)")} value={otherCost} onChange={(v) => setOtherCost(v.replace(/[^0-9]/g, ""))} numeric />
             </View>
           </View>
-          {Number(adSpend || 0) !== p.adSpend || Number(otherCost || 0) !== p.otherCost ? (
+          {costsDirty ? (
             <Button label={tr("খরচ সেভ করুন", "Save costs")} small loading={busy === "month"} onPress={() => void post("month", { adSpend: Number(adSpend || 0), otherCost: Number(otherCost || 0) })} />
           ) : null}
         </Card>

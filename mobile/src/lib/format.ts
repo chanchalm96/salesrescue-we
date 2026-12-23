@@ -8,7 +8,8 @@ export function bn(value: number | string): string {
 }
 
 export function taka(value: number): string {
-  return "৳" + bn(Math.round(value).toLocaleString("en-IN"));
+  const n = Math.round(value);
+  return (n < 0 ? "−৳" : "৳") + bn(Math.abs(n).toLocaleString("en-IN"));
 }
 
 export function prettyPhone(phone: string | null | undefined): string {
