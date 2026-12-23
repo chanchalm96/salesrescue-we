@@ -1,6 +1,6 @@
 "use client";
 
-import { PATHAO_COLOR, STEADFAST_COLOR } from "@/components/dashboard/courier-ship";
+import { courierColor, courierLabel } from "@/components/dashboard/courier-ship";
 import { useI18n } from "@/components/dashboard/prefs";
 import { darkField, panel } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
@@ -19,6 +19,9 @@ type Settings = {
   pathaoStores?: { id: number; name: string; address: string; active: boolean; isDefault: boolean }[] | null;
   pathaoStoreId?: number | null;
   pathaoStoresError?: string | null;
+  stores?: { id: string; name: string; address: string; active: boolean; isDefault: boolean }[] | null;
+  storeId?: string | null;
+  storesError?: string | null;
   usernameHint?: string | null;
   waiting: number;
   parcelSms?: boolean;
@@ -130,9 +133,11 @@ function CopyField({ label, value }: { label: string; value: string }) {
   );
 }
 
-type Provider = "steadfast" | "pathao";
+type Provider = "steadfast" | "pathao" | "carrybee";
+const PROVIDERS: Provider[] = ["steadfast", "pathao", "carrybee"];
+const asProvider = (value: string | null | undefined): Provider => (value === "pathao" || value === "carrybee" ? value : "steadfast");
 
-/** Connections hub: connect the shop's Steadfast or Pathao account so leads can be booked from the panel. */
+/** Connections hub: connect the shop's Steadfast, Pathao or Carrybee account so leads can be booked from the panel. */
 export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
   const { tr, taka, count, message } = useI18n();
   const router = useRouter();
@@ -144,6 +149,7 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
   const [clientSecret, setClientSecret] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [clientContext, setClientContext] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -156,17 +162,17 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
     api<Settings>("/api/dashboard/courier?balance=1", { signal: controller.signal })
       .then((next) => {
         setSettings(next);
-        if (next.provider === "pathao") setChoice("pathao");
+        if (next.provider) setChoice(asProvider(next.provider));
       })
       .catch(() => undefined);
     return () => controller.abort();
   }, []);
 
   const connected = Boolean(settings?.connected);
-  const provider: Provider = connected && settings?.provider === "pathao" ? "pathao" : connected ? "steadfast" : choice;
+  const provider: Provider = connected ? asProvider(settings?.provider) : choice;
   const formProvider: Provider = editing ? choice : provider;
-  const name = provider === "pathao" ? "Pathao" : "Steadfast";
-  const color = (connected ? provider : choice) === "pathao" ? PATHAO_COLOR : STEADFAST_COLOR;
+  const name = courierLabel(provider);
+  const color = courierColor(connected ? provider : choice);
 
   async function connect() {
     setBusy("connect");
@@ -176,7 +182,9 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
       const body =
         formProvider === "pathao"
           ? { action: "pathao", clientId, clientSecret, username, password }
-          : { apiKey, secretKey };
+          : formProvider === "carrybee"
+            ? { action: "carrybee", clientId, clientSecret, clientContext }
+            : { apiKey, secretKey };
       const next = await api<Settings>("/api/dashboard/courier", { method: "POST", body: JSON.stringify(body) });
       setSettings(next);
       setApiKey("");
@@ -184,8 +192,9 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
       setClientId("");
       setClientSecret("");
       setPassword("");
+      setClientContext("");
       setEditing(false);
-      const label = formProvider === "pathao" ? "Pathao" : "Steadfast";
+      const label = courierLabel(formProvider);
       setNotice(tr(`${label} যুক্ত হয়েছে। এখন লিডে "কুরিয়ারে পাঠান" বোতাম দেখাবে।`, `${label} is connected. Leads now show "Send to courier".`));
       router.refresh();
     } catch (caught) {
@@ -195,12 +204,12 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
     }
   }
 
-  async function chooseStore(id: number) {
+  async function chooseStore(id: string) {
     setBusy("store");
     setError("");
     setNotice("");
     try {
-      const next = await api<Settings>("/api/dashboard/courier", { method: "POST", body: JSON.stringify({ action: "pathao-store", pathaoStoreId: id }) });
+      const next = await api<Settings>("/api/dashboard/courier", { method: "POST", body: JSON.stringify({ action: "pickup-store", storeId: id }) });
       setSettings(next);
       setNotice(tr("এখন থেকে পার্সেল এই স্টোর থেকে যাবে।", "Parcels now go from this store."));
     } catch (caught) {
@@ -230,8 +239,11 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
   const formReady =
     formProvider === "pathao"
       ? clientId.trim() !== "" && clientSecret.trim() !== "" && username.trim() !== "" && password !== ""
-      : apiKey.trim().length >= 8 && secretKey.trim().length >= 8;
-  const activeStores = (settings?.pathaoStores ?? []).filter((store) => store.active);
+      : formProvider === "carrybee"
+        ? clientId.trim() !== "" && clientSecret.trim() !== "" && clientContext.trim() !== ""
+        : apiKey.trim().length >= 8 && secretKey.trim().length >= 8;
+  const activeStores = (settings?.stores ?? []).filter((store) => store.active);
+  const storesError = settings?.storesError ?? settings?.pathaoStoresError ?? null;
 
   return (
     <section className={`${panel} p-5 sm:p-6`} style={{ borderColor: `${color}66` }} aria-labelledby="courier-card-title">
@@ -267,14 +279,14 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
             </p>
           ) : null}
           {settings.balanceError ? <p className="mt-1 text-[#FBBF24]">{message(settings.balanceError)}</p> : null}
-          {provider === "pathao" && activeStores.length > 0 ? (
+          {(provider === "pathao" || provider === "carrybee") && activeStores.length > 0 ? (
             <label className="mt-3 grid max-w-md gap-1 text-sm font-semibold text-white">
               {tr("কোন স্টোর থেকে পার্সেল যাবে (পিকআপ)", "Pickup store for parcels")}
               <select
                 className={darkField}
-                value={settings.pathaoStoreId ?? ""}
+                value={settings.storeId ?? ""}
                 disabled={busy !== ""}
-                onChange={(event) => void chooseStore(Number(event.target.value))}
+                onChange={(event) => void chooseStore(event.target.value)}
               >
                 {activeStores.map((store) => (
                   <option key={store.id} value={store.id}>
@@ -285,7 +297,7 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
               </select>
             </label>
           ) : null}
-          {settings.pathaoStoresError ? <p className="mt-1 text-[#FBBF24]">{message(settings.pathaoStoresError)}</p> : null}
+          {storesError ? <p className="mt-1 text-[#FBBF24]">{message(storesError)}</p> : null}
           {settings.waiting > 0 ? (
             <button type="button" className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white" style={{ background: color }} onClick={() => onOpenLeads?.()}>
               <Truck className="h-4 w-4" aria-hidden="true" />
@@ -302,7 +314,7 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
       {showForm ? (
         <div className="mt-4 grid gap-3">
           <div role="radiogroup" aria-label={tr("কুরিয়ার বাছাই করুন", "Choose a courier")} className="flex flex-wrap gap-2">
-            {(["steadfast", "pathao"] as Provider[]).map((option) => (
+            {PROVIDERS.map((option) => (
               <button
                 key={option}
                 type="button"
@@ -312,23 +324,43 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
                 className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-5 text-sm font-semibold ${
                   choice === option ? "border-transparent text-white" : "border-white/10 text-[#CBD5E1]"
                 }`}
-                style={choice === option ? { background: option === "pathao" ? PATHAO_COLOR : STEADFAST_COLOR } : undefined}
+                style={choice === option ? { background: courierColor(option) } : undefined}
               >
                 {choice === option ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
-                {option === "pathao" ? "Pathao" : "Steadfast"}
+                {courierLabel(option)}
               </button>
             ))}
           </div>
           {editing && connected && choice !== provider ? (
             <p className="rounded-2xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-4 py-3 text-sm leading-6 text-[#FBBF24]">
               {tr(
-                `${choice === "pathao" ? "Pathao" : "Steadfast"} যুক্ত করলে নতুন পার্সেল সেখানে যাবে। আগে ${name}-এ পাঠানো পার্সেলের খবর ${name}-এর প্যানেলে দেখবেন।`,
-                `New parcels will go to ${choice === "pathao" ? "Pathao" : "Steadfast"}. Check parcels already sent to ${name} in ${name}'s own panel.`,
+                `${courierLabel(choice)} যুক্ত করলে নতুন পার্সেল সেখানে যাবে। আগে ${name}-এ পাঠানো পার্সেলের খবর ${name}-এর প্যানেলে দেখবেন।`,
+                `New parcels will go to ${courierLabel(choice)}. Check parcels already sent to ${name} in ${name}'s own panel.`,
               )}
             </p>
           ) : null}
 
-          {choice === "pathao" ? (
+          {choice === "carrybee" ? (
+            <>
+              <ol className="grid list-decimal gap-1 pl-5 text-sm leading-6 text-[#CBD5E1]">
+                <li>{tr("merchant.carrybee.com-এ লগইন করুন।", "Log in at merchant.carrybee.com.")}</li>
+                <li>{tr("সেটিংস বা Developer API অংশে Client ID, Client Secret আর Client Context পাবেন। না পেলে Carrybee-র সাপোর্টে API চালু করতে বলুন।", "Settings or Developer API shows your Client ID, Client Secret and Client Context. If you can't find them, ask Carrybee support to turn on API access.")}</li>
+                <li>{tr("তিনটা নিচে বসিয়ে \"যুক্ত করুন\" চাপুন।", "Paste all three below and press \"Connect\".")}</li>
+              </ol>
+              <label className="grid gap-1 text-sm font-semibold text-white">
+                Client ID
+                <input className={`${darkField} font-numeric`} type="text" autoComplete="off" value={clientId} onChange={(event) => setClientId(event.target.value)} />
+              </label>
+              <label className="grid gap-1 text-sm font-semibold text-white">
+                Client Secret
+                <input className={`${darkField} font-numeric`} type={show ? "text" : "password"} autoComplete="off" value={clientSecret} onChange={(event) => setClientSecret(event.target.value)} />
+              </label>
+              <label className="grid gap-1 text-sm font-semibold text-white">
+                Client Context
+                <input className={`${darkField} font-numeric`} type={show ? "text" : "password"} autoComplete="off" value={clientContext} onChange={(event) => setClientContext(event.target.value)} />
+              </label>
+            </>
+          ) : choice === "pathao" ? (
             <>
               <ol className="grid list-decimal gap-1 pl-5 text-sm leading-6 text-[#CBD5E1]">
                 <li>{tr("merchant.pathao.com-এ লগইন করুন।", "Log in at merchant.pathao.com.")}</li>
@@ -378,7 +410,7 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
             <button
               type="button"
               className="inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold text-white disabled:opacity-60"
-              style={{ background: choice === "pathao" ? PATHAO_COLOR : STEADFAST_COLOR }}
+              style={{ background: courierColor(choice) }}
               disabled={busy !== "" || !formReady}
               onClick={() => void connect()}
             >
@@ -405,7 +437,13 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
               "Without it, statuses still update every so often while the panel is open. With it, deliveries and returns arrive the moment they happen, with a phone notification.",
             )}
           </p>
-          {provider === "pathao" ? (
+          {provider === "carrybee" ? (
+            <ol className="mt-2 grid list-decimal gap-1 pl-5 text-sm leading-6 text-[#CBD5E1]">
+              <li>{tr("Carrybee প্যানেলে সেটিংস → Webhook-এ যান।", "In Carrybee, open Settings → Webhook.")}</li>
+              <li>{tr("Webhook URL-এ নিচের লিংক, আর Secret-এ নিচের টোকেন বসান।", "Paste the link below as the Webhook URL and the token as the Secret.")}</li>
+              <li>{tr("Save চাপুন। Carrybee একবার যাচাই করে নেবে, তারপর চালু হবে।", "Press Save. Carrybee checks it once, then it turns on.")}</li>
+            </ol>
+          ) : provider === "pathao" ? (
             <ol className="mt-2 grid list-decimal gap-1 pl-5 text-sm leading-6 text-[#CBD5E1]">
               <li>{tr("Pathao প্যানেলে Developer's API → Webhook Integration-এ যান।", "In Pathao, open Developer's API → Webhook Integration.")}</li>
               <li>{tr("Callback URL-এ নিচের লিংক, আর Secret-এ নিচের টোকেন বসান।", "Paste the link below as the Callback URL and the token as the Secret.")}</li>
@@ -420,7 +458,7 @@ export function CourierCard({ onOpenLeads }: { onOpenLeads?: () => void }) {
           )}
           <div className="mt-3 grid gap-3">
             <CopyField label="Callback URL" value={settings.webhookUrl} />
-            <CopyField label={provider === "pathao" ? "Secret" : "Auth Token"} value={settings.webhookToken} />
+            <CopyField label={provider === "steadfast" ? "Auth Token" : "Secret"} value={settings.webhookToken} />
           </div>
         </details>
       ) : null}

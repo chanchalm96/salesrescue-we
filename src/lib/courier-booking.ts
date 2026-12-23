@@ -6,6 +6,15 @@ import { HttpError, timingSafeStringEqual } from "@/lib/http";
 import { findLead, PLACED_STATUS_SQL, type LeadRecord } from "@/lib/leads";
 import { normalizeBdPhone } from "@/lib/phone";
 import { DELIVERY_ISSUE_STATUSES, newTrackToken, notifyDeliveryIssue, notifyParcelSent } from "@/lib/parcel-notify";
+import {
+  CarrybeeError,
+  carrybeeCities,
+  carrybeeCreateOrder,
+  carrybeeOrderStatus,
+  carrybeeStores,
+  carrybeeZones,
+  type CarrybeeKeys,
+} from "@/lib/carrybee";
 import { pushToStore } from "@/lib/push";
 import {
   PathaoError,
@@ -30,7 +39,7 @@ import type { StoreRecord } from "@/lib/stores";
 import { NOT_WOO_SENT_SQL, wooStatusSent } from "@/lib/woo-status";
 
 /**
- * Booking a lead's parcel with the shop's own courier account (Steadfast or Pathao, one at a time).
+ * Booking a lead's parcel with the shop's own courier account (Steadfast, Pathao or Carrybee, one at a time).
  *
  * The shop's keys are stored encrypted. A lead is "claimed" (courier_status = 'booking') before the
  * courier is called, so two clicks can't book it twice; the invoice is derived from the lead id, so
@@ -50,24 +59,28 @@ export const SENT_ELSEWHERE = "sent_elsewhere";
 /** Steadfast statuses after which the parcel no longer moves. */
 export const FINAL_COURIER_STATUSES = new Set(["delivered", "partial_delivered", "cancelled"]);
 
-export type CourierProvider = "steadfast" | "pathao";
+export type CourierProvider = "steadfast" | "pathao" | "carrybee";
 
-export const COURIER_NAMES: Record<CourierProvider, string> = { steadfast: "Steadfast", pathao: "Pathao" };
+export const COURIER_NAMES: Record<CourierProvider, string> = { steadfast: "Steadfast", pathao: "Pathao", carrybee: "Carrybee" };
 
 export function courierName(provider: string | null | undefined): string {
-  return provider === "pathao" ? "Pathao" : "Steadfast";
+  return provider === "pathao" ? "Pathao" : provider === "carrybee" ? "Carrybee" : "Steadfast";
 }
 
 type CourierRow = {
   provider: CourierProvider | null;
   keys: SteadfastKeys | null;
   pathao: PathaoKeys | null;
+  carrybee: CarrybeeKeys | null;
   webhookToken: string | null;
 };
 
+/** A pickup store from either courier that has them, with the id as text (Carrybee's ids are text). */
+export type CourierStore = { id: string; name: string; address: string; active: boolean; isDefault: boolean };
+
 /** Either courier's error type, so callers can tell "wrong keys" from "courier down". */
-function isCourierError(error: unknown): error is SteadfastError | PathaoError {
-  return error instanceof SteadfastError || error instanceof PathaoError;
+function isCourierError(error: unknown): error is SteadfastError | PathaoError | CarrybeeError {
+  return error instanceof SteadfastError || error instanceof PathaoError || error instanceof CarrybeeError;
 }
 
 async function loadCourier(storeId: string): Promise<CourierRow> {
@@ -77,14 +90,25 @@ async function loadCourier(storeId: string): Promise<CourierRow> {
   )) as Record<string, unknown>[];
   const row = rows[0] ?? {};
   const rawProvider = (row.courier_booking_provider as string | null) ?? null;
-  const provider: CourierProvider | null = rawProvider === "steadfast" || rawProvider === "pathao" ? rawProvider : null;
+  const provider: CourierProvider | null =
+    rawProvider === "steadfast" || rawProvider === "pathao" || rawProvider === "carrybee" ? rawProvider : null;
   let keys: SteadfastKeys | null = null;
   let pathao: PathaoKeys | null = null;
+  let carrybee: CarrybeeKeys | null = null;
   const opened = unseal(row.courier_booking_keys as string | null, KEYS_PURPOSE);
   if (opened) {
     try {
-      const parsed = JSON.parse(opened) as Partial<SteadfastKeys & PathaoKeys>;
-      if (provider === "pathao") {
+      const parsed = JSON.parse(opened) as Partial<SteadfastKeys & PathaoKeys> & Partial<Omit<CarrybeeKeys, "storeId">> & { storeId?: unknown };
+      if (provider === "carrybee") {
+        if (parsed.clientId && parsed.clientSecret && parsed.clientContext) {
+          carrybee = {
+            clientId: parsed.clientId,
+            clientSecret: parsed.clientSecret,
+            clientContext: parsed.clientContext,
+            storeId: typeof parsed.storeId === "string" && parsed.storeId ? parsed.storeId : null,
+          };
+        }
+      } else if (provider === "pathao") {
         if (parsed.clientId && parsed.clientSecret && parsed.username && parsed.password) {
           pathao = {
             clientId: parsed.clientId,
@@ -100,12 +124,14 @@ async function loadCourier(storeId: string): Promise<CourierRow> {
     } catch {
       keys = null;
       pathao = null;
+      carrybee = null;
     }
   }
   return {
     provider,
     keys,
     pathao,
+    carrybee,
     webhookToken: unseal(row.courier_webhook_token as string | null, TOKEN_PURPOSE),
   };
 }
@@ -122,11 +148,17 @@ export type CourierSettingsView = {
   pathaoStores: PathaoStore[] | null;
   pathaoStoreId: number | null;
   pathaoStoresError: string | null;
+  /** Pathao or Carrybee: the account's pickup stores (when asked for) and the one parcels go from. */
+  stores: CourierStore[] | null;
+  storeId: string | null;
+  storesError: string | null;
   usernameHint: string | null;
 };
 
 function connectedKeys(courier: CourierRow): boolean {
-  return courier.provider === "pathao" ? Boolean(courier.pathao) : courier.provider === "steadfast" ? Boolean(courier.keys) : false;
+  if (courier.provider === "pathao") return Boolean(courier.pathao);
+  if (courier.provider === "carrybee") return Boolean(courier.carrybee);
+  return courier.provider === "steadfast" ? Boolean(courier.keys) : false;
 }
 
 function hint(value: string): string {
@@ -154,7 +186,17 @@ export async function courierSettings(storeId: string, origin: string, withBalan
       storesError = error instanceof Error ? error.message : "Pathao-র স্টোর আনা যায়নি।";
     }
   }
-  const path = courier.provider === "pathao" ? "pathao" : "steadfast";
+  let cbStores: CourierStore[] | null = null;
+  let cbError: string | null = null;
+  if (connected && withBalance && courier.provider === "carrybee" && courier.carrybee) {
+    try {
+      cbStores = await carrybeeStores(courier.carrybee);
+    } catch (error) {
+      cbError = error instanceof Error ? error.message : "Carrybee-র স্টোর আনা যায়নি।";
+    }
+  }
+  const path = courier.provider === "pathao" ? "pathao" : courier.provider === "carrybee" ? "carrybee" : "steadfast";
+  const isCarrybee = courier.provider === "carrybee";
   return {
     provider: connected ? courier.provider : null,
     connected,
@@ -166,7 +208,10 @@ export async function courierSettings(storeId: string, origin: string, withBalan
     pathaoStores: stores,
     pathaoStoreId: courier.pathao?.storeId ?? null,
     pathaoStoresError: storesError,
-    usernameHint: courier.pathao ? hint(courier.pathao.username) : null,
+    stores: isCarrybee ? cbStores : stores ? stores.map((store) => ({ ...store, id: String(store.id) })) : null,
+    storeId: isCarrybee ? (courier.carrybee?.storeId ?? null) : courier.pathao?.storeId ? String(courier.pathao.storeId) : null,
+    storesError: isCarrybee ? cbError : storesError,
+    usernameHint: courier.pathao ? hint(courier.pathao.username) : courier.carrybee ? hint(courier.carrybee.clientId) : null,
   };
 }
 
@@ -232,9 +277,17 @@ export async function setPathaoStore(storeId: string, pathaoStoreId: number): Pr
   ]);
 }
 
-/** Pathao's cities, or a city's zones, for the booking form's optional pickers. */
+/** Pathao's or Carrybee's cities, or a city's zones, for the booking form's optional pickers. */
 export async function pathaoPlaces(storeId: string, cityId?: number | null): Promise<PathaoPlace[]> {
   const courier = await loadCourier(storeId);
+  if (courier.provider === "carrybee" && courier.carrybee) {
+    try {
+      return cityId ? await carrybeeZones(courier.carrybee, cityId) : await carrybeeCities(courier.carrybee);
+    } catch (error) {
+      if (error instanceof CarrybeeError) throw new HttpError(error.auth ? 400 : 502, error.message);
+      throw error;
+    }
+  }
   if (courier.provider !== "pathao" || !courier.pathao) throw new HttpError(400, "Pathao যুক্ত নেই।");
   try {
     return cityId ? await pathaoZones(courier.pathao, cityId) : await pathaoCities(courier.pathao);
@@ -242,6 +295,53 @@ export async function pathaoPlaces(storeId: string, cityId?: number | null): Pro
     if (error instanceof PathaoError) throw new HttpError(error.auth ? 400 : 502, error.message);
     throw error;
   }
+}
+
+/**
+ * Checks the Carrybee keys first, so a typo is caught here. Picks the pickup store the shop chose,
+ * else Carrybee's default pickup store, else the first active one.
+ */
+export async function connectCarrybee(storeId: string, keys: CarrybeeKeys): Promise<CourierStore[]> {
+  let stores: CourierStore[];
+  try {
+    stores = await carrybeeStores(keys);
+  } catch (error) {
+    if (error instanceof CarrybeeError) throw new HttpError(400, error.message);
+    throw error;
+  }
+  const active = stores.filter((store) => store.active);
+  if (!active.length) throw new HttpError(400, "Carrybee অ্যাকাউন্টে কোনো চালু স্টোর নেই। আগে Carrybee প্যানেলে একটা স্টোর বানান।");
+  const chosen = active.find((store) => store.id === keys.storeId) ?? active.find((store) => store.isDefault) ?? active[0];
+  const current = await loadCourier(storeId);
+  const token = current.webhookToken ?? randomBytes(24).toString("hex");
+  await getSql().query(
+    `UPDATE stores SET courier_booking_provider = 'carrybee', courier_booking_keys = $2, courier_webhook_token = $3 WHERE id = $1`,
+    [storeId, seal(JSON.stringify({ ...keys, storeId: chosen.id }), KEYS_PURPOSE), seal(token, TOKEN_PURPOSE)],
+  );
+  return stores;
+}
+
+/** Changes which Pathao or Carrybee pickup store parcels are booked from. */
+export async function setCourierStore(storeId: string, pickupId: string): Promise<void> {
+  const courier = await loadCourier(storeId);
+  if (courier.provider === "pathao") {
+    const id = Number(pickupId);
+    if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, "একটা স্টোর বাছাই করুন।");
+    return setPathaoStore(storeId, id);
+  }
+  if (courier.provider !== "carrybee" || !courier.carrybee) throw new HttpError(400, "Pathao বা Carrybee যুক্ত নেই।");
+  let stores: CourierStore[];
+  try {
+    stores = await carrybeeStores(courier.carrybee);
+  } catch (error) {
+    if (error instanceof CarrybeeError) throw new HttpError(400, error.message);
+    throw error;
+  }
+  if (!stores.some((store) => store.id === pickupId && store.active)) throw new HttpError(400, "এই স্টোরটা Carrybee-তে চালু নেই।");
+  await getSql().query(`UPDATE stores SET courier_booking_keys = $2 WHERE id = $1`, [
+    storeId,
+    seal(JSON.stringify({ ...courier.carrybee, storeId: pickupId }), KEYS_PURPOSE),
+  ]);
 }
 
 export async function disconnectCourier(storeId: string): Promise<void> {
@@ -277,7 +377,7 @@ export type BookingInput = {
   address?: string;
   cod?: number;
   note?: string | null;
-  /** Pathao only, optional: Pathao works out the city and zone from the address when these are left out. */
+  /** Pathao or Carrybee, optional: the courier works out the city and zone from the address when these are left out. */
   cityId?: number | null;
   zoneId?: number | null;
 };
@@ -285,7 +385,7 @@ export type BookingInput = {
 export async function bookLeadCourier(store: StoreRecord, leadId: string, input: BookingInput = {}): Promise<LeadRecord | null> {
   const courier = await loadCourier(store.id);
   if (!courier.provider || !connectedKeys(courier)) {
-    throw new HttpError(400, "কুরিয়ার অ্যাকাউন্ট যুক্ত নেই। কানেকশন হাবে Steadfast বা Pathao যুক্ত করুন।");
+    throw new HttpError(400, "কুরিয়ার অ্যাকাউন্ট যুক্ত নেই। কানেকশন হাবে Steadfast, Pathao বা Carrybee যুক্ত করুন।");
   }
   const provider = courier.provider;
   const lead = await findLead(store.id, leadId);
@@ -314,10 +414,28 @@ export async function bookLeadCourier(store: StoreRecord, leadId: string, input:
   if (!claimed.length) throw new HttpError(409, "এই লিড এখন কুরিয়ারে পাঠানো হচ্ছে। একটু পর রিফ্রেশ করুন।");
 
   try {
+    const items = lead.cartItems;
+    const description = (lead.productSummary ?? items.map((item) => `${item.name} x${item.qty}`).join(", ")) || null;
+    const quantity = items.reduce((sum, item) => sum + item.qty, 0) || 1;
     const parcel =
-      provider === "pathao" && courier.pathao
+      provider === "carrybee" && courier.carrybee
         ? await (async () => {
-            const items = lead.cartItems;
+            const booked = await carrybeeCreateOrder(courier.carrybee!, {
+              merchantOrderId: courierInvoice(lead.id),
+              name,
+              phone,
+              address,
+              cod,
+              note,
+              description,
+              quantity,
+              cityId: input.cityId ?? null,
+              zoneId: input.zoneId ?? null,
+            });
+            return { consignmentId: booked.consignmentId, trackingCode: booked.consignmentId, status: booked.status, charge: booked.deliveryFee };
+          })()
+        : provider === "pathao" && courier.pathao
+        ? await (async () => {
             const booked = await pathaoCreateOrder(courier.pathao!, {
               merchantOrderId: courierInvoice(lead.id),
               name,
@@ -325,8 +443,8 @@ export async function bookLeadCourier(store: StoreRecord, leadId: string, input:
               address,
               cod,
               note,
-              description: (lead.productSummary ?? items.map((item) => `${item.name} x${item.qty}`).join(", ")) || null,
-              quantity: items.reduce((sum, item) => sum + item.qty, 0) || 1,
+              description,
+              quantity,
               cityId: input.cityId ?? null,
               zoneId: input.zoneId ?? null,
             });
@@ -397,7 +515,7 @@ export async function bookConfirmedLeads(store: StoreRecord): Promise<{ results:
       results.push({ id: String(row.id), ok: false, error: text });
       // Wrong keys or the courier down: the rest would fail the same way.
       if (error instanceof HttpError && error.status !== 400) break;
-      if (/API Key|Secret Key|Client ID|অনুমতি দেয়নি|পৌঁছানো যায়নি|কোন স্টোর/.test(text)) break;
+      if (/API Key|Secret Key|Client ID|Client Context|অনুমতি দেয়নি|পৌঁছানো যায়নি|কোন স্টোর/.test(text)) break;
     }
   }
   return { results, remaining: Math.max(0, rows.length - batch.length) };
@@ -506,6 +624,7 @@ export async function storeWebhookToken(storeId: string): Promise<string | null>
 
 function parcelStatus(courier: CourierRow, consignmentId: string): Promise<string | null> {
   if (courier.provider === "pathao" && courier.pathao) return pathaoOrderStatus(courier.pathao, consignmentId);
+  if (courier.provider === "carrybee" && courier.carrybee) return carrybeeOrderStatus(courier.carrybee, consignmentId);
   if (courier.provider === "steadfast" && courier.keys) return steadfastStatus(courier.keys, consignmentId);
   return Promise.resolve(null);
 }

@@ -127,13 +127,13 @@ export const CALL_LABEL = labels({
 });
 
 export function courierName(provider: string | null | undefined): string {
-  return provider === "pathao" ? "Pathao" : "Steadfast";
+  return provider === "pathao" ? "Pathao" : provider === "carrybee" ? "Carrybee" : "Steadfast";
 }
 
 export function courierTrackUrl(code: string, provider: string | null | undefined): string {
-  return provider === "pathao"
-    ? `https://merchant.pathao.com/tracking?consignment_id=${encodeURIComponent(code)}`
-    : `https://steadfast.com.bd/t/${encodeURIComponent(code)}`;
+  if (provider === "pathao") return `https://merchant.pathao.com/tracking?consignment_id=${encodeURIComponent(code)}`;
+  if (provider === "carrybee") return `https://carrybee.com/track?id=${encodeURIComponent(code)}`;
+  return `https://steadfast.com.bd/t/${encodeURIComponent(code)}`;
 }
 
 export function courierLabel(status: string | null | undefined, provider?: string | null): { text: string; tone: "green" | "amber" | "red" | "blue" } {

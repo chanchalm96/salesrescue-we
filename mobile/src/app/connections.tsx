@@ -23,6 +23,9 @@ type Courier = {
   pathaoStores?: { id: number; name: string; address: string; active: boolean }[] | null;
   pathaoStoreId?: number | null;
   pathaoStoresError?: string | null;
+  stores?: { id: string; name: string; address: string; active: boolean }[] | null;
+  storeId?: string | null;
+  storesError?: string | null;
   waiting: number;
   parcelSms: boolean;
   ndrSms: boolean;
@@ -37,13 +40,18 @@ async function copy(text: string, what: string) {
   Alert.alert(tr("কপি হয়েছে", "Copied"), what);
 }
 
+function courierName(provider: string | null | undefined): string {
+  return provider === "pathao" ? "Pathao" : provider === "carrybee" ? "Carrybee" : "Steadfast";
+}
+
 export default function Connections() {
   const { store, refresh } = useSession();
   const [courier, setCourier] = useState<Courier | null>(null);
   const [messenger, setMessenger] = useState<Messenger | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [secret, setSecret] = useState("");
-  const [choice, setChoice] = useState<"steadfast" | "pathao">("steadfast");
+  const [choice, setChoice] = useState<"steadfast" | "pathao" | "carrybee">("steadfast");
+  const [cContext, setCContext] = useState("");
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [pUser, setPUser] = useState("");
@@ -77,7 +85,9 @@ export default function Connections() {
       const body =
         choice === "pathao"
           ? { action: "pathao", clientId: clientId.trim(), clientSecret: clientSecret.trim(), username: pUser.trim(), password: pPass }
-          : { apiKey, secretKey: secret };
+          : choice === "carrybee"
+            ? { action: "carrybee", clientId: clientId.trim(), clientSecret: clientSecret.trim(), clientContext: cContext.trim() }
+            : { apiKey, secretKey: secret };
       const next = await api<Courier>("/api/dashboard/courier", { body });
       setCourier(next);
       setApiKey("");
@@ -85,8 +95,9 @@ export default function Connections() {
       setClientId("");
       setClientSecret("");
       setPPass("");
+      setCContext("");
       void refresh();
-      const c = choice === "pathao" ? "Pathao" : "Steadfast";
+      const c = courierName(choice);
       Alert.alert(tr("যুক্ত হয়েছে", "Connected"), tr(`${c} অ্যাকাউন্ট যুক্ত হয়েছে। এখন অর্ডার থেকেই পার্সেল পাঠাতে পারবেন।`, `${c} is connected. You can now send parcels right from an order.`));
     } catch (e) {
       Alert.alert(tr("যুক্ত হয়নি", "Not connected"), errorText(e));
@@ -96,7 +107,7 @@ export default function Connections() {
   }
 
   function disconnectCourier() {
-    const c = courier?.provider === "pathao" ? "Pathao" : "Steadfast";
+    const c = courierName(courier?.provider);
     Alert.alert(tr(`${c} বিচ্ছিন্ন করবেন?`, `Disconnect ${c}?`), tr("আগের পার্সেলের তথ্য থাকবে, তবে নতুন পার্সেল পাঠানো যাবে না।", "Past parcel data stays, but new parcels can't be sent."), [
       { text: tr("না", "No"), style: "cancel" },
       {
@@ -114,10 +125,10 @@ export default function Connections() {
     ]);
   }
 
-  async function chooseStore(id: number) {
+  async function chooseStore(id: string) {
     setBusy("store");
     try {
-      setCourier(await api<Courier>("/api/dashboard/courier", { body: { action: "pathao-store", pathaoStoreId: id } }));
+      setCourier(await api<Courier>("/api/dashboard/courier", { body: { action: "pickup-store", storeId: id } }));
     } catch (e) {
       Alert.alert(tr("হয়নি", "Failed"), errorText(e));
     } finally {
@@ -222,28 +233,28 @@ export default function Connections() {
           <Header
             icon="cube"
             color={colors.brand}
-            title={courier?.connected ? tr(`${courier.provider === "pathao" ? "Pathao" : "Steadfast"} কুরিয়ার`, `${courier.provider === "pathao" ? "Pathao" : "Steadfast"} courier`) : tr("কুরিয়ার বুকিং", "Courier booking")}
+            title={courier?.connected ? tr(`${courierName(courier.provider)} কুরিয়ার`, `${courierName(courier.provider)} courier`) : tr("কুরিয়ার বুকিং", "Courier booking")}
             on={courier?.connected}
           />
           {courier?.connected ? (
             <>
               <Text style={styles.muted}>
-                {courier.provider === "pathao" ? courier.usernameHint ?? "" : `API key ${courier.apiKeyHint ?? ""}`}
+                {courier.provider === "steadfast" ? `API key ${courier.apiKeyHint ?? ""}` : (courier.usernameHint ?? "")}
                 {courier.balance !== null ? ` · ${tr("ব্যালান্স", "Balance")} ${taka(courier.balance)}` : ""}
               </Text>
-              {courier.provider === "pathao" && (courier.pathaoStores ?? []).filter((x) => x.active).length > 1 ? (
+              {(courier.stores ?? []).filter((x) => x.active).length > 1 ? (
                 <>
                   <Text style={styles.label}>{tr("কোন স্টোর থেকে পার্সেল যাবে", "Pickup store for parcels")}</Text>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                    {(courier.pathaoStores ?? [])
+                    {(courier.stores ?? [])
                       .filter((x) => x.active)
                       .map((x) => (
-                        <Chip key={x.id} label={x.name} active={courier.pathaoStoreId === x.id} onPress={() => void chooseStore(x.id)} />
+                        <Chip key={x.id} label={x.name} active={courier.storeId === x.id} onPress={() => void chooseStore(x.id)} />
                       ))}
                   </View>
                 </>
               ) : null}
-              {courier.pathaoStoresError ? <Text style={styles.warn}>{courier.pathaoStoresError}</Text> : null}
+              {courier.storesError ?? courier.pathaoStoresError ? <Text style={styles.warn}>{errorText(new Error(String(courier.storesError ?? courier.pathaoStoresError)))}</Text> : null}
               {courier.waiting > 0 ? (
                 <Pressable onPress={() => router.push("/parcels")} style={styles.notice}>
                   <Ionicons name="time" size={18} color={colors.amber} />
@@ -258,12 +269,14 @@ export default function Connections() {
               <View style={styles.divider} />
               <Text style={styles.label}>{tr("ডেলিভারি আপডেট নিজে থেকে পেতে", "To get delivery updates by themselves")}</Text>
               <Text style={styles.muted}>
-                {courier.provider === "pathao"
+                {courier.provider === "carrybee"
+                  ? tr("Carrybee প্যানেল → Settings → Webhook-এ এই দুটো বসান। Save করলে Carrybee একবার যাচাই করে চালু করবে:", "Put these two in Carrybee panel → Settings → Webhook. On Save, Carrybee checks it once and turns it on:")
+                  : courier.provider === "pathao"
                   ? tr("Pathao প্যানেল → Developer's API → Webhook Integration-এ এই দুটো বসান, সব ইভেন্ট চালু রাখুন:", "Put these two in Pathao panel → Developer's API → Webhook Integration, with all events on:")
                   : tr("Steadfast প্যানেল → Settings → Webhook-এ এই দুটো বসান:", "Put these two in Steadfast panel → Settings → Webhook:")}
               </Text>
               <CopyRow label="Callback URL" value={courier.webhookUrl} />
-              {courier.webhookToken ? <CopyRow label={courier.provider === "pathao" ? "Secret" : "Auth token"} value={courier.webhookToken} secret /> : null}
+              {courier.webhookToken ? <CopyRow label={courier.provider === "steadfast" ? "Auth token" : "Secret"} value={courier.webhookToken} secret /> : null}
               <Button label={tr("বিচ্ছিন্ন করুন", "Disconnect")} tone="soft" small onPress={disconnectCourier} />
             </>
           ) : (
@@ -271,8 +284,31 @@ export default function Connections() {
               <View style={{ flexDirection: "row", gap: 8 }}>
                 <Chip label="Steadfast" active={choice === "steadfast"} onPress={() => setChoice("steadfast")} />
                 <Chip label="Pathao" active={choice === "pathao"} onPress={() => setChoice("pathao")} />
+                <Chip label="Carrybee" active={choice === "carrybee"} onPress={() => setChoice("carrybee")} />
               </View>
-              {choice === "pathao" ? (
+              {choice === "carrybee" ? (
+                <>
+                  <Text style={styles.muted}>
+                    {tr(
+                      "merchant.carrybee.com-এ সেটিংস বা Developer API থেকে Client ID, Client Secret আর Client Context দিন। না পেলে Carrybee সাপোর্টকে API চালু করতে বলুন।",
+                      "From merchant.carrybee.com → Settings or Developer API, enter the Client ID, Client Secret and Client Context. If missing, ask Carrybee support to turn on API access.",
+                    )}
+                  </Text>
+                  <View style={styles.inputRow}>
+                    <TextInput value={clientId} onChangeText={setClientId} placeholder="Client ID" placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} style={styles.inputFlex} />
+                  </View>
+                  <View style={styles.inputRow}>
+                    <TextInput value={clientSecret} onChangeText={setClientSecret} placeholder="Client Secret" placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} secureTextEntry={!showKey} style={styles.inputFlex} />
+                  </View>
+                  <View style={styles.inputRow}>
+                    <TextInput value={cContext} onChangeText={setCContext} placeholder="Client Context" placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} secureTextEntry={!showKey} style={styles.inputFlex} />
+                    <Pressable onPress={() => setShowKey(!showKey)} hitSlop={8}>
+                      <Ionicons name={showKey ? "eye-off" : "eye"} size={20} color={colors.muted} />
+                    </Pressable>
+                  </View>
+                  <Button label={tr("Carrybee যুক্ত করুন", "Connect Carrybee")} icon="link" onPress={connectCourier} loading={busy === "courier"} disabled={!clientId.trim() || !clientSecret.trim() || !cContext.trim()} />
+                </>
+              ) : choice === "pathao" ? (
                 <>
                   <Text style={styles.muted}>
                     {tr(

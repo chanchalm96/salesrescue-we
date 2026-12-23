@@ -92,7 +92,7 @@ export function Pricing() {
                 <Bullet on>{t("অসম্পূর্ণ অর্ডারে অটো বাংলা SMS", "Automatic Bangla SMS on abandoned orders")}</Bullet>
                 <Bullet on>{t("আংশিক COD ও ব্লকলিস্ট", "Partial COD and blocklist")}</Bullet>
                 <Bullet on>{t("কল ট্র্যাকিং, কলব্যাক রিমাইন্ডার ও WhatsApp টেমপ্লেট", "Call tracking, callback reminders and WhatsApp templates")}</Bullet>
-                <Bullet on>{t("Steadfast বা Pathao-তে অটো পার্সেল বুকিং, লেবেল প্রিন্ট ও ডেলিভারি ট্র্যাকিং", "Automatic Steadfast or Pathao booking, label printing and delivery tracking")}</Bullet>
+                <Bullet on>{t("Steadfast, Pathao বা Carrybee-তে অটো পার্সেল বুকিং, লেবেল প্রিন্ট ও ডেলিভারি ট্র্যাকিং", "Automatic Steadfast, Pathao or Carrybee booking, label printing and delivery tracking")}</Bullet>
                 <Bullet on>{t("নতুন বা ঝুঁকির নম্বরে SMS কোড দিয়ে যাচাই", "SMS code check for new or risky numbers")}</Bullet>
                 <Bullet on>{t("COD টাকার হিসাব, পেমেন্টের খাতা ও মাসের আসল লাভ", "COD money tracking, payout record and real monthly profit")}</Bullet>
                 <Bullet on>{t("Android অ্যাপ, নতুন অর্ডারে সাথে সাথে নোটিফিকেশন", "Android app with instant new-order notifications")}</Bullet>

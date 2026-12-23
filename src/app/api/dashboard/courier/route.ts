@@ -1,11 +1,11 @@
 import { connection } from "next/server";
 import { audit } from "@/lib/audit";
 import { requireStore } from "@/lib/auth";
-import { confirmedWaiting, connectPathao, connectSteadfast, courierSettings, disconnectCourier, pathaoPlaces, setPathaoStore } from "@/lib/courier-booking";
+import { confirmedWaiting, connectCarrybee, connectPathao, connectSteadfast, courierSettings, disconnectCourier, pathaoPlaces, setCourierStore } from "@/lib/courier-booking";
 import { appOrigin, HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { parcelPrefs, saveParcelPrefs } from "@/lib/parcel-notify";
 
-/** The shop's courier account for booking parcels (Steadfast or Pathao). ?places=1[&city=ID] lists Pathao cities/zones. */
+/** The shop's courier account for booking parcels (Steadfast, Pathao or Carrybee). ?places=1[&city=ID] lists Pathao/Carrybee cities/zones. */
 export async function GET(request: Request) {
   await connection();
   try {
@@ -44,10 +44,19 @@ export async function POST(request: Request) {
     if (action === "disconnect") {
       await disconnectCourier(store.id);
       await audit({ actor: { type: "store", id: store.id, label: store.name }, action: "courier.disconnect", storeId: store.id }).catch(() => undefined);
-    } else if (action === "pathao-store") {
-      const id = Number(body.pathaoStoreId);
-      if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, "একটা স্টোর বাছাই করুন।");
-      await setPathaoStore(store.id, id);
+    } else if (action === "pathao-store" || action === "pickup-store") {
+      const id = textField(body.storeId ?? (body.pathaoStoreId === undefined ? "" : String(body.pathaoStoreId)), 60).trim();
+      if (!id) throw new HttpError(400, "একটা স্টোর বাছাই করুন।");
+      await setCourierStore(store.id, id);
+    } else if (action === "carrybee") {
+      const clientId = textField(body.clientId, 200).trim();
+      const clientSecret = textField(body.clientSecret, 300).trim();
+      const clientContext = textField(body.clientContext, 300).trim();
+      if (!clientId || !clientSecret || !clientContext) {
+        throw new HttpError(400, "Carrybee-র Client ID, Client Secret আর Client Context তিনটাই দিন।");
+      }
+      await connectCarrybee(store.id, { clientId, clientSecret, clientContext, storeId: null });
+      await audit({ actor: { type: "store", id: store.id, label: store.name }, action: "courier.connect", storeId: store.id, details: { provider: "carrybee" } }).catch(() => undefined);
     } else if (action === "pathao") {
       const clientId = textField(body.clientId, 200).trim();
       const clientSecret = textField(body.clientSecret, 300).trim();

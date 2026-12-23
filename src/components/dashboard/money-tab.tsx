@@ -131,8 +131,8 @@ export function MoneyTab({ onConnections }: { onConnections: () => void }) {
               <p className="font-semibold text-white">{tr("COD টাকার হিসাব নিজে থেকে হবে", "Your COD money, counted for you")}</p>
               <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
                 {tr(
-                  "Steadfast বা Pathao অ্যাকাউন্ট যুক্ত করে লিড থেকে পার্সেল পাঠালে এখানে দেখবেন কুরিয়ারের কাছে আপনার কত টাকা জমা, কত পার্সেল পথে আছে, ফেরতে কত খরচ হলো আর মাস শেষে আসল লাভ কত।",
-                  "Connect Steadfast or Pathao and send parcels from your leads. You'll see how much money the courier is holding, what's on the way, what returns cost, and your real profit each month.",
+                  "Steadfast, Pathao বা Carrybee অ্যাকাউন্ট যুক্ত করে লিড থেকে পার্সেল পাঠালে এখানে দেখবেন কুরিয়ারের কাছে আপনার কত টাকা জমা, কত পার্সেল পথে আছে, ফেরতে কত খরচ হলো আর মাস শেষে আসল লাভ কত।",
+                  "Connect Steadfast, Pathao or Carrybee and send parcels from your leads. You'll see how much money the courier is holding, what's on the way, what returns cost, and your real profit each month.",
                 )}
               </p>
               <button type="button" className={`${quietBtn} mt-3`} onClick={onConnections}>

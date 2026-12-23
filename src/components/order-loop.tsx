@@ -30,8 +30,8 @@ const STEPS = [
     icon: Truck,
     title: "কুরিয়ার বুকিং",
     titleEn: "Courier booking",
-    body: "কনফার্ম হলেই এক ক্লিকে Steadfast বা Pathao-তে পার্সেল, লেবেল প্রিন্ট।",
-    bodyEn: "Once confirmed, one click books Steadfast or Pathao and prints the label.",
+    body: "কনফার্ম হলেই এক ক্লিকে Steadfast, Pathao বা Carrybee-তে পার্সেল, লেবেল প্রিন্ট।",
+    bodyEn: "Once confirmed, one click books Steadfast, Pathao or Carrybee and prints the label.",
   },
   {
     icon: PackageCheck,

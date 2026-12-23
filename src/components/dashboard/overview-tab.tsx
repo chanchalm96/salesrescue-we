@@ -542,8 +542,8 @@ const SETUP_COPY: Record<SetupKey, { bn: string; en: string; whyBn: string; whyE
     section: "sms",
   },
   booking: {
-    bn: "Steadfast বা Pathao যুক্ত করুন",
-    en: "Connect Steadfast or Pathao",
+    bn: "Steadfast, Pathao বা Carrybee যুক্ত করুন",
+    en: "Connect Steadfast, Pathao or Carrybee",
     whyBn: "কনফার্ম অর্ডার এক ক্লিকে কুরিয়ারে, ডেলিভারির খবর নিজে থেকে।",
     whyEn: "Confirmed orders go to the courier in one click, with delivery updates.",
     tab: "connections",

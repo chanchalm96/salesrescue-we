@@ -1,3 +1,4 @@
+import { courierName } from "@/lib/leads";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -43,7 +44,7 @@ export function CourierBookSheet<L>({
   }, [visible, initial.name, initial.phone, initial.address, initial.cod]);
 
   const addressShort = address.trim().length < 8;
-  const c = provider === "pathao" ? "Pathao" : "Steadfast";
+  const c = courierName(provider);
 
   async function book() {
     setBusy(true);

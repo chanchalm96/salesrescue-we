@@ -28,7 +28,6 @@ export const errorEn: Record<string, string> = {
   "Steadfast আপনার API Key বা Secret Key গ্রহণ করেনি। কানেকশন হাবে আবার বসান।": "Steadfast didn't accept your API Key or Secret Key. Enter them again in the connections hub.",
   "Steadfast অর্ডার নিয়েছে কিনা বোঝা যায়নি। Steadfast প্যানেলে একবার দেখে নিন।": "Couldn't tell whether Steadfast took the order. Check your Steadfast panel.",
   "Steadfast-এর API Key আর Secret Key দুটোই দিন।": "Enter both the Steadfast API Key and Secret Key.",
-  "কুরিয়ার অ্যাকাউন্ট যুক্ত নেই। কানেকশন হাবে Steadfast বা Pathao যুক্ত করুন।": "No courier account is connected. Connect Steadfast or Pathao in the connections hub.",
   "Pathao-র সার্ভারে পৌঁছানো যায়নি। একটু পরে আবার চেষ্টা করুন।": "Couldn't reach Pathao. Please try again in a little while.",
   "Pathao আপনার Client ID, Client Secret, ইমেইল বা পাসওয়ার্ড গ্রহণ করেনি। কানেকশন হাবে আবার বসান।": "Pathao didn't accept your Client ID, Client Secret, email or password. Enter them again in the connections hub.",
   "Pathao আপনার অ্যাকাউন্টের অনুমতি দেয়নি। কানেকশন হাবে আবার যুক্ত করুন।": "Pathao refused access to your account. Connect it again in the connections hub.",
@@ -177,4 +176,14 @@ export const errorEn: Record<string, string> = {
   "ফ্রড চেকার এখন সেটআপ করা হচ্ছে। একটু পর আবার চেষ্টা করুন।": "The fraud checker is being set up. Try again in a little while.",
   "আজকের ৫টি ফ্রি চেক শেষ হয়ে গেছে। আনলিমিটেড চেক ও অটো ফেক-অর্ডার প্রটেকশনের জন্য ফ্রি অ্যাকাউন্ট খুলুন।":
     "Today's 5 free checks are used up. Open a free account for unlimited checks and automatic fake-order protection.",
+  "Carrybee-র সার্ভারে পৌঁছানো যায়নি। একটু পরে আবার চেষ্টা করুন।": "Couldn't reach Carrybee. Please try again shortly.",
+  "Carrybee আপনার Client ID, Client Secret বা Client Context গ্রহণ করেনি। কানেকশন হাবে আবার বসান।": "Carrybee didn't accept your Client ID, Client Secret or Client Context. Enter them again in the connections hub.",
+  "Carrybee-র কোন স্টোর থেকে পাঠাবেন সেটা কানেকশন হাবে বাছাই করুন।": "Choose the Carrybee store to send from in the connections hub.",
+  "Carrybee অর্ডার নিয়েছে কিনা বোঝা যায়নি। Carrybee প্যানেলে একবার দেখে নিন।": "Couldn't tell whether Carrybee took the order. Please check the Carrybee panel.",
+  "Carrybee অ্যাকাউন্টে কোনো চালু স্টোর নেই। আগে Carrybee প্যানেলে একটা স্টোর বানান।": "Your Carrybee account has no active store. Create one in the Carrybee panel first.",
+  "এই স্টোরটা Carrybee-তে চালু নেই।": "This store isn't active in Carrybee.",
+  "Pathao বা Carrybee যুক্ত নেই।": "Neither Pathao nor Carrybee is connected.",
+  "Carrybee-র Client ID, Client Secret আর Client Context তিনটাই দিন।": "Enter Carrybee's Client ID, Client Secret and Client Context.",
+  "Carrybee-র স্টোর আনা যায়নি।": "Couldn't load your Carrybee stores.",
+  "কুরিয়ার অ্যাকাউন্ট যুক্ত নেই। কানেকশন হাবে Steadfast, Pathao বা Carrybee যুক্ত করুন।": "No courier account is connected. Connect Steadfast, Pathao or Carrybee in the connections hub.",
 };

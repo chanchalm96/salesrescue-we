@@ -170,6 +170,7 @@ export type TrackView = {
 function courierLinkFor(provider: string | null, code: string | null): string | null {
   if (!code) return null;
   if (provider === "pathao") return `https://merchant.pathao.com/tracking?consignment_id=${encodeURIComponent(code)}`;
+  if (provider === "carrybee") return `https://carrybee.com/track?id=${encodeURIComponent(code)}`;
   return `https://steadfast.com.bd/t/${encodeURIComponent(code)}`;
 }
 
@@ -197,7 +198,7 @@ export async function loadTrack(token: string): Promise<(TrackView & { storeId: 
     status: (r.courier_status as string | null) ?? null,
     trackingCode: (r.courier_tracking_code as string | null) ?? null,
     courierLink: courierLinkFor(r.courier_provider as string | null, (r.courier_tracking_code as string | null) ?? null),
-    courierName: r.courier_provider === "pathao" ? "Pathao" : "Steadfast",
+    courierName: r.courier_provider === "pathao" ? "Pathao" : r.courier_provider === "carrybee" ? "Carrybee" : "Steadfast",
     bookedAt: r.courier_booked_at ? new Date(String(r.courier_booked_at)).toISOString() : null,
     statusAt: r.courier_status_at ? new Date(String(r.courier_status_at)).toISOString() : null,
     stale: r.stale === true,

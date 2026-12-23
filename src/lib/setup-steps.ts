@@ -19,7 +19,7 @@ export const SETUP_STEP_BN: Record<SetupStepKey, { title: string; why: string }>
     why: "অর্ডার শেষ না করা ক্রেতাকে বাংলা SMS যাবে, হারানো বিক্রি ফেরত আসবে।",
   },
   booking: {
-    title: "Steadfast বা Pathao যুক্ত করা",
+    title: "Steadfast, Pathao বা Carrybee যুক্ত করা",
     why: "কনফার্ম হওয়া অর্ডার এক ক্লিকে কুরিয়ারে যাবে, ডেলিভারির খবরও নিজে থেকে আসবে।",
   },
   advance: {

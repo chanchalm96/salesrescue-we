@@ -64,7 +64,7 @@ checks, courier booking, and COD money tracking. Customers are small shop owners
 - Risk: BDCourier ratio check, store history, smart partial COD with bKash/Nagad TrxID,
   very-risky tier rules, blacklist, duplicate blocking, optional SMS-code (OTP) check for new or
   risky numbers on the order page.
-- Courier: Steadfast or Pathao booking (single, bulk, optional auto-book on call confirm), delivery webhook,
+- Courier: Steadfast, Pathao or Carrybee booking (single, bulk, optional auto-book on call confirm), delivery webhook,
   buyer parcel SMS + tracking page, delivery-problem SMS, printable labels with Code 128 barcode.
 - Money tab: COD due, payouts/undo, monthly real profit.
 - Messenger auto lead collection (needs Meta App Review to work for all shops), Telegram weekly

@@ -9,13 +9,15 @@ import { useEffect, useRef, useState } from "react";
 
 export const STEADFAST_COLOR = "#0F9D8A";
 export const PATHAO_COLOR = "#E3194F";
+/** Carrybee's yellow, darkened so white text on it stays readable. */
+export const CARRYBEE_COLOR = "#A16207";
 
 export function courierLabel(provider: string | null | undefined): string {
-  return provider === "pathao" ? "Pathao" : "Steadfast";
+  return provider === "pathao" ? "Pathao" : provider === "carrybee" ? "Carrybee" : "Steadfast";
 }
 
 export function courierColor(provider: string | null | undefined): string {
-  return provider === "pathao" ? PATHAO_COLOR : STEADFAST_COLOR;
+  return provider === "pathao" ? PATHAO_COLOR : provider === "carrybee" ? CARRYBEE_COLOR : STEADFAST_COLOR;
 }
 
 type Tr = (bn: string, en: string) => string;
@@ -60,13 +62,24 @@ export function courierStatusBadge(status: string | null | undefined, tr: Tr, pr
 
 export function trackingUrl(code: string, provider?: string | null): string {
   if (provider === "pathao") return `https://merchant.pathao.com/tracking?consignment_id=${encodeURIComponent(code)}`;
+  if (provider === "carrybee") return `https://carrybee.com/track?id=${encodeURIComponent(code)}`;
   return `https://steadfast.com.bd/t/${encodeURIComponent(code)}`;
 }
 
 type Place = { id: number; name: string };
 
 /** Pathao only, optional: pick the city and zone yourself if Pathao can't read them from the address. */
-function PathaoPlacePicker({ cityId, zoneId, onChange }: { cityId: number | null; zoneId: number | null; onChange: (city: number | null, zone: number | null) => void }) {
+function PathaoPlacePicker({
+  cityId,
+  zoneId,
+  onChange,
+  courier = "Pathao",
+}: {
+  cityId: number | null;
+  zoneId: number | null;
+  onChange: (city: number | null, zone: number | null) => void;
+  courier?: string;
+}) {
   const { tr, message } = useI18n();
   const [open, setOpen] = useState(false);
   const [cities, setCities] = useState<Place[] | null>(null);
@@ -98,7 +111,7 @@ function PathaoPlacePicker({ cityId, zoneId, onChange }: { cityId: number | null
   return (
     <div className="grid gap-2 rounded-2xl border border-white/10 p-3">
       <p className="text-xs leading-5 text-[#94A3B8]">
-        {tr("না বাছলে Pathao ঠিকানা দেখে নিজেই শহর-এলাকা ধরে নেয়। ভুল ধরলে এখানে বাছাই করুন।", "If left empty, Pathao reads the city and zone from the address. Pick them here if it gets them wrong.")}
+        {tr(`না বাছলে ${courier} ঠিকানা দেখে নিজেই শহর-এলাকা ধরে নেয়। ভুল ধরলে এখানে বাছাই করুন।`, `If left empty, ${courier} reads the city and zone from the address. Pick them here if it gets them wrong.`)}
       </p>
       <label className="grid gap-1 text-sm font-semibold text-white">
         {tr("শহর/জেলা", "City/district")}
@@ -254,8 +267,9 @@ export function CourierBookDialog({
                 <span className="text-xs font-normal text-[#FBBF24]">{tr("ঠিকানা অসম্পূর্ণ। এলাকা, থানা আর জেলা লিখুন, নইলে পার্সেল ফেরত আসতে পারে।", "The address looks incomplete. Add area, thana and district, or the parcel may come back.")}</span>
               ) : null}
             </label>
-            {provider === "pathao" ? (
+            {provider === "pathao" || provider === "carrybee" ? (
               <PathaoPlacePicker
+                courier={c}
                 cityId={cityId}
                 zoneId={zoneId}
                 onChange={(city, zone) => {
