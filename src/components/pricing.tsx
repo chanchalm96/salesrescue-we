@@ -5,10 +5,12 @@ import { courierLimitText, FEATURE_LABELS, FEATURE_ORDER, HOMEPAGE_PLANS, leadLi
 import { useSiteLocale, useT } from "@/lib/site-prefs";
 import { card, primaryBtn, secondaryBtn } from "@/lib/ui";
 import { Check, Minus, Sparkles } from "lucide-react";
+import { useState } from "react";
 
 export function Pricing() {
   const t = useT();
   const bn = useSiteLocale() !== "en";
+  const [yearly, setYearly] = useState(false);
   return (
     <section id="pricing" className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24">
       <div className="mx-auto w-full max-w-6xl">
@@ -33,6 +35,29 @@ export function Pricing() {
           </a>
         </div>
 
+        <div className="mt-8 flex justify-center">
+          <div className="inline-flex rounded-full border border-line bg-white p-1" role="group" aria-label={t("পেমেন্টের মেয়াদ", "Billing period")}>
+            {[false, true].map((option) => (
+              <button
+                key={String(option)}
+                type="button"
+                aria-pressed={yearly === option}
+                onClick={() => setYearly(option)}
+                className={`min-h-10 rounded-full px-4 text-sm font-semibold ${yearly === option ? "bg-ink text-ivory" : "text-muted"}`}
+              >
+                {option ? (
+                  <>
+                    {t("বাৎসরিক", "Yearly")}{" "}
+                    <span className={yearly ? "text-[#6EE7B7]" : "text-emerald"}>{t("· ২ মাস ফ্রি", "· 2 months free")}</span>
+                  </>
+                ) : (
+                  t("মাসিক", "Monthly")
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="mt-8 grid items-stretch gap-6 lg:grid-cols-3">
           {HOMEPAGE_PLANS.map((plan) => (
             <article
@@ -48,8 +73,18 @@ export function Pricing() {
               <h3 className="text-xl font-semibold leading-8">{bn ? plan.nameBn : plan.nameEn}</h3>
               <p className="text-sm text-muted">{bn ? plan.taglineBn : plan.taglineEn}</p>
               <p className="mt-4">
-                <span className="font-numeric text-4xl font-semibold tracking-tight tabular-nums">৳{plan.price.toLocaleString("en-US")}</span>
+                <span className="font-numeric text-4xl font-semibold tracking-tight tabular-nums">
+                  ৳{(yearly ? Math.round((plan.price * 10) / 12) : plan.price).toLocaleString("en-US")}
+                </span>
                 <span className="text-muted"> / {t("মাস", "month")}</span>
+              </p>
+              <p className="mt-1 min-h-5 text-[13px] text-muted">
+                {yearly
+                  ? t(
+                      `বছরে একসাথে ৳${(plan.price * 10).toLocaleString("en-US")}, ৳${(plan.price * 2).toLocaleString("en-US")} সাশ্রয়`,
+                      `৳${(plan.price * 10).toLocaleString("en-US")} billed yearly, save ৳${(plan.price * 2).toLocaleString("en-US")}`,
+                    )
+                  : t("bKash বা Nagad-এ পেমেন্ট", "Pay with bKash or Nagad")}
               </p>
               <ul className="mt-6 space-y-3 text-sm leading-6">
                 <Bullet on>{leadLimitText(plan, bn)}</Bullet>
@@ -57,7 +92,7 @@ export function Pricing() {
                 <Bullet on>{t("অসম্পূর্ণ অর্ডারে অটো বাংলা SMS", "Automatic Bangla SMS on abandoned orders")}</Bullet>
                 <Bullet on>{t("আংশিক COD ও ব্লকলিস্ট", "Partial COD and blocklist")}</Bullet>
                 <Bullet on>{t("কল ট্র্যাকিং, কলব্যাক রিমাইন্ডার ও WhatsApp টেমপ্লেট", "Call tracking, callback reminders and WhatsApp templates")}</Bullet>
-                <Bullet on>{t("Steadfast-এ অটো পার্সেল বুকিং, লেবেল প্রিন্ট ও ডেলিভারি ট্র্যাকিং", "Automatic Steadfast booking, label printing and delivery tracking")}</Bullet>
+                <Bullet on>{t("Steadfast বা Pathao-তে অটো পার্সেল বুকিং, লেবেল প্রিন্ট ও ডেলিভারি ট্র্যাকিং", "Automatic Steadfast or Pathao booking, label printing and delivery tracking")}</Bullet>
                 <Bullet on>{t("নতুন বা ঝুঁকির নম্বরে SMS কোড দিয়ে যাচাই", "SMS code check for new or risky numbers")}</Bullet>
                 <Bullet on>{t("COD টাকার হিসাব, পেমেন্টের খাতা ও মাসের আসল লাভ", "COD money tracking, payout record and real monthly profit")}</Bullet>
                 <Bullet on>{t("Android অ্যাপ, নতুন অর্ডারে সাথে সাথে নোটিফিকেশন", "Android app with instant new-order notifications")}</Bullet>
@@ -78,8 +113,8 @@ export function Pricing() {
 
         <p className="mt-6 max-w-3xl text-sm leading-7 text-muted">
           {t(
-            "SMS পাঠানো হয় আপনার নিজের SMS গেটওয়ে থেকে, তাই SMS খরচ আলাদা (সাধারণত প্রতি SMS ২৫–৬০ পয়সা)। লিড সীমা শেষ হলেও লিড জমা হতে থাকবে, শুধু সেই লিডে SMS যাবে না। ১২ মাসের পেমেন্ট একসাথে করলে ২ মাস ফ্রি।",
-            "SMS goes out through your own SMS gateway, so SMS cost is separate (usually 25–60 paisa each). Past the lead limit, leads are still saved; they just get no SMS. Pay for 12 months at once and get 2 months free.",
+            "SMS পাঠানো হয় আপনার নিজের SMS গেটওয়ে থেকে, তাই SMS খরচ আলাদা (সাধারণত প্রতি SMS ২৫–৬০ পয়সা)। লিড সীমা শেষ হলেও লিড জমা হতে থাকবে, শুধু সেই লিডে SMS যাবে না। বাৎসরিক নিলে ১২ মাস চলবে ১০ মাসের দামে।",
+            "SMS goes out through your own SMS gateway, so SMS cost is separate (usually 25–60 paisa each). Past the lead limit, leads are still saved; they just get no SMS. Yearly gives you 12 months for the price of 10.",
           )}
         </p>
       </div>
