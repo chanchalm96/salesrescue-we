@@ -15,6 +15,7 @@ import {
   carrybeeZones,
   type CarrybeeKeys,
 } from "@/lib/carrybee";
+import { matchCity, matchZone, type PlaceMatch } from "@/lib/place-match";
 import { pushToStore } from "@/lib/push";
 import {
   PathaoError,
@@ -277,6 +278,39 @@ export async function setPathaoStore(storeId: string, pathaoStoreId: number): Pr
   ]);
 }
 
+/** City and zone lists change rarely: keep them for 12 hours per shop so booking stays quick. */
+const placeCache = new Map<string, { at: number; places: PathaoPlace[] }>();
+async function cachedPlaces(key: string, load: () => Promise<PathaoPlace[]>): Promise<PathaoPlace[]> {
+  const hit = placeCache.get(key);
+  if (hit && Date.now() - hit.at < 12 * 3600_000) return hit.places;
+  const places = await load();
+  if (places.length) placeCache.set(key, { at: Date.now(), places });
+  if (placeCache.size > 2000) placeCache.delete(placeCache.keys().next().value as string);
+  return places;
+}
+
+/**
+ * Pathao's or Carrybee's city and zone for an address, read from what is written ("Mirpur 10, Dhaka").
+ * Null when the shop uses another courier, the address names no district, or a list can't be fetched.
+ */
+export async function matchCourierPlace(storeId: string, address: string): Promise<PlaceMatch | null> {
+  if (!address.trim()) return null;
+  try {
+    const courier = await loadCourier(storeId);
+    const carrybee = courier.provider === "carrybee" && courier.carrybee ? courier.carrybee : null;
+    const pathao = courier.provider === "pathao" && courier.pathao ? courier.pathao : null;
+    if (!carrybee && !pathao) return null;
+    const key = `${courier.provider}:${storeId}`;
+    const cities = await cachedPlaces(`${key}:cities`, () => (carrybee ? carrybeeCities(carrybee) : pathaoCities(pathao!)));
+    const city = matchCity(address, cities);
+    if (!city) return null;
+    const zones = await cachedPlaces(`${key}:zones:${city.id}`, () => (carrybee ? carrybeeZones(carrybee, city.id) : pathaoZones(pathao!, city.id)));
+    return { city, zone: matchZone(address, city, zones) };
+  } catch {
+    return null;
+  }
+}
+
 /** Pathao's or Carrybee's cities, or a city's zones, for the booking form's optional pickers. */
 export async function pathaoPlaces(storeId: string, cityId?: number | null): Promise<PathaoPlace[]> {
   const courier = await loadCourier(storeId);
@@ -409,6 +443,17 @@ export async function bookLeadCourier(store: StoreRecord, leadId: string, input:
   if (address.length < 8) throw new HttpError(400, "পুরো ঠিকানা দিন (এলাকা, থানা, জেলা)।");
   if (!Number.isFinite(cod) || cod < 0 || cod > 500_000) throw new HttpError(400, "COD টাকার পরিমাণ ঠিক নেই।");
 
+  // Nothing picked: use the city and zone written in the address, but only when both are found.
+  let cityId = input.cityId ?? null;
+  let zoneId = input.zoneId ?? null;
+  if (!cityId && (provider === "pathao" || provider === "carrybee")) {
+    const found = await matchCourierPlace(store.id, address);
+    if (found?.zone) {
+      cityId = found.city.id;
+      zoneId = found.zone.id;
+    }
+  }
+
   const sql = getSql();
   const claimed = (await sql.query(
     `UPDATE leads SET courier_status = 'booking', courier_error = NULL, courier_provider = $3, updated_at = now()
@@ -435,8 +480,8 @@ export async function bookLeadCourier(store: StoreRecord, leadId: string, input:
               note,
               description,
               quantity,
-              cityId: input.cityId ?? null,
-              zoneId: input.zoneId ?? null,
+              cityId,
+              zoneId,
             });
             return { consignmentId: booked.consignmentId, trackingCode: booked.consignmentId, status: booked.status, charge: booked.deliveryFee };
           })()
@@ -451,8 +496,8 @@ export async function bookLeadCourier(store: StoreRecord, leadId: string, input:
               note,
               description,
               quantity,
-              cityId: input.cityId ?? null,
-              zoneId: input.zoneId ?? null,
+              cityId,
+              zoneId,
             });
             return { consignmentId: booked.consignmentId, trackingCode: booked.consignmentId, status: booked.status, charge: booked.deliveryFee };
           })()

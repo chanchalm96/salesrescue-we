@@ -113,6 +113,16 @@ function findDistrict(text: string): string | null {
  * Inside Dhaka or not, read from what the buyer wrote (district, city, address).
  * Nothing recognisable → inside Dhaka, as before (the cheaper delivery charge is the safe guess for the buyer).
  */
+/** The district (English name, as in DISTRICTS) the text names, or "Dhaka" for a Dhaka area; null if none. */
+export function districtFromText(text: string): string | null {
+  return findDistrict(text);
+}
+
+/** Every spelling we know for a district (English name first). */
+export function districtSpellings(name: string): string[] {
+  return DISTRICTS.find((names) => names[0] === name) ?? [name];
+}
+
 export function dhakaFromText(...parts: (string | null | undefined)[]): boolean {
   const district = findDistrict(parts.filter(Boolean).join(", "));
   return district === null || district === "Dhaka";

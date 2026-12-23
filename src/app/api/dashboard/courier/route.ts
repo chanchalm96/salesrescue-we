@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { audit } from "@/lib/audit";
 import { requireStore } from "@/lib/auth";
-import { confirmedWaiting, connectCarrybee, connectPathao, connectSteadfast, courierSettings, disconnectCourier, pathaoPlaces, setCourierStore } from "@/lib/courier-booking";
+import { confirmedWaiting, connectCarrybee, connectPathao, connectSteadfast, courierSettings, disconnectCourier, matchCourierPlace, pathaoPlaces, setCourierStore } from "@/lib/courier-booking";
 import { appOrigin, HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { parcelPrefs, saveParcelPrefs } from "@/lib/parcel-notify";
 
@@ -11,6 +11,9 @@ export async function GET(request: Request) {
   try {
     const store = await requireStore();
     const params = new URL(request.url).searchParams;
+    if (params.get("match") === "1") {
+      return json({ ok: true, match: await matchCourierPlace(store.id, (params.get("address") ?? "").slice(0, 500)) });
+    }
     if (params.get("places") === "1") {
       const city = Number(params.get("city") ?? 0);
       return json({ ok: true, places: await pathaoPlaces(store.id, Number.isInteger(city) && city > 0 ? city : null) });

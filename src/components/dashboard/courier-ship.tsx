@@ -194,6 +194,24 @@ export function CourierBookDialog({
   }, [onClose]);
 
   const addressShort = address.trim().length < 8;
+  const placeCourier = provider === "pathao" || provider === "carrybee";
+  const [found, setFound] = useState<{ city: Place; zone: Place | null } | null>(null);
+  const [picked, setPicked] = useState(false);
+
+  // Read the city and zone from the address (like the courier's own form), unless the owner picked them.
+  useEffect(() => {
+    if (!placeCourier || picked || address.trim().length < 4) return;
+    const timer = setTimeout(() => {
+      api<{ match: { city: Place; zone: Place | null } | null }>(`/api/dashboard/courier?match=1&address=${encodeURIComponent(address)}`)
+        .then((data) => {
+          setFound(data.match);
+          setCityId(data.match?.zone ? data.match.city.id : null);
+          setZoneId(data.match?.zone ? data.match.zone.id : null);
+        })
+        .catch(() => setFound(null));
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [address, picked, placeCourier]);
 
   async function book() {
     setPending(true);
@@ -268,12 +286,27 @@ export function CourierBookDialog({
                 <span className="text-xs font-normal text-[#FBBF24]">{tr("ঠিকানা অসম্পূর্ণ। এলাকা, থানা আর জেলা লিখুন, নইলে পার্সেল ফেরত আসতে পারে।", "The address looks incomplete. Add area, thana and district, or the parcel may come back.")}</span>
               ) : null}
             </label>
-            {provider === "pathao" || provider === "carrybee" ? (
+            {placeCourier && !picked && found ? (
+              <p className="text-xs leading-5 text-[#94A3B8]">
+                {found.zone ? (
+                  <span className="font-semibold text-[#5EEAD4]">
+                    ✓ {tr("পাওয়া গেছে", "Found")}: {found.zone.name} · {found.city.name}
+                  </span>
+                ) : (
+                  <>
+                    <span className="font-semibold text-[#5EEAD4]">✓ {found.city.name}</span>{" "}
+                    {tr("— থানা/এলাকার নাম লিখলে আরো দ্রুত পৌঁছাবে।", "— add the thana or area for faster delivery.")}
+                  </>
+                )}
+              </p>
+            ) : null}
+            {placeCourier ? (
               <PathaoPlacePicker
                 courier={c}
                 cityId={cityId}
                 zoneId={zoneId}
                 onChange={(city, zone) => {
+                  setPicked(true);
                   setCityId(city);
                   setZoneId(zone);
                 }}
