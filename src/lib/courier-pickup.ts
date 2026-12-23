@@ -46,7 +46,9 @@ export async function pickupView(storeId: string): Promise<PickupView> {
            FROM leads
            WHERE store_id = $1 AND courier_provider = $2 AND courier_consignment_id IS NOT NULL
              AND (courier_booked_at AT TIME ZONE 'Asia/Dhaka')::date = ${TODAY_SQL}
-             AND COALESCE(courier_status, '') NOT IN ('cancelled')
+             -- Only parcels still waiting for the rider: not ones already on the way, delivered or returned
+             -- (e.g. a parcel booked in Steadfast's own app and linked here today by its ID).
+             AND COALESCE(courier_status, '') IN ('', 'pending', 'in_review', 'booking', 'booked')
            ORDER BY courier_booked_at DESC LIMIT 200`,
           [storeId, provider],
         ) as Promise<Record<string, unknown>[]>)

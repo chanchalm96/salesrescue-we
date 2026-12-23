@@ -255,7 +255,7 @@ export async function learnFromDelivered(address: string | null): Promise<void> 
   const thanaLabel = thana ? (bangla ? thana[1] : thana[0]) : null;
   const known = new Set([...districtSpellings(district).map(norm), ...(thana ? [norm(thana[0]), norm(thana[1])] : [])]);
   const parts = address
-    .split(/[,،।\n;|/]+|\s-\s/)
+    .split(/[,،।\n;|/\-–]+/)
     .map((part) => part.replace(LABEL_PREFIX, "").replace(/\s+/g, " ").trim())
     .filter((part) => part.length >= 3 && part.length <= 32 && !/[0-9০-৯@]/.test(part) && part.split(" ").length <= 4)
     .filter((part) => !known.has(norm(part)) && !/sadar|সদর|road|রোড|house|বাসা|বাড়ি|flat|ফ্ল্যাট|floor|তলা|near|পাশে|মসজিদ|mosque|school|স্কুল/i.test(part));
