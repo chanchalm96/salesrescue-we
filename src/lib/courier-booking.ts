@@ -67,7 +67,7 @@ export function courierName(provider: string | null | undefined): string {
   return provider === "pathao" ? "Pathao" : provider === "carrybee" ? "Carrybee" : "Steadfast";
 }
 
-type CourierRow = {
+export type CourierRow = {
   provider: CourierProvider | null;
   keys: SteadfastKeys | null;
   pathao: PathaoKeys | null;
@@ -83,7 +83,7 @@ function isCourierError(error: unknown): error is SteadfastError | PathaoError |
   return error instanceof SteadfastError || error instanceof PathaoError || error instanceof CarrybeeError;
 }
 
-async function loadCourier(storeId: string): Promise<CourierRow> {
+export async function loadCourier(storeId: string): Promise<CourierRow> {
   const rows = (await getSql().query(
     `SELECT courier_booking_provider, courier_booking_keys, courier_webhook_token FROM stores WHERE id = $1`,
     [storeId],
@@ -155,7 +155,7 @@ export type CourierSettingsView = {
   usernameHint: string | null;
 };
 
-function connectedKeys(courier: CourierRow): boolean {
+export function connectedKeys(courier: CourierRow): boolean {
   if (courier.provider === "pathao") return Boolean(courier.pathao);
   if (courier.provider === "carrybee") return Boolean(courier.carrybee);
   return courier.provider === "steadfast" ? Boolean(courier.keys) : false;
@@ -377,6 +377,8 @@ export type BookingInput = {
   address?: string;
   cod?: number;
   note?: string | null;
+  /** Steadfast only: a second number the rider can call. */
+  altPhone?: string | null;
   /** Pathao or Carrybee, optional: the courier works out the city and zone from the address when these are left out. */
   cityId?: number | null;
   zoneId?: number | null;
@@ -399,6 +401,10 @@ export async function bookLeadCourier(store: StoreRecord, leadId: string, input:
   const address = (input.address ?? lead.address ?? "").replace(/\s+/g, " ").trim();
   const cod = input.cod === undefined ? defaultCod(lead) : Math.round(input.cod);
   const note = (input.note ?? "").trim() || null;
+  const altRaw = (input.altPhone ?? "").trim();
+  const altNormalized = altRaw ? normalizeBdPhone(altRaw) : null;
+  if (altNormalized && !altNormalized.ok) throw new HttpError(400, "বিকল্প নম্বরটা ঠিক নেই। ১১ সংখ্যার মোবাইল নম্বর দিন, অথবা খালি রাখুন।");
+  const altPhone = altNormalized && altNormalized.ok && altNormalized.phone !== phone ? altNormalized.phone : null;
   if (!phone) throw new HttpError(400, "সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।");
   if (address.length < 8) throw new HttpError(400, "পুরো ঠিকানা দিন (এলাকা, থানা, জেলা)।");
   if (!Number.isFinite(cod) || cod < 0 || cod > 500_000) throw new HttpError(400, "COD টাকার পরিমাণ ঠিক নেই।");
@@ -450,7 +456,7 @@ export async function bookLeadCourier(store: StoreRecord, leadId: string, input:
             });
             return { consignmentId: booked.consignmentId, trackingCode: booked.consignmentId, status: booked.status, charge: booked.deliveryFee };
           })()
-        : { ...(await steadfastCreateOrder(courier.keys!, { invoice: courierInvoice(lead.id), name, phone, address, cod, note })), charge: null as number | null };
+        : { ...(await steadfastCreateOrder(courier.keys!, { invoice: courierInvoice(lead.id), name, phone, address, cod, note, alternativePhone: altPhone, description })), charge: null as number | null };
     await sql.query(
       `UPDATE leads SET courier_consignment_id = $3, courier_tracking_code = $4, courier_status = $5, courier_cod = $6,
          courier_booked_at = now(), courier_status_at = now(), courier_error = NULL,

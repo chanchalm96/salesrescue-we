@@ -18,6 +18,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       address: optionalText(body.address, 250) ?? undefined,
       cod: cod === undefined || Number.isNaN(cod) ? undefined : cod,
       note: optionalText(body.note, 250),
+      altPhone: optionalText(body.altPhone, 20),
       cityId: Number.isInteger(Number(body.cityId)) && Number(body.cityId) > 0 ? Number(body.cityId) : null,
       zoneId: Number.isInteger(Number(body.zoneId)) && Number(body.zoneId) > 0 ? Number(body.zoneId) : null,
     });

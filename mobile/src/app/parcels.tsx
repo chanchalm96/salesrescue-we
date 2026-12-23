@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { Button, Card, Chip } from "@/components/ui";
@@ -11,6 +11,10 @@ import { tr } from "@/lib/prefs";
 import { colors, themed } from "@/lib/theme";
 
 type Status = { connected: boolean; waiting: number };
+type Place = { address: string; phone: string; stationId: number; stationName: string; district: string };
+type TodayParcel = { id: string; name: string | null; phone: string | null; consignmentId: string; cod: number | null; labelPrinted: boolean };
+type PickupView = { supported: boolean; place: Place | null; today: TodayParcel[]; pickupsToday: { id: string; quantity: number; createdAt: string }[] };
+type Station = { id: number; name: string; district: string };
 type BulkResult = { id: string; ok: boolean; error?: string };
 
 export default function Parcels() {
@@ -21,6 +25,8 @@ export default function Parcels() {
   const [printing, setPrinting] = useState(false);
   const [size, setSize] = useState<LabelSize>("a4");
   const [result, setResult] = useState<{ booked: number; failed: BulkResult[]; remaining: number } | null>(null);
+  const [pickup, setPickup] = useState<PickupView | null>(null);
+  const [pickupMode, setPickupMode] = useState<"" | "rider" | "place" | "drop">("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -31,6 +37,9 @@ export default function Parcels() {
       ]);
       setStatus({ connected: c.connected, waiting: c.waiting ?? 0 });
       setUnprinted(l.unprinted);
+      api<PickupView>("/api/dashboard/courier/pickup")
+        .then(setPickup)
+        .catch(() => setPickup(null));
     } catch (e) {
       Alert.alert(tr("লোড হয়নি", "Couldn't load"), errorText(e));
     } finally {
@@ -151,6 +160,17 @@ export default function Parcels() {
         ) : null}
       </Card>
 
+      {pickup?.supported ? (
+        <PickupCard
+          view={pickup}
+          mode={pickupMode}
+          setMode={setPickupMode}
+          onChange={(next) => {
+            setPickup(next);
+          }}
+        />
+      ) : null}
+
       <Card style={{ gap: 10 }}>
         <Text style={styles.section}>{tr("পার্সেলের লেবেল প্রিন্ট", "Print parcel labels")}</Text>
         <Text style={styles.muted}>
@@ -167,6 +187,150 @@ export default function Parcels() {
   );
 }
 
+function PickupCard({ view, mode, setMode, onChange }: { view: PickupView; mode: string; setMode: (m: "" | "rider" | "place" | "drop") => void; onChange: (v: PickupView) => void }) {
+  const last = view.pickupsToday[0];
+  const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" });
+  return (
+    <Card style={{ gap: 10 }}>
+      <Text style={styles.section}>{tr("আজকের পার্সেল Steadfast-কে দিন", "Hand today's parcels to Steadfast")}</Text>
+      <Text style={styles.muted}>{tr(`আজ ${bn(view.today.length)}টা পার্সেল বুক হয়েছে।`, `${view.today.length} parcels booked today.`)}</Text>
+      {last ? (
+        <Text style={{ color: colors.green, fontWeight: "700" }}>
+          {tr(`✓ আজ ${bn(time(last.createdAt))}-এ রাইডার ডাকা হয়েছে (${bn(last.quantity)}টা)`, `✓ Rider called today at ${time(last.createdAt)} (${last.quantity})`)}
+        </Text>
+      ) : null}
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+        <Chip label={tr("রাইডার ডাকুন", "Call a rider")} active={mode === "rider" || mode === "place"} onPress={() => setMode(mode === "rider" || mode === "place" ? "" : view.place ? "rider" : "place")} />
+        <Chip label={tr("নিজে পয়েন্টে দেব", "I'll drop them off")} active={mode === "drop"} onPress={() => setMode(mode === "drop" ? "" : "drop")} />
+      </View>
+      {mode === "place" ? <PlaceForm place={view.place} onSaved={(v) => { onChange(v); setMode("rider"); }} onCancel={() => setMode(view.place ? "rider" : "")} /> : null}
+      {mode === "rider" && view.place ? <RiderForm view={view} onEdit={() => setMode("place")} onDone={(v) => { onChange(v); setMode(""); }} /> : null}
+      {mode === "drop" ? (
+        <View style={{ gap: 6 }}>
+          <Text style={styles.muted}>
+            {tr("লেবেল লাগানো পার্সেলগুলো কাছের যেকোনো Steadfast পয়েন্ট বা হাবে দিয়ে আসুন। বুকিং আগেই হয়ে আছে। জমা দেওয়ার সময় আইডিগুলো মিলিয়ে নিন।", "Take the labelled parcels to any nearby Steadfast point or hub. They're booked already. Match the IDs when you hand them over.")}
+          </Text>
+          {view.today.map((p) => (
+            <View key={p.id} style={styles.row}>
+              <Text style={{ width: 96, fontWeight: "700", color: colors.text }}>{p.consignmentId}</Text>
+              <Text style={{ flex: 1, color: colors.muted }} numberOfLines={1}>
+                {p.name || p.phone || "—"}
+                {!p.labelPrinted ? <Text style={{ color: colors.amber }}>{tr(" · লেবেল বাকি", " · label not printed")}</Text> : null}
+              </Text>
+            </View>
+          ))}
+          {!view.today.length ? <Text style={styles.small}>{tr("আজ এখনো কোনো পার্সেল বুক হয়নি।", "No parcels booked today yet.")}</Text> : null}
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+function RiderForm({ view, onEdit, onDone }: { view: PickupView; onEdit: () => void; onDone: (v: PickupView) => void }) {
+  const place = view.place!;
+  const [quantity, setQuantity] = useState(String(Math.max(1, view.today.length)));
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function send(again: boolean) {
+    setBusy(true);
+    try {
+      const next = await api<PickupView>("/api/dashboard/courier/pickup", { body: { action: "request", quantity: Number(quantity || 0), note: note.trim(), again } });
+      Alert.alert(tr("রাইডার ডাকা হয়েছে", "Rider called"), tr("Steadfast-এর কাছে পিকআপ রিকোয়েস্ট গেছে।", "The pickup request went to Steadfast."));
+      onDone(next);
+    } catch (e) {
+      const raw = e instanceof Error ? e.message : "";
+      if (!again && raw.startsWith("আজ একবার রাইডার ডাকা হয়েছে")) {
+        Alert.alert(tr("আবার ডাকবেন?", "Call again?"), errorText(e), [
+          { text: tr("না", "No"), style: "cancel" },
+          { text: tr("হ্যাঁ, আবার ডাকুন", "Yes, call again"), onPress: () => void send(true) },
+        ]);
+      } else {
+        Alert.alert(tr("রাইডার ডাকা যায়নি", "Couldn't call a rider"), errorText(e));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={[styles.result, { flexDirection: "row", gap: 8 }]}>
+        <Ionicons name="location-outline" size={18} color={colors.brand} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: colors.text, fontWeight: "600" }}>{place.address}</Text>
+          <Text style={styles.small}>{`${place.stationName}, ${place.district} · ${place.phone}`}</Text>
+        </View>
+        <Text style={{ color: colors.brand, fontWeight: "700" }} onPress={onEdit}>{tr("বদলান", "Change")}</Text>
+      </View>
+      <Text style={styles.label}>{tr("কয়টা পার্সেল", "How many parcels")}</Text>
+      <TextInput value={quantity} onChangeText={(v) => setQuantity(v.replace(/[^0-9]/g, "").slice(0, 3))} keyboardType="numeric" style={styles.input} />
+      <Text style={styles.label}>{tr("রাইডারের জন্য নোট (ঐচ্ছিক)", "Note for the rider (optional)")}</Text>
+      <TextInput value={note} onChangeText={(v) => setNote(v.slice(0, 200))} placeholder={tr("যেমন: বিকেল ৩টার পরে আসবেন", "e.g. come after 3 pm")} placeholderTextColor={colors.placeholder} style={styles.input} />
+      <Button label={tr(`${bn(Number(quantity || 0))}টা পার্সেলের জন্য রাইডার ডাকুন`, `Call a rider for ${quantity || 0} parcels`)} icon="bicycle" loading={busy} disabled={Number(quantity || 0) < 1} onPress={() => void send(false)} />
+    </View>
+  );
+}
+
+function PlaceForm({ place, onSaved, onCancel }: { place: Place | null; onSaved: (v: PickupView) => void; onCancel: () => void }) {
+  const [address, setAddress] = useState(place?.address ?? "");
+  const [phone, setPhone] = useState(place?.phone ?? "");
+  const [stationId, setStationId] = useState(place?.stationId ?? 0);
+  const [search, setSearch] = useState("");
+  const [stations, setStations] = useState<Station[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      api<{ stations: Station[] }>("/api/dashboard/courier/pickup?stations=1")
+        .then((d) => setStations(d.stations))
+        .catch((e) => Alert.alert(tr("থানার তালিকা আসেনি", "Couldn't load thanas"), errorText(e)));
+    }, []),
+  );
+
+  const chosen = stations?.find((s) => s.id === stationId) ?? null;
+  const q = search.trim().toLowerCase();
+  const matches = q && stations ? stations.filter((s) => `${s.name} ${s.district}`.toLowerCase().includes(q)).slice(0, 8) : [];
+
+  async function save() {
+    setBusy(true);
+    try {
+      onSaved(await api<PickupView>("/api/dashboard/courier/pickup", { body: { action: "place", address: address.trim(), phone: phone.trim(), stationId } }));
+    } catch (e) {
+      Alert.alert(tr("সেভ হয়নি", "Not saved"), errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={styles.muted}>{tr("রাইডার কোথা থেকে পার্সেল নেবে, একবার সেভ করলেই হবে।", "Where the rider collects from. Save it once.")}</Text>
+      <Text style={styles.label}>{tr("পিকআপের ঠিকানা", "Pickup address")}</Text>
+      <TextInput value={address} onChangeText={setAddress} placeholder={tr("যেমন: দোকান ১২, রোড ৩, মিরপুর ১০", "e.g. Shop 12, Road 3, Mirpur 10")} placeholderTextColor={colors.placeholder} style={styles.input} />
+      <Text style={styles.label}>{tr("রাইডার যে নম্বরে কল দেবে", "Number the rider calls")}</Text>
+      <TextInput value={phone} onChangeText={(v) => setPhone(v.replace(/[^0-9+]/g, ""))} keyboardType="phone-pad" placeholder="01XXXXXXXXX" placeholderTextColor={colors.placeholder} style={styles.input} />
+      <Text style={styles.label}>{tr("থানা", "Police station (thana)")}</Text>
+      {chosen ? <Text style={{ color: colors.green, fontWeight: "700" }}>{`✓ ${chosen.name}, ${chosen.district}`}</Text> : null}
+      <TextInput value={search} onChangeText={setSearch} placeholder={stations ? tr("থানার নাম লিখে খুঁজুন (যেমন Mirpur)", "Type to search (e.g. Mirpur)") : tr("তালিকা আসছে…", "Loading…")} placeholderTextColor={colors.placeholder} style={styles.input} />
+      {matches.map((s) => (
+        <Text
+          key={s.id}
+          style={[styles.row, { color: colors.text, paddingVertical: 8 }]}
+          onPress={() => {
+            setStationId(s.id);
+            setSearch("");
+          }}
+        >
+          {`${s.name} · ${s.district}`}
+        </Text>
+      ))}
+      <Button label={tr("সেভ করুন", "Save")} loading={busy} disabled={!stationId || !address.trim() || !phone.trim()} onPress={() => void save()} />
+      <Button label={tr("বাতিল", "Cancel")} tone="outline" onPress={onCancel} />
+    </View>
+  );
+}
+
 const styles = themed(() =>
   StyleSheet.create({
     section: { fontSize: 17, fontWeight: "800", color: colors.text },
@@ -174,5 +338,8 @@ const styles = themed(() =>
     muted: { fontSize: 13.5, color: colors.muted },
     small: { fontSize: 12.5, color: colors.muted },
     result: { backgroundColor: colors.soft, borderRadius: 12, padding: 12, gap: 4 },
+    label: { fontSize: 14, fontWeight: "700", color: colors.text },
+    input: { borderWidth: 1, borderColor: colors.divider, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: colors.text, backgroundColor: colors.card },
+    row: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 8 },
   }),
 );

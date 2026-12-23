@@ -3,6 +3,7 @@
 import { OrderLinkBar } from "@/components/dashboard/order-link-bar";
 import { CourierDetailDialog } from "@/components/dashboard/courier-detail";
 import { CourierBookDialog, CourierBulkBar, CourierChip, courierColor } from "@/components/dashboard/courier-ship";
+import { CourierPickupBar } from "@/components/dashboard/courier-pickup";
 import { WOO_CANCELLED_STATUSES, wooStatusSent } from "@/lib/woo-status";
 import { useI18n } from "@/components/dashboard/prefs";
 import { api } from "@/lib/api-client";
@@ -569,6 +570,7 @@ export function LeadsTab({
         />
       ) : null}
       {courierBooking ? <CourierBulkBar refreshKey={courierTick + liveTick} onBooked={() => void load()} /> : null}
+      {courierBooking ? <CourierPickupBar refreshKey={courierTick} /> : null}
 
       {manualOpen ? (
         <ManualLead

@@ -1,0 +1,302 @@
+"use client";
+
+import { useI18n } from "@/components/dashboard/prefs";
+import { darkField, panel } from "@/components/dashboard/theme";
+import { api } from "@/lib/api-client";
+import { Bike, Check, MapPin, PackageCheck, Pencil, Printer, Store } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+
+type Place = { address: string; phone: string; stationId: number; stationName: string; district: string };
+type Parcel = { id: string; name: string | null; phone: string | null; consignmentId: string; cod: number | null; labelPrinted: boolean };
+type Pickup = { id: string; ref: string | null; quantity: number; createdAt: string };
+type View = { provider: string | null; supported: boolean; place: Place | null; today: Parcel[]; pickupsToday: Pickup[] };
+type Station = { id: number; name: string; district: string };
+
+const STEADFAST = "#0F9D8A";
+const primaryBtn = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white disabled:opacity-60";
+const ghostBtn = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/15 px-4 text-sm font-semibold text-white hover:bg-white/5 disabled:opacity-60";
+
+/** Under the leads bulk bar: call a Steadfast rider for today's parcels, or drop them at a point. */
+export function CourierPickupBar({ refreshKey }: { refreshKey: number }) {
+  const { tr, count, message } = useI18n();
+  const [view, setView] = useState<View | null>(null);
+  const [mode, setMode] = useState<"" | "rider" | "place" | "drop">("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<View>("/api/dashboard/courier/pickup", { signal: controller.signal })
+      .then(setView)
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [refreshKey]);
+
+  if (!view?.supported || (!view.today.length && !view.pickupsToday.length && !mode)) return null;
+  const last = view.pickupsToday[0];
+  const time = (iso: string) =>
+    new Date(iso).toLocaleTimeString(tr("bn-BD", "en-GB"), { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Dhaka" });
+
+  return (
+    <section className={`${panel} p-4`}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-sm font-semibold text-white">
+            <PackageCheck className="h-4 w-4 shrink-0 text-[#5EEAD4]" aria-hidden="true" />
+            {tr(`আজ Steadfast-এ ${count(view.today.length)}টা পার্সেল বুক হয়েছে`, `${view.today.length} ${view.today.length === 1 ? "parcel" : "parcels"} booked with Steadfast today`)}
+          </p>
+          {last ? (
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-[#34D399]">
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              {tr(`আজ ${time(last.createdAt)}-এ রাইডার ডাকা হয়েছে (${count(last.quantity)}টা পার্সেল)`, `Rider called today at ${time(last.createdAt)} (${last.quantity} parcels)`)}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-[#94A3B8]">{tr("পার্সেল কীভাবে দেবেন: রাইডার এসে নিয়ে যাবে, নাকি নিজে Steadfast পয়েন্টে দিয়ে আসবেন?", "How will the parcels go: a rider collects them, or you drop them at a Steadfast point?")}</p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={primaryBtn} style={{ background: STEADFAST }} onClick={() => setMode(mode === "rider" || mode === "place" ? "" : view.place ? "rider" : "place")}>
+            <Bike className="h-4 w-4" aria-hidden="true" />
+            {last ? tr("আবার রাইডার ডাকুন", "Call a rider again") : tr("রাইডার ডাকুন", "Call a rider")}
+          </button>
+          <button type="button" className={ghostBtn} onClick={() => setMode(mode === "drop" ? "" : "drop")}>
+            <Store className="h-4 w-4" aria-hidden="true" />
+            {tr("নিজে পয়েন্টে দেব", "I'll drop them off")}
+          </button>
+        </div>
+      </div>
+
+      {mode === "place" ? (
+        <PlaceForm
+          place={view.place}
+          onCancel={() => setMode(view.place ? "rider" : "")}
+          onSaved={(next) => {
+            setView(next);
+            setMode("rider");
+          }}
+        />
+      ) : null}
+      {mode === "rider" && view.place ? (
+        <RiderForm
+          view={view}
+          onEditPlace={() => setMode("place")}
+          onDone={(next) => {
+            setView(next);
+            setMode("");
+            setError("");
+          }}
+          onError={setError}
+        />
+      ) : null}
+      {mode === "drop" ? <DropList parcels={view.today} /> : null}
+      {error ? (
+        <p role="alert" className="mt-3 rounded-2xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-sm leading-6 text-[#FCA5A5]">
+          {message(error)}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function RiderForm({ view, onEditPlace, onDone, onError }: { view: View; onEditPlace: () => void; onDone: (view: View) => void; onError: (text: string) => void }) {
+  const { tr, count, message } = useI18n();
+  const place = view.place!;
+  const [quantity, setQuantity] = useState(String(Math.max(1, view.today.length)));
+  const [note, setNote] = useState("");
+  const [pending, setPending] = useState(false);
+  const [askAgain, setAskAgain] = useState("");
+
+  async function send(again: boolean) {
+    setPending(true);
+    onError("");
+    try {
+      const next = await api<View>("/api/dashboard/courier/pickup", {
+        method: "POST",
+        body: JSON.stringify({ action: "request", quantity: Number(quantity || 0), note, again }),
+      });
+      setAskAgain("");
+      onDone(next);
+    } catch (caught) {
+      const text = caught instanceof Error ? caught.message : tr("রাইডার ডাকা যায়নি।", "Couldn't call a rider.");
+      if (!again && text.startsWith("আজ একবার রাইডার ডাকা হয়েছে")) setAskAgain(text);
+      else onError(text);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form
+      className="mt-4 grid gap-3 border-t border-white/10 pt-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void send(false);
+      }}
+    >
+      <div className="flex items-start justify-between gap-3 rounded-2xl border border-white/10 p-3 text-sm">
+        <p className="flex min-w-0 gap-2 text-[#CBD5E1]">
+          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#5EEAD4]" aria-hidden="true" />
+          <span>
+            {place.address}
+            <span className="block text-xs text-[#94A3B8]">
+              {place.stationName}, {place.district} · {place.phone}
+            </span>
+          </span>
+        </p>
+        <button type="button" className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#5EEAD4]" onClick={onEditPlace}>
+          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+          {tr("বদলান", "Change")}
+        </button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
+        <label className="grid gap-1 text-sm font-semibold text-white">
+          {tr("কয়টা পার্সেল", "How many parcels")}
+          <input className={`${darkField} font-numeric`} inputMode="numeric" value={quantity} onChange={(event) => setQuantity(event.target.value.replace(/[^\d]/g, "").slice(0, 3))} />
+        </label>
+        <label className="grid gap-1 text-sm font-semibold text-white">
+          {tr("রাইডারের জন্য নোট (ঐচ্ছিক)", "Note for the rider (optional)")}
+          <input className={darkField} maxLength={200} value={note} onChange={(event) => setNote(event.target.value)} placeholder={tr("যেমন: বিকেল ৩টার পরে আসবেন", "e.g. come after 3 pm")} />
+        </label>
+      </div>
+      {askAgain ? (
+        <div className="grid gap-2 rounded-2xl bg-[#F59E0B]/10 p-3 text-sm text-[#FBBF24]">
+          <p>{message(askAgain)}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={primaryBtn} style={{ background: "#B45309" }} disabled={pending} onClick={() => void send(true)}>
+              {tr("হ্যাঁ, আবার ডাকুন", "Yes, call again")}
+            </button>
+            <button type="button" className={ghostBtn} disabled={pending} onClick={() => setAskAgain("")}>
+              {tr("না", "No")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="submit" className={`${primaryBtn} w-fit`} style={{ background: STEADFAST }} disabled={pending || Number(quantity || 0) < 1}>
+          <Bike className="h-4 w-4" aria-hidden="true" />
+          {pending ? tr("ডাকা হচ্ছে…", "Calling…") : tr(`${count(Number(quantity || 0))}টা পার্সেলের জন্য রাইডার ডাকুন`, `Call a rider for ${quantity || 0} parcels`)}
+        </button>
+      )}
+      <p className="text-xs leading-5 text-[#94A3B8]">{tr("Steadfast-এর কাছে পিকআপ রিকোয়েস্ট যাবে, রাইডার এই ঠিকানায় এসে পার্সেল নিয়ে যাবে।", "A pickup request goes to Steadfast; a rider comes to this address for the parcels.")}</p>
+    </form>
+  );
+}
+
+function PlaceForm({ place, onCancel, onSaved }: { place: Place | null; onCancel: () => void; onSaved: (view: View) => void }) {
+  const { tr, message } = useI18n();
+  const [address, setAddress] = useState(place?.address ?? "");
+  const [phone, setPhone] = useState(place?.phone ?? "");
+  const [stationId, setStationId] = useState(place?.stationId ?? 0);
+  const [search, setSearch] = useState("");
+  const [stations, setStations] = useState<Station[] | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<{ stations: Station[] }>("/api/dashboard/courier/pickup?stations=1", { signal: controller.signal })
+      .then((data) => setStations(data.stations))
+      .catch((caught) => setError(caught instanceof Error ? caught.message : "থানার তালিকা আনা যায়নি।"));
+    return () => controller.abort();
+  }, []);
+
+  const matches = useMemo(() => {
+    if (!stations) return [];
+    const q = search.trim().toLowerCase();
+    const list = q ? stations.filter((item) => `${item.name} ${item.district}`.toLowerCase().includes(q)) : stations;
+    const chosen = stations.find((item) => item.id === stationId);
+    const top = list.slice(0, 60);
+    return chosen && !top.some((item) => item.id === chosen.id) ? [chosen, ...top] : top;
+  }, [stations, search, stationId]);
+
+  async function save() {
+    setPending(true);
+    setError("");
+    try {
+      const next = await api<View>("/api/dashboard/courier/pickup", { method: "POST", body: JSON.stringify({ action: "place", address, phone, stationId }) });
+      onSaved(next);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "সেভ করা যায়নি।");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form
+      className="mt-4 grid gap-3 border-t border-white/10 pt-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <p className="text-sm font-semibold text-white">{tr("রাইডার কোথা থেকে পার্সেল নেবে (একবার সেভ করলেই হবে)", "Where the rider collects from (save once)")}</p>
+      <label className="grid gap-1 text-sm font-semibold text-white">
+        {tr("পিকআপের ঠিকানা", "Pickup address")}
+        <input className={darkField} maxLength={250} value={address} onChange={(event) => setAddress(event.target.value)} placeholder={tr("যেমন: দোকান ১২, রোড ৩, মিরপুর ১০", "e.g. Shop 12, Road 3, Mirpur 10")} />
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm font-semibold text-white">
+          {tr("রাইডার যে নম্বরে কল দেবে", "Number the rider calls")}
+          <input className={`${darkField} font-numeric`} inputMode="tel" maxLength={14} value={phone} onChange={(event) => setPhone(event.target.value.replace(/[^\d+]/g, ""))} placeholder="01XXXXXXXXX" />
+        </label>
+        <div className="grid gap-1 text-sm font-semibold text-white">
+          <span>{tr("থানা", "Police station (thana)")}</span>
+          <input className={darkField} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={stations ? tr("খুঁজুন: যেমন Mirpur", "Search: e.g. Mirpur") : tr("তালিকা আসছে…", "Loading…")} aria-label={tr("থানা খুঁজুন", "Search police station")} />
+          <select className={darkField} value={stationId || ""} onChange={(event) => setStationId(Number(event.target.value))} aria-label={tr("থানা বাছাই করুন", "Choose police station")}>
+            <option value="">{tr("থানা বাছাই করুন", "Choose a police station")}</option>
+            {matches.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} · {item.district}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {error ? <p className="text-sm text-[#FCA5A5]">{message(error)}</p> : null}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className={primaryBtn} style={{ background: STEADFAST }} disabled={pending || !stationId}>
+          {pending ? tr("সেভ হচ্ছে…", "Saving…") : tr("সেভ করুন", "Save")}
+        </button>
+        <button type="button" className={ghostBtn} onClick={onCancel}>
+          {tr("বাতিল", "Cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function DropList({ parcels }: { parcels: Parcel[] }) {
+  const { tr, count, taka } = useI18n();
+  const unprinted = parcels.filter((parcel) => !parcel.labelPrinted).length;
+  return (
+    <div className="mt-4 grid gap-3 border-t border-white/10 pt-4">
+      <p className="text-sm leading-6 text-[#CBD5E1]">
+        {tr(
+          "লেবেল লাগানো পার্সেলগুলো কাছের যেকোনো Steadfast পয়েন্ট বা হাবে দিয়ে আসুন। বুকিং আগেই হয়ে আছে, আলাদা কিছু করতে হবে না। জমা দেওয়ার সময় নিচের আইডিগুলো মিলিয়ে নিন।",
+          "Take the labelled parcels to any nearby Steadfast point or hub. They're booked already, nothing else to do. Match the IDs below when you hand them over.",
+        )}
+      </p>
+      {unprinted > 0 ? (
+        <a href="/dashboard/labels" target="_blank" rel="noreferrer" className={`${ghostBtn} w-fit`}>
+          <Printer className="h-4 w-4" aria-hidden="true" />
+          {tr(`${count(unprinted)}টা লেবেল প্রিন্ট বাকি`, `${unprinted} labels to print`)}
+        </a>
+      ) : null}
+      {parcels.length ? (
+        <ul className="grid gap-1.5 text-sm">
+          {parcels.map((parcel) => (
+            <li key={parcel.id} className="flex items-center gap-3 rounded-xl border border-white/10 px-3 py-2">
+              <span className="font-numeric w-28 shrink-0 text-white">{parcel.consignmentId}</span>
+              <span className="min-w-0 flex-1 truncate text-[#CBD5E1]">
+                {parcel.name || parcel.phone || "—"}
+                {!parcel.labelPrinted ? <span className="ml-2 text-xs text-[#FBBF24]">{tr("লেবেল বাকি", "label not printed")}</span> : null}
+              </span>
+              {parcel.cod !== null ? <span className="font-numeric shrink-0 text-[#94A3B8]">{taka(parcel.cod)}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-[#94A3B8]">{tr("আজ এখনো কোনো পার্সেল বুক হয়নি।", "No parcels booked today yet.")}</p>
+      )}
+    </div>
+  );
+}

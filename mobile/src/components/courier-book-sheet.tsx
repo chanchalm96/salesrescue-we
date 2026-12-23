@@ -30,6 +30,7 @@ export function CourierBookSheet<L>({
   const [address, setAddress] = useState(initial.address);
   const [cod, setCod] = useState(String(initial.cod));
   const [note, setNote] = useState("");
+  const [altPhone, setAltPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -40,6 +41,7 @@ export function CourierBookSheet<L>({
     setAddress(initial.address);
     setCod(String(initial.cod));
     setNote("");
+    setAltPhone("");
     setError("");
   }, [visible, initial.name, initial.phone, initial.address, initial.cod]);
 
@@ -51,7 +53,7 @@ export function CourierBookSheet<L>({
     setError("");
     try {
       const data = await api<{ lead: L }>(`/api/dashboard/leads/${leadId}/courier`, {
-        body: { name: name.trim(), phone: phone.trim(), address: address.trim(), cod: cod === "" ? undefined : Number(cod), note: note.trim() },
+        body: { name: name.trim(), phone: phone.trim(), address: address.trim(), cod: cod === "" ? undefined : Number(cod), note: note.trim(), altPhone: provider === "steadfast" ? altPhone.trim() : undefined },
       });
       onBooked(data.lead);
       onClose();
@@ -102,6 +104,14 @@ export function CourierBookSheet<L>({
             <Text style={styles.label}>{tr("কাস্টমারের কাছ থেকে নেবে (COD, ৳)", "Collect from customer (COD, ৳)")}</Text>
             <TextInput value={cod} onChangeText={(v) => setCod(v.replace(/[^0-9]/g, ""))} keyboardType="numeric" style={styles.input} />
             <Text style={styles.small}>{tr("কাস্টমার পুরো টাকা দিয়ে দিলে ০ দিন।", "Put 0 if the customer already paid in full.")}</Text>
+
+            {provider === "steadfast" ? (
+              <>
+                <Text style={styles.label}>{tr("বিকল্প নম্বর (ঐচ্ছিক)", "Second number (optional)")}</Text>
+                <TextInput value={altPhone} onChangeText={(v) => setAltPhone(v.replace(/[^0-9+]/g, ""))} keyboardType="phone-pad" placeholder="01XXXXXXXXX" placeholderTextColor={colors.placeholder} style={styles.input} />
+                <Text style={styles.small}>{tr("প্রথম নম্বরে না পেলে রাইডার এই নম্বরে কল দেবে।", "The rider calls this if the first number doesn't answer.")}</Text>
+              </>
+            ) : null}
 
             <Text style={styles.label}>{tr("রাইডারের জন্য নোট (ঐচ্ছিক)", "Note for the rider (optional)")}</Text>
             <TextInput value={note} onChangeText={setNote} placeholder={tr("যেমন: বিকেলে দিবেন", "e.g. deliver in the afternoon")} placeholderTextColor={colors.placeholder} style={styles.input} />

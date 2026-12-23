@@ -172,6 +172,7 @@ export function CourierBookDialog({
   const [address, setAddress] = useState(lead.address ?? "");
   const [cod, setCod] = useState(String(leadCod(lead)));
   const [note, setNote] = useState("");
+  const [altPhone, setAltPhone] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(lead.courierError ?? "");
   const [booked, setBooked] = useState<LeadView | null>(null);
@@ -200,7 +201,7 @@ export function CourierBookDialog({
     try {
       const body = await api<{ lead: LeadView | null }>(`/api/dashboard/leads/${lead.id}/courier`, {
         method: "POST",
-        body: JSON.stringify({ name, phone, address, cod: cod === "" ? undefined : Number(cod), note, cityId, zoneId }),
+        body: JSON.stringify({ name, phone, address, cod: cod === "" ? undefined : Number(cod), note, altPhone: provider === "steadfast" ? altPhone : undefined, cityId, zoneId }),
       });
       setBooked(body.lead);
       onDone(body.lead);
@@ -287,6 +288,13 @@ export function CourierBookDialog({
                   : tr("পুরো টাকা আগে নিয়ে থাকলে 0 দিন।", "Put 0 if the customer already paid in full.")}
               </span>
             </label>
+            {provider === "steadfast" ? (
+              <label className="grid gap-1 text-sm font-semibold text-white">
+                {tr("বিকল্প নম্বর (ঐচ্ছিক)", "Second number (optional)")}
+                <input className={`${darkField} font-numeric`} inputMode="tel" value={altPhone} maxLength={14} onChange={(event) => setAltPhone(event.target.value.replace(/[^\d+]/g, ""))} placeholder="01XXXXXXXXX" />
+                <span className="text-xs font-normal text-[#94A3B8]">{tr("প্রথম নম্বরে না পেলে রাইডার এই নম্বরে কল দেবে।", "The rider calls this if the first number doesn't answer.")}</span>
+              </label>
+            ) : null}
             <label className="grid gap-1 text-sm font-semibold text-white">
               {tr("রাইডারের জন্য নোট (ঐচ্ছিক)", "Note for the rider (optional)")}
               <input className={darkField} value={note} maxLength={250} onChange={(event) => setNote(event.target.value)} placeholder={tr("যেমন: বিকেলে ডেলিভারি দিন", "e.g. deliver in the afternoon")} />

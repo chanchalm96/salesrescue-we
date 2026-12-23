@@ -583,3 +583,17 @@ CREATE TABLE IF NOT EXISTS app_push_tokens (
   last_sent_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS app_push_tokens_store_idx ON app_push_tokens (store_id);
+
+-- Steadfast rider pickups: the shop's saved pickup place, and each request it made.
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS courier_pickup JSONB;
+CREATE TABLE IF NOT EXISTS courier_pickups (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  provider TEXT NOT NULL,
+  courier_ref TEXT,
+  quantity INT NOT NULL,
+  address TEXT NOT NULL,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS courier_pickups_store_idx ON courier_pickups (store_id, created_at DESC);

@@ -14,6 +14,9 @@ export type SteadfastOrderInput = {
   address: string;
   cod: number;
   note?: string | null;
+  /** A second number for the rider, and what is inside: both optional. */
+  alternativePhone?: string | null;
+  description?: string | null;
 };
 
 export type SteadfastConsignment = { consignmentId: string; trackingCode: string; status: string };
@@ -67,8 +70,9 @@ async function call(keys: SteadfastKeys, path: string, init?: { method?: string;
   if (response.status === 401 || response.status === 403) {
     throw new SteadfastError("Steadfast আপনার API Key বা Secret Key গ্রহণ করেনি। কানেকশন হাবে আবার বসান।", true);
   }
+  // Steadfast puts its own code in "status" on some answers ("success" on others); any 2xx is fine.
   const status = Number(data.status ?? response.status);
-  if (!response.ok || (status && status !== 200)) {
+  if (!response.ok || (status && (status < 200 || status >= 300))) {
     const text = errorText(data);
     throw new SteadfastError(text ? `Steadfast: ${text}` : `Steadfast অর্ডার নেয়নি (কোড ${response.status})।`);
   }
@@ -91,6 +95,8 @@ export async function steadfastCreateOrder(keys: SteadfastKeys, input: Steadfast
       recipient_address: input.address.slice(0, 250),
       cod_amount: Math.max(0, Math.round(input.cod)),
       note: input.note ? input.note.slice(0, 250) : undefined,
+      alternative_phone: input.alternativePhone || undefined,
+      item_description: input.description ? input.description.slice(0, 250) : undefined,
     },
   });
   const consignment = (data.consignment ?? {}) as Record<string, unknown>;
@@ -112,4 +118,46 @@ export async function steadfastStatus(keys: SteadfastKeys, consignmentId: string
 /** Steadfast's public tracking page for a parcel. */
 export function steadfastTrackingUrl(trackingCode: string): string {
   return `https://steadfast.com.bd/t/${encodeURIComponent(trackingCode)}`;
+}
+
+export type SteadfastStation = { id: number; name: string; district: string };
+
+let stationCache: { at: number; list: SteadfastStation[] } | null = null;
+
+/** Every district's police stations (thanas), which a pickup request needs. Kept for 12 hours. */
+export async function steadfastPoliceStations(keys: SteadfastKeys): Promise<SteadfastStation[]> {
+  if (stationCache && Date.now() - stationCache.at < 12 * 3600 * 1000) return stationCache.list;
+  const data = await call(keys, "/police_stations");
+  const districts = Array.isArray(data.data) ? (data.data as Record<string, unknown>[]) : [];
+  const list: SteadfastStation[] = [];
+  for (const district of districts) {
+    const districtName = String(district.name ?? "").trim();
+    const stations = Array.isArray(district.policestations) ? (district.policestations as Record<string, unknown>[]) : [];
+    for (const station of stations) {
+      const id = Number(station.id);
+      const name = String(station.name ?? "").trim();
+      if (Number.isInteger(id) && id > 0 && name && Number(station.status ?? 1) === 1) list.push({ id, name, district: districtName });
+    }
+  }
+  list.sort((a, b) => a.district.localeCompare(b.district) || a.name.localeCompare(b.name));
+  if (list.length) stationCache = { at: Date.now(), list };
+  return list;
+}
+
+export type SteadfastPickupInput = { policeStationId: number; address: string; phone: string; quantity: number; note?: string | null };
+
+/** Asks Steadfast to send a rider to collect parcels. Returns Steadfast's pickup request id. */
+export async function steadfastPickupRequest(keys: SteadfastKeys, input: SteadfastPickupInput): Promise<string> {
+  const data = await call(keys, "/create_pickup_request", {
+    method: "POST",
+    body: {
+      police_station_id: input.policeStationId,
+      address: input.address.slice(0, 250),
+      contact_number: input.phone,
+      estim_qty: Math.max(1, Math.round(input.quantity)),
+      note: input.note ? input.note.slice(0, 250) : undefined,
+    },
+  });
+  const request = (data.data ?? {}) as Record<string, unknown>;
+  return String(request.id ?? "").trim();
 }
