@@ -2,6 +2,7 @@ import { courierName } from "@/lib/leads";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { AddressHelp } from "@/components/address-help";
 import { Button } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { tr } from "@/lib/prefs";
@@ -95,6 +96,7 @@ export function CourierBookSheet<L>({
               placeholderTextColor={colors.placeholder}
               style={[styles.input, { minHeight: 84, textAlignVertical: "top", paddingTop: 12 }]}
             />
+            <AddressHelp address={address} onPick={setAddress} />
             {addressShort ? (
               <Text style={{ color: colors.amber, fontSize: 13 }}>
                 {tr("ঠিকানা অসম্পূর্ণ। এলাকা, থানা আর জেলা লিখুন, নইলে পার্সেল ফেরত আসতে পারে।", "The address looks incomplete. Add area, thana and district, or the parcel may come back.")}
