@@ -6,7 +6,7 @@ import { Badge, Button, Card, Chip } from "@/components/ui";
 import { WaPicker } from "@/components/wa-picker";
 import { CourierBookSheet } from "@/components/courier-book-sheet";
 import { ParcelMoneySheet } from "@/components/parcel-money-sheet";
-import { api, errorText } from "@/lib/api";
+import { api, errorText, serverText } from "@/lib/api";
 import { bn, dialNumber, prettyPhone, taka, timeAgo } from "@/lib/format";
 import {
   CALL_LABEL,
@@ -269,7 +269,7 @@ export default function LeadDetail() {
             />
           ))}
         </View>
-        {lead.attemptCount > 0 ? <Text style={styles.muted}>{tr(`${bn(lead.attemptCount)} বার কল করা হয়েছে`, `Called ${lead.attemptCount} times`)}</Text> : null}
+        {lead.attemptCount > 0 ? <Text style={styles.muted}>{tr(`${bn(lead.attemptCount)} বার কল করা হয়েছে`, lead.attemptCount === 1 ? "Called once" : `Called ${lead.attemptCount} times`)}</Text> : null}
         <Text style={styles.label}>{tr("আবার কল করবেন কখন?", "When to call again?")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {callbackChoices().map((c) => (
@@ -351,7 +351,7 @@ export default function LeadDetail() {
             </>
           ) : (
             <>
-              {lead.courierError ? <Text style={{ color: colors.red }}>{lead.courierError}</Text> : null}
+              {lead.courierError ? <Text style={{ color: colors.red }}>{serverText(lead.courierError)}</Text> : null}
               <Text style={styles.muted}>{tr(`রাইডার নেবে ${taka(cod)}`, `Rider collects ${taka(cod)}`)}</Text>
               <Button label={tr(`${courierName(provider)}-এ পাঠান`, `Send to ${courierName(provider)}`)} icon="cube" onPress={bookCourier} loading={busy === "courier"} disabled={closedOrBlocked} />
               <Button label={tr("কুরিয়ারের অ্যাপে বুক করেছি (আইডি বসান)", "Booked in the courier app (add ID)")} icon="link" tone="outline" small onPress={() => setMoneyOpen(true)} disabled={lead.status === "blocked"} />
@@ -374,7 +374,7 @@ export default function LeadDetail() {
             />
           ) : (
             <>
-              {lead.wcOrderError ? <Text style={{ color: colors.red }}>{lead.wcOrderError}</Text> : null}
+              {lead.wcOrderError ? <Text style={{ color: colors.red }}>{serverText(lead.wcOrderError)}</Text> : null}
               {lead.wcOrderState === "pending" ? <Text style={styles.muted}>{tr("অর্ডার তৈরি হচ্ছে…", "Creating order…")}</Text> : null}
               {items.length ? (
                 <Button label={tr("WooCommerce-এ অর্ডার তৈরি করুন", "Create WooCommerce order")} icon="cart" tone="outline" onPress={createWoo} loading={busy === "woo"} disabled={closedOrBlocked} />

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { Appearance, View } from "react-native";
+import * as SplashScreen from "expo-splash-screen";
 import * as SecureStore from "expo-secure-store";
 import { setStatusBarStyle } from "expo-status-bar";
 import { applyTheme, colors, type ThemeMode } from "./theme";
@@ -10,6 +11,9 @@ const THEME_KEY = "sr-theme";
 const LOCALE_KEY = "sr-locale";
 
 let locale: Locale = "bn";
+
+// Keep the logo screen up until the saved theme is known, so the app never flashes white before going dark.
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 /** Bangla or English, by the owner's choice. Bangla is the default. */
 export function tr(bnText: string, enText: string): string {
@@ -44,18 +48,22 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void (async () => {
       const [t, l] = await Promise.all([SecureStore.getItemAsync(THEME_KEY).catch(() => null), SecureStore.getItemAsync(LOCALE_KEY).catch(() => null)]);
-      const nextTheme: ThemeMode = t === "dark" ? "dark" : "light";
+      // No choice saved yet: follow the phone (its dark mode also picks the dark logo screen).
+      const nextTheme: ThemeMode = t === "dark" || t === "light" ? t : Appearance.getColorScheme() === "dark" ? "dark" : "light";
+      Appearance.setColorScheme(nextTheme);
       const nextLoc: Locale = l === "en" ? "en" : "bn";
       applyTheme(nextTheme);
       locale = nextLoc;
       setThemeState(nextTheme);
       setLocState(nextLoc);
       setReady(true);
+      void SplashScreen.hideAsync().catch(() => undefined);
     })();
   }, []);
 
   const setTheme = useCallback((t: ThemeMode) => {
     applyTheme(t);
+    Appearance.setColorScheme(t);
     setThemeState(t);
     setStatusBarStyle(t === "dark" ? "light" : "dark");
     setVersion((v) => v + 1);

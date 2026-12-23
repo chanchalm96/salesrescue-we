@@ -50,6 +50,11 @@ export async function api<T = Record<string, unknown>>(
   return data as T;
 }
 
+/** A Bangla message the server stored (e.g. a courier error on a lead), in English when the owner chose English. */
+export function serverText(message: string): string {
+  return errorText(new Error(message));
+}
+
 /** The error to show, in English when the owner chose English (server messages are Bangla). */
 export function errorText(error: unknown): string {
   const message = error instanceof Error ? error.message : "কিছু একটা সমস্যা হয়েছে।";

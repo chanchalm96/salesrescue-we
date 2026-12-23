@@ -5,7 +5,7 @@ import * as WebBrowser from "expo-web-browser";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { Badge, Button, Card, Chip } from "@/components/ui";
-import { api, errorText, SITE } from "@/lib/api";
+import { api, errorText, serverText, SITE } from "@/lib/api";
 import { bn, taka, timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { colors, themed } from "@/lib/theme";
@@ -383,7 +383,7 @@ export default function Connections() {
                     {tr(`${bn(p.leadsCount)}টি লিড`, `${p.leadsCount} leads`)}
                     {p.lastMessageAt ? tr(` · শেষ মেসেজ ${timeAgo(p.lastMessageAt)}`, ` · last message ${timeAgo(p.lastMessageAt)}`) : ""}
                   </Text>
-                  {p.lastError ? <Text style={{ color: colors.red, fontSize: 13 }}>{p.lastError}</Text> : null}
+                  {p.lastError ? <Text style={{ color: colors.red, fontSize: 13 }}>{serverText(p.lastError)}</Text> : null}
                 </View>
                 <Switch
                   value={p.active}
