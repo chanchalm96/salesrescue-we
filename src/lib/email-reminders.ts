@@ -1,8 +1,12 @@
 import "server-only";
 
-import { leadLimitEmail, planEndedEmail, planEndingEmail, sendOwnerEmail } from "@/lib/account-emails";
+import { leadLimitEmail, planEndedEmail, planEndingEmail, sendOwnerEmail, trialNudgeEmail } from "@/lib/account-emails";
 import { GRACE_DAYS } from "@/lib/billing";
 import { getSql } from "@/lib/db";
+import { overviewStats } from "@/lib/leads";
+import { pushToStore } from "@/lib/push";
+import { SETUP_STEP_BN, setupSteps } from "@/lib/setup-steps";
+import { findStoreById } from "@/lib/stores";
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -92,5 +96,70 @@ export async function runAccountReminders(force = false): Promise<{ ran: boolean
       console.error("reminder failed", id, error instanceof Error ? error.message : error);
     }
   }
+  sent += await runTrialNudges(now).catch((error) => {
+    console.error("trial nudges", error instanceof Error ? error.message : error);
+    return 0;
+  });
   return { ran: true, sent };
+}
+
+/** Day thresholds for trial nudges, newest first; a shop only ever gets the latest one due. */
+const NUDGE_DAYS = [
+  { day: 8 as const, after: 7 * DAY_MS + 20 * HOUR_MS },
+  { day: 4 as const, after: 3 * DAY_MS + 20 * HOUR_MS },
+  { day: 1 as const, after: 20 * HOUR_MS },
+];
+
+/**
+ * Trial shops: an email and an app/browser notification on day 1, 4 and 8 saying which setup
+ * steps are missing and, by day 8, what the trial has brought in. Nothing is sent when there is
+ * nothing to say (setup done and no results yet), so nobody gets nagged.
+ */
+export async function runTrialNudges(now: number): Promise<number> {
+  const rows = (await getSql().query(
+    `SELECT s.id, s.created_at, s.paid_until
+     FROM stores s JOIN plans pl ON pl.id = s.plan_id
+     WHERE pl.is_trial AND NOT s.suspended AND s.email <> ''
+       AND s.paid_until > now() AND s.created_at > now() - interval '9 days'
+       AND s.created_at < now() - interval '20 hours'
+     LIMIT 200`,
+  )) as Record<string, unknown>[];
+  let sent = 0;
+  for (const row of rows) {
+    const id = String(row.id);
+    const age = now - new Date(String(row.created_at)).getTime();
+    const due = NUDGE_DAYS.find((nudge) => age >= nudge.after);
+    if (!due) continue;
+    try {
+      const ref = new Date(String(row.created_at)).toISOString().slice(0, 10);
+      if (!(await claim(id, `trial${due.day}`, ref))) continue;
+      const store = await findStoreById(id);
+      if (!store?.email) continue;
+      const [steps, stats] = await Promise.all([setupSteps(store), overviewStats(id, null)]);
+      const missing = steps.filter((step) => !step.done).map((step) => SETUP_STEP_BN[step.key]);
+      const value = stats.recoveredValue > 0 || stats.highRisk > 0;
+      if (!missing.length && !(due.day === 8 && value)) continue;
+      const daysLeft = Math.ceil((new Date(String(row.paid_until)).getTime() - now) / DAY_MS);
+      const owner = { email: store.email, name: store.name, ownerName: store.ownerName };
+      const mail = trialNudgeEmail(owner, {
+        day: due.day,
+        daysLeft,
+        missing,
+        recoveredValue: stats.recoveredValue,
+        recovered: stats.recovered,
+        riskCaught: stats.highRisk,
+      });
+      sendOwnerEmail(owner, mail);
+      await pushToStore(id, {
+        title: mail.subject,
+        body: missing.length ? `বাকি: ${missing[0]?.title}${missing.length > 1 ? ` আর আরও ${missing.length - 1}টি` : ""}` : "ড্যাশবোর্ডে বিস্তারিত দেখুন",
+        url: "/dashboard",
+        tag: "trial",
+      }).catch(() => 0);
+      sent += 1;
+    } catch (error) {
+      console.error("trial nudge failed", id, error instanceof Error ? error.message : error);
+    }
+  }
+  return sent;
 }

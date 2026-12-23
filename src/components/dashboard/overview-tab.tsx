@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/components/dashboard/prefs";
+import { useEffect, useState } from "react";
 import { panel } from "@/components/dashboard/theme";
 import type { DailyActivityPoint, Funnel30d, LossBreakdown, OverviewStats, PeakHours, SessionStore, StoreHealth } from "@/lib/view-types";
 import { weekdayIndex } from "@/lib/overview-series";
@@ -19,7 +20,12 @@ export type OverviewPayload = {
   lossLocked?: boolean;
   usage?: { leadsUsed: number; leadLimit: number | null; period: "trial" | "month" };
   health: StoreHealth;
+  setup?: { key: SetupKey; done: boolean }[];
 };
+
+type SetupKey = "orders" | "sms" | "booking" | "advance" | "alerts";
+type NavTab = "leads" | "connections" | "settings" | "billing";
+type NavFocus = "cod" | "telegram" | "sms";
 
 export function OverviewTab({
   store,
@@ -30,7 +36,7 @@ export function OverviewTab({
   store: SessionStore;
   data: OverviewPayload | null;
   error: string;
-  onNavigate: (tab: "leads" | "connections" | "settings" | "billing", focus?: "cod" | "telegram") => void;
+  onNavigate: (tab: NavTab, focus?: NavFocus) => void;
 }) {
   const { t, count, taka, percent, index, date, digits } = useI18n();
   const copy = t.overview;
@@ -67,6 +73,8 @@ export function OverviewTab({
 
   return (
     <div className="grid min-w-0 gap-4 [&>*]:min-w-0">
+      {data.setup ? <SetupChecklist steps={data.setup} storeId={store.id} onNavigate={onNavigate} /> : null}
+
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi index={index(1)} label={copy.incomplete} value={count(data.all.incomplete)} hot={data.all.incomplete > 0} tone="coral" note={copy.incompleteNote} />
         <Kpi index={index(2)} label={copy.recovered} value={taka(data.week.recoveredValue)} tone="emerald" note={copy.recoveredNote} />
@@ -513,6 +521,127 @@ function ValueCard({ value }: { value: NonNullable<OverviewPayload["value30d"]> 
           </span>
         ) : null}
       </p>
+    </section>
+  );
+}
+
+const SETUP_COPY: Record<SetupKey, { bn: string; en: string; whyBn: string; whyEn: string; tab: NavTab; section?: NavFocus }> = {
+  orders: {
+    bn: "সাইট বা Facebook পেজ যুক্ত করুন",
+    en: "Connect your site or Facebook page",
+    whyBn: "প্লাগইন বসান বা অর্ডার লিংক পেজে দিন। প্রথম অর্ডার এলেই এটা টিক হবে।",
+    whyEn: "Install the plugin or put the order link on your page. Ticks when the first order arrives.",
+    tab: "connections",
+  },
+  sms: {
+    bn: "SMS গেটওয়ে যুক্ত করুন",
+    en: "Connect an SMS gateway",
+    whyBn: "অসম্পূর্ণ অর্ডারে বাংলা SMS যাবে, হারানো বিক্রি ফেরত আসবে।",
+    whyEn: "Abandoned orders get a Bangla SMS, so lost sales come back.",
+    tab: "settings",
+    section: "sms",
+  },
+  booking: {
+    bn: "Steadfast বা Pathao যুক্ত করুন",
+    en: "Connect Steadfast or Pathao",
+    whyBn: "কনফার্ম অর্ডার এক ক্লিকে কুরিয়ারে, ডেলিভারির খবর নিজে থেকে।",
+    whyEn: "Confirmed orders go to the courier in one click, with delivery updates.",
+    tab: "connections",
+  },
+  advance: {
+    bn: "অগ্রিমের bKash বা Nagad নম্বর দিন",
+    en: "Add a bKash or Nagad number for advances",
+    whyBn: "ঝুঁকির অর্ডারে ক্রেতা ডেলিভারি চার্জ অগ্রিম পাঠাবেন।",
+    whyEn: "Risky buyers can send the delivery fee upfront.",
+    tab: "settings",
+    section: "cod",
+  },
+  alerts: {
+    bn: "নোটিফিকেশন চালু করুন",
+    en: "Turn on notifications",
+    whyBn: "অ্যাপ, ব্রাউজার বা Telegram-এ নতুন অর্ডারের খবর সাথে সাথে।",
+    whyEn: "Hear about new orders right away in the app, browser or Telegram.",
+    tab: "settings",
+    section: "telegram",
+  },
+};
+
+/** "Finish setting up" card: stays until every step is done; can be put off for three days. */
+function SetupChecklist({
+  steps,
+  storeId,
+  onNavigate,
+}: {
+  steps: { key: SetupKey; done: boolean }[];
+  storeId: string;
+  onNavigate: (tab: NavTab, focus?: NavFocus) => void;
+}) {
+  const { tr, count } = useI18n();
+  const key = `sr-setup-snooze:${storeId}`;
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    const until = Number(window.localStorage.getItem(key) ?? 0);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the browser after mount
+    setHidden(until > Date.now());
+  }, [key]);
+  const doneCount = steps.filter((step) => step.done).length;
+  if (hidden || doneCount === steps.length) return null;
+  return (
+    <section className={`${panel} p-4 sm:p-5`} aria-labelledby="setup-title">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="setup-title" className="text-base font-semibold text-white">
+            {tr("সেটআপ শেষ করুন", "Finish setting up")}
+          </h2>
+          <p className="mt-1 text-sm text-[#94A3B8]">
+            {tr(`${count(steps.length)}টির মধ্যে ${count(doneCount)}টি হয়েছে। সব হলে SalesRescue পুরোপুরি কাজ করবে।`, `${doneCount} of ${steps.length} done. Once all are done, SalesRescue works fully.`)}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="rounded-full px-3 py-1.5 text-sm font-semibold text-[#94A3B8] hover:text-white"
+          onClick={() => {
+            window.localStorage.setItem(key, String(Date.now() + 3 * 86_400_000));
+            setHidden(true);
+          }}
+        >
+          {tr("পরে করব", "Later")}
+        </button>
+      </div>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+        <div className="h-full rounded-full bg-emerald" style={{ width: `${Math.round((doneCount / steps.length) * 100)}%` }} />
+      </div>
+      <ol className="mt-4 grid gap-2">
+        {steps.map((step) => {
+          const c = SETUP_COPY[step.key];
+          return (
+            <li key={step.key} className="flex items-start gap-3 rounded-xl border border-white/8 bg-white/[0.03] px-3 py-2.5">
+              <span
+                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${step.done ? "bg-emerald text-white" : "border border-white/25 text-transparent"}`}
+                aria-hidden="true"
+              >
+                ✓
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className={`text-sm font-semibold ${step.done ? "text-[#94A3B8] line-through decoration-1" : "text-white"}`}>
+                  {tr(c.bn, c.en)}
+                  <span className="sr-only">{step.done ? tr(" (হয়েছে)", " (done)") : ""}</span>
+                </p>
+                {!step.done ? <p className="mt-0.5 text-xs leading-5 text-[#94A3B8]">{tr(c.whyBn, c.whyEn)}</p> : null}
+              </div>
+              {!step.done ? (
+                <button
+                  type="button"
+                  className="shrink-0 rounded-full border border-white/10 px-3 py-1.5 text-sm font-semibold text-[#34D399]"
+                  onClick={() => onNavigate(c.tab, c.section)}
+                >
+                  {tr("করুন", "Do it")}
+                </button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }

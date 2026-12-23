@@ -12,7 +12,7 @@ import { DEFAULT_WA_TEMPLATES, WA_BODY_MAX, WA_PLACEHOLDERS, WA_TEMPLATE_LIMIT, 
 import { Activity, CircleHelp, Eye, EyeOff, Globe, KeyRound, MessageCircle, MessageSquare, Plus, Send, Star, Store, Trash2, Truck, UserX, Wallet } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "telegram" | null; jump?: number }) {
+export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "telegram" | "sms" | null; jump?: number }) {
   const { t, message, locale, tr } = useI18n();
   const date = (iso: string) => formatLeadWhen(iso, locale);
   const bn = locale === "bn";

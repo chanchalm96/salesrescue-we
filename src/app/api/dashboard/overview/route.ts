@@ -3,6 +3,7 @@ import { requireStore } from "@/lib/auth";
 import { hasFeature, storeLeadUsage, storePlanLimits } from "@/lib/billing";
 import { json, toErrorResponse } from "@/lib/http";
 import { dailyActivity, funnel30d, lossBreakdown30d, overviewStats, peakHours } from "@/lib/leads";
+import { setupSteps } from "@/lib/setup-steps";
 import { storeCourierLive, type StoreRecord } from "@/lib/stores";
 import type { StoreHealth } from "@/lib/view-types";
 
@@ -23,7 +24,7 @@ export async function GET() {
     const store = await requireStore();
     const limits = await storePlanLimits(store);
     const lossAllowed = hasFeature(limits, "loss_report");
-    const [week, month, all, activity, funnel, hours, loss, usage] = await Promise.all([
+    const [week, month, all, activity, funnel, hours, loss, usage, setup] = await Promise.all([
       overviewStats(store.id, 7),
       overviewStats(store.id, 30),
       overviewStats(store.id, null),
@@ -32,6 +33,7 @@ export async function GET() {
       peakHours(store.id),
       lossAllowed ? lossBreakdown30d(store.id, store.avgReturnCost) : Promise.resolve(null),
       storeLeadUsage(store),
+      setupSteps(store),
     ]);
     const health = storeHealth(store);
     return json({
@@ -56,6 +58,7 @@ export async function GET() {
       lossLocked: !lossAllowed,
       usage: { leadsUsed: usage.leadsUsed, leadLimit: usage.leadLimit, period: usage.periodLabel },
       health,
+      setup,
     });
   } catch (error) {
     return toErrorResponse(error);

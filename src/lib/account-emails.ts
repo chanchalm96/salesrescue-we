@@ -1,7 +1,7 @@
 import "server-only";
 
 import { after } from "next/server";
-import { brandedEmail, BRAND, bnDigits, detailRows, escapeHtml, highlightBox, progressSteps } from "@/lib/email-templates";
+import { brandedEmail, BRAND, bnDigits, detailRows, escapeHtml, FONT, highlightBox, progressSteps } from "@/lib/email-templates";
 import { mailConfigured, sendMail } from "@/lib/mailer";
 import { SITE_URL } from "@/lib/seo";
 
@@ -254,5 +254,69 @@ export function leadLimitEmail(owner: Owner, input: { used: number; limit: numbe
     button: { label: "প্যাকেজ আপগ্রেড করুন", url: BILLING },
     english: `You've used ${input.used} of ${input.limit} leads${input.full ? "; new leads are paused" : ""}. Upgrade to keep capturing orders.`,
     text: `${plain(owner)}\n\n${input.used} / ${input.limit} লিড ব্যবহার হয়েছে।${input.full ? " নতুন লিড ধরা থেমে গেছে।" : ""} আপগ্রেড: ${BILLING}${footerText}`,
+  });
+}
+
+/**
+ * Trial nudges on day 1, 4 and 8: what is still missing from setup, and on day 8 what the trial
+ * has brought in so far. Sent only when there is something useful to say.
+ */
+export function trialNudgeEmail(
+  owner: Owner,
+  input: {
+    day: 1 | 4 | 8;
+    daysLeft: number;
+    missing: { title: string; why: string }[];
+    recoveredValue: number;
+    recovered: number;
+    riskCaught: number;
+  },
+): Mail {
+  const left = `${bnDigits(Math.max(1, input.daysLeft))} দিন`;
+  const value = input.recoveredValue > 0 || input.riskCaught > 0;
+  const subject =
+    input.day === 8 && value
+      ? `ট্রায়ালে এ পর্যন্ত ${input.recoveredValue > 0 ? `${taka(input.recoveredValue)} ফেরত এসেছে` : `${bnDigits(input.riskCaught)}টি ঝুঁকির অর্ডার ধরা পড়েছে`}`
+      : input.missing.length
+        ? `সেটআপের আর ${bnDigits(input.missing.length)}টি ধাপ বাকি`
+        : `${owner.name}-এর ট্রায়াল কেমন চলছে?`;
+  const list = input.missing
+    .map(
+      (step) =>
+        `<tr><td style="padding:10px 0;border-top:1px solid ${BRAND.line};font-family:${FONT}"><div style="font-size:14px;font-weight:700;color:${BRAND.ink}">☐ ${escapeHtml(step.title)}</div><div style="margin-top:2px;font-size:13px;line-height:20px;color:${BRAND.muted}">${escapeHtml(step.why)}</div></td></tr>`,
+    )
+    .join("");
+  const blocks: string[] = [];
+  if (input.day === 8 && value) {
+    blocks.push(
+      highlightBox({
+        value: input.recoveredValue > 0 ? taka(input.recoveredValue) : `${bnDigits(input.riskCaught)}টি`,
+        caption:
+          input.recoveredValue > 0
+            ? `${bnDigits(input.recovered)}টি হারানো অর্ডার ফেরত এসেছে${input.riskCaught > 0 ? ` · ${bnDigits(input.riskCaught)}টি ঝুঁকির অর্ডার ধরা পড়েছে` : ""}`
+            : "ঝুঁকির অর্ডার আগেই ধরা পড়েছে",
+        tone: "green",
+      }),
+    );
+  }
+  if (list) blocks.push(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${FONT}">${list}</table>`);
+  const intro =
+    input.day === 8 && value
+      ? `${strong(owner.name)}-এর ট্রায়ালের আর ${left} বাকি। এ পর্যন্ত যা হয়েছে নিচে দেখুন।${input.missing.length ? " বাকি ধাপগুলো শেষ করলে আরও বেশি অর্ডার বাঁচবে।" : ""}`
+      : input.missing.length
+        ? `${strong(owner.name)}-এর ট্রায়ালের আর ${left} বাকি। নিচের ধাপগুলো শেষ হলে SalesRescue পুরোপুরি কাজ শুরু করবে, প্রতিটায় দুই-এক মিনিট লাগে।`
+        : `${strong(owner.name)}-এর সেটআপ শেষ, দারুণ! ট্রায়ালের আর ${left} বাকি।`;
+  return brandedEmail({
+    subject,
+    preheader: input.missing.length ? input.missing.map((step) => step.title).join(" · ") : `ট্রায়ালের আর ${left} বাকি`,
+    label: "ফ্রি ট্রায়াল",
+    title: input.day === 8 && value ? "ট্রায়ালে এ পর্যন্ত" : input.missing.length ? "সেটআপ শেষ করুন" : "ট্রায়াল চলছে",
+    greeting: hello(owner),
+    intro,
+    blocks,
+    button: { label: input.missing.length ? "সেটআপ শেষ করুন" : "ড্যাশবোর্ড খুলুন", url: DASHBOARD },
+    note: "কোথাও আটকালে এই ইমেইলের উত্তর দিন বা ড্যাশবোর্ডের সাপোর্ট থেকে WhatsApp করুন, আমরা সেটআপ করে দেব।",
+    english: `Your SalesRescue trial has ${input.daysLeft} days left.${input.missing.length ? ` ${input.missing.length} setup steps are still open.` : ""}`,
+    text: `${plain(owner)}\n\nট্রায়ালের আর ${left} বাকি।${input.missing.length ? `\nবাকি ধাপ:\n${input.missing.map((step) => `- ${step.title}`).join("\n")}` : ""}\nড্যাশবোর্ড: ${DASHBOARD}${footerText}`,
   });
 }

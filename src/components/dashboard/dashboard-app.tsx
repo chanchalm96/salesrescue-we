@@ -33,7 +33,7 @@ const tabMeta = [
 ] as const;
 
 type TabId = (typeof tabMeta)[number]["id"];
-type SettingsFocus = "cod" | "telegram";
+type SettingsFocus = "cod" | "telegram" | "sms";
 
 const groups = ["home", "recovery", "system"] as const;
 
