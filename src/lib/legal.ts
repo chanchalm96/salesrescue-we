@@ -242,6 +242,15 @@ export const termsOfService: LegalDoc = {
         },
       ],
     },
+    {
+      heading: { bn: "ঠিকানার তথ্যের উৎস", en: "Address data sources" },
+      body: [
+        {
+          bn: "ঠিকানা সাজেস্ট করতে আমরা খোলা তথ্য ব্যবহার করি: বাংলাদেশ পরিসংখ্যান ব্যুরোর জিওকোড (UN OCHA COD-AB, CC BY-IGO), GeoNames (CC BY 4.0) আর nuhil/bangladesh-geocode (MIT)।",
+          en: "Address suggestions use open data: Bangladesh Bureau of Statistics geocodes (UN OCHA COD-AB, CC BY-IGO), GeoNames (CC BY 4.0) and nuhil/bangladesh-geocode (MIT).",
+        },
+      ],
+    },
   ],
 };
 

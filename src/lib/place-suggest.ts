@@ -11,15 +11,63 @@ import { districtFromText, districtSpellings } from "@/lib/message-parse";
  * and place names learned from delivered parcels (only names seen on 2+ deliveries, never people).
  */
 
-type Data = { districts: [string, string][]; upazilas: [string, string, number][]; unions: [string, string, number][]; posts: [string, string, number][] };
-const DATA = places as Data;
+type Data = {
+  districts: [string, string][];
+  upazilas: [string, string, number][];
+  unions: [string, string, number][];
+  posts: [string, string, number][];
+  /** Villages and small places (GeoNames): [name, banglaName, nearest union index]. */
+  villages: [string, string, number][];
+};
+const DATA = places as unknown as Data;
+
+const BN_SOUNDS: Record<string, string> = {
+  "ক": "k", "খ": "k", "গ": "g", "ঘ": "g", "ঙ": "ng", "চ": "c", "ছ": "c", "জ": "j", "ঝ": "j", "ঞ": "n", "ট": "t", "ঠ": "t", "ড": "d", "ঢ": "d",
+  "ণ": "n", "ত": "t", "থ": "t", "দ": "d", "ধ": "d", "ন": "n", "প": "p", "ফ": "p", "ব": "b", "ভ": "b", "ম": "m", "য": "j", "র": "r", "ল": "l",
+  "শ": "s", "ষ": "s", "স": "s", "হ": "h", "ড়": "r", "ঢ়": "r", "য়": "", "ৎ": "t", "ং": "ng",
+};
+
+/**
+ * The consonants of a name, so spellings and scripts compare: "Parla", "Parala" and "পারলা" → "prl";
+ * "Satpai" and "সাতপাই" → "stp". Vowels, h and y are dropped; similar sounds are merged.
+ */
+function skeleton(text: string): string {
+  let latin = "";
+  for (const ch of text.normalize("NFC").toLowerCase()) latin += BN_SOUNDS[ch] ?? ch;
+  return latin
+    .replace(/ph|f/g, "p")
+    .replace(/sh|ch|x/g, (m) => (m === "ch" ? "c" : "s"))
+    .replace(/z/g, "j")
+    .replace(/v|w/g, "b")
+    .replace(/q/g, "k")
+    .replace(/[^a-z]/g, "")
+    .replace(/[aeiouyh]/g, "")
+    .replace(/(.)\1+/g, "$1");
+}
+
+/** Villages by consonant skeleton, built once. */
+let villageIndex: Map<string, number[]> | null = null;
+function villagesLike(word: string): number[] {
+  if (!villageIndex) {
+    villageIndex = new Map();
+    DATA.villages.forEach(([name], i) => {
+      const key = skeleton(name);
+      if (key.length < 2) return;
+      const list = villageIndex!.get(key);
+      if (list) list.push(i);
+      else villageIndex!.set(key, [i]);
+    });
+  }
+  const key = skeleton(word);
+  return key.length >= 2 ? villageIndex.get(key) ?? [] : [];
+}
 
 export type PlaceSuggestion = {
   /** What to show: "উত্তর গুনাইঘর, দেবিদ্বার, কুমিল্লা" (Bangla when the buyer writes Bangla). */
   label: string;
   /** The whole address with this place filled in, ready to put in the address box. */
   address: string;
-  kind: "union" | "thana" | "post" | "area" | "learned";
+  kind: "union" | "thana" | "post" | "area" | "learned" | "village";
 };
 
 export type AddressCheck = {
@@ -63,7 +111,13 @@ function withPart(address: string, names: string[], part: string, district: stri
 function appendParts(address: string, add: string): string {
   const text = norm(address);
   const missing = add.split(",").map((part) => part.trim()).filter((part) => part && !written(text, part));
-  return [address.trim().replace(/[,\s]+$/, ""), ...missing].join(", ");
+  const parts = address.trim().replace(/[,\s]+$/, "").split(/\s*,\s*/);
+  // "Parla, Netrakona" + thana → "Parla, Netrakona Sadar, Netrakona": the thana goes before a district written last.
+  const last = parts[parts.length - 1] ?? "";
+  if (parts.length > 1 && districtFromText(last) && norm(last).split(" ").length <= 2) {
+    return [...parts.slice(0, -1), ...missing, last].join(", ");
+  }
+  return [...parts, ...missing].join(", ");
 }
 
 /** "সাতপাই, নেত্রকোনা" with "উত্তর সাতপাই" picked → "উত্তর সাতপাই, নেত্রকোনা". */
@@ -73,6 +127,11 @@ function fullName(address: string, name: string, typed: string[]): string {
   if (!word) return address;
   const pattern = new RegExp(`(^|[^a-z\u0980-\u09FF])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([a-z\u0980-\u09FF]*)`, "i");
   return pattern.test(address) ? address.replace(pattern, (_m, before: string) => `${before}${name}`) : address;
+}
+
+/** The word as the buyer wrote it ("পারলা"), for showing. */
+function typedOriginal(address: string, word: string): string {
+  return address.split(/[\s,]+/).find((part) => norm(part) === word) ?? word;
 }
 
 function bnDigits(value: string): string {
@@ -240,6 +299,25 @@ export async function checkAddress(address: string): Promise<AddressCheck> {
     }
   }
 
+  // Villages and small places: "Parla, Netrakona" → Parla, Netrakona Sadar. Needs the district written,
+  // or an exact latin spelling, so a common name doesn't bring up the whole country.
+  for (const word of typed) {
+    const hits = villagesLike(word).filter((i) => {
+      const [name, , u] = DATA.villages[i];
+      const d = DATA.upazilas[DATA.unions[u][2]][2];
+      return dIdx >= 0 ? d === dIdx : !bangla && norm(name) === word;
+    });
+    for (const i of hits.slice(0, 8)) {
+      const [name, bn, u] = DATA.villages[i];
+      const t = DATA.unions[u][2];
+      const d = DATA.upazilas[t][2];
+      const shown = bangla ? bn || typedOriginal(address, word) : name;
+      push(
+        { label: `${shown}, ${thanaName(t)}, ${districtName(d)}`, address: [thanaName(t), dIdx >= 0 ? "" : districtName(d)].filter(Boolean).join(", "), kind: "village" },
+        dIdx >= 0 ? 4 : 2,
+      );
+    }
+  }
   for (const learned of await learnedPlaces(typed, district, bangla)) push(learned, 5);
 
   if (!out.length && dIdx >= 0 && district !== "Dhaka") return thanasOfDistrict();
