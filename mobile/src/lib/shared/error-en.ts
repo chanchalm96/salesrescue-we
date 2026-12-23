@@ -197,4 +197,8 @@ export const errorEn: Record<string, string> = {
   "কয়টা পার্সেল, সংখ্যাটা দিন (১–৫০০)।": "Enter how many parcels (1–500).",
   "থানার তালিকা আনা যায়নি।": "Couldn't load the police stations.",
   "রাইডার ডাকা যায়নি।": "Couldn't call a rider.",
+  "খরচের তারিখ ঠিক নেই।": "The expense date isn't valid.",
+  "ভবিষ্যতের বা অনেক পুরনো তারিখে খরচ লেখা যায় না।": "Expenses can't be dated in the future or too far back.",
+  "খরচের টাকার পরিমাণ দিন।": "Enter the expense amount.",
+  "খরচটি পাওয়া যায়নি।": "That expense wasn't found.",
 };

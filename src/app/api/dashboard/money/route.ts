@@ -11,6 +11,8 @@ import {
   pickMonth,
   saveMoneyCosts,
   saveMonthCosts,
+  addExpense,
+  deleteExpense,
   settleCod,
   undoSettlement,
 } from "@/lib/money";
@@ -80,6 +82,20 @@ export async function POST(request: Request) {
         chargeDhaka: intField(body.chargeDhaka, 60, 0, 2000),
         chargeOutside: intField(body.chargeOutside, 110, 0, 2000),
       });
+    } else if (action === "expense-add") {
+      const date = textField(body.date, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) throw new HttpError(400, "খরচের তারিখ ঠিক নেই।");
+      if (pickMonth(date.slice(0, 7)) !== date.slice(0, 7)) throw new HttpError(400, "ভবিষ্যতের বা অনেক পুরনো তারিখে খরচ লেখা যায় না।");
+      const amount = intField(body.amount, 0, 0, 100_000_000);
+      if (amount <= 0) throw new HttpError(400, "খরচের টাকার পরিমাণ দিন।");
+      const kind = body.kind === "ad" ? "ad" : "other";
+      const note = textField(body.note, 120).trim() || null;
+      await addExpense(store.id, { date, kind, amount, note });
+      return json(await payload(store.id, date.slice(0, 7), appOrigin(request), false));
+    } else if (action === "expense-delete") {
+      const id = textField(body.id, 40);
+      if (!UUID.test(id)) throw new HttpError(404, "খরচটি পাওয়া যায়নি।");
+      await deleteExpense(store.id, id);
     } else if (action === "month") {
       await saveMonthCosts(store.id, month, intField(body.adSpend, 0, 0, 100_000_000), intField(body.otherCost, 0, 0, 100_000_000));
     } else {

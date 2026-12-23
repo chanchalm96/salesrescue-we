@@ -44,11 +44,97 @@ export type MonthProfit = {
   packCost: number;
   adSpend: number;
   otherCost: number;
+  /** Each ad or other expense written down this month, newest day first. */
+  expenses: Expense[];
   profit: number;
   returnRate: number | null;
 };
 
 const num = (value: unknown) => Math.round(Number(value ?? 0)) || 0;
+
+export type ExpenseKind = "ad" | "other";
+export type Expense = { id: string; date: string; kind: ExpenseKind; amount: number; note: string | null };
+
+function monthOf(date: string): string {
+  return date.slice(0, 7);
+}
+
+/** Puts the month's totals back in step with its written-down expenses. */
+async function syncMonthTotals(storeId: string, month: string): Promise<void> {
+  await getSql().query(
+    `INSERT INTO store_month_costs (store_id, month, ad_spend, other_cost)
+     SELECT $1, $2::date,
+       COALESCE(SUM(amount) FILTER (WHERE kind = 'ad'), 0),
+       COALESCE(SUM(amount) FILTER (WHERE kind = 'other'), 0)
+     FROM store_expenses WHERE store_id = $1 AND spent_on >= $2::date AND spent_on < ($2::date + interval '1 month')
+     ON CONFLICT (store_id, month) DO UPDATE SET ad_spend = EXCLUDED.ad_spend, other_cost = EXCLUDED.other_cost`,
+    [storeId, `${month}-01`],
+  );
+}
+
+/**
+ * Writes down one ad or other expense. The first entry in a month that already had a total typed
+ * in the old single box keeps that total as an entry on the 1st, so nothing typed before is lost.
+ */
+export async function addExpense(storeId: string, input: { date: string; kind: ExpenseKind; amount: number; note: string | null }): Promise<string> {
+  const month = monthOf(input.date);
+  const sql = getSql();
+  const existing = (await sql.query(
+    `SELECT
+       (SELECT COUNT(*) FROM store_expenses WHERE store_id = $1 AND spent_on >= $2::date AND spent_on < ($2::date + interval '1 month')) AS n,
+       (SELECT ad_spend FROM store_month_costs WHERE store_id = $1 AND month = $2::date) AS ad,
+       (SELECT other_cost FROM store_month_costs WHERE store_id = $1 AND month = $2::date) AS other`,
+    [storeId, `${month}-01`],
+  )) as Record<string, unknown>[];
+  const row = existing[0] ?? {};
+  if (num(row.n) === 0) {
+    for (const [kind, amount] of [
+      ["ad", num(row.ad)],
+      ["other", num(row.other)],
+    ] as const) {
+      if (amount > 0) {
+        await sql.query(`INSERT INTO store_expenses (store_id, spent_on, kind, amount, note) VALUES ($1, $2::date, $3, $4, $5)`, [
+          storeId,
+          `${month}-01`,
+          kind,
+          amount,
+          "আগে লেখা মোট",
+        ]);
+      }
+    }
+  }
+  const inserted = (await sql.query(
+    `INSERT INTO store_expenses (store_id, spent_on, kind, amount, note) VALUES ($1, $2::date, $3, $4, $5) RETURNING id`,
+    [storeId, input.date, input.kind, input.amount, input.note],
+  )) as { id: string }[];
+  await syncMonthTotals(storeId, month);
+  return String(inserted[0]?.id ?? "");
+}
+
+export async function deleteExpense(storeId: string, id: string): Promise<void> {
+  const rows = (await getSql().query(`DELETE FROM store_expenses WHERE store_id = $1 AND id = $2 RETURNING to_char(spent_on, 'YYYY-MM-DD') AS day`, [
+    storeId,
+    id,
+  ])) as { day: string }[];
+  if (!rows[0]) throw new HttpError(404, "খরচটি পাওয়া যায়নি।");
+  await syncMonthTotals(storeId, monthOf(rows[0].day));
+}
+
+async function monthExpenses(storeId: string, month: string): Promise<Expense[]> {
+  const rows = (await getSql().query(
+    `SELECT id, to_char(spent_on, 'YYYY-MM-DD') AS day, kind, amount, note FROM store_expenses
+     WHERE store_id = $1 AND spent_on >= $2::date AND spent_on < ($2::date + interval '1 month')
+     ORDER BY spent_on DESC, created_at DESC LIMIT 300`,
+    [storeId, `${month}-01`],
+  )) as Record<string, unknown>[];
+  return rows.map((row) => ({
+    id: String(row.id),
+    date: String(row.day),
+    kind: row.kind === "ad" ? "ad" : "other",
+    amount: num(row.amount),
+    note: row.note ? String(row.note) : null,
+  }));
+}
 
 /** "2026-12" for the current month in Bangladesh time, or the given month if it's valid and not in the future. */
 export function pickMonth(raw: string | null | undefined, now = new Date()): string {
@@ -182,6 +268,7 @@ export async function saveMonthCosts(storeId: string, month: string, adSpend: nu
 /** One month's profit by the day each parcel finished (Bangladesh time). */
 export async function monthProfit(storeId: string, month: string, costs: MoneyCosts): Promise<MonthProfit> {
   const start = `${month}-01`;
+  const expenses = await monthExpenses(storeId, month);
   const rows = (await getSql().query(
     `SELECT
        COUNT(*) FILTER (WHERE l.courier_status IN ${DELIVERED}) AS delivered,
@@ -218,6 +305,7 @@ export async function monthProfit(storeId: string, month: string, costs: MoneyCo
     packCost,
     adSpend,
     otherCost,
+    expenses,
     profit: sales - deliveryCost - returnCost - productCost - packCost - adSpend - otherCost,
     returnRate: delivered + returned > 0 ? Math.round((returned / (delivered + returned)) * 100) : null,
   };

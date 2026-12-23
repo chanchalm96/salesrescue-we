@@ -22,9 +22,11 @@ type Profit = {
   packCost: number;
   adSpend: number;
   otherCost: number;
+  expenses?: Expense[];
   profit: number;
   returnRate: number | null;
 };
+type Expense = { id: string; date: string; kind: "ad" | "other"; amount: number; note: string | null };
 type Costs = { productCostPct: number; packCost: number; chargeDhaka: number; chargeOutside: number };
 type Money = {
   connected: boolean;
@@ -60,15 +62,15 @@ export default function MoneyScreen() {
   const [settleOpen, setSettleOpen] = useState(false);
   const [received, setReceived] = useState("");
   const [note, setNote] = useState("");
-  const [adSpend, setAdSpend] = useState("");
-  const [otherCost, setOtherCost] = useState("");
+  const [kind, setKind] = useState<"ad" | "other">("ad");
+  const [amount, setAmount] = useState("");
+  const [day, setDay] = useState("");
+  const [costNote, setCostNote] = useState("");
   const [costs, setCosts] = useState<Costs | null>(null);
   const [costsOpen, setCostsOpen] = useState(false);
 
   const take = useCallback((next: Money) => {
     setData((prev) => (prev && next.balance === null ? { ...next, balance: prev.balance, balanceError: prev.balanceError } : next));
-    setAdSpend(next.profit.adSpend ? String(next.profit.adSpend) : "");
-    setOtherCost(next.profit.otherCost ? String(next.profit.otherCost) : "");
     setCosts(next.costs);
   }, []);
 
@@ -118,6 +120,33 @@ export default function MoneyScreen() {
   const p = data.profit;
   const canSettle = s.dueDelivered + s.dueReturned > 0;
   const isCurrent = month === data.currentMonth;
+  // Expenses go on a day of the shown month: today for this month, else its last day.
+  const today = new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+  const lastDay = (() => {
+    const [y, m] = month.split("-").map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    return Number((last < today ? last : today).slice(8, 10));
+  })();
+  const dayNum = Math.min(lastDay, Math.max(1, Number(day || lastDay)));
+  const expenses = p.expenses ?? [];
+
+  async function addExpense() {
+    const value = Number(amount || 0);
+    if (value <= 0) return;
+    const ok = await post("expense-add", { date: `${month}-${String(dayNum).padStart(2, "0")}`, kind, amount: value, note: costNote.trim() });
+    if (ok) {
+      setAmount("");
+      setCostNote("");
+      setDay("");
+    }
+  }
+
+  function removeExpense(e: Expense) {
+    Alert.alert(tr("খরচটা মুছবেন?", "Delete this expense?"), `${taka(e.amount)} · ${dayText(e.date)}`, [
+      { text: tr("না", "No"), style: "cancel" },
+      { text: tr("মুছুন", "Delete"), style: "destructive", onPress: () => void post("expense-delete", { id: e.id }) },
+    ]);
+  }
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={90}>
@@ -250,16 +279,43 @@ export default function MoneyScreen() {
           <Line label={tr("প্যাকেজিং", "Packaging")} value={p.packCost} />
           <Line label={tr("বিজ্ঞাপন", "Ads")} value={p.adSpend} />
           <Line label={tr("অন্যান্য খরচ", "Other costs")} value={p.otherCost} />
+          <View style={{ height: 1, backgroundColor: colors.divider, marginVertical: 4 }} />
+          <Text style={styles.label}>{tr(`${monthName(month)}-এর খরচ লিখুন`, `Add a cost for ${monthName(month)}`)}</Text>
+          <Text style={styles.muted}>{tr("যতবার খরচ হয় ততবার লিখুন, মাসের মোট নিজে থেকে যোগ হবে।", "Add each cost as it happens; the month's total adds up by itself.")}</Text>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Chip label={tr("বিজ্ঞাপন", "Ads")} active={kind === "ad"} onPress={() => setKind("ad")} />
+            <Chip label={tr("অন্যান্য", "Other")} active={kind === "other"} onPress={() => setKind("other")} />
+          </View>
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Field label={tr("এই মাসে বিজ্ঞাপন (৳)", "Ads this month (৳)")} value={adSpend} onChange={(v) => setAdSpend(v.replace(/[^0-9]/g, ""))} numeric />
+            <View style={{ flex: 3 }}>
+              <Field label={tr("টাকা (৳)", "Amount (৳)")} value={amount} placeholder="3000" onChange={(v) => setAmount(v.replace(/[^0-9]/g, ""))} numeric />
             </View>
-            <View style={{ flex: 1 }}>
-              <Field label={tr("অন্যান্য খরচ (৳)", "Other costs (৳)")} value={otherCost} onChange={(v) => setOtherCost(v.replace(/[^0-9]/g, ""))} numeric />
+            <View style={{ flex: 2 }}>
+              <Field label={tr(`তারিখ (১–${bn(lastDay)})`, `Day (1–${lastDay})`)} value={day} placeholder={currentLocale() === "en" ? String(lastDay) : bn(lastDay)} onChange={(v) => setDay(v.replace(/[^0-9]/g, "").slice(0, 2))} numeric />
             </View>
           </View>
-          {Number(adSpend || 0) !== p.adSpend || Number(otherCost || 0) !== p.otherCost ? (
-            <Button label={tr("খরচ সেভ করুন", "Save costs")} small loading={busy === "month"} onPress={() => void post("month", { adSpend: Number(adSpend || 0), otherCost: Number(otherCost || 0) })} />
+          <Field label={tr("নোট (ঐচ্ছিক)", "Note (optional)")} value={costNote} placeholder={kind === "ad" ? tr("যেমন: Facebook boost", "e.g. Facebook boost") : tr("যেমন: দোকান ভাড়া", "e.g. shop rent")} onChange={(v) => setCostNote(v.slice(0, 120))} />
+          <Button label={tr(`${dayText(`${month}-${String(dayNum).padStart(2, "0")}`)}-এ খরচ যোগ করুন`, `Add cost on ${dayText(`${month}-${String(dayNum).padStart(2, "0")}`)}`)} small icon="add" loading={busy === "expense-add"} disabled={Number(amount || 0) <= 0} onPress={() => void addExpense()} />
+          {expenses.length ? (
+            <View style={{ gap: 8, marginTop: 4 }}>
+              {expenses.map((e) => (
+                <View key={e.id} style={styles.row}>
+                  <Text style={[styles.muted, { width: 64 }]}>{dayText(e.date)}</Text>
+                  <Text style={{ flex: 1, fontSize: 14.5, color: colors.text }} numberOfLines={1}>
+                    {e.kind === "ad" ? tr("বিজ্ঞাপন", "Ads") : tr("অন্যান্য", "Other")}
+                    {e.note ? <Text style={styles.muted}> · {e.note}</Text> : null}
+                  </Text>
+                  <Text style={{ fontSize: 14.5, fontWeight: "700", color: colors.text }}>{taka(e.amount)}</Text>
+                  <Pressable hitSlop={10} onPress={() => removeExpense(e)} disabled={busy !== ""}>
+                    <Ionicons name="trash-outline" size={18} color={colors.muted} />
+                  </Pressable>
+                </View>
+              ))}
+              <View style={styles.row}>
+                <Text style={[styles.label, { flex: 1 }]}>{tr("এই মাসে মোট", "Total this month")}</Text>
+                <Text style={styles.label}>{taka(p.adSpend + p.otherCost)}</Text>
+              </View>
+            </View>
           ) : null}
         </Card>
 
@@ -292,6 +348,23 @@ export default function MoneyScreen() {
         ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+function dayText(date: string): string {
+  const [, m, d] = date.split("-").map(Number);
+  return currentLocale() === "en" ? `${d} ${EN_SHORT[m - 1]}` : `${bn(d)} ${MONTHS[m - 1]}`;
+}
+const EN_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: active ? colors.brand : colors.divider, backgroundColor: active ? colors.brand : "transparent" }}
+    >
+      <Text style={{ fontWeight: "700", color: active ? "#fff" : colors.text }}>{label}</Text>
+    </Pressable>
   );
 }
 
