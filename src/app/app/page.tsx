@@ -1,4 +1,5 @@
 import { AppDownload } from "@/components/app-download";
+import { SHARE_IMAGE, SHARE_TWITTER } from "@/lib/seo";
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 import { DocTitle } from "@/components/page-prefs";
@@ -12,8 +13,8 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/app" },
-  openGraph: { title, description, url: "/app" },
-  twitter: { title, description },
+  openGraph: { images: [SHARE_IMAGE], title, description, url: "/app" },
+  twitter: { ...SHARE_TWITTER, title, description },
 };
 
 export default function AppPage() {

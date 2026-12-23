@@ -4,7 +4,7 @@ import { Navbar } from "@/components/navbar";
 import { DocTitle } from "@/components/page-prefs";
 import { SiteShell } from "@/components/site-shell";
 import { blogPosts } from "@/lib/blog";
-import { jsonLdScript, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { jsonLdScript, SITE_NAME, SITE_URL, SHARE_IMAGE, SHARE_TWITTER } from "@/lib/seo";
 import type { Metadata } from "next";
 
 const title = "ব্লগ — ফেক অর্ডার, COD রিটার্ন ও কুরিয়ার টিপস | SalesRescue";
@@ -15,8 +15,8 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/blog" },
-  openGraph: { title, description, url: "/blog", type: "website" },
-  twitter: { title, description },
+  openGraph: { images: [SHARE_IMAGE], title, description, url: "/blog", type: "website" },
+  twitter: { ...SHARE_TWITTER, title, description },
 };
 
 export default function BlogIndexPage() {

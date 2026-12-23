@@ -1,4 +1,5 @@
 import { Footer } from "@/components/footer";
+import { SHARE_IMAGE, SHARE_TWITTER } from "@/lib/seo";
 import { LegalPage } from "@/components/legal-page";
 import { Navbar } from "@/components/navbar";
 import { DocTitle } from "@/components/page-prefs";
@@ -13,8 +14,8 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/privacy" },
-  openGraph: { title, description, url: "/privacy" },
-  twitter: { title, description },
+  openGraph: { images: [SHARE_IMAGE], title, description, url: "/privacy" },
+  twitter: { ...SHARE_TWITTER, title, description },
 };
 
 export default function PrivacyPage() {

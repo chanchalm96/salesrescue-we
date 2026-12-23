@@ -1,4 +1,5 @@
 import { Footer } from "@/components/footer";
+import { SHARE_IMAGE, SHARE_TWITTER } from "@/lib/seo";
 import { FraudChecker, FraudCheckPageIntro } from "@/components/fraud-checker";
 import { Navbar } from "@/components/navbar";
 import { DocTitle } from "@/components/page-prefs";
@@ -14,8 +15,8 @@ export const metadata: Metadata = {
   description,
   keywords: ["কুরিয়ার ফ্রড চেকার", "ফ্রড চেক", "ডেলিভারি রেশিও", "courier fraud checker Bangladesh", "Steadfast", "Pathao", "RedX"],
   alternates: { canonical: "/fraud-check" },
-  openGraph: { title, description, url: "/fraud-check" },
-  twitter: { title, description },
+  openGraph: { images: [SHARE_IMAGE], title, description, url: "/fraud-check" },
+  twitter: { ...SHARE_TWITTER, title, description },
 };
 
 export default function FraudCheckPage() {

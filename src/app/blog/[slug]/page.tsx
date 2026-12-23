@@ -4,7 +4,7 @@ import { Navbar } from "@/components/navbar";
 import { DocTitle } from "@/components/page-prefs";
 import { SiteShell } from "@/components/site-shell";
 import { blogPosts, getPost, type BlogBlock } from "@/lib/blog";
-import { jsonLdScript, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { jsonLdScript, SITE_NAME, SITE_URL, SHARE_IMAGE, SHARE_TWITTER } from "@/lib/seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -25,6 +25,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     keywords: post.keywords,
     alternates: { canonical: url },
     openGraph: {
+      images: [SHARE_IMAGE],
       type: "article",
       url,
       title: post.title,
@@ -32,7 +33,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       publishedTime: post.published,
       modifiedTime: post.updated ?? post.published,
     },
-    twitter: { title: post.title, description: post.description },
+    twitter: { ...SHARE_TWITTER, title: post.title, description: post.description },
   };
 }
 

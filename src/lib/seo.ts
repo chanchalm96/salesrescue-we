@@ -80,3 +80,16 @@ export function homeJsonLd() {
 export function jsonLdScript(data: unknown) {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
+
+/**
+ * The site's share card (src/app/opengraph-image.tsx). A page that sets its own openGraph or
+ * twitter metadata replaces the site-wide one, image and card type included, so every such page
+ * must pass these again or WhatsApp and Facebook show the link with no picture.
+ */
+export const SHARE_IMAGE = {
+  url: `${SITE_URL}/opengraph-image`,
+  width: 1200,
+  height: 630,
+  alt: "SalesRescue",
+};
+export const SHARE_TWITTER = { card: "summary_large_image" as const, images: [SHARE_IMAGE.url] };
