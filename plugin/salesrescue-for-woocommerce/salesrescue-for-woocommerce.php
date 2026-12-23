@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       SalesRescue for WooCommerce
  * Description:       Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync in one plugin. Just add your API key.
- * Version:           2.0.0
+ * Version:           2.0.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SRFW_VERSION', '2.0.0' );
+define( 'SRFW_VERSION', '2.0.1' );
 define( 'SRFW_FILE', __FILE__ );
 if ( ! defined( 'SRFW_API_BASE' ) ) {
 	define( 'SRFW_API_BASE', 'https://salesrescue.com' );
@@ -1074,7 +1074,7 @@ final class SalesRescue_For_WooCommerce {
 		} elseif ( 'fake' === $call ) {
 			$html = '<span class="sr-badge sr-high">' . esc_html( __( 'Marked fake', 'salesrescue-for-woocommerce' ) ) . '</span>';
 		} elseif ( 'confirmed' === $call ) {
-			$html = '<span class="sr-badge sr-low">' . esc_html( __( 'Confirmed by call', 'salesrescue-for-woocommerce' ) ) . '</span>';
+			$html = '<span class="sr-badge sr-low">' . esc_html( __( 'Confirmed', 'salesrescue-for-woocommerce' ) ) . '</span>';
 		} elseif ( in_array( $level, array( 'low', 'medium', 'high' ), true ) ) {
 			$html = '<span class="sr-badge sr-' . esc_attr( $level ) . '">' . esc_html( __( 'Risk ', 'salesrescue-for-woocommerce' ) . self::level_text( $level ) ) . '</span>';
 		} else {

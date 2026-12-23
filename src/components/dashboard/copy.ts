@@ -518,6 +518,8 @@ export function translateMessage(message: string, locale: DashboardLocale): stri
   if (notFound) return `No parcel with this ID on your ${notFound[1]} account. Check the ID, and that the parcel was booked from this account.`;
   const refused = /^(Steadfast|Pathao) অর্ডার নেয়নি \(কোড (\d+)\)।$/.exec(message);
   if (refused) return `${refused[1]} didn't take the order (code ${refused[2]}).`;
+  const onSite = /^এই অর্ডারটা আগে থেকেই আপনার ওয়েবসাইটে আছে \(#([^)]+)\)/.exec(message);
+  if (onSite) return `This order is already on your website (#${onSite[1]}), no need to make it again.`;
   const fraud = /^এই নম্বরে মার্চেন্টরা (\d+)টি ফ্রড রিপোর্ট দিয়েছেন।$/.exec(message);
   if (fraud) {
     const count = Number(fraud[1]);

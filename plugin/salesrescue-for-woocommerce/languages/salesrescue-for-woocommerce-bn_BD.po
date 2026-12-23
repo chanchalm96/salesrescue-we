@@ -88,8 +88,8 @@ msgstr "শুধু চেকআউট পেজ: বেশিরভাগ WooC
 msgid "Checks the phone number's courier delivery ratio when the order is placed. The result shows in the order note and the orders list."
 msgstr "অর্ডার দেওয়ার সময় নম্বরটার কুরিয়ার ডেলিভারি রেশিও দেখে নেবে। ফল অর্ডার নোট আর অর্ডার তালিকায় দেখাবে।"
 
-msgid "Confirmed by call"
-msgstr "কলে কনফার্ম"
+msgid "Confirmed"
+msgstr "কনফার্ম করা"
 
 msgid "Connected:"
 msgstr "যুক্ত আছে:"

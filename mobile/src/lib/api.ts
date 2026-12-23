@@ -58,6 +58,8 @@ export function errorText(error: unknown): string {
   if (known) return known;
   const notFound = /^এই আইডির পার্সেল আপনার (\S+) অ্যাকাউন্টে পাওয়া যায়নি।/.exec(message);
   if (notFound) return `No parcel with this ID on your ${notFound[1]} account. Check the ID, and that the parcel was booked from this account.`;
+  const onSite = /^এই অর্ডারটা আগে থেকেই আপনার ওয়েবসাইটে আছে \(#([^)]+)\)/.exec(message);
+  if (onSite) return `This order is already on your website (#${onSite[1]}), no need to make it again.`;
   return message;
 }
 

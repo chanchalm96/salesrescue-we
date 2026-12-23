@@ -26,7 +26,7 @@
  "Checkout page only (recommended)": "শুধু চেকআউট পেজ (সুপারিশকৃত)",
  "Checkout page only: best for most WooCommerce shops.": "শুধু চেকআউট পেজ: বেশিরভাগ WooCommerce শপের জন্য এটাই ভালো।",
  "Checks the phone number\\'s courier delivery ratio when the order is placed. The result shows in the order note and the orders list.": "অর্ডার দেওয়ার সময় নম্বরটার কুরিয়ার ডেলিভারি রেশিও দেখে নেবে। ফল অর্ডার নোট আর অর্ডার তালিকায় দেখাবে।",
- "Confirmed by call": "কলে কনফার্ম",
+ "Confirmed": "কনফার্ম করা",
  "Connected:": "যুক্ত আছে:",
  "Could not reach SalesRescue: ": "SalesRescue-এ পৌঁছানো যায়নি: ",
  "Courier risk check before the order": "অর্ডারের আগে কুরিয়ার রিস্ক চেক",

@@ -31,6 +31,7 @@ export type Lead = {
   shippingCost?: number;
   wcOrderState?: string | null;
   wcOrderNumber?: string | null;
+  externalOrderId?: string | null;
   wcOrderError?: string | null;
   courierProvider?: string | null;
   courierConsignmentId?: string | null;

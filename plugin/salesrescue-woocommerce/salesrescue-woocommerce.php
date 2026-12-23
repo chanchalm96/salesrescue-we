@@ -1062,7 +1062,7 @@ final class SalesRescue_WC {
 		} elseif ( 'fake' === $call ) {
 			$html = '<span class="sr-badge sr-high">' . esc_html( self::t( 'Marked fake', 'ফেক চিহ্নিত' ) ) . '</span>';
 		} elseif ( 'confirmed' === $call ) {
-			$html = '<span class="sr-badge sr-low">' . esc_html( self::t( 'Confirmed by call', 'কলে কনফার্ম' ) ) . '</span>';
+			$html = '<span class="sr-badge sr-low">' . esc_html( self::t( 'Confirmed', 'কনফার্ম করা' ) ) . '</span>';
 		} elseif ( in_array( $level, array( 'low', 'medium', 'high' ), true ) ) {
 			$html = '<span class="sr-badge sr-' . esc_attr( $level ) . '">' . esc_html( self::t( 'Risk ', 'রিস্ক ' ) . self::level_text( $level ) ) . '</span>';
 		} else {

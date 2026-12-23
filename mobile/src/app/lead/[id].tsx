@@ -367,6 +367,11 @@ export default function LeadDetail() {
           <Text style={styles.section}>WooCommerce</Text>
           {lead.wcOrderNumber ? (
             <Info icon="checkmark-circle" text={tr(`অর্ডার #${lead.wcOrderNumber} তৈরি হয়েছে`, `Order #${lead.wcOrderNumber} created`)} />
+          ) : lead.externalOrderId ? (
+            <Info
+              icon="checkmark-circle"
+              text={tr(`ওয়েবসাইট থেকে এসেছে, WooCommerce-এ অর্ডার #${lead.externalOrderId} আছে`, `Came from your website, WooCommerce order #${lead.externalOrderId}`)}
+            />
           ) : (
             <>
               {lead.wcOrderError ? <Text style={{ color: colors.red }}>{lead.wcOrderError}</Text> : null}

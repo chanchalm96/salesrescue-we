@@ -847,7 +847,7 @@ export function LeadsTab({
                     {tr("পাঠানো হয়নি, ফেরান", "Not sent, undo")}
                   </button>
                 ) : null}
-                {wooOrders && !wooCancelled && lead.status !== "blocked" && lead.status !== "closed" && lead.wcOrderState !== "created" ? (
+                {wooOrders && !wooCancelled && lead.status !== "blocked" && lead.status !== "closed" && lead.wcOrderState !== "created" && !lead.externalOrderId ? (
                   <button
                     type="button"
                     className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-white"

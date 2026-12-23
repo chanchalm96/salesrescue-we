@@ -4,7 +4,7 @@ Tags: abandoned cart, cash on delivery, fraud, courier, bangladesh
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.0
+Stable tag: 2.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -78,6 +78,9 @@ Data is sent over HTTPS only to salesrescue.com and is used only to run the feat
 3. A risky number is asked for an advance payment at checkout.
 
 == Changelog ==
+
+= 2.0.1 =
+* The orders list says "Confirmed" when you mark an order confirmed in SalesRescue (it no longer assumes a call; website orders can be confirmed too).
 
 = 2.0.0 =
 * Now named "SalesRescue for WooCommerce" and published on WordPress.org.
