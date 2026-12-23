@@ -15,7 +15,7 @@ import {
   carrybeeZones,
   type CarrybeeKeys,
 } from "@/lib/carrybee";
-import { matchCity, matchZone, type PlaceMatch } from "@/lib/place-match";
+import { matchCity, matchZone, zoneOptions, type PlaceMatch } from "@/lib/place-match";
 import { pushToStore } from "@/lib/push";
 import {
   PathaoError,
@@ -305,7 +305,8 @@ export async function matchCourierPlace(storeId: string, address: string): Promi
     const city = matchCity(address, cities);
     if (!city) return null;
     const zones = await cachedPlaces(`${key}:zones:${city.id}`, () => (carrybee ? carrybeeZones(carrybee, city.id) : pathaoZones(pathao!, city.id)));
-    return { city, zone: matchZone(address, city, zones) };
+    const zone = matchZone(address, city, zones);
+    return { city, zone, options: zone ? [] : zoneOptions(address, zones) };
   } catch {
     return null;
   }

@@ -195,14 +195,14 @@ export function CourierBookDialog({
 
   const addressShort = address.trim().length < 8;
   const placeCourier = provider === "pathao" || provider === "carrybee";
-  const [found, setFound] = useState<{ city: Place; zone: Place | null } | null>(null);
+  const [found, setFound] = useState<{ city: Place; zone: Place | null; options?: Place[] } | null>(null);
   const [picked, setPicked] = useState(false);
 
   // Read the city and zone from the address (like the courier's own form), unless the owner picked them.
   useEffect(() => {
     if (!placeCourier || picked || address.trim().length < 4) return;
     const timer = setTimeout(() => {
-      api<{ match: { city: Place; zone: Place | null } | null }>(`/api/dashboard/courier?match=1&address=${encodeURIComponent(address)}`)
+      api<{ match: { city: Place; zone: Place | null; options?: Place[] } | null }>(`/api/dashboard/courier?match=1&address=${encodeURIComponent(address)}`)
         .then((data) => {
           setFound(data.match);
           setCityId(data.match?.zone ? data.match.city.id : null);
@@ -286,7 +286,31 @@ export function CourierBookDialog({
                 <span className="text-xs font-normal text-[#FBBF24]">{tr("ঠিকানা অসম্পূর্ণ। এলাকা, থানা আর জেলা লিখুন, নইলে পার্সেল ফেরত আসতে পারে।", "The address looks incomplete. Add area, thana and district, or the parcel may come back.")}</span>
               ) : null}
             </label>
-            {placeCourier && !picked && found ? (
+            {placeCourier && found && !found.zone && found.options?.length ? (
+              <div className="grid gap-2 rounded-2xl border border-[#5EEAD4]/30 p-3">
+                <p className="text-xs font-semibold text-white">
+                  {tr("ঠিকানায় বড় এলাকা লেখা আছে। কোনটা? বাছলে পার্সেল ঠিক ব্রাঞ্চে যাবে।", "The address names a big area. Which part? Picking it sends the parcel to the right branch.")}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {found.options.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      className="rounded-full border border-white/15 px-3 py-1 text-xs font-semibold text-white hover:border-[#5EEAD4] hover:text-[#5EEAD4]"
+                      onClick={() => {
+                        setPicked(true);
+                        setCityId(found.city.id);
+                        setZoneId(option.id);
+                        setFound({ city: found.city, zone: option, options: [] });
+                      }}
+                    >
+                      {option.name}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[#94A3B8]">{tr("না জানলে কাস্টমারকে ফোনে জিজ্ঞেস করুন, অথবা এভাবেই পাঠান।", "Not sure? Ask the customer on the call, or send as it is.")}</p>
+              </div>
+            ) : placeCourier && found ? (
               <p className="text-xs leading-5 text-[#94A3B8]">
                 {found.zone ? (
                   <span className="font-semibold text-[#5EEAD4]">
