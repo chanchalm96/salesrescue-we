@@ -2,6 +2,7 @@
 
 import { useI18n } from "@/components/dashboard/prefs";
 import { darkField, panel } from "@/components/dashboard/theme";
+import { AddressHelp } from "@/components/address-help";
 import { api } from "@/lib/api-client";
 import type { LeadView } from "@/lib/view-types";
 import { Check, ExternalLink, Link2, Printer, Truck, X } from "lucide-react";
@@ -286,6 +287,7 @@ export function CourierBookDialog({
                 <span className="text-xs font-normal text-[#FBBF24]">{tr("ঠিকানা অসম্পূর্ণ। এলাকা, থানা আর জেলা লিখুন, নইলে পার্সেল ফেরত আসতে পারে।", "The address looks incomplete. Add area, thana and district, or the parcel may come back.")}</span>
               ) : null}
             </label>
+            {!placeCourier || !found ? <AddressHelp address={address} onPick={setAddress} t={tr} dark /> : null}
             {placeCourier && found && !found.zone && found.options?.length ? (
               <div className="grid gap-2 rounded-2xl border border-[#5EEAD4]/30 p-3">
                 <p className="text-xs font-semibold text-white">

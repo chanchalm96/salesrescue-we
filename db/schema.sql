@@ -614,3 +614,15 @@ CREATE TABLE IF NOT EXISTS courier_pickups (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS courier_pickups_store_idx ON courier_pickups (store_id, created_at DESC);
+
+-- Small place names learned from delivered parcels ("উত্তর সাতপাই" → নেত্রকোনা সদর, নেত্রকোনা), for address suggestions.
+CREATE TABLE IF NOT EXISTS place_names (
+  name_key TEXT NOT NULL,
+  label TEXT NOT NULL,
+  thana TEXT,
+  thana_key TEXT GENERATED ALWAYS AS (COALESCE(thana, '')) STORED,
+  district TEXT NOT NULL,
+  hits INT NOT NULL DEFAULT 1,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (name_key, district, thana_key)
+);

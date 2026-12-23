@@ -16,6 +16,7 @@ import {
   type CarrybeeKeys,
 } from "@/lib/carrybee";
 import { matchCity, matchZone, zoneOptions, type PlaceMatch } from "@/lib/place-match";
+import { learnFromDelivered } from "@/lib/place-suggest";
 import { pushToStore } from "@/lib/push";
 import {
   PathaoError,
@@ -638,7 +639,7 @@ export async function applyCourierStatus(
   const rows = (await getSql().query(
     `UPDATE leads SET courier_status = $3, courier_status_at = now(), updated_at = now()
      WHERE store_id = $1 AND courier_consignment_id = $2 AND courier_status IS DISTINCT FROM $3
-     RETURNING id, customer_name, phone_normalized, courier_cod, courier_provider`,
+     RETURNING id, customer_name, phone_normalized, courier_cod, courier_provider, address`,
     [storeId, consignmentId, status],
   )) as Record<string, unknown>[];
   const row = rows[0];
@@ -650,6 +651,7 @@ export async function applyCourierStatus(
     void notifyDeliveryIssue(storeId, String(row.id));
     return true;
   }
+  if (status === "delivered") void learnFromDelivered(row.address as string | null).catch(() => undefined);
   const label = STATUS_PUSH[status];
   if (label) {
     const who = String(row.customer_name || row.phone_normalized || "");

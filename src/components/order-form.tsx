@@ -1,5 +1,6 @@
 "use client";
 
+import { AddressHelp } from "@/components/address-help";
 import { localizeCourierLabel, translateMessage } from "@/components/dashboard/copy";
 import { api } from "@/lib/api-client";
 import { useSiteLocale } from "@/lib/site-prefs";
@@ -230,6 +231,7 @@ export function OrderForm({ store }: { store: PublicStore }) {
         {t("ঠিকানা", "Address")}
         <textarea className={`${textField} min-h-24 py-3`} required value={address} onChange={(event) => setAddress(event.target.value)} />
       </label>
+      <AddressHelp address={address} onPick={setAddress} onDistrict={(district) => setIsDhaka(district === "Dhaka")} t={t} />
       <label className="grid gap-1.5 text-sm font-medium text-ink">
         {t("পণ্য", "Product")}
         <input className={textField} required value={product} onChange={(event) => setProduct(event.target.value)} />
