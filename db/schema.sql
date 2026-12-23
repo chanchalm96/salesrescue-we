@@ -594,6 +594,9 @@ CREATE TABLE IF NOT EXISTS app_push_tokens (
   last_sent_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS app_push_tokens_store_idx ON app_push_tokens (store_id);
+-- The app version on that phone (sent from 2.1.7 on) and the newest version it was told about.
+ALTER TABLE app_push_tokens ADD COLUMN IF NOT EXISTS app_version TEXT;
+ALTER TABLE app_push_tokens ADD COLUMN IF NOT EXISTS update_notified TEXT;
 
 -- What the shop paid its supplier for this order (pick-n-drop / dropshipping); used in profit instead of the %.
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS supplier_cost INT;

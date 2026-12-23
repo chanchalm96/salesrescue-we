@@ -1,6 +1,6 @@
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { requireStore } from "@/lib/auth";
-import { fcmConfigured, removeAppToken, saveAppToken } from "@/lib/fcm";
+import { fcmConfigured, removeAppToken, saveAppToken, sendUpdateNotices } from "@/lib/fcm";
 import { HttpError, json, readJson, toErrorResponse } from "@/lib/http";
 import { pushToStore } from "@/lib/push";
 
@@ -17,7 +17,10 @@ export async function POST(request: Request) {
     const store = await requireStore();
     const body = await readJson(request);
     const token = readToken(body);
-    await saveAppToken(store.id, token, body.platform === "ios" ? "ios" : "android");
+    const version = typeof body.version === "string" && /^\d{1,3}(\.\d{1,4}){1,3}$/.test(body.version) ? body.version : null;
+    await saveAppToken(store.id, token, body.platform === "ios" ? "ios" : "android", version);
+    // An app just started somewhere: a good moment to tell older phones about a new version.
+    after(() => sendUpdateNotices().catch((error) => console.error("update notices", error)));
     if (body.test === true) {
       await pushToStore(store.id, {
         title: "নোটিফিকেশন চালু হয়েছে ✓",

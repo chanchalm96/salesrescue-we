@@ -1,8 +1,9 @@
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { router } from "expo-router";
 import { api } from "./api";
+import { currentVersion } from "./app-update";
 import { tr } from "./prefs";
 
 const TOKEN_KEY = "sr-push-token";
@@ -30,7 +31,7 @@ export async function registerForOrderNotifications(): Promise<void> {
     if (status !== "granted") return;
     const { data: token } = await Notifications.getDevicePushTokenAsync();
     if (typeof token !== "string" || !token) return;
-    await api("/api/dashboard/app-push", { body: { token, platform: "android" } });
+    await api("/api/dashboard/app-push", { body: { token, platform: "android", version: currentVersion() } });
     await SecureStore.setItemAsync(TOKEN_KEY, token);
   } catch {
     // No Firebase in this build, no Google Play services, or offline: the in-app banner still works.
@@ -57,6 +58,11 @@ export function listenForNotificationTaps(): () => void {
   const open = (id: string, data: Record<string, unknown> | undefined) => {
     if (handled.has(id)) return;
     handled.add(id);
+    // "Update is out": open the download on the site.
+    if (data?.kind === "update" && typeof data.url === "string" && data.url.startsWith("https://salesrescue.com/")) {
+      void Linking.openURL(data.url);
+      return;
+    }
     const leadId = typeof data?.leadId === "string" ? data.leadId : "";
     if (leadId) router.push(`/lead/${leadId}`);
     else router.push("/leads");
