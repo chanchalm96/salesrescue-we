@@ -28,7 +28,7 @@ const DISTRICTS: string[][] = [
   ["Cumilla", "কুমিল্লা", "comilla"], ["Feni", "ফেনী"], ["Noakhali", "নোয়াখালী"], ["Lakshmipur", "লক্ষ্মীপুর", "laxmipur"],
   ["Chandpur", "চাঁদপুর"], ["Brahmanbaria", "ব্রাহ্মণবাড়িয়া", "bbaria"], ["Rangamati", "রাঙ্গামাটি", "রাঙামাটি"],
   ["Khagrachhari", "খাগড়াছড়ি", "khagrachari"], ["Bandarban", "বান্দরবান"], ["Rajshahi", "রাজশাহী"],
-  ["Natore", "নাটোর"], ["Naogaon", "নওগাঁ"], ["Chapainawabganj", "চাঁপাইনবাবগঞ্জ", "chapai nawabganj", "chapai"],
+  ["Natore", "নাটোর"], ["Naogaon", "নওগাঁ"], ["Chapainawabganj", "চাঁপাইনবাবগঞ্জ", "চাপাইনবাবগঞ্জ", "চাঁপাই", "চাপাই", "chapai nawabganj", "chapainobabganj", "chapai"],
   ["Pabna", "পাবনা"], ["Sirajganj", "সিরাজগঞ্জ", "sirajgonj"], ["Bogura", "বগুড়া", "bogra"], ["Joypurhat", "জয়পুরহাট"],
   ["Khulna", "খুলনা"], ["Jashore", "যশোর", "jessore"], ["Satkhira", "সাতক্ষীরা"], ["Bagerhat", "বাগেরহাট"],
   ["Narail", "নড়াইল"], ["Magura", "মাগুরা"], ["Jhenaidah", "ঝিনাইদহ"], ["Kushtia", "কুষ্টিয়া"],
@@ -37,7 +37,7 @@ const DISTRICTS: string[][] = [
   ["Sylhet", "সিলেট"], ["Moulvibazar", "মৌলভীবাজার", "moulvi bazar"], ["Habiganj", "হবিগঞ্জ", "habigonj"],
   ["Sunamganj", "সুনামগঞ্জ", "sunamgonj"], ["Rangpur", "রংপুর"], ["Dinajpur", "দিনাজপুর"], ["Kurigram", "কুড়িগ্রাম"],
   ["Gaibandha", "গাইবান্ধা"], ["Nilphamari", "নীলফামারী"], ["Lalmonirhat", "লালমনিরহাট"], ["Thakurgaon", "ঠাকুরগাঁও"],
-  ["Panchagarh", "পঞ্চগড়"], ["Mymensingh", "ময়মনসিংহ"], ["Jamalpur", "জামালপুর"], ["Netrokona", "নেত্রকোণা", "নেত্রকোনা", "netrakona"],
+  ["Panchagarh", "পঞ্চগড়"], ["Mymensingh", "ময়মনসিংহ"], ["Jamalpur", "জামালপুর"], ["Netrokona", "নেত্রকোণা", "নেত্রকোনা", "netrakona", "netraokona", "netrokuna"],
   ["Sherpur", "শেরপুর"],
 ];
 
@@ -91,7 +91,8 @@ function phoneCandidates(text: string): string[] {
 }
 
 function findDistrict(text: string): string | null {
-  const low = lower(text);
+  // "গন্জ" is a common way of typing "গঞ্জ" (মানিকগন্জ, নারায়নগন্জ).
+  const low = lower(text).replace(/ন্জ/g, "ঞ্জ");
   let best: { name: string; index: number } | null = null;
   for (const names of DISTRICTS) {
     for (const spelling of names) {

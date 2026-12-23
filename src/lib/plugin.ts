@@ -1,3 +1,4 @@
+import { dhakaFromText } from "@/lib/message-parse";
 import { storeIsServed } from "@/lib/billing";
 import { getSql } from "@/lib/db";
 import { HttpError, textField } from "@/lib/http";
@@ -57,9 +58,10 @@ export function storeActive(store: StoreRecord): boolean {
 /** Dhaka or not, from WooCommerce's billing state code and city. */
 export function isDhakaAddress(state: string, city: string, address = ""): boolean {
   if (state.toUpperCase() === "BD-13" || /^dhaka$/i.test(state.trim())) return true;
-  const text = `${city} ${address}`.toLowerCase();
-  if (!text.trim()) return true;
-  return /dhaka|ঢাকা|mirpur|uttara|gulshan|dhanmondi|mohammadpur|badda|banani|motijheel|jatrabari|tejgaon|khilgaon|rampura|bashundhara|মিরপুর|উত্তরা|গুলশান|ধানমন্ডি|মোহাম্মদপুর|বাড্ডা/.test(text);
+  // Any other state code is another district.
+  if (/^BD-\d+$/i.test(state.trim())) return false;
+  // Otherwise read the district from what was written (all 64 districts, Bangla or English, and Dhaka areas).
+  return dhakaFromText(state, city, address);
 }
 
 /** The newest incomplete lead for this phone in the last 30 minutes (the checkout being filled in now). */
@@ -128,6 +130,8 @@ export async function syncPluginOrder(
        cart_value = CASE WHEN $5::int > 0 THEN $5::int ELSE cart_value END,
        customer_name = COALESCE(customer_name, $6),
        address = COALESCE(address, $7),
+       district = COALESCE($10, district),
+       is_dhaka = $11,
        product_summary = COALESCE($8, product_summary),
        advance_trx_id = COALESCE($9, advance_trx_id),
        sms_status = CASE WHEN sms_status = 'pending' THEN 'skipped' ELSE sms_status END,
@@ -137,7 +141,7 @@ export async function syncPluginOrder(
          AND created_at >= now() - interval '7 days' ORDER BY created_at DESC LIMIT 1
      )
      RETURNING id`,
-    [store.id, draft.phoneNormalized, orderId, status, draft.cartValue, draft.customerName, draft.address, draft.productSummary, draft.advanceTrxId],
+    [store.id, draft.phoneNormalized, orderId, status, draft.cartValue, draft.customerName, draft.address, draft.productSummary, draft.advanceTrxId, draft.district, draft.isDhaka],
   );
   if (recovered.length) {
     // Close any older open checkouts for the same phone so they get no SMS.

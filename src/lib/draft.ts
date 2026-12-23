@@ -3,6 +3,7 @@ import "server-only";
 import { normalizeBdPhone } from "@/lib/phone";
 import { boolField, HttpError, moneyField, optionalText, textField } from "@/lib/http";
 import { readCartItems, type LeadDraft, type LeadStatus } from "@/lib/leads";
+import { dhakaFromText } from "@/lib/message-parse";
 
 export function draftFromBody(
   body: Record<string, unknown>,
@@ -27,7 +28,11 @@ export function draftFromBody(
     phoneNormalized: phone.phone,
     address: optionalText(body.address, 500),
     district: optionalText(body.district, 80),
-    isDhaka: boolField(body.isDhaka, true),
+    // Sent by the page when it knows; otherwise read it from the address, so a Nilphamari address isn't "inside Dhaka".
+    isDhaka:
+      body.isDhaka === undefined || body.isDhaka === null || body.isDhaka === ""
+        ? dhakaFromText(optionalText(body.district, 80), optionalText(body.address, 500))
+        : boolField(body.isDhaka, true),
     productSummary: itemsSummary ?? optionalText(body.productSummary ?? body.product, 300),
     cartValue: moneyField(body.cartValue ?? body.price ?? body.amount),
     status,
