@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 type Suggestion = { label: string; address: string; kind: string };
-type Check = { district: string | null; complete: boolean; askPart: string | null; askThana: boolean; suggestions: Suggestion[] };
+type Check = { district: string | null; found?: string | null; complete: boolean; askPart: string | null; askThana: boolean; suggestions: Suggestion[] };
 
 /**
  * Under an address box: when the address is short ("Parla, Netrakona", "Mirpur"), offers one-tap fuller
@@ -47,7 +47,15 @@ export function AddressHelp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address]);
 
-  if (address.trim().length < 3 || !check || check.complete || hidden === address) return null;
+  if (address.trim().length < 3 || !check) return null;
+  if (check.complete) {
+    return check.found ? (
+      <p className={`text-xs ${dark ? "text-[#94A3B8]" : "text-muted"}`}>
+        <span className={`font-semibold ${dark ? "text-[#5EEAD4]" : "text-[#0F766E]"}`}>✓ {t("পাওয়া গেছে", "Found")}:</span> {check.found}
+      </p>
+    ) : null;
+  }
+  if (hidden === address) return null;
   if (!check.suggestions.length) {
     // Nothing recognisable ("parla"): a gentle hint, no buttons.
     if (check.district) return null;

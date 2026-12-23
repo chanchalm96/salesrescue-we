@@ -27,7 +27,12 @@ export function AddressHelp({ address, onPick }: { address: string; onPick: (add
     };
   }, [address]);
 
-  if (address.trim().length < 3 || !check || check.complete || hidden === address) return null;
+  if (address.trim().length < 3 || !check) return null;
+  if (check.complete) {
+    const found = (check as Check & { found?: string | null }).found;
+    return found ? <Text style={{ color: colors.muted, fontSize: 13 }}><Text style={{ color: colors.green, fontWeight: "600" }}>✓ {tr("পাওয়া গেছে", "Found")}:</Text> {found}</Text> : null;
+  }
+  if (hidden === address) return null;
   if (!check.suggestions?.length) {
     if ((check as Check & { district?: string | null }).district) return null;
     return <Text style={{ color: colors.amber, fontSize: 13 }}>{tr("ঠিকানায় থানা আর জেলার নাম নেই। কাস্টমারকে জিজ্ঞেস করে লিখুন।", "The address has no thana or district. Ask the customer and add them.")}</Text>;

@@ -1,6 +1,7 @@
 import "server-only";
 
 import places from "@/lib/geo/bd-places.json";
+import { CITY_AREAS } from "@/lib/geo/city-areas";
 import { getSql } from "@/lib/db";
 import { districtFromText, districtSpellings } from "@/lib/message-parse";
 
@@ -29,6 +30,8 @@ export type AddressCheck = {
   askPart: string | null;
   /** District written but no thana: suggestions are that district's thanas. */
   askThana: boolean;
+  /** When complete: what was recognised, e.g. "কামরাঙ্গীরচর, ঢাকা" or "Purbadhala, Netrakona". */
+  found?: string | null;
   suggestions: PlaceSuggestion[];
 };
 
@@ -97,10 +100,35 @@ function words(text: string): string[] {
     .filter((word) => (hasBangla(word) ? word.length >= 3 : word.length >= 4));
 }
 
-/** The name is written as whole words in the text. */
+/** The name is written as whole words in the text, also with spaces dropped or added ("Kamrangir char" = "Kamrangirchar"). */
 function written(text: string, name: string): boolean {
   const n = norm(name);
-  return n.length >= 3 && ` ${text} `.includes(` ${n} `);
+  if (n.length < 3) return false;
+  if (` ${text} `.includes(` ${n} `)) return true;
+  const squashed = n.replace(/ /g, "");
+  if (squashed.length < 6) return false;
+  // Join neighbouring words and compare: "kamrangir char" → "kamrangirchar".
+  const parts = text.split(" ");
+  for (let i = 0; i < parts.length; i++) {
+    let joined = "";
+    for (let j = i; j < Math.min(parts.length, i + 4); j++) {
+      joined += parts[j];
+      if (joined === squashed) return true;
+      if (joined.length > squashed.length) break;
+    }
+  }
+  return false;
+}
+
+/** The Dhaka or Chattogram city area written in the text, if any. */
+function cityArea(text: string): { city: "Dhaka" | "Chattogram"; name: [string, string] } | null {
+  for (const city of ["Dhaka", "Chattogram"] as const) {
+    // A small area beats a big one ("Shah Ali, Mirpur" → Shah Ali).
+    const names = CITY_AREAS[city].filter(([en, bn]) => written(text, en) || written(text, bn));
+    const name = names.find(([en]) => !DHAKA_PARTS[norm(en)]) ?? names[0];
+    if (name) return { city, name };
+  }
+  return null;
 }
 
 function districtIndex(name: string): number {
@@ -117,15 +145,24 @@ function startsLike(name: string, word: string): boolean {
 export async function checkAddress(address: string): Promise<AddressCheck> {
   const text = norm(address);
   const bangla = hasBangla(address);
-  const district = districtFromText(address);
+  const area = cityArea(norm(address));
+  const found = districtFromText(address);
+  // "Kamrangirchar" alone is Dhaka; an area name doesn't override a district that is written.
+  const district = found && found !== "Dhaka" && found !== "Chattogram" ? found : area?.city ?? found;
   const empty: AddressCheck = { district, complete: false, askPart: null, askThana: false, suggestions: [] };
   if (text.length < 3) return empty;
 
   // Big Dhaka area alone: ask which part.
+  // Another Dhaka thana written too ("Shah Ali, Mirpur") is enough: no need to ask.
+  const otherArea = CITY_AREAS.Dhaka.find(([en, bn]) => !DHAKA_PARTS[norm(en)] && (written(text, en) || written(text, bn)));
   for (const [key, area] of Object.entries(DHAKA_PARTS)) {
+    if (otherArea) break;
     if (!written(text, key) && !written(text, area.bn)) continue;
     const partWritten = area.parts.some(([en, bn]) => written(text, en) || written(text, bn) || written(text, en.replace(" Sector", "")));
-    if (partWritten) return { ...empty, district: "Dhaka", complete: true };
+    if (partWritten) {
+      const part = area.parts.find(([en, bn]) => written(text, en) || written(text, bn) || written(text, en.replace(" Sector", "")));
+      return { ...empty, district: "Dhaka", complete: true, found: part ? `${bangla ? part[1] : part[0]}, ${bangla ? "ঢাকা" : "Dhaka"}` : null };
+    }
     return {
       district: "Dhaka",
       complete: false,
@@ -143,8 +180,17 @@ export async function checkAddress(address: string): Promise<AddressCheck> {
   const thanaWritten = DATA.upazilas.some(([en, bn, d]) => (dIdx < 0 || d === dIdx) && (written(text, en) || written(text, bn) || (/ sadar$/i.test(en) && dIdx < 0 && written(text, en.replace(/ sadar$/i, "")))));
   const unionWritten = DATA.unions.some(([en, bn, u]) => (dIdx < 0 || DATA.upazilas[u][2] === dIdx) && (written(text, en) || written(text, bn)));
   const sadarWritten = /\b(sadar)\b|সদর/.test(text) && dIdx >= 0;
-  const complete = district !== null && (thanaWritten || unionWritten || sadarWritten || district === "Dhaka" && /\b(mirpur|uttara|dhanmondi|gulshan|banani|badda|rampura|motijheel|jatrabari|tejgaon|khilgaon|savar|keraniganj)\b/.test(text));
-  if (complete) return { ...empty, complete: true };
+  const cityAreaWritten = area !== null && area.city === district;
+  const complete = district !== null && (cityAreaWritten || thanaWritten || unionWritten || sadarWritten || district === "Dhaka" && /\b(mirpur|uttara|dhanmondi|gulshan|banani|badda|rampura|motijheel|jatrabari|tejgaon|khilgaon|savar|keraniganj)\b/.test(text));
+  if (complete) {
+    const districtLabel = dIdx >= 0 ? DATA.districts[dIdx][bangla ? 1 : 0] : district;
+    const union = DATA.unions.find(([en, bn, u]) => (dIdx < 0 || DATA.upazilas[u][2] === dIdx) && (written(text, en) || written(text, bn)));
+    const thana = DATA.upazilas.find(([en, bn, d]) => (dIdx < 0 || d === dIdx) && (written(text, en) || written(text, bn)));
+    const place = cityAreaWritten && area
+      ? area.name[bangla ? 1 : 0]
+      : [...new Set([union ? union[bangla ? 1 : 0] : "", thana ? thana[bangla ? 1 : 0] : union ? DATA.upazilas[union[2]][bangla ? 1 : 0] : ""])].filter(Boolean).join(", ");
+    return { ...empty, complete: true, found: [place, districtLabel].filter(Boolean).join(", ") };
+  }
 
   const typed = words(address).filter((word) => {
     // Skip the district itself and filler words.
