@@ -3,7 +3,7 @@
 import { useI18n } from "@/components/dashboard/prefs";
 import { darkField, panel, quietBtn } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
-import { ChevronLeft, ChevronRight, HandCoins, Info, Truck, Undo2, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, HandCoins, Info, Plus, Trash2, Truck, Undo2, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 type Costs = { productCostPct: number; packCost: number; chargeDhaka: number; chargeOutside: number };
@@ -28,9 +28,11 @@ type Profit = {
   packCost: number;
   adSpend: number;
   otherCost: number;
+  expenses?: Expense[];
   profit: number;
   returnRate: number | null;
 };
+type Expense = { id: string; date: string; kind: "ad" | "other"; amount: number; note: string | null };
 type Payload = {
   connected: boolean;
   balance: number | null;
@@ -151,7 +153,8 @@ export function MoneyTab({ onConnections }: { onConnections: () => void }) {
         month={month}
         busy={busy}
         onMonth={(next) => void load(next, false)}
-        onMonthCosts={(adSpend, otherCost) => post("month", { adSpend, otherCost })}
+        onAddExpense={(expense) => post("expense-add", expense)}
+        onDeleteExpense={(id) => post("expense-delete", { id })}
         onCosts={(costs) => post("costs", costs)}
       />
 
@@ -327,7 +330,8 @@ function ProfitCard({
   monthLabel,
   busy,
   onMonth,
-  onMonthCosts,
+  onAddExpense,
+  onDeleteExpense,
   onCosts,
 }: {
   data: Payload;
@@ -335,13 +339,16 @@ function ProfitCard({
   monthLabel: string;
   busy: string;
   onMonth: (month: string) => void;
-  onMonthCosts: (adSpend: number, otherCost: number) => Promise<boolean>;
+  onAddExpense: (expense: { date: string; kind: "ad" | "other"; amount: number; note: string }) => Promise<boolean>;
+  onDeleteExpense: (id: string) => Promise<boolean>;
   onCosts: (costs: Costs) => Promise<boolean>;
 }) {
   const { tr, taka, count, percent } = useI18n();
   const p = data.profit;
-  const [ad, setAd] = useState(String(p.adSpend || ""));
-  const [other, setOther] = useState(String(p.otherCost || ""));
+  const [kind, setKind] = useState<"ad" | "other">("ad");
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [day, setDay] = useState("");
   const [costsOpen, setCostsOpen] = useState(data.costs.productCostPct === 0);
   const [costs, setCosts] = useState({
     productCostPct: String(data.costs.productCostPct || ""),
@@ -351,11 +358,18 @@ function ProfitCard({
   });
   const [seenMonth, setSeenMonth] = useState(p.month);
   if (seenMonth !== p.month) {
-    // A different month was loaded: show its own ad and other costs.
+    // A different month was loaded: start its expense form afresh.
     setSeenMonth(p.month);
-    setAd(String(p.adSpend || ""));
-    setOther(String(p.otherCost || ""));
+    setDay("");
   }
+  const today = new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+  const monthEnd = (() => {
+    const [y, m] = p.month.split("-").map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    return last < today ? last : today;
+  })();
+  const formDay = day || monthEnd;
+  const expenses = p.expenses ?? [];
   const currentMonth = data.currentMonth;
   const rows: { label: string; value: number; hint?: string }[] = [
     { label: tr("ডেলিভারি চার্জ", "Delivery charges"), value: p.deliveryCost },
@@ -428,28 +442,95 @@ function ProfitCard({
         </div>
 
         <div className="grid content-start gap-4">
-          <form
-            className="grid gap-3 rounded-2xl border border-white/10 p-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void onMonthCosts(Number(ad || 0), Number(other || 0));
-            }}
-          >
-            <p className="text-sm font-semibold text-white">{tr(`${monthLabel}-এর খরচ`, `Costs for ${monthLabel}`)}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="grid gap-1.5 text-sm font-medium text-white/80">
-                {tr("বিজ্ঞাপন (Facebook boost ইত্যাদি)", "Ads (Facebook boost etc.)")}
-                <input className={darkField} inputMode="numeric" placeholder="0" value={ad} onChange={(event) => setAd(digitsOnly(event.target.value))} />
-              </label>
-              <label className="grid gap-1.5 text-sm font-medium text-white/80">
-                {tr("অন্যান্য (ভাড়া, বেতন…)", "Other (rent, salary…)")}
-                <input className={darkField} inputMode="numeric" placeholder="0" value={other} onChange={(event) => setOther(digitsOnly(event.target.value))} />
-              </label>
+          <div className="grid gap-3 rounded-2xl border border-white/10 p-4">
+            <div>
+              <p className="text-sm font-semibold text-white">{tr(`${monthLabel}-এর খরচ`, `Costs for ${monthLabel}`)}</p>
+              <p className="mt-0.5 text-xs text-[#94A3B8]">
+                {tr("যতবার খরচ হয় ততবার তারিখসহ লিখুন। মাসের মোট নিজে থেকেই যোগ হবে।", "Write down each expense with its date, as often as it happens. The month's total adds up by itself.")}
+              </p>
             </div>
-            <button type="submit" className={`${quietBtn} w-fit`} disabled={busy === "month"}>
-              {busy === "month" ? tr("সেভ হচ্ছে…", "Saving…") : tr("সেভ করুন", "Save")}
-            </button>
-          </form>
+            <form
+              className="grid gap-2"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const value = Number(amount || 0);
+                if (value <= 0) return;
+                const ok = await onAddExpense({ date: formDay, kind, amount: value, note: note.trim() });
+                if (ok) {
+                  setAmount("");
+                  setNote("");
+                }
+              }}
+            >
+              <div role="radiogroup" aria-label={tr("খরচের ধরন", "Expense type")} className="flex flex-wrap gap-2">
+                {(["ad", "other"] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={kind === option}
+                    onClick={() => setKind(option)}
+                    className={`min-h-9 rounded-full border px-4 text-sm font-semibold ${kind === option ? "border-transparent bg-[#0F9D8A] text-white" : "border-white/10 text-[#CBD5E1]"}`}
+                  >
+                    {option === "ad" ? tr("বিজ্ঞাপন", "Ads") : tr("অন্যান্য", "Other")}
+                  </button>
+                ))}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-[1fr_1fr]">
+                <label className="grid gap-1 text-xs font-medium text-white/80">
+                  {tr("টাকা", "Amount (৳)")}
+                  <input className={darkField} inputMode="numeric" placeholder="3000" value={amount} onChange={(event) => setAmount(digitsOnly(event.target.value))} />
+                </label>
+                <label className="grid gap-1 text-xs font-medium text-white/80">
+                  {tr("তারিখ", "Date")}
+                  <input className={darkField} type="date" min={`${p.month}-01`} max={monthEnd} value={formDay} onChange={(event) => setDay(event.target.value)} />
+                </label>
+              </div>
+              <label className="grid gap-1 text-xs font-medium text-white/80">
+                {tr("নোট (ঐচ্ছিক)", "Note (optional)")}
+                <input
+                  className={darkField}
+                  maxLength={120}
+                  placeholder={kind === "ad" ? tr("যেমন: Facebook boost, নতুন জামার পোস্ট", "e.g. Facebook boost, new dress post") : tr("যেমন: দোকান ভাড়া", "e.g. shop rent")}
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+              </label>
+              <button type="submit" className={`${quietBtn} w-fit gap-1.5`} disabled={busy === "expense-add" || Number(amount || 0) <= 0}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {busy === "expense-add" ? tr("যোগ হচ্ছে…", "Adding…") : tr("খরচ যোগ করুন", "Add expense")}
+              </button>
+            </form>
+            {expenses.length ? (
+              <ul className="grid gap-1.5 border-t border-white/10 pt-3">
+                {expenses.map((expense) => (
+                  <li key={expense.id} className="flex items-center gap-3 text-sm">
+                    <span className="font-numeric w-20 shrink-0 text-xs text-[#94A3B8]">{dayLabel(expense.date, tr)}</span>
+                    <span className="min-w-0 flex-1 truncate text-[#CBD5E1]">
+                      {expense.kind === "ad" ? tr("বিজ্ঞাপন", "Ads") : tr("অন্যান্য", "Other")}
+                      {expense.note ? <span className="text-[#94A3B8]"> · {expense.note}</span> : null}
+                    </span>
+                    <span className="font-numeric shrink-0 text-white">{taka(expense.amount)}</span>
+                    <button
+                      type="button"
+                      className="shrink-0 rounded-full p-1.5 text-[#94A3B8] hover:bg-white/10 hover:text-[#FCA5A5] disabled:opacity-40"
+                      aria-label={tr("এই খরচ মুছুন", "Delete this expense")}
+                      disabled={busy !== ""}
+                      onClick={() => {
+                        if (window.confirm(tr(`${taka(expense.amount)} খরচটা মুছবেন?`, `Delete this ${taka(expense.amount)} expense?`))) void onDeleteExpense(expense.id);
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+                <li className="mt-1 flex justify-between border-t border-white/10 pt-2 text-sm font-semibold text-white">
+                  <span>{tr(`মোট · বিজ্ঞাপন ${taka(p.adSpend)} · অন্যান্য ${taka(p.otherCost)}`, `Total · ads ${taka(p.adSpend)} · other ${taka(p.otherCost)}`)}</span>
+                  <span className="font-numeric">{taka(p.adSpend + p.otherCost)}</span>
+                </li>
+              </ul>
+            ) : null}
+          </div>
 
           <div className="rounded-2xl border border-white/10 p-4">
             <button type="button" className="flex w-full items-center justify-between text-left text-sm font-semibold text-white" onClick={() => setCostsOpen((value) => !value)}>
@@ -510,4 +591,13 @@ function ProfitCard({
       </div>
     </section>
   );
+}
+
+const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
+
+/** "২৫ ডিসে" / "25 Dec" for an expense's date. */
+function dayLabel(date: string, tr: (bn: string, en: string) => string): string {
+  const [, m, d] = date.split("-").map(Number);
+  const bnDay = String(d).replace(/\d/g, (digit) => BN_DIGITS[Number(digit)]);
+  return tr(`${bnDay} ${BN_MONTHS[m - 1]}`, `${d} ${EN_MONTHS[m - 1].slice(0, 3)}`);
 }

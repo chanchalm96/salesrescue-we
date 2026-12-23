@@ -545,6 +545,17 @@ CREATE TABLE IF NOT EXISTS store_month_costs (
   other_cost INT NOT NULL DEFAULT 0,
   PRIMARY KEY (store_id, month)
 );
+-- Each ad or other expense with its date; the month's totals in store_month_costs are their sum.
+CREATE TABLE IF NOT EXISTS store_expenses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  spent_on DATE NOT NULL,
+  kind TEXT NOT NULL,
+  amount INT NOT NULL,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS store_expenses_store_day_idx ON store_expenses (store_id, spent_on);
 
 -- Parcel labels: when the shop last printed a lead's label, so "print the rest" skips it.
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS label_printed_at TIMESTAMPTZ;

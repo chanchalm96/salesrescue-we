@@ -177,4 +177,8 @@ export const errorEn: Record<string, string> = {
   "ফ্রড চেকার এখন সেটআপ করা হচ্ছে। একটু পর আবার চেষ্টা করুন।": "The fraud checker is being set up. Try again in a little while.",
   "আজকের ৫টি ফ্রি চেক শেষ হয়ে গেছে। আনলিমিটেড চেক ও অটো ফেক-অর্ডার প্রটেকশনের জন্য ফ্রি অ্যাকাউন্ট খুলুন।":
     "Today's 5 free checks are used up. Open a free account for unlimited checks and automatic fake-order protection.",
+  "খরচের তারিখ ঠিক নেই।": "The expense date isn't valid.",
+  "ভবিষ্যতের বা অনেক পুরনো তারিখে খরচ লেখা যায় না।": "Expenses can't be dated in the future or too far back.",
+  "খরচের টাকার পরিমাণ দিন।": "Enter the expense amount.",
+  "খরচটি পাওয়া যায়নি।": "That expense wasn't found.",
 };
