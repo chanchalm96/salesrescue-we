@@ -14,8 +14,9 @@ export async function GET(request: Request) {
     after(() => runAccountReminders().catch((error) => console.error("reminders", error)));
     after(() => sendUpdateNotices().catch((error) => console.error("update notices", error)));
     if (store.courierBooking) after(() => refreshCourierStatuses(store.id).catch((error) => console.error("courier refresh", error)));
-    const since = new URL(request.url).searchParams.get("since");
-    return json({ ok: true, ...(await newLeadsSince(store.id, since)) });
+    const params = new URL(request.url).searchParams;
+    // The app's notification page asks for more than the panel's toasts need.
+    return json({ ok: true, ...(await newLeadsSince(store.id, params.get("since"), Number(params.get("limit")) || 5)) });
   } catch (error) {
     return toErrorResponse(error);
   }

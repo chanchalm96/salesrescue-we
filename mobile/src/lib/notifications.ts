@@ -38,6 +38,16 @@ export async function registerForOrderNotifications(): Promise<void> {
   }
 }
 
+/** Whether this phone lets the app show notifications (Android only; elsewhere false). */
+export async function notificationsAllowed(): Promise<boolean> {
+  if (Platform.OS !== "android") return false;
+  try {
+    return (await Notifications.getPermissionsAsync()).status === "granted";
+  } catch {
+    return false;
+  }
+}
+
 /** On logout, so a shared phone stops getting this shop's orders. */
 export async function unregisterOrderNotifications(): Promise<void> {
   try {

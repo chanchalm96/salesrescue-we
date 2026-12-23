@@ -12,6 +12,7 @@ import { tr, usePrefs } from "@/lib/prefs";
 import { colors, themed } from "@/lib/theme";
 import { fetchAccess, planLine, type Access } from "@/lib/plan-status";
 import { findUpdate, skipUpdate, type AppUpdate } from "@/lib/app-update";
+import { unseenCount } from "@/lib/inbox";
 
 type Overview = {
   week: { leads: number; recovered: number; recoveredValue: number; highRisk: number; incomplete: number };
@@ -50,6 +51,7 @@ export default function HomeScreen() {
   }, []);
 
   const [update, setUpdate] = useState<AppUpdate | null>(null);
+  const [unseen, setUnseen] = useState(0);
   useEffect(() => {
     void findUpdate().then(setUpdate);
   }, []);
@@ -57,6 +59,7 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       void load();
+      void unseenCount().then(setUnseen);
       // White text on the green header; other screens are light.
       setStatusBarStyle("light");
       return () => setStatusBarStyle("dark");
@@ -139,6 +142,22 @@ export default function HomeScreen() {
             </Pressable>
             <Pressable onPress={() => setLocale(locale === "en" ? "bn" : "en")} style={styles.toggle} hitSlop={6} accessibilityLabel="Language">
               <Text style={{ color: "#fff", fontWeight: "800", fontSize: locale === "en" ? 14 : 12.5 }}>{locale === "en" ? "বাং" : "EN"}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setUnseen(0);
+                router.push("/notifications");
+              }}
+              style={styles.toggle}
+              hitSlop={6}
+              accessibilityLabel={unseen ? tr(`নোটিফিকেশন, ${bn(unseen)}টি নতুন`, `Notifications, ${unseen} new`) : tr("নোটিফিকেশন", "Notifications")}
+            >
+              <Ionicons name="notifications" size={18} color="#fff" />
+              {unseen > 0 ? (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{unseen > 9 ? "9+" : bn(unseen)}</Text>
+                </View>
+              ) : null}
             </Pressable>
           </View>
           <Text style={styles.hello}>{greeting()}</Text>
@@ -269,7 +288,7 @@ const styles = themed(() =>
   StyleSheet.create({
   header: { backgroundColor: colors.hero, paddingHorizontal: 20, paddingBottom: 64, borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
   topRow: { flexDirection: "row", alignItems: "center", marginTop: 12 },
-  storePill: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.card, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, maxWidth: "62%" },
+  storePill: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.card, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, maxWidth: "58%", flexShrink: 1 },
   toggle: { width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center", marginLeft: 8 },
   storeName: { color: colors.brand, fontWeight: "700", fontSize: 15 },
   hello: { color: colors.heroText, fontSize: 16, marginTop: 22 },
@@ -284,6 +303,8 @@ const styles = themed(() =>
   barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.soft2, overflow: "hidden" },
   barFill: { height: 6, borderRadius: 3 },
   saved: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.greenSoft, borderRadius: 12, padding: 10, marginTop: 14 },
+  badge: { position: "absolute", top: -3, right: -3, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 4, backgroundColor: "#EF4444", alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.brand },
+  badgeText: { color: "#fff", fontSize: 10.5, fontWeight: "800" },
   update: { borderWidth: 1.5, borderColor: colors.brand },
   updateTitle: { fontSize: 16, fontWeight: "800", color: colors.text },
   updateBtn: { flex: 1, minHeight: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },

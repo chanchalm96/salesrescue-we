@@ -13,6 +13,7 @@ export type LiveLead = {
   productSummary: string;
   cartValue: number;
   source: string;
+  createdAt?: string;
 };
 
 const SOUND_KEY = "sr-dashboard-sound:v1";

@@ -835,23 +835,24 @@ export type LiveLead = {
   productSummary: string;
   cartValue: number;
   source: string;
+  createdAt: string;
 };
 
 /** Leads created after `since` (DB clock), newest first, for the panel's live alerts. */
-export async function newLeadsSince(storeId: string, since: string | null): Promise<{ now: string; leads: LiveLead[]; total: number }> {
+export async function newLeadsSince(storeId: string, since: string | null, limit = 5): Promise<{ now: string; leads: LiveLead[]; total: number }> {
   const sql = getSql();
   const clock = await sql.query(`SELECT now() AS now`, []);
   const now = new Date(String((clock[0] as Record<string, unknown>).now)).toISOString();
   const sinceDate = since ? new Date(since) : null;
   if (!sinceDate || Number.isNaN(sinceDate.getTime())) return { now, leads: [], total: 0 };
   const rows = await sql.query(
-    `SELECT id, customer_name, phone_raw, phone_normalized, status, product_summary, cart_value, source,
+    `SELECT id, customer_name, phone_raw, phone_normalized, status, product_summary, cart_value, source, created_at,
             COUNT(*) OVER () AS total
        FROM leads
       WHERE store_id = $1 AND created_at > $2 AND created_at <= $3
       ORDER BY created_at DESC
-      LIMIT 5`,
-    [storeId, sinceDate.toISOString(), now],
+      LIMIT $4`,
+    [storeId, sinceDate.toISOString(), now, Math.min(Math.max(Math.round(limit) || 5, 1), 30)],
   );
   const leads = rows.map((raw) => {
     const row = raw as Record<string, unknown>;
@@ -863,6 +864,7 @@ export async function newLeadsSince(storeId: string, since: string | null): Prom
       productSummary: asText(row.product_summary) ?? "",
       cartValue: asNumber(row.cart_value, 0),
       source: asText(row.source) ?? "",
+      createdAt: row.created_at ? new Date(String(row.created_at)).toISOString() : "",
     };
   });
   const total = rows.length ? Number((rows[0] as Record<string, unknown>).total) || leads.length : 0;
