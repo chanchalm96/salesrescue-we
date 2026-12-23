@@ -47,7 +47,16 @@ export function AddressHelp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address]);
 
-  if (address.trim().length < 3 || !check || check.complete || !check.suggestions.length || hidden === address) return null;
+  if (address.trim().length < 3 || !check || check.complete || hidden === address) return null;
+  if (!check.suggestions.length) {
+    // Nothing recognisable ("parla"): a gentle hint, no buttons.
+    if (check.district) return null;
+    return (
+      <p className={`text-xs ${dark ? "text-[#FBBF24]" : "text-[#92400E]"}`}>
+        {t("থানা আর জেলার নামও লিখুন (যেমন: পারলা, নেত্রকোনা সদর, নেত্রকোনা), তাহলে পার্সেল ঠিক জায়গায় যাবে।", "Add the thana and district too (e.g. Parla, Netrakona Sadar, Netrakona) so the parcel reaches the right place.")}
+      </p>
+    );
+  }
   const title = check.askPart
     ? t(`${check.askPart}-এর কোন এলাকা?`, `Which part of ${check.askPart}?`)
     : check.askThana

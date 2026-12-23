@@ -27,7 +27,11 @@ export function AddressHelp({ address, onPick }: { address: string; onPick: (add
     };
   }, [address]);
 
-  if (address.trim().length < 3 || !check || check.complete || !check.suggestions?.length || hidden === address) return null;
+  if (address.trim().length < 3 || !check || check.complete || hidden === address) return null;
+  if (!check.suggestions?.length) {
+    if ((check as Check & { district?: string | null }).district) return null;
+    return <Text style={{ color: colors.amber, fontSize: 13 }}>{tr("ঠিকানায় থানা আর জেলার নাম নেই। কাস্টমারকে জিজ্ঞেস করে লিখুন।", "The address has no thana or district. Ask the customer and add them.")}</Text>;
+  }
   const title = check.askPart
     ? tr(`${check.askPart}-এর কোন এলাকা? কাস্টমারকে জিজ্ঞেস করে বাছুন।`, `Which part of ${check.askPart}? Ask the customer and pick.`)
     : check.askThana
