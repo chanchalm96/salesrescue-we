@@ -37,6 +37,8 @@ export type Lead = {
   courierTrackingCode?: string | null;
   courierStatus?: string | null;
   courierCod?: number | null;
+  courierCharge?: number | null;
+  supplierCost?: number | null;
   courierError?: string | null;
   otpVerified?: boolean;
 };

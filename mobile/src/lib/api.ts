@@ -54,7 +54,11 @@ export async function api<T = Record<string, unknown>>(
 export function errorText(error: unknown): string {
   const message = error instanceof Error ? error.message : "কিছু একটা সমস্যা হয়েছে।";
   if (currentLocale() !== "en") return message;
-  return errorEn[message] ?? FALLBACK_EN[message] ?? message;
+  const known = errorEn[message] ?? FALLBACK_EN[message];
+  if (known) return known;
+  const notFound = /^এই আইডির পার্সেল আপনার (\S+) অ্যাকাউন্টে পাওয়া যায়নি।/.exec(message);
+  if (notFound) return `No parcel with this ID on your ${notFound[1]} account. Check the ID, and that the parcel was booked from this account.`;
+  return message;
 }
 
 const FALLBACK_EN: Record<string, string> = {

@@ -340,6 +340,11 @@ const errorEn: Record<string, string> = {
   "ভবিষ্যতের বা অনেক পুরনো তারিখে খরচ লেখা যায় না।": "Expenses can't be dated in the future or too far back.",
   "খরচের টাকার পরিমাণ দিন।": "Enter the expense amount.",
   "খরচটি পাওয়া যায়নি।": "That expense wasn't found.",
+  "কনসাইনমেন্ট আইডিটা ঠিক নেই। কুরিয়ারের অ্যাপে যেভাবে আছে, সেভাবে লিখুন।": "That consignment ID isn't valid. Type it exactly as the courier's app shows it.",
+  "এই কনসাইনমেন্ট আইডি আরেকটা লিডে আগেই বসানো আছে।": "This consignment ID is already on another lead.",
+  "চার্জের পরিমাণ ঠিক নেই।": "The charge amount isn't valid.",
+  "পার্সেল বুক হওয়ার পরে চার্জ লেখা যায়।": "The charge can be set once a parcel is booked.",
+  "সাপ্লায়ারের দামটা ঠিক নেই।": "The supplier price isn't valid.",
   "কুরিয়ার অ্যাকাউন্ট যুক্ত নেই। কানেকশন হাবে Steadfast-এর API Key বসান।": "No courier account is connected. Add your Steadfast API Key in the connections hub.",
   "এই লিড আগেই কুরিয়ারে পাঠানো হয়েছে।": "This lead was already sent to the courier.",
   "ব্লক করা লিড কুরিয়ারে পাঠানো যায় না।": "A blocked lead can't be sent to the courier.",
@@ -509,6 +514,8 @@ export function translateMessage(message: string, locale: DashboardLocale): stri
   if (known) return known;
   const courier = /^(Steadfast|Pathao): (.+)$/.exec(message);
   if (courier) return `${courier[1]}: ${courier[2]}`;
+  const notFound = /^এই আইডির পার্সেল আপনার (\S+) অ্যাকাউন্টে পাওয়া যায়নি।/.exec(message);
+  if (notFound) return `No parcel with this ID on your ${notFound[1]} account. Check the ID, and that the parcel was booked from this account.`;
   const refused = /^(Steadfast|Pathao) অর্ডার নেয়নি \(কোড (\d+)\)।$/.exec(message);
   if (refused) return `${refused[1]} didn't take the order (code ${refused[2]}).`;
   const fraud = /^এই নম্বরে মার্চেন্টরা (\d+)টি ফ্রড রিপোর্ট দিয়েছেন।$/.exec(message);

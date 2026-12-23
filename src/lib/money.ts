@@ -41,6 +41,8 @@ export type MonthProfit = {
   deliveryCost: number;
   returnCost: number;
   productCost: number;
+  /** Delivered orders whose product cost is the supplier price written on the lead. */
+  supplierOrders: number;
   packCost: number;
   adSpend: number;
   otherCost: number;
@@ -274,6 +276,9 @@ export async function monthProfit(storeId: string, month: string, costs: MoneyCo
        COUNT(*) FILTER (WHERE l.courier_status IN ${DELIVERED}) AS delivered,
        COUNT(*) FILTER (WHERE l.courier_status IN ${RETURNED}) AS returned,
        COALESCE(SUM(${COLLECTED}) FILTER (WHERE l.courier_status IN ${DELIVERED}), 0) AS sales,
+       COALESCE(SUM(l.supplier_cost) FILTER (WHERE l.courier_status IN ${DELIVERED} AND l.supplier_cost IS NOT NULL), 0) AS supplier_cost,
+       COALESCE(SUM(${COLLECTED}) FILTER (WHERE l.courier_status IN ${DELIVERED} AND l.supplier_cost IS NULL), 0) AS pct_sales,
+       COUNT(*) FILTER (WHERE l.courier_status IN ${DELIVERED} AND l.supplier_cost IS NOT NULL) AS supplier_orders,
        COALESCE(SUM(${CHARGE}) FILTER (WHERE l.courier_status IN ${DELIVERED}), 0) AS delivery_cost,
        COALESCE(SUM(${CHARGE}) FILTER (WHERE l.courier_status IN ${RETURNED}), 0) AS return_cost,
        (SELECT ad_spend FROM store_month_costs m WHERE m.store_id = $1 AND m.month = $2::date) AS ad_spend,
@@ -290,7 +295,9 @@ export async function monthProfit(storeId: string, month: string, costs: MoneyCo
   const sales = num(row.sales);
   const deliveryCost = num(row.delivery_cost);
   const returnCost = num(row.return_cost);
-  const productCost = Math.round((sales * costs.productCostPct) / 100);
+  // Orders with the supplier's price written down use it; the rest use the shop's product cost %.
+  const supplierOrders = num(row.supplier_orders);
+  const productCost = num(row.supplier_cost) + Math.round((num(row.pct_sales) * costs.productCostPct) / 100);
   const packCost = costs.packCost * (delivered + returned);
   const adSpend = num(row.ad_spend);
   const otherCost = num(row.other_cost);
@@ -302,6 +309,7 @@ export async function monthProfit(storeId: string, month: string, costs: MoneyCo
     deliveryCost,
     returnCost,
     productCost,
+    supplierOrders,
     packCost,
     adSpend,
     otherCost,

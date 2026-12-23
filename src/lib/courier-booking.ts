@@ -687,3 +687,85 @@ export async function refreshOneParcel(storeId: string, consignmentId: string): 
     // The page still shows the last known status.
   }
 }
+
+/**
+ * Puts a parcel booked outside SalesRescue (the courier's own app, e.g. Steadfast pick-n-drop) on a
+ * lead, so its status, COD and charge count in the money tab. The parcel must be on the connected
+ * courier account: its status is looked up there first.
+ */
+export async function linkParcel(
+  store: StoreRecord,
+  leadId: string,
+  input: { consignmentId: string; cod?: number; charge?: number | null },
+): Promise<LeadRecord | null> {
+  const courier = await loadCourier(store.id);
+  if (!courier.provider || !connectedKeys(courier)) {
+    throw new HttpError(400, "কুরিয়ার অ্যাকাউন্ট যুক্ত নেই। কানেকশন হাবে Steadfast, Pathao বা Carrybee যুক্ত করুন।");
+  }
+  const consignmentId = input.consignmentId.replace(/\s+/g, "").slice(0, 40);
+  if (!/^[A-Za-z0-9-]{4,40}$/.test(consignmentId)) throw new HttpError(400, "কনসাইনমেন্ট আইডিটা ঠিক নেই। কুরিয়ারের অ্যাপে যেভাবে আছে, সেভাবে লিখুন।");
+  const lead = await findLead(store.id, leadId);
+  if (!lead) throw new HttpError(404, "লিড পাওয়া যায়নি।");
+  if (lead.courierConsignmentId) throw new HttpError(409, "এই লিড আগেই কুরিয়ারে পাঠানো হয়েছে।");
+  const sql = getSql();
+  const taken = (await sql.query(`SELECT id FROM leads WHERE store_id = $1 AND courier_consignment_id = $2 AND id <> $3 LIMIT 1`, [
+    store.id,
+    consignmentId,
+    leadId,
+  ])) as unknown[];
+  if (taken.length) throw new HttpError(409, "এই কনসাইনমেন্ট আইডি আরেকটা লিডে আগেই বসানো আছে।");
+  const cod = input.cod === undefined ? defaultCod(lead) : Math.round(input.cod);
+  if (!Number.isFinite(cod) || cod < 0 || cod > 500_000) throw new HttpError(400, "COD টাকার পরিমাণ ঠিক নেই।");
+  const charge = input.charge === undefined || input.charge === null ? null : Math.round(input.charge);
+  if (charge !== null && (!Number.isFinite(charge) || charge < 0 || charge > 50_000)) throw new HttpError(400, "চার্জের পরিমাণ ঠিক নেই।");
+
+  let status: string | null = null;
+  try {
+    status = await parcelStatus(courier, consignmentId);
+  } catch (error) {
+    // Wrong keys or the courier being down: say so, instead of "parcel not found".
+    if (isCourierError(error) && (error.auth || error.message.includes("পৌঁছানো যায়নি"))) throw new HttpError(400, error.message);
+    status = null;
+  }
+  if (!status) {
+    throw new HttpError(
+      404,
+      `এই আইডির পার্সেল আপনার ${courierName(courier.provider)} অ্যাকাউন্টে পাওয়া যায়নি। আইডিটা মিলিয়ে দেখুন, আর পার্সেলটা এই অ্যাকাউন্ট থেকেই বুক করা কিনা দেখুন।`,
+    );
+  }
+  const rows = (await sql.query(
+    `UPDATE leads SET courier_provider = $3, courier_consignment_id = $4, courier_tracking_code = NULL, courier_status = $5,
+       courier_cod = $6, courier_charge = $7, courier_booked_at = now(), courier_status_at = now(), courier_error = NULL,
+       track_token = COALESCE(track_token, $8),
+       status = CASE WHEN status IN ('incomplete', 'ordered') THEN ${PLACED_STATUS_SQL} ELSE status END,
+       sms_status = CASE WHEN sms_status = 'pending' THEN 'skipped' ELSE sms_status END,
+       updated_at = now()
+     WHERE id = $2 AND store_id = $1 AND courier_consignment_id IS NULL AND courier_status IS DISTINCT FROM 'booking'
+     RETURNING id`,
+    [store.id, leadId, courier.provider, consignmentId, status.toLowerCase().slice(0, 40), cod, charge, newTrackToken()],
+  )) as unknown[];
+  if (!rows.length) throw new HttpError(409, "এই লিড এখন কুরিয়ারে পাঠানো হচ্ছে। একটু পর রিফ্রেশ করুন।");
+  return findLead(store.id, leadId);
+}
+
+/** The parcel's charge typed by the shop (e.g. a pick-n-drop rate), or null to use the usual estimate again. */
+export async function setParcelCharge(storeId: string, leadId: string, charge: number | null): Promise<LeadRecord | null> {
+  const rows = (await getSql().query(`UPDATE leads SET courier_charge = $3, updated_at = now() WHERE id = $2 AND store_id = $1 AND courier_consignment_id IS NOT NULL RETURNING id`, [
+    storeId,
+    leadId,
+    charge,
+  ])) as unknown[];
+  if (!rows.length) throw new HttpError(400, "পার্সেল বুক হওয়ার পরে চার্জ লেখা যায়।");
+  return findLead(storeId, leadId);
+}
+
+/** What the shop paid its supplier for this order; null clears it so the product cost % applies. */
+export async function setSupplierCost(storeId: string, leadId: string, cost: number | null): Promise<LeadRecord | null> {
+  const rows = (await getSql().query(`UPDATE leads SET supplier_cost = $3, updated_at = now() WHERE id = $2 AND store_id = $1 RETURNING id`, [
+    storeId,
+    leadId,
+    cost,
+  ])) as unknown[];
+  if (!rows.length) throw new HttpError(404, "লিড পাওয়া যায়নি।");
+  return findLead(storeId, leadId);
+}

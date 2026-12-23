@@ -4,6 +4,7 @@ import { OrderLinkBar } from "@/components/dashboard/order-link-bar";
 import { CourierDetailDialog } from "@/components/dashboard/courier-detail";
 import { CourierBookDialog, CourierBulkBar, CourierChip, courierColor } from "@/components/dashboard/courier-ship";
 import { CourierPickupBar } from "@/components/dashboard/courier-pickup";
+import { ParcelMoneyDialog } from "@/components/dashboard/parcel-money";
 import { WOO_CANCELLED_STATUSES, wooStatusSent } from "@/lib/woo-status";
 import { useI18n } from "@/components/dashboard/prefs";
 import { api } from "@/lib/api-client";
@@ -13,7 +14,7 @@ import { darkField, panel } from "@/components/dashboard/theme";
 import type { LeadView } from "@/lib/view-types";
 import { DISTRICT_BN, parseCustomerMessage } from "@/lib/message-parse";
 import { DEFAULT_WA_TEMPLATES, normalizeWaTemplates, renderWaTemplate, type WaTemplate } from "@/lib/wa-templates";
-import { BellRing, Check, ChevronDown, ClipboardPaste, Download, Flame, History, MessageCircle, NotebookPen, Phone, RotateCcw, Search, ShoppingCart, Truck, X } from "lucide-react";
+import { BellRing, Check, ChevronDown, ClipboardPaste, Download, Flame, History, Link2, MessageCircle, NotebookPen, Phone, RotateCcw, Search, ShoppingCart, Truck, Wallet, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked" | "closed" | "delivery_issue";
@@ -172,6 +173,8 @@ export function LeadsTab({
   /** "Close" and "Blacklist" ask once on the card first, so a stray tap changes nothing. */
   const [confirmAction, setConfirmAction] = useState<{ id: string; kind: "close" | "blacklist" } | null>(null);
   const closeShip = useCallback(() => setShipLead(null), []);
+  const [moneyLead, setMoneyLead] = useState<LeadView | null>(null);
+  const closeMoney = useCallback(() => setMoneyLead(null), []);
   const [courierTick, setCourierTick] = useState(0);
 
   useEffect(() => {
@@ -569,6 +572,17 @@ export function LeadsTab({
           }}
         />
       ) : null}
+      {moneyLead ? (
+        <ParcelMoneyDialog
+          lead={moneyLead}
+          provider={courierProvider}
+          onClose={closeMoney}
+          onDone={(updated) => {
+            updateLocal(updated);
+            setCourierTick((value) => value + 1);
+          }}
+        />
+      ) : null}
       {courierBooking ? <CourierBulkBar refreshKey={courierTick + liveTick} onBooked={() => void load()} /> : null}
       {courierBooking ? <CourierPickupBar refreshKey={courierTick} /> : null}
 
@@ -800,6 +814,27 @@ export function LeadsTab({
                   >
                     <Check className="h-4 w-4" aria-hidden="true" />
                     {tr("আগেই পাঠিয়েছি", "Already sent")}
+                  </button>
+                ) : null}
+                {courierBooking && lead.status !== "blocked" && !lead.courierConsignmentId && lead.courierStatus !== "booking" && (lead.courierStatus === "sent_elsewhere" || lead.callStatus === "confirmed") ? (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white"
+                    onClick={() => setMoneyLead(lead)}
+                    title={tr("কুরিয়ারের অ্যাপে নিজে বুক করে থাকলে (যেমন পিক অ্যান্ড ড্রপ) আইডি বসান, তাহলে টাকার হিসাবে আসবে", "Booked it in the courier's own app (e.g. pick and drop)? Add the ID so it counts in the money tab")}
+                  >
+                    <Link2 className="h-4 w-4" aria-hidden="true" />
+                    {tr("আইডি বসান", "Add ID")}
+                  </button>
+                ) : null}
+                {lead.courierConsignmentId ? (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white"
+                    onClick={() => setMoneyLead(lead)}
+                  >
+                    <Wallet className="h-4 w-4" aria-hidden="true" />
+                    {lead.supplierCost !== null && lead.supplierCost !== undefined ? tr("খরচ বদলান", "Edit costs") : tr("খরচ লিখুন", "Add costs")}
                   </button>
                 ) : null}
                 {lead.courierStatus === "sent_elsewhere" && !lead.courierConsignmentId ? (

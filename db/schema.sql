@@ -595,6 +595,9 @@ CREATE TABLE IF NOT EXISTS app_push_tokens (
 );
 CREATE INDEX IF NOT EXISTS app_push_tokens_store_idx ON app_push_tokens (store_id);
 
+-- What the shop paid its supplier for this order (pick-n-drop / dropshipping); used in profit instead of the %.
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS supplier_cost INT;
+
 -- Steadfast rider pickups: the shop's saved pickup place, and each request it made.
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS courier_pickup JSONB;
 CREATE TABLE IF NOT EXISTS courier_pickups (

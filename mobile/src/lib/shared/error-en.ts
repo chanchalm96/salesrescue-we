@@ -201,4 +201,9 @@ export const errorEn: Record<string, string> = {
   "ভবিষ্যতের বা অনেক পুরনো তারিখে খরচ লেখা যায় না।": "Expenses can't be dated in the future or too far back.",
   "খরচের টাকার পরিমাণ দিন।": "Enter the expense amount.",
   "খরচটি পাওয়া যায়নি।": "That expense wasn't found.",
+  "কনসাইনমেন্ট আইডিটা ঠিক নেই। কুরিয়ারের অ্যাপে যেভাবে আছে, সেভাবে লিখুন।": "That consignment ID isn't valid. Type it exactly as the courier's app shows it.",
+  "এই কনসাইনমেন্ট আইডি আরেকটা লিডে আগেই বসানো আছে।": "This consignment ID is already on another lead.",
+  "চার্জের পরিমাণ ঠিক নেই।": "The charge amount isn't valid.",
+  "পার্সেল বুক হওয়ার পরে চার্জ লেখা যায়।": "The charge can be set once a parcel is booked.",
+  "সাপ্লায়ারের দামটা ঠিক নেই।": "The supplier price isn't valid.",
 };

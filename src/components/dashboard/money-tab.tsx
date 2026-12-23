@@ -362,7 +362,8 @@ function ProfitCard({
     setSeenMonth(p.month);
     setDay("");
   }
-  const today = new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+  // Today in Bangladesh, read once when the card opens.
+  const [today] = useState(() => new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10));
   const monthEnd = (() => {
     const [y, m] = p.month.split("-").map(Number);
     const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);

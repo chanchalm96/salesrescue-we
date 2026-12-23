@@ -5,6 +5,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { Badge, Button, Card, Chip } from "@/components/ui";
 import { WaPicker } from "@/components/wa-picker";
 import { CourierBookSheet } from "@/components/courier-book-sheet";
+import { ParcelMoneySheet } from "@/components/parcel-money-sheet";
 import { api, errorText } from "@/lib/api";
 import { bn, dialNumber, prettyPhone, taka, timeAgo } from "@/lib/format";
 import {
@@ -68,6 +69,7 @@ export default function LeadDetail() {
   const [note, setNote] = useState(lead?.callNote ?? "");
   const [busy, setBusy] = useState("");
   const [bookOpen, setBookOpen] = useState(false);
+  const [moneyOpen, setMoneyOpen] = useState(false);
   const [wa, setWa] = useState(false);
 
   const phone = lead?.phoneNormalized || lead?.phoneRaw || "";
@@ -314,6 +316,21 @@ export default function LeadDetail() {
                 />
               ) : null}
               {lead.courierConsignmentId ? (
+                <>
+                  {lead.supplierCost !== null && lead.supplierCost !== undefined ? <Info icon="pricetag" text={tr(`সাপ্লায়ারকে দিয়েছেন ${taka(lead.supplierCost)}`, `Paid to supplier ${taka(lead.supplierCost)}`)} /> : null}
+                  <Button
+                    label={lead.supplierCost !== null && lead.supplierCost !== undefined ? tr("খরচ বদলান", "Edit costs") : tr("চার্জ / সাপ্লায়ারের দাম লিখুন", "Add charge / supplier price")}
+                    icon="wallet-outline"
+                    tone="outline"
+                    small
+                    onPress={() => setMoneyOpen(true)}
+                  />
+                </>
+              ) : null}
+              {lead.courierStatus === "sent_elsewhere" && !lead.courierConsignmentId ? (
+                <Button label={tr("কুরিয়ারের অ্যাপে বুক করেছি, আইডি বসান", "Booked in the courier app, add ID")} icon="link" tone="outline" small onPress={() => setMoneyOpen(true)} />
+              ) : null}
+              {lead.courierConsignmentId ? (
                 <Button label={tr("লেবেল প্রিন্ট", "Print label")} icon="print" tone="outline" small onPress={() => void printOne()} loading={busy === "label"} />
               ) : null}
               {lead.courierStatus === "sent_elsewhere" ? (
@@ -325,6 +342,7 @@ export default function LeadDetail() {
               {lead.courierError ? <Text style={{ color: colors.red }}>{lead.courierError}</Text> : null}
               <Text style={styles.muted}>{tr(`রাইডার নেবে ${taka(cod)}`, `Rider collects ${taka(cod)}`)}</Text>
               <Button label={tr(`${courierName(provider)}-এ পাঠান`, `Send to ${courierName(provider)}`)} icon="cube" onPress={bookCourier} loading={busy === "courier"} disabled={closedOrBlocked} />
+              <Button label={tr("কুরিয়ারের অ্যাপে বুক করেছি (আইডি বসান)", "Booked in the courier app (add ID)")} icon="link" tone="outline" small onPress={() => setMoneyOpen(true)} disabled={lead.status === "blocked"} />
               <Button label={tr("অন্যভাবে পাঠিয়েছি", "Sent another way")} tone="soft" small onPress={() => void patch("elsewhere", { courierSentElsewhere: true })} loading={busy === "elsewhere"} />
             </>
           )}
@@ -370,6 +388,15 @@ export default function LeadDetail() {
         {lead.status !== "blocked" ? <Button label={tr("ব্ল্যাকলিস্টে দিন", "Add to blacklist")} icon="ban" tone="danger" onPress={blacklist} loading={busy === "blacklist"} /> : null}
       </Card>
       <WaPicker target={wa ? { phone, name: lead.customerName, product: lead.productSummary, price: lead.cartValue } : null} onClose={() => setWa(false)} />
+      <ParcelMoneySheet<Lead>
+        leadId={lead.id}
+        provider={provider}
+        linked={Boolean(lead.courierConsignmentId)}
+        visible={moneyOpen}
+        initial={{ cod, charge: lead.courierCharge, supplierCost: lead.supplierCost }}
+        onClose={() => setMoneyOpen(false)}
+        onSaved={(next) => apply(next)}
+      />
       <CourierBookSheet<Lead>
         leadId={lead.id}
         provider={provider}
