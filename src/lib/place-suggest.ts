@@ -197,6 +197,10 @@ function districtIndex(name: string): number {
 
 /** Thana or union names that start with the typed word, or have a word that does ("সাতপাই" → "উত্তর সাতপাই"). */
 function startsLike(name: string, word: string): boolean {
+  if (hasBangla(name)) {
+    name = looseBn(name);
+    word = looseBn(word);
+  }
   const n = norm(name);
   return n === word || n.startsWith(word) || n.split(" ").some((part) => part === word || (word.length >= 4 && part.startsWith(word)));
 }
@@ -229,6 +233,11 @@ type Classified = {
   empty: AddressCheck;
 };
 
+/** Bangla spelled loosely, so long/short vowel and ণ/ন differences don't matter. */
+function looseBn(value: string): string {
+  return value.replace(/ী/g, "ি").replace(/ূ/g, "ু").replace(/ণ/g, "ন").replace(/[ড়ঢ়]/g, "র").replace(/য়/g, "য়").replace(/শ|ষ/g, "স");
+}
+
 function classify(address: string): Classified {
   const text = norm(address);
   const bangla = hasBangla(address);
@@ -239,7 +248,9 @@ function classify(address: string): Classified {
   // No district written, but a thana that exists in only one district ("থানা: ধামরাই") → that district.
   if (!district) {
     const t0 = norm(address);
-    const ds = new Set(DATA.upazilas.filter(([en, bn]) => written(t0, en) || written(t0, bn)).map(([, , d]) => d));
+    // Compare Bangla loosely: "কালিগঞ্জ" and "কালীগঞ্জ" are the same name in different districts.
+    const l0 = looseBn(t0);
+    const ds = new Set(DATA.upazilas.filter(([en, bn]) => written(t0, en) || written(l0, looseBn(bn))).map(([, , d]) => d));
     if (ds.size === 1) district = DATA.districts[[...ds][0]][0];
   }
   const empty: AddressCheck = { district, complete: false, askPart: null, askThana: false, suggestions: [] };
