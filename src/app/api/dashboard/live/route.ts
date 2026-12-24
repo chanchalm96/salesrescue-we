@@ -4,6 +4,7 @@ import { json, toErrorResponse } from "@/lib/http";
 import { refreshCourierStatuses } from "@/lib/courier-booking";
 import { runAccountReminders } from "@/lib/email-reminders";
 import { sendUpdateNotices } from "@/lib/fcm";
+import { syncShopifyStockSoon } from "@/lib/shopify-stock";
 import { newLeadsSince, parcelNewsSince } from "@/lib/leads";
 
 /** Polled by an open shop panel: which leads arrived since the last check. */
@@ -13,6 +14,7 @@ export async function GET(request: Request) {
     const store = await requireStore();
     after(() => runAccountReminders().catch((error) => console.error("reminders", error)));
     after(() => sendUpdateNotices().catch((error) => console.error("update notices", error)));
+    after(() => syncShopifyStockSoon(store.id).catch((error) => console.error("shopify stock", error)));
     if (store.courierBooking) after(() => refreshCourierStatuses(store.id).catch((error) => console.error("courier refresh", error)));
     const params = new URL(request.url).searchParams;
     // The app's notification page asks for more than the panel's toasts need.

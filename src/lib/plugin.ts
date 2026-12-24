@@ -7,7 +7,7 @@ import { findStoreByApiKey, type StoreRecord } from "@/lib/stores";
 import { dhakaTodayKey } from "@/lib/overview-series";
 
 /** Version of the WordPress plugin zip served from the dashboard. */
-export const PLUGIN_VERSION = "2.1.0";
+export const PLUGIN_VERSION = "2.2.0";
 export const PLUGIN_ZIP_PATH = "/downloads/salesrescue-for-woocommerce.zip";
 
 /** Risk checks one shop's plugin may run in an hour (each checkout submit is one). */

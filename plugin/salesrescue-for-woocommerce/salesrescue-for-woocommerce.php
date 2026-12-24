@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       SalesRescue for WooCommerce
  * Description:       Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync in one plugin. Just add your API key.
- * Version:           2.1.0
+ * Version:           2.2.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SRFW_VERSION', '2.1.0' );
+define( 'SRFW_VERSION', '2.2.0' );
 define( 'SRFW_FILE', __FILE__ );
 if ( ! defined( 'SRFW_API_BASE' ) ) {
 	define( 'SRFW_API_BASE', 'https://salesrescue.com' );
@@ -109,6 +109,7 @@ final class SalesRescue_For_WooCommerce {
 		add_action( 'rest_api_init', array( $this, 'register_rest' ) );
 		add_filter( 'cron_schedules', array( $this, 'cron_schedule' ) );
 		add_action( self::CRON_HOOK, array( $this, 'pull_orders' ) );
+		add_action( self::CRON_HOOK, array( $this, 'sync_stock' ) );
 		if ( '' !== self::key() && ! wp_next_scheduled( self::CRON_HOOK ) ) {
 			wp_schedule_event( time() + 60, 'salesrescue_5min', self::CRON_HOOK );
 		}
@@ -921,6 +922,110 @@ final class SalesRescue_For_WooCommerce {
 			return new WP_REST_Response( array( 'ok' => false, 'error' => $result->get_error_message() ), 422 );
 		}
 		return new WP_REST_Response( array_merge( array( 'ok' => true ), $result ), 200 );
+	}
+
+	/**
+	 * Every 5 minutes, when the shop turned on stock sync in SalesRescue: orders from Facebook,
+	 * Messenger or typed in that were booked take their products out of WooCommerce stock, and
+	 * returned parcels put them back. The product list (stock-managed products only) is sent first,
+	 * then at most every hour.
+	 */
+	public function sync_stock() {
+		if ( '' === self::key() || ! function_exists( 'wc_get_products' ) || ! function_exists( 'wc_update_product_stock' ) ) {
+			return;
+		}
+		$answer = self::api( 'stock-moves', array( 'ack' => array() ), 15 );
+		if ( empty( $answer['ok'] ) || empty( $answer['enabled'] ) ) {
+			return;
+		}
+		$last = (int) get_option( 'salesrescue_stock_catalog_at', 0 );
+		if ( time() - $last > HOUR_IN_SECONDS ) {
+			$sent = self::api( 'stock', array( 'products' => self::stock_catalog() ), 30 );
+			if ( ! empty( $sent['ok'] ) ) {
+				update_option( 'salesrescue_stock_catalog_at', time(), false );
+				$answer = self::api( 'stock-moves', array( 'ack' => array() ), 15 );
+			}
+		}
+		for ( $round = 0; $round < 4 && ! empty( $answer['ok'] ) && ! empty( $answer['moves'] ) && is_array( $answer['moves'] ); $round++ ) {
+			$ack = array();
+			foreach ( $answer['moves'] as $move ) {
+				$ack[] = self::apply_stock_move( is_array( $move ) ? $move : array() );
+			}
+			$answer = self::api( 'stock-moves', array( 'ack' => $ack ), 15 );
+		}
+	}
+
+	/** Products whose stock WooCommerce manages, one entry per stock (a variation managed by its parent counts once). */
+	private static function stock_catalog() {
+		$out  = array();
+		$seen = array();
+		$ids  = wc_get_products(
+			array(
+				'limit'  => 3000,
+				'status' => array( 'publish', 'private' ),
+				'return' => 'ids',
+			)
+		);
+		foreach ( $ids as $id ) {
+			$product = wc_get_product( $id );
+			if ( ! $product ) {
+				continue;
+			}
+			$list = array( $product );
+			if ( $product->is_type( 'variable' ) ) {
+				foreach ( $product->get_children() as $child_id ) {
+					$child = wc_get_product( $child_id );
+					if ( $child ) {
+						$list[] = $child;
+					}
+				}
+			}
+			foreach ( $list as $item ) {
+				if ( ! $item->managing_stock() ) {
+					continue;
+				}
+				$stock_id = (int) $item->get_stock_managed_by_id();
+				if ( isset( $seen[ $stock_id ] ) ) {
+					continue;
+				}
+				$seen[ $stock_id ] = true;
+				$owner             = $stock_id === $item->get_id() ? $item : wc_get_product( $stock_id );
+				if ( ! $owner ) {
+					continue;
+				}
+				$out[] = array(
+					'id'    => (string) $stock_id,
+					'name'  => wp_strip_all_tags( $owner->get_name() ),
+					'sku'   => (string) $owner->get_sku(),
+					'stock' => (int) $owner->get_stock_quantity(),
+				);
+				if ( count( $out ) >= 3000 ) {
+					return $out;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/** One stock change from SalesRescue: negative qty takes out of stock, positive puts back. */
+	private static function apply_stock_move( array $move ) {
+		$id      = isset( $move['id'] ) ? (string) $move['id'] : '';
+		$qty     = isset( $move['qty'] ) ? (int) $move['qty'] : 0;
+		$product = isset( $move['productId'] ) ? wc_get_product( (int) $move['productId'] ) : null;
+		if ( ! $product ) {
+			return array( 'id' => $id, 'ok' => false, 'error' => 'Product not found in WooCommerce.' );
+		}
+		if ( ! $product->managing_stock() ) {
+			return array( 'id' => $id, 'ok' => false, 'error' => 'Stock is not managed for this product.' );
+		}
+		if ( 0 === $qty ) {
+			return array( 'id' => $id, 'ok' => true, 'stock' => (int) $product->get_stock_quantity() );
+		}
+		$new = wc_update_product_stock( $product, abs( $qty ), $qty < 0 ? 'decrease' : 'increase' );
+		if ( false === $new || null === $new ) {
+			return array( 'id' => $id, 'ok' => false, 'error' => 'WooCommerce did not change the stock.' );
+		}
+		return array( 'id' => $id, 'ok' => true, 'stock' => (int) $new );
 	}
 
 	/** Every 5 minutes: orders the push could not deliver (site was busy, firewall, etc.). */

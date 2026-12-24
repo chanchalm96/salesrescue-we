@@ -1,6 +1,6 @@
 /** The Android app offered for direct download on /app (filled in each time the APK is rebuilt). */
 export const ANDROID_APP = {
-  version: "2.2.7",
+  version: "2.2.8",
   file: "/downloads/salesrescue.apk",
   sizeMb: 40.8,
   minAndroid: "7.0",

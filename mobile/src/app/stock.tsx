@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Alert, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { Button, Card } from "@/components/ui";
@@ -11,8 +11,153 @@ import { tr } from "@/lib/prefs";
 type Item = { id: string; name: string; aliases: string; lowAlert: number; stockIn: number; sold: number; returned: number; available: number; low: boolean };
 type Payload = { items: Item[] };
 
-/** Products and how many are left. Sold = units in booked parcels; returns go back. */
+type SyncView = {
+  enabled: boolean;
+  catalogAt: string | null;
+  lowAlert: number;
+  products: { id: string; name: string; sku: string | null; stock: number | null; low: boolean }[];
+  pending: number;
+  failed: { name: string; error: string | null }[];
+  unmatched: { names: string }[];
+  shopifyDomain: string | null;
+};
+type SyncPayload = { website: boolean; platforms: string[]; sync: SyncView };
+
+/**
+ * A shop with a website keeps the website's stock as the one stock (synced); a shop selling only
+ * through Facebook or the order link keeps stock here directly.
+ */
 export default function StockScreen() {
+  const [site, setSite] = useState<SyncPayload | null>(null);
+  const [failed, setFailed] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      api<SyncPayload>("/api/dashboard/stock-sync")
+        .then(setSite)
+        .catch((e) => {
+          setFailed(true);
+          Alert.alert(tr("লোড হয়নি", "Couldn't load"), errorText(e));
+        });
+    }, []),
+  );
+  if (!site) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" }}>
+        {failed ? <Text style={styles.muted}>{tr("লোড হয়নি", "Couldn't load")}</Text> : <ActivityIndicator color={colors.green} />}
+      </View>
+    );
+  }
+  return site.website ? <SiteStock initial={site} /> : <DirectStock />;
+}
+
+function SiteStock({ initial }: { initial: SyncPayload }) {
+  const [sync, setSync] = useState(initial.sync);
+  const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const has = (p: string) => initial.platforms.includes(p);
+
+  async function reload() {
+    try {
+      setSync((await api<SyncPayload>("/api/dashboard/stock-sync")).sync);
+    } catch (e) {
+      Alert.alert(tr("লোড হয়নি", "Couldn't load"), errorText(e));
+    } finally {
+      setRefreshing(false);
+    }
+  }
+  async function post(body: Record<string, unknown>) {
+    setBusy(true);
+    try {
+      setSync((await api<{ sync: SyncView }>("/api/dashboard/stock-sync", { method: "POST", body })).sync);
+    } catch (e) {
+      Alert.alert(tr("হয়নি", "Failed"), errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const low = sync.products.filter((p) => p.low);
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void reload(); }} />}
+    >
+      {sync.enabled && low.length ? (
+        <Card style={{ flexDirection: "row", gap: 10, alignItems: "flex-start", backgroundColor: colors.amberSoft }}>
+          <Ionicons name="warning" size={20} color={colors.amber} />
+          <Text style={[styles.muted, { flex: 1, color: colors.text }]}>
+            {tr(`স্টক কম: ${low.slice(0, 8).map((p) => p.name).join(", ")}`, `Low stock: ${low.slice(0, 8).map((p) => p.name).join(", ")}`)}
+          </Text>
+        </Card>
+      ) : null}
+
+      <Card style={{ gap: 10 }}>
+        <Text style={styles.title}>{tr("সাইটের স্টকের সাথে সিঙ্ক", "Sync with your website's stock")}</Text>
+        <Text style={styles.small}>
+          {tr(
+            "আপনার সাইটের স্টকই আসল হিসাব। চালু করলে Facebook, Messenger বা হাতে লেখা অর্ডারের পার্সেল বুক হলে সাইটের স্টকও কমবে, আর ফেরত এলে বাড়বে।",
+            "Your website's stock is the one stock. When on, orders from Facebook, Messenger or typed in also take stock out of your website once booked, and put it back if returned.",
+          )}
+        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Text style={[styles.title, { flex: 1, fontSize: 15 }]}>{tr("সিঙ্ক চালু", "Sync on")}</Text>
+          <Switch value={sync.enabled} disabled={busy} onValueChange={(on) => void post({ enabled: on })} trackColor={{ true: colors.green }} />
+        </View>
+        {has("woocommerce") ? (
+          <Text style={styles.small}>{tr("WooCommerce: SalesRescue প্লাগিন 2.2.0 বা নতুন লাগবে। শুধু \"Manage stock\" চালু থাকা পণ্য বদলাবে।", "WooCommerce: needs plugin 2.2.0 or newer. Only products with \"Manage stock\" are changed.")}</Text>
+        ) : null}
+        {has("shopify") && !sync.shopifyDomain ? (
+          <Text style={styles.small}>{tr("Shopify: ওয়েব প্যানেলের স্টক পাতা থেকে একবার Shopify যুক্ত করুন।", "Shopify: connect Shopify once from the Stock page in the web panel.")}</Text>
+        ) : null}
+        {has("custom") ? (
+          <Text style={styles.small}>{tr("নিজের সাইট: ডেভেলপারের জন্য নির্দেশনা ওয়েব প্যানেলের স্টক পাতায় আছে।", "Own site: instructions for your developer are on the Stock page in the web panel.")}</Text>
+        ) : null}
+      </Card>
+
+      {sync.failed.length ? (
+        <Card style={{ gap: 8 }}>
+          {sync.failed.slice(0, 5).map((f, i) => (
+            <Text key={i} style={[styles.small, { color: colors.red }]}>
+              {f.name}: {f.error}
+            </Text>
+          ))}
+          <Button small tone="outline" loading={busy} label={tr("আবার চেষ্টা করুন", "Try again")} onPress={() => void post({ retry: true })} />
+        </Card>
+      ) : null}
+      {sync.unmatched.length ? (
+        <Card style={{ gap: 6 }}>
+          <Text style={styles.small}>
+            {tr("এই অর্ডারগুলোর পণ্য সাইটের সাথে মেলেনি, তাই স্টক বদলায়নি: ", "These orders didn't match a website product, so stock wasn't changed: ")}
+            {sync.unmatched.slice(0, 5).map((u) => u.names).join(" · ")}
+          </Text>
+        </Card>
+      ) : null}
+
+      <Card style={{ gap: 8 }}>
+        <Text style={styles.title}>{tr("সাইটের পণ্য", "Website products")}</Text>
+        {sync.products.length === 0 ? (
+          <Text style={styles.small}>
+            {sync.enabled ? tr("সাইট থেকে তালিকা আসার অপেক্ষা।", "Waiting for the list from your website.") : tr("সিঙ্ক চালু করলে এখানে সাইটের পণ্য দেখাবে।", "Turn sync on to see your website's products here.")}
+          </Text>
+        ) : (
+          sync.products.slice(0, 300).map((p) => (
+            <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 }}>
+              <Text style={[styles.muted, { flex: 1, color: colors.text }]} numberOfLines={2}>
+                {p.name}
+              </Text>
+              <Text style={{ fontWeight: "700", color: p.low ? colors.amber : colors.green }}>{p.stock === null ? "—" : bn(p.stock)}</Text>
+            </View>
+          ))
+        )}
+        {sync.pending ? <Text style={styles.small}>{tr(`${bn(sync.pending)}টা বদল সাইটে যাওয়ার অপেক্ষায়`, `${sync.pending} changes waiting for the website`)}</Text> : null}
+      </Card>
+    </ScrollView>
+  );
+}
+
+/** Products and how many are left. Sold = units in booked parcels; returns go back. */
+function DirectStock() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState("");

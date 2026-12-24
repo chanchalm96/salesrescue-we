@@ -709,3 +709,40 @@ CREATE TABLE IF NOT EXISTS stock_entries (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS stock_entries_product_idx ON stock_entries (product_id);
+
+-- Stock sync for shops with a website (WooCommerce, Shopify, custom): the site's stock is the main
+-- stock. SalesRescue keeps a copy of the site's products, and when an order that did not come from
+-- the site (Facebook link, Messenger, WhatsApp, typed in) is booked, a "sold" move is queued for
+-- the site; a returned parcel queues a "returned" move. The plugin, a custom site or SalesRescue
+-- itself (Shopify) applies the moves.
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS stock_sync BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS stock_sync_since TIMESTAMPTZ;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS stock_catalog_at TIMESTAMPTZ;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS stock_low_alert INT NOT NULL DEFAULT 3;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS shopify_domain TEXT;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS shopify_token TEXT;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS shopify_location_id TEXT;
+CREATE TABLE IF NOT EXISTS site_products (
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  external_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  sku TEXT,
+  stock INT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (store_id, external_id)
+);
+CREATE TABLE IF NOT EXISTS stock_moves (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  lead_id UUID NOT NULL REFERENCES leads (id) ON DELETE CASCADE,
+  external_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  qty INT NOT NULL,
+  kind TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  error TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  done_at TIMESTAMPTZ,
+  UNIQUE (lead_id, external_id, kind)
+);
+CREATE INDEX IF NOT EXISTS stock_moves_store_status_idx ON stock_moves (store_id, status);

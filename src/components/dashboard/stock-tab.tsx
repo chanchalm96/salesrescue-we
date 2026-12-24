@@ -3,7 +3,7 @@
 import { useI18n } from "@/components/dashboard/prefs";
 import { darkField, panel, quietBtn } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
-import { AlertTriangle, Package, PackagePlus, Pencil, Trash2 } from "lucide-react";
+import { AlertTriangle, Package, PackagePlus, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 type StockItem = {
@@ -22,8 +22,308 @@ type StockPayload = { items: StockItem[]; lowCount?: number };
 const primaryBtn =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#10B981] px-5 text-sm font-semibold text-white transition hover:bg-[#059669] disabled:opacity-50 sr-on-fill";
 
-/** Products and how many are left. Sold = units in booked parcels (returns go back). */
+type SyncView = {
+  enabled: boolean;
+  catalogAt: string | null;
+  lowAlert: number;
+  products: { id: string; name: string; sku: string | null; stock: number | null; low: boolean }[];
+  pending: number;
+  failed: { name: string; error: string | null; at: string }[];
+  unmatched: { names: string; at: string }[];
+  recent: { name: string; qty: number; kind: string; at: string }[];
+  shopifyDomain: string | null;
+};
+type SyncPayload = { website: boolean; platforms: string[]; apiKey: string; sync: SyncView };
+
+/**
+ * A shop with a website keeps its website's stock as the one stock (synced); a shop that sells only
+ * through its Facebook page or order link keeps stock here directly.
+ */
 export function StockTab() {
+  const { tr, message } = useI18n();
+  const [site, setSite] = useState<SyncPayload | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    api<SyncPayload>("/api/dashboard/stock-sync", { signal: controller.signal })
+      .then(setSite)
+      .catch((caught: unknown) => {
+        if (!controller.signal.aborted) setError(message(caught instanceof Error ? caught.message : "ডেটা লোড করা যায়নি।"));
+      });
+    return () => controller.abort();
+  }, [message]);
+  if (!site) return <div className={`${panel} p-5 text-sm text-[#94A3B8]`}>{error || tr("লোড হচ্ছে…", "Loading…")}</div>;
+  return site.website ? <SiteStock initial={site} /> : <DirectStock />;
+}
+
+const codeBox = "overflow-x-auto rounded-xl border border-white/10 bg-black/40 p-3 font-mono text-[12px] leading-5 text-[#A7F3D0]";
+
+function SiteStock({ initial }: { initial: SyncPayload }) {
+  const { tr, count, message, locale } = useI18n();
+  const when = (iso: string) =>
+    new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  const [sync, setSync] = useState(initial.sync);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [low, setLow] = useState(String(initial.sync.lowAlert));
+  const [shop, setShop] = useState({ domain: "", token: "", clientId: "", clientSecret: "" });
+  const [useClient, setUseClient] = useState(false);
+  const has = (p: string) => initial.platforms.includes(p);
+
+  async function post(body: Record<string, unknown>, done?: string) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const answer = await api<{ sync: SyncView; notice?: string }>("/api/dashboard/stock-sync", { method: "POST", body: JSON.stringify(body) });
+      setSync(answer.sync);
+      setNotice(answer.notice ? message(answer.notice) : done ?? "");
+      return true;
+    } catch (caught) {
+      setError(message(caught instanceof Error ? caught.message : "কাজটি করা যায়নি।"));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const lowItems = sync.products.filter((p) => p.low);
+  const base = typeof window === "undefined" ? "https://salesrescue.com" : window.location.origin;
+
+  return (
+    <div className="grid gap-5">
+      {error ? (
+        <p role="alert" className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-3 text-sm text-[#FCA5A5]">
+          {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <p role="status" className="rounded-xl border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-3 text-sm text-[#6EE7B7]">
+          {notice}
+        </p>
+      ) : null}
+      {sync.enabled && lowItems.length ? (
+        <p className="flex items-start gap-2 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 py-3 text-sm text-[#FCD34D]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          {tr(
+            `স্টক কম: ${lowItems.slice(0, 8).map((p) => p.name).join(", ")}${lowItems.length > 8 ? ` আরো ${count(lowItems.length - 8)}টা` : ""}।`,
+            `Low stock: ${lowItems.slice(0, 8).map((p) => p.name).join(", ")}${lowItems.length > 8 ? ` and ${lowItems.length - 8} more` : ""}.`,
+          )}
+        </p>
+      ) : null}
+
+      <section className={`${panel} grid gap-4 p-5`}>
+        <div>
+          <h2 className="text-base font-semibold text-white">{tr("সাইটের স্টকের সাথে সিঙ্ক", "Sync with your website's stock")}</h2>
+          <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
+            {tr(
+              "আপনার সাইটের স্টকই আসল হিসাব। সাইটের অর্ডারে সাইট নিজেই স্টক কমায়। চালু করলে Facebook, Messenger, WhatsApp বা হাতে লেখা অর্ডারের পার্সেল বুক হলে সাইটের স্টকও কমবে, আর ফেরত এলে আবার বাড়বে। এতে সাইটে ভুল করে শেষ হওয়া পণ্য বিক্রি হবে না।",
+              "Your website's stock is the one stock. Website orders are taken out by the website itself. When on, orders from Facebook, Messenger, WhatsApp or typed in also take stock out of your website once the parcel is booked, and put it back if it's returned, so the website never sells what you no longer have.",
+            )}
+          </p>
+        </div>
+        <label className="flex items-start justify-between gap-4">
+          <span>
+            <span className="block text-sm font-semibold text-white">{tr("সাইটের স্টক সিঙ্ক চালু", "Website stock sync on")}</span>
+            <span className="mt-1 block text-xs leading-5 text-[#94A3B8]">
+              {tr("চালু করার পর বুক হওয়া পার্সেলই গোনা হবে, আগের অর্ডার নয়।", "Only parcels booked after you turn it on count, not older orders.")}
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            className="mt-1 h-5 w-5 shrink-0 accent-[#10B981]"
+            checked={sync.enabled}
+            disabled={busy}
+            onChange={(event) => void post({ enabled: event.target.checked }, event.target.checked ? tr("সিঙ্ক চালু হয়েছে।", "Sync is on.") : tr("সিঙ্ক বন্ধ হয়েছে।", "Sync is off."))}
+          />
+        </label>
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void post({ lowAlert: low }, tr("রাখা হয়েছে।", "Saved."));
+          }}
+        >
+          <label className="grid gap-1 text-xs text-[#94A3B8]">
+            {tr("কতটায় নামলে সতর্ক করবে", "Warn when stock falls to")}
+            <input className={`${darkField} w-28`} inputMode="numeric" value={low} onChange={(event) => setLow(event.target.value)} />
+          </label>
+          <button type="submit" className={quietBtn} disabled={busy}>
+            {tr("রাখুন", "Save")}
+          </button>
+        </form>
+      </section>
+
+      {has("woocommerce") ? (
+        <section className={`${panel} grid gap-2 p-5`}>
+          <h3 className="text-sm font-semibold text-white">WooCommerce</h3>
+          <p className="text-sm leading-6 text-[#94A3B8]">
+            {tr(
+              "SalesRescue প্লাগিন 2.2.0 বা নতুন লাগবে। সিঙ্ক চালু করলে ৫ মিনিটের মধ্যে প্লাগিন সাইটের পণ্যের তালিকা পাঠাবে আর স্টক বদলাবে। শুধু যেসব পণ্যে \"Manage stock\" চালু আছে, সেগুলোই বদলাবে।",
+              "Needs the SalesRescue plugin 2.2.0 or newer. Once sync is on, within 5 minutes the plugin sends your product list and starts changing stock. Only products with \"Manage stock\" on are changed.",
+            )}
+          </p>
+        </section>
+      ) : null}
+
+      {has("shopify") ? (
+        <section className={`${panel} grid gap-3 p-5`}>
+          <h3 className="text-sm font-semibold text-white">Shopify</h3>
+          {sync.shopifyDomain ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-white">
+              {tr("যুক্ত আছে:", "Connected:")} <span className="font-semibold">{sync.shopifyDomain}</span>
+              <button type="button" className={quietBtn} disabled={busy} onClick={() => void post({ refresh: true }, tr("পণ্যের তালিকা আবার আনা হয়েছে।", "Product list refreshed."))}>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                {tr("এখনই আনুন", "Refresh now")}
+              </button>
+              <button
+                type="button"
+                className={quietBtn}
+                disabled={busy}
+                onClick={() => {
+                  if (!window.confirm(tr("Shopify থেকে বিচ্ছিন্ন করবেন?", "Disconnect Shopify?"))) return;
+                  void api<{ sync: SyncView }>("/api/dashboard/stock-sync", { method: "DELETE" }).then((answer) => setSync(answer.sync));
+                }}
+              >
+                {tr("বিচ্ছিন্ন করুন", "Disconnect")}
+              </button>
+            </div>
+          ) : (
+            <>
+              <ol className="list-decimal space-y-1 pl-5 text-sm leading-6 text-[#94A3B8]">
+                <li>{tr("Shopify অ্যাডমিনে Settings → Apps → Develop apps-এ একটা অ্যাপ বানান (নাম: SalesRescue)।", "In Shopify admin, go to Settings → Apps → Develop apps and create an app (name: SalesRescue).")}</li>
+                <li>{tr("Admin API-তে এই অনুমতিগুলো দিন: read_products, read_inventory, write_inventory, read_locations।", "Give it these Admin API scopes: read_products, read_inventory, write_inventory, read_locations.")}</li>
+                <li>{tr("অ্যাপ Install করে Admin API access token কপি করুন। (নতুন Dev Dashboard অ্যাপ হলে Client ID আর Client secret দিন।)", "Install the app and copy the Admin API access token. (For a newer Dev Dashboard app, use its Client ID and Client secret.)")}</li>
+              </ol>
+              <form
+                className="grid gap-2 sm:grid-cols-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void post({ shopify: useClient ? { domain: shop.domain, clientId: shop.clientId, clientSecret: shop.clientSecret } : { domain: shop.domain, token: shop.token } }).then(
+                    (ok) => ok && setShop({ domain: "", token: "", clientId: "", clientSecret: "" }),
+                  );
+                }}
+              >
+                <input className={darkField} value={shop.domain} onChange={(event) => setShop({ ...shop, domain: event.target.value })} placeholder="your-shop.myshopify.com" aria-label={tr("Shopify ঠিকানা", "Shopify address")} />
+                {useClient ? (
+                  <>
+                    <input className={darkField} value={shop.clientId} onChange={(event) => setShop({ ...shop, clientId: event.target.value })} placeholder="Client ID" autoComplete="off" />
+                    <input className={darkField} type="password" value={shop.clientSecret} onChange={(event) => setShop({ ...shop, clientSecret: event.target.value })} placeholder="Client secret" autoComplete="off" />
+                  </>
+                ) : (
+                  <input className={darkField} type="password" value={shop.token} onChange={(event) => setShop({ ...shop, token: event.target.value })} placeholder="shpat_…" autoComplete="off" aria-label="Admin API access token" />
+                )}
+                <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+                  <button type="submit" className={primaryBtn} disabled={busy || !shop.domain.trim() || (useClient ? !shop.clientId || !shop.clientSecret : !shop.token)}>
+                    {tr("Shopify যুক্ত করুন", "Connect Shopify")}
+                  </button>
+                  <button type="button" className="text-xs text-[#94A3B8] underline" onClick={() => setUseClient(!useClient)}>
+                    {useClient ? tr("টোকেন দিয়ে যুক্ত করব", "Use an access token instead") : tr("Client ID আর secret দিয়ে যুক্ত করব", "Use Client ID and secret instead")}
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
+        </section>
+      ) : null}
+
+      {has("custom") ? (
+        <section className={`${panel} grid gap-2 p-5`}>
+          <h3 className="text-sm font-semibold text-white">{tr("নিজের সাইট (ডেভেলপারের জন্য)", "Your own site (for your developer)")}</h3>
+          <p className="text-sm leading-6 text-[#94A3B8]">
+            {tr(
+              "আপনার ডেভেলপারকে এই অংশটা পাঠান। সাইট মাঝে মাঝে পণ্যের তালিকা পাঠাবে, আর প্রতি কয়েক মিনিটে স্টক বদলের নির্দেশ নিয়ে কাজ শেষে জানাবে।",
+              "Send this part to your developer. The site sends its product list now and then, and every few minutes picks up stock changes and reports back.",
+            )}
+          </p>
+          <pre className={codeBox}>{`Header: X-SalesRescue-Key: ${initial.apiKey || "<your API key>"}
+
+1) POST ${base}/api/plugin/stock
+   { "products": [ { "id": "123", "name": "Red Saree", "sku": "RS-1", "stock": 14 } ] }
+   (the whole list, e.g. every hour; only products whose stock you track)
+
+2) POST ${base}/api/plugin/stock-moves   (every 5 minutes)
+   { "ack": [ { "id": "<move id>", "ok": true, "stock": 13 } ] }   <- results of the last batch
+   answer: { "enabled": true, "moves": [ { "id": "...", "productId": "123", "qty": -1, "kind": "sold" } ] }
+   qty < 0: take out of stock (sold)   qty > 0: put back (returned)`}</pre>
+        </section>
+      ) : null}
+
+      <section className={`${panel} grid gap-3 p-5`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-white">{tr("সাইটের পণ্য", "Website products")}</h3>
+          <span className="text-xs text-[#94A3B8]">
+            {sync.catalogAt ? tr(`শেষ হালনাগাদ: ${when(sync.catalogAt)}`, `Last updated: ${when(sync.catalogAt)}`) : tr("এখনো তালিকা আসেনি", "No list yet")}
+            {sync.pending ? tr(` · ${count(sync.pending)}টা বদল বাকি`, ` · ${sync.pending} changes waiting`) : ""}
+          </span>
+        </div>
+        {sync.failed.length ? (
+          <div className="grid gap-2 rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 p-3 text-sm text-[#FCA5A5]">
+            {sync.failed.slice(0, 5).map((f, i) => (
+              <span key={i}>
+                {f.name}: {f.error}
+              </span>
+            ))}
+            <div>
+              <button type="button" className={quietBtn} disabled={busy} onClick={() => void post({ retry: true }, tr("আবার চেষ্টা হবে।", "Will try again."))}>
+                {tr("আবার চেষ্টা করুন", "Try again")}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {sync.unmatched.length ? (
+          <div className="rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-3 text-sm text-[#FCD34D]">
+            {tr("এই অর্ডারগুলোর পণ্য সাইটের কোনো পণ্যের সাথে মেলেনি, তাই স্টক বদলায়নি: ", "These orders' products didn't match any website product, so stock wasn't changed: ")}
+            {sync.unmatched.slice(0, 5).map((u) => u.names).join(" · ")}
+            <span className="mt-1 block text-xs text-[#94A3B8]">{tr("অর্ডারে পণ্যের নাম সাইটের নামের মতো লিখলে মিলবে।", "Write product names in orders the way the website names them.")}</span>
+          </div>
+        ) : null}
+        {sync.products.length === 0 ? (
+          <p className="text-sm text-[#94A3B8]">
+            {sync.enabled
+              ? tr("সাইট থেকে পণ্যের তালিকা আসার অপেক্ষা।", "Waiting for the product list from your website.")
+              : tr("সিঙ্ক চালু করলে এখানে সাইটের পণ্য আর স্টক দেখাবে।", "Turn sync on to see your website's products and stock here.")}
+          </p>
+        ) : (
+          <div className="max-h-[420px] overflow-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-[#94A3B8]">
+                  <th className="py-2 pr-3 font-semibold">{tr("পণ্য", "Product")}</th>
+                  <th className="py-2 pl-2 text-right font-semibold">{tr("স্টক", "Stock")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sync.products.map((p) => (
+                  <tr key={p.id} className="border-t border-white/[0.06] text-white">
+                    <td className="py-2 pr-3">
+                      {p.name}
+                      {p.sku ? <span className="ml-2 text-xs text-[#94A3B8]">{p.sku}</span> : null}
+                    </td>
+                    <td className={`py-2 pl-2 text-right font-numeric font-semibold ${p.low ? "text-[#FCD34D]" : "text-[#34D399]"}`}>{p.stock === null ? "—" : count(p.stock)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {sync.recent.length ? (
+          <p className="text-xs leading-5 text-[#94A3B8]">
+            {tr("সাম্প্রতিক বদল: ", "Recent changes: ")}
+            {sync.recent
+              .slice(0, 5)
+              .map((r) => `${r.name} ${r.qty > 0 ? "+" : ""}${count(r.qty)}`)
+              .join(" · ")}
+          </p>
+        ) : null}
+      </section>
+    </div>
+  );
+}
+
+/** Products and how many are left. Sold = units in booked parcels (returns go back). */
+function DirectStock() {
   const { tr, count, message } = useI18n();
   const [items, setItems] = useState<StockItem[] | null>(null);
   const [error, setError] = useState("");
