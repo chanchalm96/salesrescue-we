@@ -1,0 +1,35 @@
+import { connection } from "next/server";
+import { requireOwner } from "@/lib/auth";
+import { json, readJson, toErrorResponse } from "@/lib/http";
+import { createPage, listPages } from "@/lib/landing/pages";
+import { listStock } from "@/lib/stock";
+
+export async function GET() {
+  await connection();
+  try {
+    const store = await requireOwner();
+    const [pages, stock] = await Promise.all([listPages(store.id), listStock(store.id).catch(() => [])]);
+    return json({
+      ok: true,
+      storeSlug: store.slug,
+      logoUrl: store.logoUpdatedAt ? `/api/public/logo/${store.id}?v=${new Date(store.logoUpdatedAt).getTime()}` : null,
+      pages,
+      stock: stock.map((s) => ({ id: s.id, name: s.name, available: s.available })),
+    });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}
+
+/** Body: { design, productName, price, oldPrice } */
+export async function POST(request: Request) {
+  await connection();
+  try {
+    const store = await requireOwner();
+    const body = await readJson(request);
+    const page = await createPage(store, body as never);
+    return json({ ok: true, page });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}

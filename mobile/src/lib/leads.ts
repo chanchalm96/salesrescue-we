@@ -116,6 +116,7 @@ export const SOURCE_LABEL = labels({
   order: ["ফেসবুক", "Facebook"],
   webhook: ["ওয়েবহুক", "Webhook"],
   test: ["টেস্ট", "Test"],
+  landing: ["ল্যান্ডিং পেজ", "Landing page"],
 });
 
 export const STATUS_LABEL = labels({

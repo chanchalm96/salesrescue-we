@@ -133,7 +133,7 @@ export function announceNewLead(lead: LeadRecord): void {
   if (QUIET_SOURCES.has(lead.source ?? "")) return;
   // On the 1-page order link the lead is saved as incomplete while the buyer is still typing
   // (phone risk check). Wait for the finished order instead of alerting mid-form.
-  if (lead.status === "incomplete" && lead.source === "facebook") return;
+  if (lead.status === "incomplete" && (lead.source === "facebook" || lead.source === "landing")) return;
   sendLeadAlert(lead);
 }
 

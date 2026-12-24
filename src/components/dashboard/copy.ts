@@ -8,7 +8,7 @@ export type DashboardCopy = {
   light: string;
   nav: string;
   groups: { home: string; recovery: string; system: string };
-  tabs: { overview: string; leads: string; risk: string; campaigns: string; money: string; stock: string; connections: string; team: string; settings: string; billing: string };
+  tabs: { overview: string; leads: string; risk: string; campaigns: string; money: string; stock: string; landing: string; connections: string; team: string; settings: string; billing: string };
   pages: {
     overview: { title: string; subtitle: string };
     leads: { title: string; subtitle: string };
@@ -18,6 +18,7 @@ export type DashboardCopy = {
     connections: { title: string; subtitle: string };
     team: { title: string; subtitle: string };
     stock: { title: string; subtitle: string };
+    landing: { title: string; subtitle: string };
     settings: { title: string; subtitle: string };
     billing: { title: string; subtitle: string };
   };
@@ -150,7 +151,7 @@ export type DashboardCopy = {
     unverified: string;
     ratio: (value: string) => string;
     history: (value: string) => string;
-    sources: { manual: string; paste: string; messenger: string; whatsapp: string; woocommerce: string; shopify: string; snippet: string; facebook: string; order: string; webhook: string; test: string };
+    sources: { manual: string; paste: string; messenger: string; whatsapp: string; woocommerce: string; shopify: string; snippet: string; facebook: string; order: string; webhook: string; test: string; landing: string };
     testBadge: string;
     deleteTest: string;
     deleting: string;
@@ -578,6 +579,7 @@ const bn: DashboardCopy = {
     connections: "কানেকশন হাব",
     team: "টিম",
     stock: "স্টক",
+    landing: "ল্যান্ডিং পেজ",
     settings: "সেটিংস",
     billing: "বিল ও প্যাকেজ",
   },
@@ -590,6 +592,7 @@ const bn: DashboardCopy = {
     connections: { title: "কানেকশন হাব", subtitle: "স্নিপেট, ফেসবুক অর্ডার লিংক ও ওয়েবহুক" },
     team: { title: "টিম", subtitle: "মডারেটর যোগ করুন, অর্ডার ভাগ করে দিন, কে কতটা কাজ করল দেখুন" },
     stock: { title: "স্টক", subtitle: "কোন পণ্য কতগুলো আছে, কতগুলো বিক্রি হলো, কোনটা ফুরিয়ে আসছে" },
+    landing: { title: "ল্যান্ডিং পেজ", subtitle: "পণ্যের জন্য আলাদা অর্ডার পেজ — ফেসবুক বিজ্ঞাপনে লিংক দিন" },
     settings: { title: "সেটিংস", subtitle: "স্টোর, আংশিক COD, কুরিয়ার, SMS ও টেলিগ্রাম" },
     billing: { title: "বিল ও প্যাকেজ", subtitle: "আপনার প্যাকেজ, মেয়াদ আর bKash/Nagad পেমেন্ট" },
   },
@@ -727,7 +730,7 @@ const bn: DashboardCopy = {
     unverified: "আনভেরিফায়েড",
     ratio: (value) => `রেশিও ${value}%`,
     history: (value) => `স্টোর হিস্ট্রি ${value}%`,
-    sources: { manual: "ম্যানুয়াল", paste: "মেসেজ থেকে", messenger: "Messenger", whatsapp: "WhatsApp", woocommerce: "WooCommerce", shopify: "Shopify", snippet: "ওয়েবসাইট", facebook: "ফেসবুক", order: "ফেসবুক", webhook: "ওয়েবহুক", test: "টেস্ট" },
+    sources: { manual: "ম্যানুয়াল", paste: "মেসেজ থেকে", messenger: "Messenger", whatsapp: "WhatsApp", woocommerce: "WooCommerce", shopify: "Shopify", snippet: "ওয়েবসাইট", facebook: "ফেসবুক", order: "ফেসবুক", webhook: "ওয়েবহুক", test: "টেস্ট", landing: "ল্যান্ডিং পেজ" },
     testBadge: "টেস্ট",
     deleteTest: "টেস্ট লিড মুছুন",
     deleting: "মুছছি…",
@@ -895,6 +898,7 @@ const en: DashboardCopy = {
     connections: "Connection hub",
     team: "Team",
     stock: "Stock",
+    landing: "Landing pages",
     settings: "Settings",
     billing: "Billing & plan",
   },
@@ -907,6 +911,7 @@ const en: DashboardCopy = {
     connections: { title: "Connection hub", subtitle: "Snippet, Facebook order link, and webhook" },
     team: { title: "Team", subtitle: "Add moderators, share orders and see who did how much" },
     stock: { title: "Stock", subtitle: "How many of each product you have, how many sold, and what is running out" },
+    landing: { title: "Landing pages", subtitle: "A separate order page for each product — use the link in your Facebook ads" },
     settings: { title: "Settings", subtitle: "Store, partial COD, courier, SMS, and Telegram" },
     billing: { title: "Billing & plan", subtitle: "Your plan, paid period and bKash/Nagad payments" },
   },
@@ -1044,7 +1049,7 @@ const en: DashboardCopy = {
     unverified: "Unverified",
     ratio: (value) => `Ratio ${value}%`,
     history: (value) => `Store history ${value}%`,
-    sources: { manual: "Manual", paste: "From a message", messenger: "Messenger", whatsapp: "WhatsApp", woocommerce: "WooCommerce", shopify: "Shopify", snippet: "Website", facebook: "Facebook", order: "Facebook", webhook: "Webhook", test: "Test" },
+    sources: { manual: "Manual", paste: "From a message", messenger: "Messenger", whatsapp: "WhatsApp", woocommerce: "WooCommerce", shopify: "Shopify", snippet: "Website", facebook: "Facebook", order: "Facebook", webhook: "Webhook", test: "Test", landing: "Landing page" },
     testBadge: "Test",
     deleteTest: "Delete test lead",
     deleting: "Deleting…",

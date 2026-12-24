@@ -1,0 +1,315 @@
+/**
+ * What a landing page holds. Every design reads the same content, so a shop can switch design
+ * without retyping anything. Images are ids of uploaded pictures (served from /api/public/landing-image/<id>).
+ */
+
+export type LandingProduct = {
+  id: string;
+  name: string;
+  price: number;
+  oldPrice: number;
+  image: string;
+  /** Sizes, colours or weights the buyer picks from, e.g. ["M", "L", "XL"]. */
+  options: string[];
+  /** Linked item in the shop's own stock list: the page shows "stock out" when it runs out. */
+  stockProductId: string;
+};
+
+export type LandingFeature = { title: string; text: string };
+export type LandingReview = { name: string; text: string; rating: number };
+export type LandingFaq = { q: string; a: string };
+export type LandingSpec = { label: string; value: string };
+
+export const SECTION_KEYS = [
+  "features",
+  "benefits",
+  "comparison",
+  "steps",
+  "specs",
+  "gallery",
+  "video",
+  "reviews",
+  "countdown",
+  "faq",
+  "contact",
+] as const;
+export type SectionKey = (typeof SECTION_KEYS)[number];
+
+export type LandingContent = {
+  brand: string;
+  logo: string;
+  announcement: string;
+  headline: string;
+  /** Part of the headline drawn in the accent colour. */
+  highlight: string;
+  subheadline: string;
+  heroImage: string;
+  badges: string[];
+  cta: string;
+  products: LandingProduct[];
+  /** "one": buyer takes one product (with quantity); "many": buyer can tick several. */
+  pick: "one" | "many";
+  featuresTitle: string;
+  features: LandingFeature[];
+  benefitsTitle: string;
+  benefits: string[];
+  benefitsImage: string;
+  comparisonTitle: string;
+  ours: string[];
+  others: string[];
+  stepsTitle: string;
+  steps: string[];
+  specs: LandingSpec[];
+  galleryTitle: string;
+  gallery: string[];
+  video: string;
+  reviewsTitle: string;
+  reviews: LandingReview[];
+  /** Screenshots of real buyer messages. */
+  reviewShots: string[];
+  /** Real end of the offer (ISO date-time). The timer is hidden when it is empty or over. */
+  offerEndsAt: string;
+  offerText: string;
+  faq: LandingFaq[];
+  phone: string;
+  whatsapp: string;
+  messenger: string;
+  deliveryInside: number;
+  deliveryOutside: number;
+  /** Free delivery when the products cost at least this much (0 = never). */
+  freeDeliveryFrom: number;
+  /** Shown as a stock bar when the products aren't linked to the stock list (0 = hidden). */
+  stockLeft: number;
+  primary: string;
+  accent: string;
+  pixelId: string;
+  sections: Record<SectionKey, boolean>;
+  footer: string;
+};
+
+export type LandingDesign = {
+  id: string;
+  name: [string, string];
+  category: [string, string];
+  primary: string;
+  accent: string;
+};
+
+/** The ready designs. Order is the order shown when a shop makes a page. */
+export const LANDING_DESIGNS: LandingDesign[] = [
+  { id: "khati", name: ["খাঁটি", "Khati"], category: ["মধু, ঘি, আচার, খাবার", "Honey, ghee, pickles, food"], primary: "#1F5135", accent: "#D9911A" },
+  { id: "nakshi", name: ["নকশি", "Nakshi"], category: ["পাঞ্জাবি, শাড়ি, পোশাক", "Panjabi, saree, clothing"], primary: "#6E1E2B", accent: "#C9A04E" },
+  { id: "volt", name: ["ভোল্ট", "Volt"], category: ["গ্যাজেট, ইলেকট্রনিক্স", "Gadgets, electronics"], primary: "#111418", accent: "#B8F23A" },
+];
+
+export const DESIGN_IDS = new Set(LANDING_DESIGNS.map((d) => d.id));
+
+export function designById(id: string): LandingDesign {
+  return LANDING_DESIGNS.find((d) => d.id === id) ?? LANDING_DESIGNS[0];
+}
+
+const allSections = (on: boolean) => Object.fromEntries(SECTION_KEYS.map((k) => [k, on])) as Record<SectionKey, boolean>;
+
+export function emptyContent(): LandingContent {
+  return {
+    brand: "",
+    logo: "",
+    announcement: "সারা দেশে ক্যাশ অন ডেলিভারি — হাতে পেয়ে টাকা দিন",
+    headline: "",
+    highlight: "",
+    subheadline: "",
+    heroImage: "",
+    badges: [],
+    cta: "অর্ডার করতে চাই",
+    products: [],
+    pick: "one",
+    featuresTitle: "কেন আমাদের পণ্য নেবেন?",
+    features: [],
+    benefitsTitle: "",
+    benefits: [],
+    benefitsImage: "",
+    comparisonTitle: "",
+    ours: [],
+    others: [],
+    stepsTitle: "",
+    steps: [],
+    specs: [],
+    galleryTitle: "",
+    gallery: [],
+    video: "",
+    reviewsTitle: "ক্রেতারা যা বলছেন",
+    reviews: [],
+    reviewShots: [],
+    offerEndsAt: "",
+    offerText: "",
+    faq: [],
+    phone: "",
+    whatsapp: "",
+    messenger: "",
+    deliveryInside: 70,
+    deliveryOutside: 130,
+    freeDeliveryFrom: 0,
+    stockLeft: 0,
+    primary: "",
+    accent: "",
+    pixelId: "",
+    sections: allSections(true),
+    footer: "",
+  };
+}
+
+// ---------- cleaning (used on the server for anything a shop saves) ----------
+
+function str(value: unknown, max: number): string {
+  return typeof value === "string" ? value.replace(/\u0000/g, "").trim().slice(0, max) : "";
+}
+function num(value: unknown, max = 10_000_000): number {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0;
+}
+function list<T>(value: unknown, max: number, map: (v: unknown) => T | null): T[] {
+  if (!Array.isArray(value)) return [];
+  const out: T[] = [];
+  for (const v of value.slice(0, max)) {
+    const item = map(v);
+    if (item !== null) out.push(item);
+  }
+  return out;
+}
+const IMAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function image(value: unknown): string {
+  const s = str(value, 40);
+  return IMAGE_ID.test(s) ? s.toLowerCase() : "";
+}
+function obj(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+function color(value: unknown): string {
+  const s = str(value, 9);
+  return /^#[0-9a-f]{6}$/i.test(s) ? s : "";
+}
+function textLine(max: number) {
+  return (v: unknown) => str(v, max) || null;
+}
+
+export function cleanContent(raw: unknown): LandingContent {
+  const r = obj(raw);
+  const base = emptyContent();
+  const sections = obj(r.sections);
+  const products = list(r.products, 12, (v) => {
+    const p = obj(v);
+    const name = str(p.name, 120);
+    if (!name) return null;
+    return {
+      id: str(p.id, 24) || Math.random().toString(36).slice(2, 10),
+      name,
+      price: num(p.price),
+      oldPrice: num(p.oldPrice),
+      image: image(p.image),
+      options: list(p.options, 20, textLine(40)),
+      stockProductId: IMAGE_ID.test(str(p.stockProductId, 40)) ? str(p.stockProductId, 40) : "",
+    } satisfies LandingProduct;
+  });
+  return {
+    brand: str(r.brand, 60),
+    logo: image(r.logo),
+    announcement: str(r.announcement, 140),
+    headline: str(r.headline, 140),
+    highlight: str(r.highlight, 80),
+    subheadline: str(r.subheadline, 400),
+    heroImage: image(r.heroImage),
+    badges: list(r.badges, 6, textLine(40)),
+    cta: str(r.cta, 40) || base.cta,
+    products,
+    pick: r.pick === "many" ? "many" : "one",
+    featuresTitle: str(r.featuresTitle, 100),
+    features: list(r.features, 8, (v) => {
+      const f = obj(v);
+      const title = str(f.title, 80);
+      return title ? { title, text: str(f.text, 300) } : null;
+    }),
+    benefitsTitle: str(r.benefitsTitle, 100),
+    benefits: list(r.benefits, 14, textLine(160)),
+    benefitsImage: image(r.benefitsImage),
+    comparisonTitle: str(r.comparisonTitle, 100),
+    ours: list(r.ours, 10, textLine(100)),
+    others: list(r.others, 10, textLine(100)),
+    stepsTitle: str(r.stepsTitle, 100),
+    steps: list(r.steps, 8, textLine(200)),
+    specs: list(r.specs, 14, (v) => {
+      const s = obj(v);
+      const label = str(s.label, 50);
+      return label ? { label, value: str(s.value, 120) } : null;
+    }),
+    galleryTitle: str(r.galleryTitle, 100),
+    gallery: list(r.gallery, 12, (v) => image(v) || null),
+    video: youtubeId(str(r.video, 200)) ? str(r.video, 200) : "",
+    reviewsTitle: str(r.reviewsTitle, 100),
+    reviews: list(r.reviews, 12, (v) => {
+      const x = obj(v);
+      const text = str(x.text, 500);
+      if (!text) return null;
+      const rating = Math.min(5, Math.max(1, Math.round(Number(x.rating) || 5)));
+      return { name: str(x.name, 60), text, rating };
+    }),
+    reviewShots: list(r.reviewShots, 9, (v) => image(v) || null),
+    offerEndsAt: !Number.isNaN(Date.parse(str(r.offerEndsAt, 40))) ? str(r.offerEndsAt, 40) : "",
+    offerText: str(r.offerText, 160),
+    faq: list(r.faq, 12, (v) => {
+      const f = obj(v);
+      const q = str(f.q, 160);
+      return q ? { q, a: str(f.a, 600) } : null;
+    }),
+    phone: str(r.phone, 20).replace(/[^\d+]/g, ""),
+    whatsapp: str(r.whatsapp, 20).replace(/[^\d+]/g, ""),
+    messenger: /^https:\/\/(m\.me|www\.facebook\.com|facebook\.com|m\.facebook\.com)\//.test(str(r.messenger, 200)) ? str(r.messenger, 200) : "",
+    deliveryInside: num(r.deliveryInside, 2000),
+    deliveryOutside: num(r.deliveryOutside, 2000),
+    freeDeliveryFrom: num(r.freeDeliveryFrom),
+    stockLeft: num(r.stockLeft, 10000),
+    primary: color(r.primary),
+    accent: color(r.accent),
+    pixelId: /^\d{8,20}$/.test(str(r.pixelId, 20)) ? str(r.pixelId, 20) : "",
+    sections: Object.fromEntries(SECTION_KEYS.map((k) => [k, sections[k] === undefined ? true : sections[k] !== false])) as Record<
+      SectionKey,
+      boolean
+    >,
+    footer: str(r.footer, 200),
+  };
+}
+
+export function youtubeId(url: string): string {
+  const m = /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(url);
+  return m ? m[1] : "";
+}
+
+export function imageUrl(id: string): string {
+  return id ? `/api/public/landing-image/${id}` : "";
+}
+
+/**
+ * The page's link part. Latin letters and digits only: Bangla letters turn into long %E0%A6… codes when a
+ * link is copied into Messenger. A name with no Latin letters gets a short random link the shop can rename.
+ */
+export function slugify(text: string): string {
+  const s = text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/g, "");
+  return s.length >= 2 ? s : `offer-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function discountPercent(price: number, oldPrice: number): number {
+  return oldPrice > price && price > 0 ? Math.round(((oldPrice - price) / oldPrice) * 100) : 0;
+}
+
+/** Bangla digits for prices and numbers on the page. */
+export function bnNum(n: number | string): string {
+  return String(n).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
+}
+
+export function taka(n: number): string {
+  return `৳${bnNum(Math.round(n).toLocaleString("en-IN"))}`;
+}

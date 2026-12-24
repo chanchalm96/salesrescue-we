@@ -746,3 +746,37 @@ CREATE TABLE IF NOT EXISTS stock_moves (
   UNIQUE (lead_id, external_id, kind)
 );
 CREATE INDEX IF NOT EXISTS stock_moves_store_status_idx ON stock_moves (store_id, status);
+
+-- Landing pages: a product page per campaign, built from a ready design the shop fills in.
+CREATE TABLE IF NOT EXISTS landing_pages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  slug TEXT NOT NULL,
+  design TEXT NOT NULL,
+  -- Optional second design: visitors are split half and half, to see which one gets more orders.
+  design_b TEXT,
+  content JSONB NOT NULL DEFAULT '{}'::jsonb,
+  published BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (store_id, slug)
+);
+CREATE TABLE IF NOT EXISTS landing_stats (
+  page_id UUID NOT NULL REFERENCES landing_pages (id) ON DELETE CASCADE,
+  day DATE NOT NULL,
+  design TEXT NOT NULL,
+  views INT NOT NULL DEFAULT 0,
+  orders INT NOT NULL DEFAULT 0,
+  sales INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (page_id, day, design)
+);
+CREATE TABLE IF NOT EXISTS landing_images (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  mime TEXT NOT NULL,
+  bytes BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS landing_images_store_idx ON landing_images (store_id);
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS landing_page_id UUID;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS landing_design TEXT;

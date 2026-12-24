@@ -1,0 +1,164 @@
+import "server-only";
+
+import { BLOCKED_CUSTOMER_MESSAGE, customerRiskView } from "@/lib/customer-risk";
+import { assertTrx, draftFromBody } from "@/lib/draft";
+import { getSql } from "@/lib/db";
+import { HttpError, textField } from "@/lib/http";
+import { DESIGN_IDS, type LandingContent } from "@/lib/landing/content";
+import { linkedStock, recordOrder, type LandingPage } from "@/lib/landing/pages";
+import { findIncompleteLead, upsertLead } from "@/lib/leads";
+import { markLeadOtpVerified, otpApplies, recentlyVerified, sendOrderOtp, verifyOrderOtp } from "@/lib/order-otp";
+import { evaluateOrderRisk } from "@/lib/risk-engine";
+import type { StoreRecord } from "@/lib/stores";
+
+type Line = { id: string; name: string; option: string; qty: number; price: number };
+
+export type Basket = { lines: Line[]; subtotal: number; delivery: number; total: number; summary: string };
+
+/** Prices always come from the page itself, never from what the browser sends. */
+export async function priceBasket(store: StoreRecord, content: LandingContent, body: Record<string, unknown>): Promise<Basket> {
+  const wanted = Array.isArray(body.items) ? body.items.slice(0, 12) : [];
+  const stock = await linkedStock(store.id, content);
+  const lines: Line[] = [];
+  for (const raw of wanted) {
+    if (!raw || typeof raw !== "object") continue;
+    const row = raw as Record<string, unknown>;
+    const product = content.products.find((p) => p.id === row.id);
+    if (!product || product.price <= 0) continue;
+    const qty = Math.min(20, Math.max(1, Math.round(Number(row.qty) || 1)));
+    const option = typeof row.option === "string" && product.options.includes(row.option) ? row.option : "";
+    if (product.options.length && !option) throw new HttpError(400, `${product.name}: সাইজ/রং বেছে নিন।`);
+    if (stock[product.id] !== undefined && stock[product.id] < qty) {
+      throw new HttpError(409, stock[product.id] > 0 ? `${product.name}: মাত্র ${stock[product.id]}টা আছে।` : `${product.name} এখন স্টকে নেই।`);
+    }
+    lines.push({ id: product.id, name: product.name, option, qty, price: product.price });
+    if (content.pick === "one") break;
+  }
+  if (!lines.length) throw new HttpError(400, "একটা পণ্য বেছে নিন।");
+  const subtotal = lines.reduce((sum, l) => sum + l.price * l.qty, 0);
+  const inside = body.area !== "outside";
+  const free = content.freeDeliveryFrom > 0 && subtotal >= content.freeDeliveryFrom;
+  const delivery = free ? 0 : inside ? content.deliveryInside : content.deliveryOutside;
+  const summary = lines
+    .map((l) => `${l.name}${l.option ? ` (${l.option})` : ""} × ${l.qty}`)
+    .join(", ")
+    .slice(0, 300);
+  return { lines, subtotal, delivery, total: subtotal + delivery, summary };
+}
+
+function draftFor(body: Record<string, unknown>, basket: Basket, status: "incomplete" | "ordered") {
+  return draftFromBody(
+    {
+      ...body,
+      isDhaka: body.area !== "outside",
+      productSummary: basket.summary,
+      cartValue: basket.total,
+      shipping: basket.delivery,
+      items: undefined,
+    },
+    "landing",
+    status,
+  );
+}
+
+async function tagLead(leadId: string, pageId: string, design: string, note: string) {
+  await getSql().query(
+    `UPDATE leads SET landing_page_id = $2, landing_design = $3,
+            call_note = CASE WHEN $4 <> '' AND (call_note IS NULL OR call_note = '') THEN $4 ELSE call_note END
+      WHERE id = $1`,
+    [leadId, pageId, design, note ? `ক্রেতার নোট: ${note}` : ""],
+  );
+}
+
+function pickDesign(page: LandingPage, body: Record<string, unknown>): string {
+  const d = typeof body.design === "string" ? body.design : "";
+  return DESIGN_IDS.has(d) && (d === page.design || d === page.designB) ? d : page.design;
+}
+
+/** The buyer typed a phone number: save it as an unfinished order (for recovery SMS) and say what COD rule applies. */
+export async function checkLandingBuyer(store: StoreRecord, page: LandingPage, body: Record<string, unknown>) {
+  let basket: Basket;
+  try {
+    basket = await priceBasket(store, page.content, body);
+  } catch {
+    const first = page.content.products[0];
+    basket = await priceBasket(store, page.content, { ...body, items: first ? [{ id: first.id, qty: 1, option: first.options[0] }] : [] });
+  }
+  const saved = await upsertLead(store, draftFor(body, basket, "incomplete"));
+  await tagLead(saved.lead.id, page.id, pickDesign(page, body), "");
+  const view = customerRiskView(store, saved.risk);
+  return { status: view.ok ? 200 : 403, body: { ...view, leadId: saved.lead.id } };
+}
+
+export async function placeLandingOrder(store: StoreRecord, page: LandingPage, body: Record<string, unknown>) {
+  const basket = await priceBasket(store, page.content, body);
+  const draft = draftFor(body, basket, "ordered");
+  if (!draft.customerName) throw new HttpError(400, "আপনার নাম দিন।");
+  if (!draft.address) throw new HttpError(400, "পুরো ঠিকানা দিন।");
+  const design = pickDesign(page, body);
+  const note = textField(body.note, 300);
+
+  const existing = await findIncompleteLead(store.id, draft.phoneNormalized);
+  const risk = await evaluateOrderRisk({
+    store,
+    phoneNormalized: draft.phoneNormalized,
+    isDhaka: draft.isDhaka,
+    excludeLeadId: existing?.id,
+    orderTotal: draft.cartValue,
+  });
+  const savedWith = async (status: typeof draft.status, trx: string | null) => {
+    const saved = await upsertLead(store, { ...draft, status, advanceTrxId: trx }, { existingId: existing?.id, risk });
+    await tagLead(saved.lead.id, page.id, design, note);
+    return saved;
+  };
+  if (risk.codDecision === "blocked") {
+    const saved = await savedWith("blocked", null);
+    return { status: 403, body: { ok: false, code: "blocked", message: BLOCKED_CUSTOMER_MESSAGE, leadId: saved.lead.id } };
+  }
+  if (risk.codDecision === "partial_cod" && (store.bkashNumber || store.nagadNumber)) {
+    const trx = textField(body.advanceTrxId ?? body.trxId, 40);
+    if (!trx) {
+      await savedWith("incomplete", null);
+      return { status: 422, body: { ...customerRiskView(store, risk), code: "advance_required" } };
+    }
+    assertTrx(trx);
+    draft.advanceTrxId = trx;
+  }
+  let otpVerified = false;
+  if (!draft.advanceTrxId && draft.phoneNormalized && otpApplies(store, risk)) {
+    if (await recentlyVerified(store.id, draft.phoneNormalized)) {
+      otpVerified = true;
+    } else {
+      const otpCode = textField(body.otpCode, 12);
+      if (!otpCode) {
+        const { sent } = await sendOrderOtp(store, draft.phoneNormalized);
+        return {
+          status: 422,
+          body: {
+            ok: false,
+            code: "otp_required",
+            sent,
+            message: sent
+              ? "আপনার নম্বরে একটি ৬ সংখ্যার কোড পাঠানো হয়েছে। কোডটি দিয়ে অর্ডার নিশ্চিত করুন।"
+              : "কোড একটু আগেই পাঠানো হয়েছে। SMS দেখে কোডটি দিন।",
+          },
+        };
+      }
+      await verifyOrderOtp(store.id, draft.phoneNormalized, otpCode);
+      otpVerified = true;
+    }
+  }
+  const saved = await savedWith(draft.status, draft.advanceTrxId);
+  if (otpVerified) await markLeadOtpVerified(store.id, saved.lead.id).catch(() => undefined);
+  await recordOrder(page.id, design, basket.total).catch(() => undefined);
+  return {
+    status: 200,
+    body: {
+      ...customerRiskView(store, saved.risk),
+      ok: true,
+      leadId: saved.lead.id,
+      total: basket.total,
+      message: "অর্ডার হয়েছে। শীঘ্রই আমরা ফোন করে কনফার্ম করব।",
+    },
+  };
+}

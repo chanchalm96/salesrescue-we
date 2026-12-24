@@ -22,7 +22,7 @@ export function scheduleLeftOrderAlert(storeId: string, leadId: string): void {
     void (async () => {
       try {
         const lead = await findLead(storeId, leadId);
-        if (lead?.status === "incomplete" && lead.source === "facebook") {
+        if (lead?.status === "incomplete" && (lead.source === "facebook" || lead.source === "landing")) {
           alerted.set(key, Date.now());
           announceLeftOrder(lead);
         }

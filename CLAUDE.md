@@ -79,6 +79,11 @@ checks, courier booking, and COD money tracking. Customers are small shop owners
   open the order (tags `lead-`, `courier-`, `ndr-`). Build: `expo prebuild` then gradle
   `assembleRelease` with `SR_KEY_PROPS` and `SR_GOOGLE_SERVICES` pointing outside the repo;
   check the signing cert matches the previous APK before publishing.
+- Landing pages (`landing_pages`, `landing_stats`, `landing_images`; tab "ল্যান্ডিং পেজ"; public `/p/<shop>/<page>`):
+  ready designs in `src/components/landing/designs/` (khati food, nakshi clothing, volt gadgets), one shared
+  `LandingContent` (`src/lib/landing/content.ts`), order form with risk check / OTP / advance / recovery
+  (source `landing`, prices always from the page), several products per page, stock link, Facebook Pixel,
+  views/orders per design and an optional two-design split. Starter text never includes reviews or timers.
 - Messenger auto lead collection (needs Meta App Review to work for all shops), Telegram weekly
   report and alerts, email notifications, web push, Android app, super-admin billing and plans.
 - Business details (trade license) shown in the footer and legal pages; Meta domain
