@@ -96,7 +96,6 @@ export function Pricing() {
                 <Bullet on>{t("নতুন বা ঝুঁকির নম্বরে SMS কোড দিয়ে যাচাই", "SMS code check for new or risky numbers")}</Bullet>
                 <Bullet on>{t("COD টাকার হিসাব, পেমেন্টের খাতা ও মাসের আসল লাভ", "COD money tracking, payout record and real monthly profit")}</Bullet>
                 <Bullet on>{t("Android অ্যাপ, নতুন অর্ডারে সাথে সাথে নোটিফিকেশন", "Android app with instant new-order notifications")}</Bullet>
-                <Bullet on>{t("Messenger থেকে অটো লিড (শীঘ্রই)", "Auto leads from Messenger (soon)")}</Bullet>
                 {FEATURE_ORDER.map((feature) => (
                   <Bullet key={feature} on={plan.features.includes(feature)}>
                     {bn ? FEATURE_LABELS[feature].bn : FEATURE_LABELS[feature].en}
@@ -110,6 +109,9 @@ export function Pricing() {
             </article>
           ))}
         </div>
+        <p className="mt-6 text-center text-sm text-muted">
+          {t("শীঘ্রই আসছে, সব প্যাকেজে: Messenger আর WhatsApp ইনবক্স থেকে অটো লিড।", "Coming soon on every plan: automatic leads from your Messenger and WhatsApp inbox.")}
+        </p>
 
         <p className="mt-6 max-w-3xl text-sm leading-7 text-muted">
           {t(

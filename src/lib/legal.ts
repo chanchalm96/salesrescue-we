@@ -12,7 +12,7 @@ export type LegalDoc = {
   sections: LegalSection[];
 };
 
-const UPDATED = "2026-12-19";
+const UPDATED = "2026-12-24";
 /** Terms changed on Dec 21: grace period now says 2 days, as billing.ts does. */
 const TERMS_UPDATED = "2026-12-21";
 
@@ -59,6 +59,14 @@ export const privacyPolicy: LegalDoc = {
           en: "Facebook Messenger (if a shop connects its page): page name and ID, the page access token (stored encrypted), and the text and name in customer messages. Message text is used only to find the phone number, address and product to make a lead, and is not kept beyond 48 hours.",
         },
         {
+          bn: "WhatsApp Business (দোকান নিজের নম্বর যুক্ত করলে): নম্বর, নম্বরের আইডি, অ্যাক্সেস টোকেন (এনক্রিপ্ট করে রাখা), আর কাস্টমারের পাঠানো মেসেজের লেখা ও নাম। Messenger-এর মতোই মেসেজের লেখা শুধু লিড বানাতে ব্যবহার হয়, ৪৮ ঘণ্টা পর আর রাখা হয় না।",
+          en: "WhatsApp Business (if a shop connects its number): the number, its ID, the access token (stored encrypted), and the text and name in customer messages. As with Messenger, message text is used only to make a lead and is not kept beyond 48 hours.",
+        },
+        {
+          bn: "টিম (দোকান মডারেটর যোগ করলে): মডারেটরের নাম, মোবাইল নম্বর, পাসওয়ার্ড (এনক্রিপ্ট করে, আসল পাসওয়ার্ড কেউ দেখতে পায় না), শেষ লগইনের সময়, আর কোন অর্ডার কাকে দেওয়া হয়েছে ও কে কল বা বুকিং করেছেন। মালিক মডারেটর সরালে তাঁর লগইন বন্ধ হয়ে যায়।",
+          en: "Team (if a shop adds moderators): the moderator's name, mobile number, password (stored hashed; nobody can see the real one), last login time, and which orders were given to whom and who called or booked them. When the owner removes a moderator, their login stops working.",
+        },
+        {
           bn: "নোটিফিকেশন (দোকান চালু করলে): ফোন বা কম্পিউটারের ব্রাউজারের দেওয়া নোটিফিকেশন ঠিকানা আর তার এনক্রিপশন কী। এগুলো শুধু নতুন অর্ডারের খবর পাঠাতে ব্যবহার হয়, বন্ধ করলেই মুছে যায়।",
           en: "Notifications (if a shop turns them on): the notification address and encryption keys the phone or computer browser gives us. Used only to send new-order alerts, and deleted when turned off.",
         },
@@ -93,7 +101,7 @@ export const privacyPolicy: LegalDoc = {
         },
         { bn: "BD Courier: কুরিয়ার রিস্ক চেকের জন্য শুধু মোবাইল নম্বর।", en: "BD Courier: only the mobile number, for the courier risk check." },
         { bn: "Telegram: দোকান চালু করলে শুধু সেই দোকানের সাপ্তাহিক সারাংশ।", en: "Telegram: only the shop's weekly summary, if the shop turns it on." },
-        { bn: "Meta (Facebook): দোকান Messenger যুক্ত করলে, অটো-রিপ্লাই পাঠাতে আর কাস্টমারের নাম জানতে।", en: "Meta (Facebook): if a shop connects Messenger, to send the auto-reply and read the customer's name." },
+        { bn: "Meta (Facebook ও WhatsApp): দোকান Messenger বা WhatsApp যুক্ত করলে, অটো-রিপ্লাই পাঠাতে আর কাস্টমারের নাম জানতে।", en: "Meta (Facebook and WhatsApp): if a shop connects Messenger or WhatsApp, to send the auto-reply and read the customer's name." },
         { bn: "Google বা ব্রাউজারের নোটিফিকেশন সার্ভিস: নোটিফিকেশন চালু থাকলে, এনক্রিপ্ট করা নতুন অর্ডারের খবর ফোনে পৌঁছাতে।", en: "Google or the browser's push service: if notifications are on, to deliver encrypted new-order alerts to the phone." },
       ],
     },

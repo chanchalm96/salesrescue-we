@@ -212,7 +212,7 @@ export const faqs = [
   },
   {
     q: "অর্ডার কি সরাসরি কুরিয়ারে পাঠানো যায়?",
-    a: "হ্যাঁ। কানেকশন হাবে নিজের Steadfast অ্যাকাউন্টের API Key বসালে প্রতিটা লিডে \"কুরিয়ারে পাঠান\" বোতাম আসে। নাম, নম্বর, ঠিকানা আর COD টাকা আগে থেকে ভরা থাকে, চাইলে কনফার্ম হওয়া সব লিড একসাথে পাঠানো যায়। ডেলিভারি বা ফেরতের খবর প্যানেলে নিজে থেকে আসে। Pathao ও RedX পরে যোগ হবে।",
+    a: "হ্যাঁ। কানেকশন হাবে নিজের Steadfast, Pathao বা Carrybee অ্যাকাউন্ট যুক্ত করলে প্রতিটা লিডে \"কুরিয়ারে পাঠান\" বোতাম আসে। নাম, নম্বর, ঠিকানা আর COD টাকা আগে থেকে ভরা থাকে, চাইলে কনফার্ম হওয়া সব লিড একসাথে পাঠানো যায় বা কল কনফার্ম হলেই নিজে থেকে বুক হয়। লেবেল প্রিন্ট করা যায়, আর ডেলিভারি বা ফেরতের খবর প্যানেলে নিজে থেকে আসে।",
   },
   {
     q: "মোবাইল অ্যাপ আছে?",
@@ -243,7 +243,7 @@ export const faqsEn = [
   },
   {
     q: "Can I send orders straight to the courier?",
-    a: "Yes. Add your own Steadfast API key in Connections and every lead gets a \"Send to courier\" button, with the name, number, address and COD amount filled in. You can also send all confirmed leads at once. Delivery and return updates arrive in the panel on their own. Pathao and RedX come later.",
+    a: "Yes. Connect your own Steadfast, Pathao or Carrybee account in Connections and every lead gets a \"Send to courier\" button, with the name, number, address and COD amount filled in. You can also send all confirmed leads at once, or have a lead booked as soon as the call confirms it. Labels print from the panel. Delivery and return updates arrive in the panel on their own.",
   },
   {
     q: "Is there a mobile app?",

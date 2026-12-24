@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // Don't tell the world which framework runs the site.
+  poweredByHeader: false,
   partialPrefetching: true,
   experimental: {
     // Hostinger build fix: the live salesrescue.com build was made with this
@@ -12,6 +14,17 @@ const nextConfig: NextConfig = {
   async headers() {
     // The service worker must always be fetched fresh so app updates reach phones.
     return [
+      {
+        // Basic security headers on every page. SAMEORIGIN stops other sites framing ours.
+        source: "/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
       {
         // The Android app for direct download: always fetch the newest build.
         source: "/downloads/salesrescue.apk",

@@ -16,7 +16,6 @@ import {
   profileForPhone,
   summarizeCouriers,
   type CourierProfile,
-  type Zone,
 } from "@/lib/risk";
 import { useSiteLocale, useT } from "@/lib/site-prefs";
 import { primaryBtn, textField } from "@/lib/ui";
@@ -33,7 +32,6 @@ const toneClass = {
 
 export function RiskPanel() {
   const [phone, setPhone] = useState(RISK_PRESETS[0]?.phone ?? "");
-  const [zone, setZone] = useState<Zone>("dhaka");
   const [profile, setProfile] = useState<CourierProfile | null>(initialProfile);
   const [error, setError] = useState<string | null>(null);
   const t = useT();
@@ -62,8 +60,8 @@ export function RiskPanel() {
   }
 
   const summary = useMemo(() => (profile ? summarizeCouriers(profile.couriers) : null), [profile]);
-  const decisionBn = profile ? codDecision(profile.level, zone) : null;
-  const decision = decisionBn && profile && en ? { ...decisionBn, ...codDecisionEn(profile.level, zone) } : decisionBn;
+  const decisionBn = profile ? codDecision(profile.level, "dhaka") : null;
+  const decision = decisionBn && profile && en ? { ...decisionBn, ...codDecisionEn(profile.level, "dhaka") } : decisionBn;
   const hasBangla = /[০-৯]/.test(phone);
 
   return (
@@ -134,28 +132,6 @@ export function RiskPanel() {
         })}
       </div>
 
-      <div>
-        <p className="text-sm font-medium">{t("ডেলিভারি এলাকা", "Delivery area")}</p>
-        <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label={t("ডেলিভারি এলাকা", "Delivery area")}>
-          {(
-            [
-              ["dhaka", t("ঢাকা", "Dhaka")],
-              ["outside", t("ঢাকার বাইরে", "Outside Dhaka")],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={zone === id}
-              className={`min-h-12 rounded-xl border text-sm font-semibold ${zone === id ? "border-ink bg-ink text-ivory" : "border-line bg-white text-ink"}`}
-              onClick={() => setZone(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {profile && summary && decision ? (
         <div className="space-y-4">
           <div className="flex flex-col items-center gap-4 rounded-2xl border border-line bg-white p-4 sm:flex-row sm:items-center">
@@ -220,7 +196,7 @@ export function RiskPanel() {
             <p className="text-[13px] font-semibold text-muted">{t("স্মার্ট আংশিক COD", "Smart partial COD")}</p>
             {decision.advance ? (
               <p className="mt-2 font-numeric text-4xl font-semibold tracking-tight tabular-nums">
-                {formatTaka(decision.amount)}
+                {formatTaka(70)} / {formatTaka(130)}
               </p>
             ) : (
               <p className="mt-2 font-numeric text-3xl font-semibold tracking-tight">Full COD</p>
@@ -230,15 +206,19 @@ export function RiskPanel() {
               <div className="mt-3 flex flex-wrap gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E2136E] px-3 py-1 text-[13px] font-semibold text-white">
                   <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden="true" />
-                  bKash <span className="font-numeric tabular-nums">{formatTaka(decision.amount)}</span>
+                  bKash
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F6921E] px-3 py-1 text-[13px] font-semibold text-[#3B2208]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#3B2208]" aria-hidden="true" />
-                  Nagad <span className="font-numeric tabular-nums">{formatTaka(decision.amount)}</span>
+                  Nagad
                 </span>
               </div>
             ) : null}
-            <p className="mt-2 text-sm leading-6 text-muted">{decision.detail}</p>
+            <p className="mt-2 text-sm leading-6 text-muted">
+              {decision.advance
+                ? t("ঢাকার ভেতর না বাইরে, তা কাস্টমারের ঠিকানা দেখে নিজে থেকে ঠিক হয়: ঢাকায় ৳৭০, বাইরে ৳১৩০।", "Inside or outside Dhaka is read from the buyer's address: ৳70 in Dhaka, ৳130 outside.")
+                : t("ডেলিভারি রেশিও ভালো, তাই এই নম্বরে অগ্রিম চাওয়া হচ্ছে না।", "Good delivery ratio, so no advance is asked for this number.")}
+            </p>
           </div>
         </div>
       ) : (
