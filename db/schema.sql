@@ -687,3 +687,25 @@ WITH go AS (
 )
 INSERT INTO platform_settings (key, value, updated_at)
 SELECT 'plans_team_added', 'yes', now() FROM go;
+
+-- Stock: the shop's products and stock additions. What was sold is worked out from booked
+-- parcels (product names in the order), so nothing has to be updated when a parcel moves.
+CREATE TABLE IF NOT EXISTS products (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  aliases TEXT,
+  low_alert INT NOT NULL DEFAULT 3,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS products_store_idx ON products (store_id);
+CREATE TABLE IF NOT EXISTS stock_entries (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  product_id UUID NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+  qty INT NOT NULL,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS stock_entries_product_idx ON stock_entries (product_id);

@@ -12,13 +12,14 @@ import { useI18n } from "@/components/dashboard/prefs";
 import { AlertBell, AppPromo, LiveToasts, notifyNewLeads, useLiveLeads, useTitleCount, type LiveLead } from "@/components/dashboard/live-alerts";
 import { RiskTab } from "@/components/dashboard/risk-tab";
 import { SettingsTab } from "@/components/dashboard/settings-tab";
+import { StockTab } from "@/components/dashboard/stock-tab";
 import { TeamTab } from "@/components/dashboard/team-tab";
 import { ShareAppButton } from "@/components/dashboard/share-app-button";
 import { SupportDialog, type SupportView } from "@/components/dashboard/support-panel";
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
 import type { SessionStore } from "@/lib/view-types";
-import { Bug, Cable, ClipboardList, Megaphone, CreditCard, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, MoreHorizontal, Plus, Settings, Shield, Users, Wallet, X } from "lucide-react";
+import { Bug, Cable, ClipboardList, Megaphone, CreditCard, ExternalLink, House, Package, LayoutDashboard, LifeBuoy, LogOut, MoreHorizontal, Plus, Settings, Shield, Users, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -28,6 +29,7 @@ const tabMeta = [
   { id: "risk", icon: Shield, group: "recovery" },
   { id: "campaigns", icon: Megaphone, group: "recovery" },
   { id: "money", icon: Wallet, group: "recovery" },
+  { id: "stock", icon: Package, group: "recovery" },
   { id: "connections", icon: Cable, group: "system" },
   { id: "team", icon: Users, group: "system" },
   { id: "settings", icon: Settings, group: "system" },
@@ -411,6 +413,7 @@ export function DashboardApp({
               messengerNotice={messengerNotice}
             />
           ) : null}
+          {tab === "stock" ? <StockTab /> : null}
           {tab === "team" ? <TeamTab onBilling={() => openTab("billing")} /> : null}
           {tab === "settings" ? <SettingsTab focus={settingsFocus} jump={settingsJump} /> : null}
           {tab === "billing" ? <BillingTab /> : null}
@@ -538,7 +541,7 @@ function MobileNav({
     { id: "campaigns", label: tr("ক্যাম্পেইন", "Campaigns"), icon: Megaphone, badge: 0 },
   ];
   const primaryShown = member ? primary.filter((item) => MEMBER_TABS.includes(item.id)) : primary;
-  const more: TabId[] = member ? [] : ["money", "connections", "team", "settings", "billing"];
+  const more: TabId[] = member ? [] : ["money", "stock", "connections", "team", "settings", "billing"];
   const inMore = more.includes(tab);
 
   useEffect(() => {

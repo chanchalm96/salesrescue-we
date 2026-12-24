@@ -32,6 +32,7 @@ export default function MoreScreen() {
   const ownerPanel: Item[] = [
     { icon: "shield", label: tr("ঝুঁকি ও ব্ল্যাকলিস্ট", "Risk & blacklist"), sub: tr("ঝুঁকির নিয়ম, ব্লক করা নম্বর", "Risk rules, blocked numbers"), bg: colors.redSoft, fg: colors.red, route: "/risk" },
     { icon: "megaphone", label: tr("ক্যাম্পেইন", "Campaigns"), sub: tr("পুরনো কাস্টমারকে SMS / Messenger", "SMS / Messenger to past customers"), bg: colors.blueSoft, fg: colors.blue, route: "/campaigns" },
+    { icon: "cube", label: tr("স্টক", "Stock"), sub: tr("কোন পণ্য কতগুলো আছে, কী ফুরিয়ে আসছে", "What's in stock and what's running out"), bg: colors.amberSoft, fg: colors.amber, route: "/stock" },
     { icon: "people", label: tr("টিম", "Team"), sub: tr("মডারেটর, অর্ডার ভাগ, কাজের হিসাব", "Moderators, order sharing, work report"), bg: colors.blueSoft, fg: colors.blue, route: "/team" },
     { icon: "wallet", label: tr("টাকার হিসাব", "Money"), sub: tr("COD পাওনা, লাভ-ক্ষতি", "COD due, profit and loss"), bg: colors.greenSoft, fg: colors.green, route: "/money" },
     ...(store?.courierBooking ? [{ icon: "cube" as const, label: tr("পার্সেল ও লেবেল", "Parcels & labels"), sub: tr("সব কনফার্ম অর্ডার একসাথে পাঠান, লেবেল প্রিন্ট", "Send all confirmed orders, print labels"), bg: colors.brandSoft, fg: colors.brand, route: "/parcels" }] : []),
