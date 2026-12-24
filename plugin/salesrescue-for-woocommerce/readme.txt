@@ -4,7 +4,7 @@ Tags: abandoned cart, cash on delivery, fraud, courier, bangladesh
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.1
+Stable tag: 2.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -78,6 +78,9 @@ Data is sent over HTTPS only to salesrescue.com and is used only to run the feat
 3. A risky number is asked for an advance payment at checkout.
 
 == Changelog ==
+
+= 2.1.0 =
+* SMS code at checkout: when you turn on "SMS code for risky numbers" in your SalesRescue panel, a risky number that isn't paying an advance gets a 6-digit code and enters it before the order goes through. If SalesRescue can't be reached, the order goes ahead as usual.
 
 = 2.0.1 =
 * The orders list says "Confirmed" when you mark an order confirmed in SalesRescue (it no longer assumes a call; website orders can be confirmed too).

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       SalesRescue for WooCommerce
  * Description:       Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync in one plugin. Just add your API key.
- * Version:           2.0.1
+ * Version:           2.1.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SRFW_VERSION', '2.0.1' );
+define( 'SRFW_VERSION', '2.1.0' );
 define( 'SRFW_FILE', __FILE__ );
 if ( ! defined( 'SRFW_API_BASE' ) ) {
 	define( 'SRFW_API_BASE', 'https://salesrescue.com' );
@@ -45,6 +45,8 @@ final class SalesRescue_For_WooCommerce {
 	const CRON_HOOK    = 'salesrescue_pull_orders';
 	const FIELD        = 'salesrescue_trx';
 	const BLOCK_FIELD  = 'salesrescue/advance-trx';
+	const OTP_FIELD    = 'salesrescue_otp';
+	const BLOCK_OTP    = 'salesrescue/otp-code';
 	const SESSION_RISK = 'salesrescue_risk';
 
 	/** @var SalesRescue_For_WooCommerce|null */
@@ -419,6 +421,9 @@ final class SalesRescue_For_WooCommerce {
 			return array( 'ok' => false, 'error' => __( 'This API key is not correct. Copy it again from Connections in your panel.', 'salesrescue-for-woocommerce' ) );
 		}
 		$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		if ( is_array( $data ) ) {
+			$data['http'] = (int) wp_remote_retrieve_response_code( $response );
+		}
 		if ( ! is_array( $data ) ) {
 			return array( 'ok' => false, 'error' => sprintf( /* translators: %d: HTTP status code */ __( 'SalesRescue sent an unexpected answer (HTTP %d).', 'salesrescue-for-woocommerce' ), (int) wp_remote_retrieve_response_code( $response ) ) );
 		}
@@ -569,7 +574,7 @@ final class SalesRescue_For_WooCommerce {
 	/**
 	 * The shared decision. Returns '' when the order may go ahead, or the message to show.
 	 */
-	private function decide( $phone, $payment_method, $state, $city, $address, $trx ) {
+	private function decide( $phone, $payment_method, $state, $city, $address, $trx, $otp = '' ) {
 		if ( ! self::on( 'risk' ) || '' === trim( (string) $phone ) ) {
 			return '';
 		}
@@ -587,6 +592,47 @@ final class SalesRescue_For_WooCommerce {
 			}
 			return self::advance_message( $data );
 		}
+		if ( ! empty( $data['otpRequired'] ) && 'advance' !== $decision ) {
+			return $this->otp_step( $phone, $otp );
+		}
+		return '';
+	}
+
+	/**
+	 * A risky number confirms it is really the buyer's with a 6-digit SMS code (the shop turns this on
+	 * in its SalesRescue panel). If SalesRescue can't be reached, the order goes ahead.
+	 */
+	private function otp_step( $phone, $otp ) {
+		$session = function_exists( 'WC' ) && WC()->session ? WC()->session : null;
+		$done    = $session ? $session->get( 'salesrescue_otp_ok' ) : null;
+		if ( is_array( $done ) && isset( $done['phone'], $done['at'] ) && $done['phone'] === $phone && time() - (int) $done['at'] < 1800 ) {
+			return '';
+		}
+		$code = preg_replace( '/\D/', '', (string) $otp );
+		if ( '' === $code ) {
+			$answer = self::api( 'otp', array( 'phone' => $phone ), 8 );
+			if ( empty( $answer['ok'] ) ) {
+				// A real refusal (too many codes, SMS failed) is shown; no answer at all lets the order through.
+				return ( isset( $answer['http'], $answer['error'] ) && $answer['http'] >= 400 && $answer['http'] < 500 ) ? (string) $answer['error'] : '';
+			}
+			if ( $session ) {
+				$session->set( 'salesrescue_need_otp', array( 'phone' => $phone, 'at' => time() ) );
+			}
+			return ! empty( $answer['sent'] )
+				? __( 'We sent a 6-digit code to your mobile by SMS. Enter it in the “SMS code” box below and place the order again.', 'salesrescue-for-woocommerce' )
+				: __( 'A code was sent a moment ago. Check your SMS and enter the code in the “SMS code” box below.', 'salesrescue-for-woocommerce' );
+		}
+		$answer = self::api( 'otp', array( 'phone' => $phone, 'code' => $code ), 8 );
+		if ( ! empty( $answer['ok'] ) ) {
+			if ( $session ) {
+				$session->set( 'salesrescue_otp_ok', array( 'phone' => $phone, 'at' => time() ) );
+				$session->set( 'salesrescue_need_otp', null );
+			}
+			return '';
+		}
+		if ( isset( $answer['http'], $answer['error'] ) && $answer['http'] >= 400 && $answer['http'] < 500 ) {
+			return (string) $answer['error'];
+		}
 		return '';
 	}
 
@@ -596,13 +642,16 @@ final class SalesRescue_For_WooCommerce {
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the checkout nonce.
 		$trx     = isset( $_POST[ self::FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ self::FIELD ] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified the checkout nonce.
+		$otp     = isset( $_POST[ self::OTP_FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ self::OTP_FIELD ] ) ) : '';
 		$message = $this->decide(
 			isset( $data['billing_phone'] ) ? $data['billing_phone'] : '',
 			isset( $data['payment_method'] ) ? $data['payment_method'] : '',
 			isset( $data['billing_state'] ) ? $data['billing_state'] : '',
 			isset( $data['billing_city'] ) ? $data['billing_city'] : '',
 			trim( ( isset( $data['billing_address_1'] ) ? $data['billing_address_1'] : '' ) . ' ' . ( isset( $data['billing_address_2'] ) ? $data['billing_address_2'] : '' ) ),
-			$trx
+			$trx,
+			$otp
 		);
 		if ( '' !== $message ) {
 			$errors->add( 'salesrescue', $message );
@@ -614,6 +663,7 @@ final class SalesRescue_For_WooCommerce {
 		if ( ! self::on( 'risk' ) || ! function_exists( 'WC' ) || ! WC()->session ) {
 			return;
 		}
+		$this->render_otp_box();
 		$need = WC()->session->get( 'salesrescue_need_advance' );
 		if ( ! is_array( $need ) || time() - (int) $need['at'] > 1800 ) {
 			return;
@@ -635,6 +685,21 @@ final class SalesRescue_For_WooCommerce {
 		<?php
 	}
 
+	/** The SMS code box, shown only after a code was sent to this customer. */
+	private function render_otp_box() {
+		$need = WC()->session->get( 'salesrescue_need_otp' );
+		if ( ! is_array( $need ) || time() - (int) $need['at'] > 900 ) {
+			return;
+		}
+		?>
+		<div class="salesrescue-otp" style="border:1px solid #10b981;background:#ecfdf5;border-radius:8px;padding:12px 14px;margin:0 0 14px">
+			<label for="salesrescue_otp" style="display:block;font-weight:600;margin-bottom:6px"><?php echo esc_html( __( 'SMS code', 'salesrescue-for-woocommerce' ) ); ?> <abbr class="required" title="required">*</abbr></label>
+			<input type="text" class="input-text" name="<?php echo esc_attr( self::OTP_FIELD ); ?>" id="salesrescue_otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="<?php echo esc_attr( __( '6 digits', 'salesrescue-for-woocommerce' ) ); ?>" style="width:100%;letter-spacing:4px" />
+			<p style="margin:6px 0 0;font-size:13px"><?php echo esc_html( __( 'We sent this code to your mobile number to confirm the order is really yours.', 'salesrescue-for-woocommerce' ) ); ?></p>
+		</div>
+		<?php
+	}
+
 	public function classic_order_processed( $order_id, $posted_data, $order ) {
 		if ( ! $order instanceof WC_Order ) {
 			$order = wc_get_order( $order_id );
@@ -649,7 +714,23 @@ final class SalesRescue_For_WooCommerce {
 
 	/** Block checkout: an optional TrxID field the customer fills only when asked. */
 	public function register_block_field() {
-		if ( ! function_exists( 'woocommerce_register_additional_checkout_field' ) || ! self::on( 'risk' ) || 'yes' !== self::settings()['advance'] ) {
+		if ( ! function_exists( 'woocommerce_register_additional_checkout_field' ) || ! self::on( 'risk' ) ) {
+			return;
+		}
+		try {
+			woocommerce_register_additional_checkout_field(
+				array(
+					'id'       => self::BLOCK_OTP,
+					'label'    => __( 'SMS code (only if asked)', 'salesrescue-for-woocommerce' ),
+					'location' => 'order',
+					'type'     => 'text',
+					'required' => false,
+				)
+			);
+		} catch ( \Throwable $e ) {
+			unset( $e );
+		}
+		if ( 'yes' !== self::settings()['advance'] ) {
 			return;
 		}
 		try {
@@ -677,6 +758,7 @@ final class SalesRescue_For_WooCommerce {
 		if ( is_array( $add ) && isset( $add[ self::BLOCK_FIELD ] ) ) {
 			$trx = (string) $add[ self::BLOCK_FIELD ];
 		}
+		$otp = ( is_array( $add ) && isset( $add[ self::BLOCK_OTP ] ) ) ? (string) $add[ self::BLOCK_OTP ] : '';
 		$payment = is_object( $request ) && method_exists( $request, 'get_param' ) ? (string) $request->get_param( 'payment_method' ) : $order->get_payment_method();
 		$message = $this->decide(
 			$order->get_billing_phone(),
@@ -684,7 +766,8 @@ final class SalesRescue_For_WooCommerce {
 			$order->get_billing_state(),
 			$order->get_billing_city(),
 			trim( $order->get_billing_address_1() . ' ' . $order->get_billing_address_2() ),
-			$trx
+			$trx,
+			$otp
 		);
 		if ( '' !== $message ) {
 			if ( class_exists( '\Automattic\WooCommerce\StoreApi\Exceptions\RouteException' ) ) {
@@ -1125,7 +1208,7 @@ add_action(
 		if ( function_exists( 'is_checkout' ) && is_checkout() && wp_script_is( 'wc-checkout', 'registered' ) ) {
 			wp_add_inline_script(
 				'wc-checkout',
-				'jQuery(function($){$(document.body).on("checkout_error",function(){if(!$("#salesrescue_trx").length){$(document.body).trigger("update_checkout");}});});'
+				'jQuery(function($){$(document.body).on("checkout_error",function(){if(!$("#salesrescue_trx").length&&!$("#salesrescue_otp").length){$(document.body).trigger("update_checkout");}});});'
 			);
 		}
 	},

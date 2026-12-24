@@ -3,6 +3,7 @@ import { BLOCKED_CUSTOMER_MESSAGE, customerRiskView } from "@/lib/customer-risk"
 import { json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { normalizeBdPhone } from "@/lib/phone";
 import { currentCheckoutLeadId, isDhakaAddress, requirePluginStore, reservePluginRiskCheck, storeActive } from "@/lib/plugin";
+import { otpApplies, recentlyVerified } from "@/lib/order-otp";
 import { evaluateOrderRisk } from "@/lib/risk-engine";
 
 /**
@@ -35,6 +36,8 @@ export async function POST(request: Request) {
       return json({ ok: true, decision: "block", message: BLOCKED_CUSTOMER_MESSAGE, riskLevel: "blocked" });
     }
     const advance = view.codDecision === "partial_cod" && view.needsTrx;
+    // Same rule as the order page: a risky number not paying an advance confirms it with an SMS code.
+    const otpRequired = !advance && otpApplies(store, risk) && !(await recentlyVerified(store.id, phone.phone));
     return json({
       ok: true,
       decision: advance ? "advance" : "allow",
@@ -48,6 +51,7 @@ export async function POST(request: Request) {
       bkashNumber: view.bkashNumber,
       nagadNumber: view.nagadNumber,
       isDhaka,
+      otpRequired,
       courier: view.courier,
     });
   } catch (error) {

@@ -10,8 +10,14 @@ msgstr ""
 msgid "1. Add your API key"
 msgstr "১. API key দিন"
 
+msgid "6 digits"
+msgstr "৬ সংখ্যা"
+
 msgid "A cash on delivery order from a risky number starts as On hold instead of Processing, so nobody ships it before a confirmation call."
 msgstr "ঝুঁকির নম্বরের ক্যাশ অন ডেলিভারি অর্ডার Processing-এর বদলে On hold হয়ে থাকবে, যাতে কল করে কনফার্ম না করে কেউ পাঠিয়ে না দেয়।"
+
+msgid "A code was sent a moment ago. Check your SMS and enter the code in the “SMS code” box below."
+msgstr "একটু আগেই কোড পাঠানো হয়েছে। SMS দেখে নিচের “SMS কোড” বক্সে কোডটা লিখুন।"
 
 msgid "A customer types a phone number at checkout and leaves without ordering."
 msgstr "কাস্টমার চেকআউটে ফোন নম্বর লিখে অর্ডার না করে চলে যায়।"
@@ -238,6 +244,12 @@ msgstr "আবার অর্ডার নিতে চাইলে তাল�
 msgid "Risk "
 msgstr "রিস্ক "
 
+msgid "SMS code"
+msgstr "SMS কোড"
+
+msgid "SMS code (only if asked)"
+msgstr "SMS কোড (চাওয়া হলে তবেই)"
+
 msgid "SalesRescue panel ↗"
 msgstr "SalesRescue প্যানেল ↗"
 
@@ -318,6 +330,12 @@ msgstr "নতুন ভার্সন %s এসেছে।"
 
 msgid "We check the number's courier delivery history in about a second."
 msgstr "প্রায় এক সেকেন্ডে নম্বরটার কুরিয়ার ডেলিভারি হিস্ট্রি দেখা হয়।"
+
+msgid "We sent a 6-digit code to your mobile by SMS. Enter it in the “SMS code” box below and place the order again."
+msgstr "আপনার মোবাইলে SMS-এ একটা ৬ সংখ্যার কোড পাঠানো হয়েছে। নিচের “SMS কোড” বক্সে কোডটা লিখে আবার অর্ডার করুন।"
+
+msgid "We sent this code to your mobile number to confirm the order is really yours."
+msgstr "অর্ডারটা যে আপনারই, তা নিশ্চিত করতে এই কোড আপনার মোবাইলে পাঠানো হয়েছে।"
 
 msgid "When a customer types a phone number and leaves, it shows up as a lead in your panel and gets a Bangla SMS at the right time."
 msgstr "চেকআউটে কাস্টমার নম্বর লিখে চলে গেলে লিড হিসেবে প্যানেলে আসবে, আর ঠিক সময়ে বাংলা SMS যাবে।"
