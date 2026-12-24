@@ -1,0 +1,281 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:B;src:url(fonts/NotoSansBengali-Regular.ttf);font-weight:400}
+@font-face{font-family:B;src:url(fonts/NotoSansBengali-SemiBold.ttf);font-weight:600}
+@font-face{font-family:B;src:url(fonts/NotoSansBengali-Bold.ttf);font-weight:700}
+@font-face{font-family:B;src:url(fonts/NotoSansBengali-ExtraBold.ttf);font-weight:800}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;font-family:B,Inter,sans-serif;color:#071E17}
+#stage{position:absolute;inset:0;background:#F4F8F6;overflow:hidden}
+.bgblob{position:absolute;border-radius:50%;filter:blur(2px)}
+.scene{position:absolute;inset:0;opacity:0}
+.h1{font-weight:800;font-size:92px;line-height:1.18;letter-spacing:-.5px}
+.h2{font-weight:700;font-size:62px;line-height:1.25}
+.sub{font-weight:600;font-size:36px;color:#4B5B55;line-height:1.45}
+.badge{display:inline-flex;align-items:center;gap:14px;padding:12px 26px;border-radius:999px;background:#DDF3EA;color:#0F766E;font-weight:700;font-size:32px}
+.card{position:absolute;background:#fff;border-radius:36px;box-shadow:0 30px 70px rgba(7,30,23,.13)}
+.phone{position:absolute;width:430px;height:884px;border-radius:64px;background:#141416;padding:16px;box-shadow:0 40px 90px rgba(7,30,23,.28)}
+.phone .scr{width:100%;height:100%;border-radius:50px;overflow:hidden;position:relative;background:#fff}
+.phone img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+.red{color:#DC2626} .green{color:#0F766E}
+.logo-row img{width:118px;height:118px;border-radius:28px;background:#fff;box-shadow:0 14px 34px rgba(0,0,0,.12);padding:12px;object-fit:contain}
+.brand{position:absolute;right:60px;top:44px;display:flex;align-items:center;gap:14px;font:700 34px Inter,B;opacity:0}
+.brand img{width:52px;height:52px}
+.bubble{position:absolute;background:#fff;border-radius:30px;padding:26px 32px;box-shadow:0 22px 50px rgba(7,30,23,.14);font-weight:600;font-size:30px;line-height:1.45}
+.pill{display:inline-block;padding:22px 52px;border-radius:999px;font-weight:800;font-size:46px}
+</style><style>
+.ring{position:absolute;border:5px solid #F59E0B;box-shadow:0 0 0 9999px rgba(7,30,23,0);opacity:0;pointer-events:none}
+.tap{position:absolute;width:70px;height:70px;border-radius:50%;background:rgba(255,255,255,.55);border:4px solid rgba(15,118,110,.9);opacity:0;transform:translate(-50%,-50%)}
+.chip{display:inline-flex;align-items:center;gap:12px;padding:14px 24px;border-radius:20px;background:#fff;box-shadow:0 12px 30px rgba(7,30,23,.1);font-weight:700;font-size:30px}
+.push{position:absolute;left:12px;right:12px;top:14px;background:#fff;border-radius:26px;padding:16px 18px;display:flex;gap:14px;align-items:center;box-shadow:0 14px 30px rgba(0,0,0,.18);opacity:0}
+</style><style>
+html.vt,html.vt body{width:1080px;height:1920px}
+html.sq,html.sq body{width:1080px;height:1080px}
+.vt .h1{font-size:80px!important}.vt .sub{font-size:34px}
+.sq .h1{font-size:56px!important}.sq .sub{font-size:26px}.sq .badge{font-size:24px;padding:9px 20px}.sq .badge svg{width:30px;height:30px}
+.sq .logo-row img{width:84px;height:84px;border-radius:20px;padding:8px}.sq .logo-row{gap:16px!important;margin-top:28px!important}
+.sq .chip{font-size:22px;padding:10px 16px}.sq .chip svg{width:24px;height:24px}
+.vt #s11c{font-size:104px!important}.sq #s11a{font-size:44px!important}.sq #s11a img{width:68px!important;height:68px!important}.sq #s11b{font-size:38px!important;margin-top:28px!important}.sq #s11c{font-size:58px!important}.sq .pill{font-size:32px;padding:16px 36px}.sq #s11e{font-size:24px!important}
+.sq .b10{width:310px!important;padding:40px 20px!important}.sq .b10 svg{width:86px;height:86px}.sq .b10 .h2{font-size:40px}.vt .b10{width:620px!important;padding:40px!important;display:flex;align-items:center;gap:30px;text-align:left!important}.vt .b10 .h2{margin-top:0!important}
+.sq .brand{font-size:26px;right:36px;top:30px}.sq .brand img{width:40px;height:40px}
+</style></head><body><div id="stage">
+<div class="bgblob" id="blob1" style="width:900px;height:900px;background:#CFEDE2;left:-300px;top:-380px"></div>
+<div class="bgblob" id="blob2" style="width:760px;height:760px;background:#E3F4EE;right:-260px;bottom:-320px"></div>
+<div class="brand" id="brand"><img src="assets/icon-512.png">SalesRescue</div>
+
+<!-- : parcel returns -->
+<div class="scene" id="s1">
+  <div style="position:absolute;left:140px;top:300px;width:860px">
+    <div class="h1" id="s1a">অর্ডার তো আসে…</div>
+    <div class="h1 red" id="s1b">কিন্তু পার্সেল<br>ফেরত আসে?</div>
+  </div>
+  <div id="s1road" style="position:absolute;left:1000px;top:760px;width:820px;height:10px;border-radius:5px;background:#D5E3DD"></div>
+  <div id="s1truck" style="position:absolute;left:1500px;top:520px;color:#0F766E"><svg width="240" height="240" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></div>
+  <div id="s1box" style="position:absolute;left:1320px;top:420px;color:#B45309"><svg width="190" height="190" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/></svg></div>
+  <div id="s1stamp" style="position:absolute;left:1240px;top:300px;padding:14px 34px;border:7px solid #DC2626;border-radius:18px;color:#DC2626;font-weight:800;font-size:64px;transform:rotate(-12deg)">রিটার্ন</div>
+  <div id="s1loss" style="position:absolute;left:1560px;top:300px;font-weight:800;font-size:70px;color:#DC2626">-৳১৩০</div>
+</div>
+
+<!-- S2: abandoned checkout -->
+<div class="scene" id="s2">
+  <div style="position:absolute;left:140px;top:330px;width:900px">
+    <div class="h1" id="s2a">কাস্টমার অর্ডার<br>করতে গিয়েও</div>
+    <div class="h1 red" id="s2b">শেষ করে না?</div>
+  </div>
+  <div class="card" id="s2card" style="left:1130px;top:250px;width:620px;height:560px;padding:48px">
+    <div style="display:flex;align-items:center;gap:22px"><svg width="86" height="86" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"/><path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"/><circle cx="18" cy="20" r="2"/><circle cx="8" cy="20" r="2"/></svg><div class="h2" style="font-size:48px">চেকআউট</div></div>
+    <div id="s2l1" style="margin-top:42px;height:26px;border-radius:13px;background:#E7EFEB;width:88%"></div>
+    <div id="s2l2" style="margin-top:22px;height:26px;border-radius:13px;background:#E7EFEB;width:66%"></div>
+    <div id="s2l3" style="margin-top:22px;height:26px;border-radius:13px;background:#E7EFEB;width:76%"></div>
+    <div id="s2btn" style="margin-top:46px;height:92px;border-radius:24px;background:#0F766E;color:#fff;font-weight:700;font-size:40px;display:flex;align-items:center;justify-content:center">অর্ডার কনফার্ম</div>
+  </div>
+  <div id="s2x" style="position:absolute;left:1600px;top:170px;width:170px;height:170px;border-radius:50%;background:#DC2626;display:flex;align-items:center;justify-content:center;box-shadow:0 20px 50px rgba(220,38,38,.35)"><svg width="110" height="110" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></div>
+</div>
+
+<!-- S3: losing money -->
+<div class="scene" id="s3">
+  <div style="position:absolute;left:0;right:0;top:250px;text-align:center">
+    <div class="h1" id="s3a">প্রতিদিন হারাচ্ছেন</div>
+    <div class="h1 red" id="s3b">টাকা আর সময়</div>
+    <div id="s3num" style="margin-top:46px;font-weight:800;font-size:150px;color:#DC2626">-৳০</div>
+  </div>
+  <div id="s3coins"></div>
+</div>
+
+<!-- S4: reveal -->
+<div class="scene" id="s4">
+  <div id="s4wipe" style="position:absolute;left:960px;top:540px;width:10px;height:10px;border-radius:50%;background:#0F766E;transform:translate(-50%,-50%)"></div>
+  <div style="position:absolute;left:0;right:0;top:250px;text-align:center;color:#fff">
+    <div id="s4small" style="font-weight:700;font-size:46px;opacity:.85">এবার সমাধান</div>
+    <img id="s4logo" src="assets/icon-512.png" style="width:220px;height:220px;margin:34px auto 20px;display:block;filter:drop-shadow(0 20px 40px rgba(0,0,0,.25))">
+    <div id="s4name" style="font:800 120px Inter,B;letter-spacing:-2px">SalesRescue</div>
+    <div id="s4tag" style="font-weight:600;font-size:44px;opacity:.9;margin-top:10px">অনলাইন দোকানের সেলস বাঁচানোর সঙ্গী</div>
+  </div>
+</div>
+
+<!-- S5: risk check -->
+<div class="scene" id="s5">
+  <div style="position:absolute;left:140px;top:250px;width:960px">
+    <div class="badge" id="s5badge"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> ঝুঁকি চেক</div>
+    <div class="h1" id="s5a" style="margin-top:34px">এক নম্বরেই ধরুন<br><span class="green">ফেক অর্ডার</span></div>
+    <div class="sub" id="s5b" style="margin-top:26px">সব কুরিয়ারের ডেলিভারি রেকর্ড এক জায়গায়</div>
+    <div class="logo-row" id="s5logos" style="margin-top:44px;display:flex;gap:26px">
+      <img src="assets/steadfast.png"><img src="assets/pathao.png"><img src="assets/redx.png"><img src="assets/paperfly.png"><img src="assets/carrybee.png">
+    </div>
+  </div>
+  <div class="phone" id="s5phone" style="left:1290px;top:98px"><div class="scr"><img src="assets/scr_green.png"><img id="s5img2" src="assets/scr_orange.png" style="opacity:0"></div></div>
+</div>
+
+<!-- N5 -->
+<div class="scene" id="n5">
+  <div style="position:absolute;left:140px;top:250px;width:900px">
+    <div class="badge" id="n5badge"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></svg> এক অ্যাপে সব</div>
+    <div class="h1" id="n5a" style="margin-top:34px">দোকানের সব কাজ<br><span class="green">এক জায়গায়</span></div>
+    <div class="sub" id="n5b" style="margin-top:26px">কত টাকা ফেরত এল, কাকে কল করতে হবে, সব এক নজরে</div><div id="n5chips" style="margin-top:40px;display:flex;flex-wrap:wrap;gap:18px;max-width:820px"><span class="chip"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg> কল বাকি</span><span class="chip"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> কলব্যাক</span><span class="chip"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> ঝুঁকিপূর্ণ</span><span class="chip"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"/><path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"/><circle cx="18" cy="20" r="2"/><circle cx="8" cy="20" r="2"/></svg> অসম্পূর্ণ</span></div></div>
+  <div class="phone" id="n5p" style="left:1290px;top:98px"><div class="scr"><img id="n5pi0" src="assets/app_home.jpg" style=""><div class="ring" id="n5r" style="left:10px;top:175px;width:379px;height:130px;border-radius:34px"></div></div></div>
+</div><!-- N7 -->
+<div class="scene" id="n7">
+  <div class="phone" id="n7p" style="left:230px;top:98px"><div class="scr"><img id="n7pi0" src="assets/app_paste.jpg" style=""><img id="n7pi1" src="assets/app_saved.jpg" style="transform:translateX(100%)"><div class="ring" id="n7r" style="left:28px;top:248px;width:342px;height:51px;border-radius:24px"></div><div class="tap" id="n7t" style="left:199px;top:197px"></div></div></div>
+  <div class="bubble" id="n7m" style="left:620px;top:200px;width:430px;border-bottom-left-radius:8px;font-size:27px"><div style="display:flex;align-items:center;gap:12px;font-weight:700;color:#0866FF;font-size:26px;margin-bottom:6px"><span style="width:38px;height:38px;border-radius:50%;background:#0866FF;display:inline-flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg></span>Messenger</div>রহিম, ০১৭১…, মিরপুর ১০, ঢাকা। ১টা পাঞ্জাবি লাগবে</div>
+  <div style="position:absolute;left:1060px;top:330px;width:800px">
+    <div class="badge" id="n7badge"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg> মেসেজ থেকে অর্ডার</div>
+    <div class="h1" id="n7a" style="margin-top:34px;font-size:78px">মেসেজ কপি করে বসান,<br><span class="green">বাকিটা অ্যাপের কাজ</span></div>
+    <div class="sub" id="n7b" style="margin-top:26px">নাম, নম্বর, ঠিকানা নিজেই বসে যায়, সাথে ঝুঁকিও দেখায়</div></div>
+</div><!-- N8 -->
+<div class="scene" id="n8">
+  <div style="position:absolute;left:140px;top:250px;width:900px">
+    <div class="badge" id="n8badge"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z"/><path d="M20.7 3.3 9.34 14.66"/></svg> অর্ডার রিকভারি</div>
+    <div class="h1" id="n8a" style="margin-top:34px">অর্ডার অসম্পূর্ণ?<br><span class="green">নিজেই SMS যায়</span></div>
+    <div class="sub" id="n8b" style="margin-top:26px">কাস্টমার ফিরে এসে অর্ডার শেষ করে</div></div>
+  <div class="phone" id="n8p" style="left:1290px;top:98px"><div class="scr"><img id="n8pi0" src="assets/app_orders.jpg" style=""><div class="ring" id="n8r" style="left:24px;top:327px;width:104px;height:32px;border-radius:30px"></div><div class="ring" id="n8r2" style="left:24px;top:623px;width:104px;height:32px;border-radius:30px"></div></div></div>
+  <div class="bubble" id="n8sms" style="left:900px;top:600px;width:440px;font-size:28px"><div style="display:flex;align-items:center;gap:12px;color:#0F766E;font-weight:700;font-size:25px;margin-bottom:8px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg> SMS</div>আপনার অর্ডারটি এখনো বাকি আছে। এক ক্লিকেই শেষ করুন 🛍️</div>
+</div><!-- N9 -->
+<div class="scene" id="n9">
+  <div style="position:absolute;left:140px;top:250px;width:900px">
+    <div class="badge" id="n9badge"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg> কুরিয়ার বুকিং</div>
+    <div class="h1" id="n9a" style="margin-top:34px">এক ক্লিকে<br><span class="green">কুরিয়ারে পাঠান</span></div>
+    <div class="sub" id="n9b" style="margin-top:26px">ডেলিভারি হলো কিনা, টাকা কত, সব নিজেই আসে</div><div id="n9logos" class="logo-row" style="margin-top:44px;display:flex;gap:26px"><img src="assets/steadfast.png"><img src="assets/pathao.png"><img src="assets/carrybee.png"></div></div>
+  <div class="phone" id="n9p" style="left:1290px;top:98px"><div class="scr"><img id="n9pi0" src="assets/app_sheet.jpg" style=""><img id="n9pi1" src="assets/app_delivered.jpg" style="transform:translateX(100%)"><div class="tap" id="n9t" style="left:199px;top:715px"></div><div class="ring" id="n9r" style="left:28px;top:516px;width:342px;height:29px;border-radius:20px"></div></div></div>
+</div><!-- N10 -->
+<div class="scene" id="n10">
+  <div class="phone" id="n10p" style="left:230px;top:98px"><div class="scr"><img id="n10pi0" src="assets/app_money.jpg" style=""><div class="ring" id="n10r" style="left:9px;top:80px;width:380px;height:261px;border-radius:34px"></div></div></div>
+  <div style="position:absolute;left:1000px;top:320px;width:860px">
+    <div class="badge" id="n10badge"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg> টাকার হিসাব</div>
+    <div class="h1" id="n10a" style="margin-top:34px;font-size:76px">কুরিয়ারের কাছে কত টাকা,<br><span class="green">আসল লাভ কত</span></div>
+    <div class="sub" id="n10b" style="margin-top:26px">বিক্রি, ডেলিভারি চার্জ আর খরচ বাদে আসল লাভ</div></div>
+</div><!-- N11 -->
+<div class="scene" id="n11">
+  <div style="position:absolute;left:140px;top:250px;width:900px">
+    <div class="badge" id="n11badge"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg> নোটিফিকেশন</div>
+    <div class="h1" id="n11a" style="margin-top:34px">নতুন অর্ডার এলেই<br><span class="green">ফোনে খবর</span></div>
+    <div class="sub" id="n11b" style="margin-top:26px">পার্সেল ডেলিভারি হলেও সাথে সাথে জানাবে</div></div>
+  <div class="phone" id="n11p" style="left:1290px;top:98px"><div class="scr"><img id="n11pi0" src="assets/app_notif.jpg" style=""><div class="push" id="n11push"><span style="width:56px;height:56px;border-radius:50%;background:#0F766E;display:inline-flex;align-items:center;justify-content:center;flex:none"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></span><div><div style="font-weight:800;font-size:24px">নতুন অর্ডার</div><div style="font-weight:600;font-size:20px;color:#5b6b65">৳৫৫০ · Brake Shoe</div></div></div></div></div>
+</div><!-- N12 -->
+<div class="scene" id="n12">
+  <div style="position:absolute;left:140px;top:250px;width:900px">
+    <div class="badge" id="n12badge"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></svg> যেখানেই বিক্রি করুন</div>
+    <div class="h1" id="n12a" style="margin-top:34px;font-size:78px">Facebook পেজ,<br>WooCommerce,<br><span class="green">Shopify বা নিজের সাইট</span></div>
+    <div class="sub" id="n12b" style="margin-top:26px">একবার যুক্ত করুন, বাকি সব নিজে থেকেই চলে</div></div>
+  <div class="phone" id="n12p" style="left:1290px;top:98px"><div class="scr"><img id="n12pi0" src="assets/app_connect.jpg" style=""><div class="ring" id="n12r" style="left:28px;top:196px;width:342px;height:304px;border-radius:30px"></div></div></div>
+</div><!-- : benefits -->
+<div class="scene" id="s10">
+  <div style="position:absolute;left:0;right:0;top:330px;display:flex;justify-content:center;gap:60px">
+    <div class="card b10" style="position:relative;width:460px;padding:56px 40px;text-align:center"><div style="color:#DC2626"><svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/></svg></div><div class="h2" style="margin-top:20px">কম রিটার্ন</div></div>
+    <div class="card b10" style="position:relative;width:460px;padding:56px 40px;text-align:center"><svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg><div class="h2" style="margin-top:20px">বেশি লাভ</div></div>
+    <div class="card b10" style="position:relative;width:460px;padding:56px 40px;text-align:center"><svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"/><path d="m16 9-5.5 5.5L8 12"/></svg><div class="h2" style="margin-top:20px">নিশ্চিন্ত ব্যবসা</div></div>
+  </div>
+</div>
+
+<!-- : CTA -->
+<div class="scene" id="s11" style="background:linear-gradient(135deg,#0F766E,#0B5E57)">
+  <div class="bgblob" style="width:900px;height:900px;background:rgba(255,255,255,.07);right:-250px;top:-300px"></div>
+  <div class="bgblob" style="width:700px;height:700px;background:rgba(255,255,255,.05);left:-200px;bottom:-320px"></div>
+  <div style="position:absolute;left:150px;top:230px;width:1000px;color:#fff">
+    <div id="s11a" style="display:flex;align-items:center;gap:22px;font:800 64px Inter,B"><img src="assets/icon-512.png" style="width:96px;height:96px;background:#fff;border-radius:24px;padding:8px">SalesRescue</div>
+    <div id="s11b" style="margin-top:46px;font-weight:700;font-size:58px">আজই শুরু করুন</div>
+    <div id="s11c" style="font-weight:800;font-size:120px;line-height:1.15;color:#FDE68A">১৪ দিন একদম ফ্রি</div>
+    <div id="s11d" style="margin-top:44px"><span class="pill" style="background:#fff;color:#0F766E">salesrescue.com</span></div>
+    <div id="s11e" style="margin-top:30px;font-weight:600;font-size:34px;opacity:.9">ওয়েবসাইট আর Android অ্যাপ, দুটোতেই</div>
+  </div>
+  <div class="phone" id="s11phone" style="left:1330px;top:110px"><div class="scr"><img src="assets/app_home.jpg"></div></div>
+</div>
+</div>
+<script>
+const SC=[["s1",0,3.4],["s2",3.4,6.6],["s3",6.6,9.6],["s4",9.6,12.4],["n5",12.4,16.6],["s5",16.6,21.6],["n7",21.6,26.8],["n8",26.8,31.6],["n9",31.6,37.4],["n10",37.4,41.8],["n11",41.8,45.8],["n12",45.8,49.6],["s10",49.6,52.6],["s11",52.6,58.4]];
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const eo=t=>{t=cl(t);return 1-Math.pow(1-t,3)};
+const eb=t=>{t=cl(t);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const eio=t=>{t=cl(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+function pop(el,t,t0,d=.4,dy=40){const k=eo((t-t0)/d);el.style.opacity=k;el.style.transform=`translateY(${dy*(1-k)}px)`;}
+function popS(el,t,t0,d=.45,base=''){const k=eb((t-t0)/d);const o=cl((t-t0)/(d*.5));el.style.opacity=o;el.style.transform=`${base} scale(${Math.max(0,k)})`;}
+function ringA(el,t,t0,t1=99){const k=eo((t-t0)/.35);const out=eo((t-t1)/.3);const pulse=1+.03*Math.sin((t-t0)*7);el.style.opacity=cl(k*(1-out));el.style.transform=`scale(${(1.15-.15*k)*pulse})`;el.style.boxShadow=`0 0 0 ${8*k}px rgba(245,158,11,.25)`;}
+function tap(el,t,t0){const k=cl((t-t0)/.45);el.style.opacity=k>0&&k<1?1-k:0;el.style.transform=`translate(-50%,-50%) scale(${.5+k*1.2})`;}
+function swipe(id,t,t0){const k=eio((t-t0)/.45);$(id+'i0').style.transform=`translateX(${-100*k}%)`;$(id+'i1').style.transform=`translateX(${100-100*k}%)`;}
+function phoneIn(el,t,t0,fromLeft){const k=eo((t-t0)/.6);el.style.opacity=k;el.style.transform=`translateY(${140*(1-k)}px) rotate(${(fromLeft?-3:3)*(1-k)}deg)`;}
+const bn=n=>String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
+const money=n=>"৳"+bn(Math.round(n).toLocaleString("en-IN"));
+const coins=$("s3coins");for(let i=0;i<14;i++){const c=document.createElement("div");c.style.cssText=`position:absolute;width:70px;height:70px;border-radius:50%;background:#F59E0B;border:6px solid #FCD34D;box-shadow:0 8px 18px rgba(0,0,0,.15);left:${120+((i*137)%1680)}px;top:-100px;display:flex;align-items:center;justify-content:center;font:800 34px B;color:#92400E`;c.textContent="৳";coins.appendChild(c);}
+function texts(id,l){pop($(id+"badge"),l,.15);pop($(id+"a"),l,.3);pop($(id+"b"),l,.6);}
+
+(function(){
+const mode=location.hash.slice(1); if(!mode) return;
+document.documentElement.classList.add(mode);
+const W=1080,H=mode==="vt"?1920:1080;
+for(const sc of document.querySelectorAll(".scene")){
+  const id=sc.id;
+  if(id==="s4"){const w=document.getElementById("s4wipe");w.style.left=W/2+"px";w.style.top=H/2+"px";
+     sc.children[1].style.top=(H/2-290)+"px";continue}
+  if(id==="s10"){const f=sc.children[0];f.style.gap="34px";if(mode==="vt"){f.style.flexDirection="column";f.style.alignItems="center";f.style.top="560px"}else{f.style.top="380px"}continue}
+  if(id==="s3"){sc.children[0].style.top=(H/2-300)+"px";continue}
+  const kids=[...sc.children].filter(e=>!e.classList.contains("bgblob"));
+  const txt=kids.find(e=>e.querySelector(".h1,#s11a"));
+  const vis=document.createElement("div");vis.style.cssText="position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0";
+  const others=kids.filter(e=>e!==txt);
+  // measure in original coords (stage is not 1920 wide, but positions are absolute px)
+  let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
+  for(const e of others){const L=e.offsetLeft,T=e.offsetTop;x1=Math.min(x1,L);y1=Math.min(y1,T);x2=Math.max(x2,L+e.offsetWidth);y2=Math.max(y2,T+e.offsetHeight);}
+  others.forEach(e=>vis.appendChild(e)); sc.appendChild(vis);
+  if(txt){txt.style.left=(mode==="vt"?70:56)+"px";txt.style.right="auto";txt.style.width=(mode==="vt"?940:470)+"px";}
+  let R;
+  if(!txt) R=[40,0,W-40,H];
+  else if(mode==="vt"){txt.style.top="210px";R=[40,Math.max(860,210+txt.offsetHeight+50),W-40,H-50];}
+  else {txt.style.top=Math.max(90,(H-txt.offsetHeight)/2)+"px";R=[540,50,W-30,H-50];}
+  const bw=x2-x1,bh=y2-y1,k=Math.min(1,(R[2]-R[0])/bw,(R[3]-R[1])/bh);
+  const tx=R[0]+((R[2]-R[0])-bw*k)/2-x1*k, ty=R[1]+((R[3]-R[1])-bh*k)/2-y1*k;
+  vis.style.transform=`translate(${tx}px,${ty}px) scale(${k})`;
+}})();
+function render(t){
+  for(const [id,a,b] of SC){const el=$(id);const last=id==="s11";
+    if(t<a-0.01||t>b+0.4){el.style.opacity=0;el.style.display="none";continue}
+    el.style.display="block";
+    const kin=eo((t-a)/.35), kout=last?0:eio((t-b)/.35);
+    el.style.opacity=cl(kin*(1-kout));
+    el.style.transform=`translateX(${(1-kin)*80-kout*80}px)`;}
+  $("brand").style.opacity=(t>0.2&&t<9.6||t>12.3&&t<52.6)?1:0;
+  $("blob1").style.transform=`translate(${Math.sin(t*.4)*40}px,${Math.cos(t*.3)*30}px)`;
+  $("blob2").style.transform=`translate(${Math.cos(t*.35)*40}px,${Math.sin(t*.45)*30}px)`;
+  let l;
+  l=t; pop($("s1a"),l,.1); pop($("s1b"),l,1.2); $("s1road").style.opacity=eo(l/.4);
+  {const k=eo((l-.15)/.7);$("s1truck").style.transform=`translateX(${(1-k)*500}px)`;$("s1truck").style.opacity=cl(l/.2);
+   const bx=$("s1box");const kb=eo((l-.15)/.7), kr=eio((l-1.3)/.6);bx.style.opacity=cl(l/.2);bx.style.transform=`translateX(${(1-kb)*500+kr*330}px) translateY(${-Math.sin(kr*Math.PI)*120}px) rotate(${kr*25}deg)`;
+   popS($("s1stamp"),l,1.85,.4,'rotate(-12deg)'); const kl=eo((l-2.2)/.5);$("s1loss").style.opacity=kl;$("s1loss").style.transform=`translateY(${-40*kl}px)`;}
+  l=t-3.4; pop($("s2a"),l,.1); pop($("s2b"),l,.9); pop($("s2card"),l,.15,.45,60);
+  ["s2l1","s2l2","s2l3"].forEach((id,i)=>{$(id).style.background=(l>.6+i*.25)?"#BFE3D6":"#E7EFEB"});
+  $("s2btn").style.opacity=l>1.7?.35:1; popS($("s2x"),l,1.8,.45);
+  l=t-6.6; pop($("s3a"),l,.05); pop($("s3b"),l,.5); pop($("s3num"),l,.8);
+  $("s3num").textContent="-"+money(12800*eo((l-.8)/1.6));
+  [...coins.children].forEach((c,i)=>{const st=.3+i*.12;const k=cl((l-st)/1.4);c.style.transform=`translateY(${k*1300}px) rotate(${k*200}deg)`;c.style.opacity=k>0&&k<1?1:0});
+  l=t-9.6; {const k=eio(l/.6);$("s4wipe").style.width=$("s4wipe").style.height=(10+k*2400)+"px";}
+  pop($("s4small"),l,.45); popS($("s4logo"),l,.6,.5); pop($("s4name"),l,.9); pop($("s4tag"),l,1.25);
+  // N5 home
+  l=t-12.4; texts("n5",l); [...$("n5chips").children].forEach((c,i)=>popS(c,l,1.0+i*.15,.4)); phoneIn($("n5p"),l,.2); ringA($("n5r"),l,1.5);
+  // S5 risk
+  l=t-16.6; pop($("s5badge"),l,.15); pop($("s5a"),l,.3); pop($("s5b"),l,.6);
+  [...$("s5logos").children].forEach((im,i)=>popS(im,l,1.0+i*.12,.4));
+  phoneIn($("s5phone"),l,.2); $("s5img2").style.opacity=eo((l-2.9)/.35);
+  // N7 paste
+  l=t-21.6; phoneIn($("n7p"),l,.1,true); texts("n7",l);
+  {const k=eo((l-.6)/.5), f=eio((l-1.6)/.5);const m=$("n7m");m.style.opacity=cl(k*(1-f));m.style.transform=`translate(${-(1-k)*-80 - f*260}px,${f*160}px) scale(${1-.5*f})`;}
+  tap($("n7t"),l,1.95); swipe("n7p",l,2.3); ringA($("n7r"),l,3.0);
+  // N8 recovery
+  l=t-26.8; texts("n8",l); phoneIn($("n8p"),l,.2);
+  {const k=eo((l-1.1)/.5);const s=$("n8sms");s.style.opacity=k;s.style.transform=`translate(${-120*(1-k)}px,${40*(1-k)}px) scale(${.85+.15*k})`;}
+  ringA($("n8r"),l,2.2); ringA($("n8r2"),l,2.6);
+  // N9 courier
+  l=t-31.6; texts("n9",l); [...$("n9logos").children].forEach((im,i)=>popS(im,l,1.0+i*.13,.4)); phoneIn($("n9p"),l,.2);
+  tap($("n9t"),l,1.9); swipe("n9p",l,2.35); ringA($("n9r"),l,3.1);
+  // N10 money
+  l=t-37.4; phoneIn($("n10p"),l,.1,true); texts("n10",l); ringA($("n10r"),l,1.4);
+  // N11 notif
+  l=t-41.8; texts("n11",l); phoneIn($("n11p"),l,.2);
+  {const k=eb((l-1.2)/.5);const p=$("n11push");p.style.opacity=cl((l-1.2)/.2);p.style.transform=`translateY(${-120*(1-k)}px)`;}
+  // N12 connect
+  l=t-45.8; texts("n12",l); phoneIn($("n12p"),l,.2); ringA($("n12r"),l,1.4);
+  // S10
+  l=t-49.6; [...document.querySelectorAll(".b10")].forEach((e,i)=>popS(e,l,.15+i*.35,.45));
+  // S11
+  l=t-52.6; pop($("s11a"),l,.15); pop($("s11b"),l,.45); popS($("s11c"),l,.75,.5); pop($("s11d"),l,1.2); pop($("s11e"),l,1.5);
+  phoneIn($("s11phone"),l,.3);
+}
+window.render=render; window.TOTAL=58.4;
+</script></body></html>
