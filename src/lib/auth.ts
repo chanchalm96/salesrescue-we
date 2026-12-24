@@ -9,6 +9,7 @@ import { DEFAULT_SMS_TEMPLATE } from "@/lib/sms-template";
 import { generateApiKey } from "@/lib/api-key";
 import { findStoreByEmail, findStoreById, findStoresByPhone, mapStore, type StoreRecord } from "@/lib/stores";
 import { normalizeBdPhone } from "@/lib/phone";
+import { findMemberLogin } from "@/lib/team";
 
 export const SESSION_COOKIE = "sr_session";
 const SESSION_DAYS = 30;
@@ -64,16 +65,16 @@ export function sessionCookieOptions() {
  */
 export async function createSession(
   storeId: string,
-  options: { impersonatorAdminId?: string; minutes?: number } = {},
+  options: { impersonatorAdminId?: string; minutes?: number; memberId?: string | null } = {},
 ): Promise<string> {
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashSessionToken(token);
   const sql = getSql();
   const minutes = options.minutes ?? SESSION_DAYS * 24 * 60;
   await sql.query(
-    `INSERT INTO sessions (store_id, token_hash, expires_at, impersonator_admin_id)
-     VALUES ($1, $2, now() + ($3::int * interval '1 minute'), $4)`,
-    [storeId, tokenHash, minutes, options.impersonatorAdminId ?? null],
+    `INSERT INTO sessions (store_id, token_hash, expires_at, impersonator_admin_id, member_id)
+     VALUES ($1, $2, now() + ($3::int * interval '1 minute'), $4, $5)`,
+    [storeId, tokenHash, minutes, options.impersonatorAdminId ?? null, options.memberId ?? null],
   );
   return token;
 }
@@ -92,12 +93,15 @@ export async function destroySession(token: string | undefined) {
 async function storeFromToken(token: string): Promise<StoreRecord | null> {
   const sql = getSql();
   const rows = await sql.query(
-    `SELECT s.*, sess.impersonator_admin_id,
+    `SELECT s.*, sess.impersonator_admin_id, sess.member_id, m.name AS member_name,
        (SELECT p.is_trial FROM plans p WHERE p.id = s.plan_id) AS plan_is_trial,
        (SELECT p.name FROM plans p WHERE p.id = s.plan_id) AS plan_name
      FROM sessions sess
      JOIN stores s ON s.id = sess.store_id
+     LEFT JOIN store_members m ON m.id = sess.member_id
      WHERE sess.token_hash = $1 AND sess.expires_at > now()
+       AND (sess.member_id IS NULL OR (m.active AND m.removed_at IS NULL
+         AND (s.plan_id IS NULL OR EXISTS (SELECT 1 FROM plans pf WHERE pf.id = s.plan_id AND 'team' = ANY(pf.features)))))
      LIMIT 1`,
     [hashSessionToken(token)],
   );
@@ -116,6 +120,15 @@ export const getCurrentStore = cache(async (): Promise<StoreRecord | null> => {
 export async function requireStore(): Promise<StoreRecord> {
   const store = await getCurrentStore();
   if (!store) throw new HttpError(401, "লগইন করা নেই।");
+  return store;
+}
+
+export const OWNER_ONLY_MESSAGE = "এই অংশটা শুধু দোকানের মালিক দেখতে পারেন।";
+
+/** Pages a team member (moderator) may not open: settings, billing, money, connections, team. */
+export async function requireOwner(): Promise<StoreRecord> {
+  const store = await requireStore();
+  if (store.memberId) throw new HttpError(403, OWNER_ONLY_MESSAGE);
   return store;
 }
 
@@ -181,6 +194,29 @@ export async function registerStore(input: {
 }
 
 /** Logs in with the shop's email, or with its mobile number. */
+export type LoginResult = { store: StoreRecord; memberId: string | null; memberName: string | null };
+
+/**
+ * The owner logs in with email or phone; a team member with the phone the owner saved for them.
+ * The owner is tried first.
+ */
+export async function loginStoreOrMember(identifier: string, password: string): Promise<LoginResult> {
+  try {
+    return { store: await loginStore(identifier, password), memberId: null, memberName: null };
+  } catch (error) {
+    if (!(error instanceof HttpError) || error.status !== 401) throw error;
+    const phone = normalizeBdPhone(identifier);
+    if (phone.ok) {
+      const member = await findMemberLogin(phone.phone, password);
+      if (member) {
+        const store = await findStoreById(member.storeId);
+        if (store) return { store, memberId: member.id, memberName: member.name };
+      }
+    }
+    throw error;
+  }
+}
+
 export async function loginStore(identifier: string, password: string): Promise<StoreRecord> {
   if (identifier.includes("@")) {
     const store = await findStoreByEmail(identifier.toLowerCase());

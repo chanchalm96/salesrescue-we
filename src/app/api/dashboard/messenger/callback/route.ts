@@ -39,6 +39,7 @@ export async function GET(request: NextRequest) {
   };
   const store = await getCurrentStore();
   if (!store) return NextResponse.redirect(`${origin}/login`);
+  if (store.memberId) return NextResponse.redirect(`${origin}/dashboard`);
   const url = request.nextUrl;
   if (url.searchParams.get("error")) return back("cancelled");
   const state = readState(url.searchParams.get("state") ?? "");

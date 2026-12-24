@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { getSql } from "@/lib/db";
 import { json, toErrorResponse } from "@/lib/http";
 import { PLUGIN_VERSION, PLUGIN_ZIP_PATH } from "@/lib/plugin";
@@ -8,7 +8,7 @@ import { PLUGIN_VERSION, PLUGIN_ZIP_PATH } from "@/lib/plugin";
 export async function GET() {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const rows = await getSql().query(`SELECT plugin_version, plugin_seen_at FROM stores WHERE id = $1`, [store.id]);
     const row = (rows[0] ?? {}) as { plugin_version?: string | null; plugin_seen_at?: string | null };
     return json({

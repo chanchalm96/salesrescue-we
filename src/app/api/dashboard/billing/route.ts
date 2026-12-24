@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { paymentReceivedEmail, sendOwnerEmail } from "@/lib/account-emails";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import {
   findPlan,
   getPaymentSettings,
@@ -41,7 +41,7 @@ function forShop(payment: PaymentRecord) {
 export async function GET() {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const [plans, payment, payments, currentPlan, limits, usage, courierUsed] = await Promise.all([
       listPlans(true),
       getPaymentSettings(),
@@ -77,7 +77,7 @@ export async function GET() {
 export async function POST(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     if (store.impersonatedBy) throw new HttpError(403, "Super Admin হিসেবে দেখার সময় পেমেন্ট জমা দেওয়া যায় না।");
     const body = await readJson(request);
     const method = textField(body.method, 20);

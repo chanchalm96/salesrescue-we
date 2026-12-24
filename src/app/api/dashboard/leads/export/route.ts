@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { getSql } from "@/lib/db";
 import { toErrorResponse } from "@/lib/http";
 
@@ -32,7 +32,7 @@ function cell(value: unknown): string {
 export async function GET(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const asked = Number(new URL(request.url).searchParams.get("days") ?? 30);
     const days = [7, 30, 90, 365].includes(asked) ? asked : 30;
     const rows = (await getSql().query(

@@ -653,3 +653,37 @@ CREATE TABLE IF NOT EXISTS place_names (
 INSERT INTO plans (name, price_monthly, description, sort_order, is_active, is_popular, lead_limit, courier_checks_day, features)
 SELECT 'মিনি', 490, 'দিনে ১০টার কম অর্ডারের দোকানের জন্য', 0, true, false, 300, 20, ARRAY['followup']
 WHERE NOT EXISTS (SELECT 1 FROM plans WHERE name = 'মিনি');
+
+-- Team: moderators the owner adds. They log in with their phone and a password the owner sets,
+-- and see only the order pages. Removing one keeps the row (removed_at) so reports stay right.
+CREATE TABLE IF NOT EXISTS store_members (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores (id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT true,
+  removed_at TIMESTAMPTZ,
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS store_members_store_idx ON store_members (store_id);
+CREATE INDEX IF NOT EXISTS store_members_phone_idx ON store_members (phone);
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS member_id UUID REFERENCES store_members (id) ON DELETE CASCADE;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS assigned_member_id UUID REFERENCES store_members (id) ON DELETE SET NULL;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS called_by_member_id UUID REFERENCES store_members (id) ON DELETE SET NULL;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS booked_by_member_id UUID REFERENCES store_members (id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS leads_store_assigned_idx ON leads (store_id, assigned_member_id);
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS team_auto_assign BOOLEAN NOT NULL DEFAULT false;
+
+-- Team is part of Growth, Pro and the free trial. Added once (marker), so a plan edited later in
+-- Super Admin keeps its choice.
+WITH go AS (
+  SELECT 1 AS one WHERE NOT EXISTS (SELECT 1 FROM platform_settings WHERE key = 'plans_team_added')
+), upd AS (
+  UPDATE plans SET features = array_append(features, 'team')
+  WHERE (is_trial OR name IN ('গ্রোথ', 'প্রো')) AND NOT ('team' = ANY(features)) AND EXISTS (SELECT 1 FROM go)
+  RETURNING id
+)
+INSERT INTO platform_settings (key, value, updated_at)
+SELECT 'plans_team_added', 'yes', now() FROM go;

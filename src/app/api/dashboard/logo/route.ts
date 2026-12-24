@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { HttpError, json, readJson, toErrorResponse } from "@/lib/http";
 import { removeStoreLogo, saveStoreLogo } from "@/lib/store-logo";
 
@@ -7,7 +7,7 @@ import { removeStoreLogo, saveStoreLogo } from "@/lib/store-logo";
 export async function POST(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const body = await readJson(request);
     if (typeof body.image !== "string") throw new HttpError(400, "ছবি দিন।");
     const updatedAt = await saveStoreLogo(store.id, body.image);
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
 export async function DELETE() {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     await removeStoreLogo(store.id);
     return json({ ok: true, logoUrl: null });
   } catch (error) {

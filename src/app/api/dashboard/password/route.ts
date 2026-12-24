@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { deviceLabel, passwordChangedEmail, sendOwnerEmail } from "@/lib/account-emails";
-import { hashPassword, hashSessionToken, requireStore, SESSION_COOKIE, verifyPassword } from "@/lib/auth";
+import { hashPassword, hashSessionToken, requireOwner, SESSION_COOKIE, verifyPassword } from "@/lib/auth";
 import { getSql } from "@/lib/db";
 import { HttpError, json, readJson, toErrorResponse } from "@/lib/http";
 
@@ -9,7 +9,7 @@ import { HttpError, json, readJson, toErrorResponse } from "@/lib/http";
 export async function POST(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     if (store.impersonatedBy) throw new HttpError(403, "Super Admin হিসেবে দেখার সময় পাসওয়ার্ড বদলানো যায় না।");
     const body = await readJson(request);
     const current = typeof body.current === "string" ? body.current : "";

@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import {
   connectNumber,
@@ -15,7 +15,7 @@ import {
 export async function GET() {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     return json({ ok: true, signup: whatsappSignupConfig(), numbers: await listNumbers(store.id), defaultReply: DEFAULT_WA_REPLY });
   } catch (error) {
     return toErrorResponse(error);
@@ -27,7 +27,7 @@ const TAKEN = "এই WhatsApp নম্বর অন্য একটা দো�
 export async function POST(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const body = await readJson(request);
     const action = textField(body.action, 20);
     const phoneNumberId = textField(body.phoneNumberId, 40);

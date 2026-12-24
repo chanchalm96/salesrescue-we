@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { CAMPAIGN_CHANNELS, CAMPAIGN_KINDS, CAMPAIGN_MESSAGE_MAX, type CampaignChannel, type CampaignKind } from "@/lib/campaign-copy";
 import { campaignsAllowed, clampDays, countAudience, listCampaigns, sendCampaign, startManualCampaign } from "@/lib/campaigns";
 import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
@@ -7,7 +7,7 @@ import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/htt
 export async function GET(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const url = new URL(request.url);
     const winbackDays = clampDays("winback", url.searchParams.get("winback"));
     const reviewDays = clampDays("review", url.searchParams.get("review"));
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const body = await readJson(request);
     const kind = textField(body.kind, 20);
     if (!CAMPAIGN_KINDS.includes(kind as CampaignKind)) throw new HttpError(400, "ক্যাম্পেইনের ধরন সঠিক নয়।");

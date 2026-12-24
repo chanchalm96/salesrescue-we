@@ -1,5 +1,6 @@
 import { connection } from "next/server";
-import { requireStore } from "@/lib/auth";
+import { OWNER_ONLY_MESSAGE, requireStore } from "@/lib/auth";
+import { assignLead } from "@/lib/team";
 import { getSql, isUniqueViolation } from "@/lib/db";
 import { HttpError, json, optionalText, readJson, textField, toErrorResponse } from "@/lib/http";
 import {
@@ -49,6 +50,15 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       return json({ ok: true, lead: updated });
     }
 
+    if ("assignedMemberId" in body) {
+      // Only the owner gives orders to team members.
+      if (store.memberId) throw new HttpError(403, OWNER_ONLY_MESSAGE);
+      const memberId = body.assignedMemberId === null || body.assignedMemberId === "" ? null : textField(body.assignedMemberId, 40);
+      if (memberId && !/^[0-9a-f-]{36}$/i.test(memberId)) throw new HttpError(400, "মডারেটর সঠিক নয়।");
+      await assignLead(store.id, id, memberId);
+      return json({ ok: true, lead: await findLead(store.id, id) });
+    }
+
     if (typeof body.courierSentElsewhere === "boolean") {
       // "Already sent to the courier" from the lead card, or its undo.
       const updated = await markSentElsewhere(store.id, id, body.courierSentElsewhere);
@@ -76,7 +86,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           callbackAt = when.toISOString();
         }
       }
-      let updated = await updateLeadCall(store.id, id, { callStatus, callNote, callbackAt });
+      let updated = await updateLeadCall(store.id, id, { callStatus, callNote, callbackAt }, store.memberId);
       let wooOrder: string | null = null;
       // "Create the Woo order when a call confirms it" is on: do it now, quietly skipping leads that can't.
       if (callStatus === "confirmed" && lead.callStatus !== "confirmed" && store.autoWcOrder && updated && !updated.wcOrderState) {
@@ -123,6 +133,7 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
   await connection();
   try {
     const store = await requireStore();
+    if (store.memberId) throw new HttpError(403, "অর্ডার মুছতে পারেন শুধু দোকানের মালিক।");
     const { id } = await context.params;
     assertId(id);
     const removed = await deleteLead(store.id, id);

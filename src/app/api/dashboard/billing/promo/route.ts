@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { json, readJson, toErrorResponse } from "@/lib/http";
 import { cleanPromoCode, findUsablePromo } from "@/lib/promo";
 
@@ -7,7 +7,7 @@ import { cleanPromoCode, findUsablePromo } from "@/lib/promo";
 export async function POST(request: Request) {
   await connection();
   try {
-    await requireStore();
+    await requireOwner();
     const body = await readJson(request);
     const promo = await findUsablePromo(cleanPromoCode(body.code));
     return json({ ok: true, code: promo.code, percentOff: promo.percentOff });

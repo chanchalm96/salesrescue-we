@@ -12,12 +12,13 @@ import { useI18n } from "@/components/dashboard/prefs";
 import { AlertBell, AppPromo, LiveToasts, notifyNewLeads, useLiveLeads, useTitleCount, type LiveLead } from "@/components/dashboard/live-alerts";
 import { RiskTab } from "@/components/dashboard/risk-tab";
 import { SettingsTab } from "@/components/dashboard/settings-tab";
+import { TeamTab } from "@/components/dashboard/team-tab";
 import { ShareAppButton } from "@/components/dashboard/share-app-button";
 import { SupportDialog, type SupportView } from "@/components/dashboard/support-panel";
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
 import type { SessionStore } from "@/lib/view-types";
-import { Bug, Cable, ClipboardList, Megaphone, CreditCard, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, MoreHorizontal, Plus, Settings, Shield, Wallet, X } from "lucide-react";
+import { Bug, Cable, ClipboardList, Megaphone, CreditCard, ExternalLink, House, LayoutDashboard, LifeBuoy, LogOut, MoreHorizontal, Plus, Settings, Shield, Users, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -28,11 +29,15 @@ const tabMeta = [
   { id: "campaigns", icon: Megaphone, group: "recovery" },
   { id: "money", icon: Wallet, group: "recovery" },
   { id: "connections", icon: Cable, group: "system" },
+  { id: "team", icon: Users, group: "system" },
   { id: "settings", icon: Settings, group: "system" },
   { id: "billing", icon: CreditCard, group: "system" },
 ] as const;
 
 type TabId = (typeof tabMeta)[number]["id"];
+
+/** A moderator (team member) sees only these. */
+const MEMBER_TABS: readonly TabId[] = ["leads", "risk"];
 type SettingsFocus = "cod" | "telegram" | "sms";
 
 const groups = ["home", "recovery", "system"] as const;
@@ -69,8 +74,10 @@ export function DashboardApp({
   messengerNotice?: string | null;
 }) {
   const { locale, t, count: formatBadge, message } = useI18n();
+  const isMember = store.role === "member";
+  const visibleTabs = isMember ? tabMeta.filter((item) => MEMBER_TABS.includes(item.id)) : tabMeta;
   const [tab, setTab] = useState<TabId>(() =>
-    tabMeta.some((item) => item.id === initialTab) ? (initialTab as TabId) : "overview",
+    visibleTabs.some((item) => item.id === initialTab) ? (initialTab as TabId) : isMember ? "leads" : "overview",
   );
   const [loggingOut, setLoggingOut] = useState(false);
   const [leadOpen, setLeadOpen] = useState(false);
@@ -138,6 +145,8 @@ export function DashboardApp({
   }, []);
 
   useEffect(() => {
+    // The home page numbers (sales, money) are for the owner only.
+    if (isMember) return;
     const controller = new AbortController();
     api<OverviewPayload>("/api/dashboard/overview", { signal: controller.signal })
       .then((payload) => {
@@ -149,7 +158,7 @@ export function DashboardApp({
         setOverviewError(caught instanceof Error ? caught.message : "ডেটা লোড করা যায়নি।");
       });
     return () => controller.abort();
-  }, [refreshKey]);
+  }, [refreshKey, isMember]);
 
   async function logout() {
     setLoggingOut(true);
@@ -160,6 +169,7 @@ export function DashboardApp({
   }
 
   function openTab(next: TabId) {
+    if (isMember && !MEMBER_TABS.includes(next)) return;
     setSettingsFocus(null);
     if (next !== "leads") setLeadOpen(false);
     if (next === "leads") setUnseenLeads(0);
@@ -173,7 +183,7 @@ export function DashboardApp({
     } else {
       setSettingsFocus(null);
     }
-    setTab("settings");
+    if (!isMember) setTab("settings");
   }
 
   function openNewLead() {
@@ -205,7 +215,9 @@ export function DashboardApp({
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold text-white">{store.name}</span>
-              <span className="block truncate text-[11px] text-[#94A3B8]">{store.email}</span>
+              <span className="block truncate text-[11px] text-[#94A3B8]">
+                {isMember ? `${locale === "en" ? "Moderator" : "মডারেটর"}: ${store.memberName ?? ""}` : store.email}
+              </span>
             </span>
           </div>
           <span className="mt-3 inline-flex rounded-full border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/80">
@@ -213,11 +225,11 @@ export function DashboardApp({
           </span>
         </div>
         <nav className="mt-2 px-3 pb-3" aria-label={t.nav}>
-          {groups.map((group) => (
+          {groups.filter((group) => visibleTabs.some((item) => item.group === group)).map((group) => (
             <div key={group}>
               <p className="px-3 pt-4 pb-1 text-[11px] font-semibold text-white/35">{t.groups[group]}</p>
               <div className="grid gap-1">
-                {tabMeta
+                {visibleTabs
                   .filter((item) => item.group === group)
                   .map((item) => (
                     <NavButton
@@ -321,7 +333,7 @@ export function DashboardApp({
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between px-4 py-4 sm:px-6 lg:px-8">
           <div className="min-w-0">
             <p className="text-xs text-[#94A3B8]">
-              <button type="button" className="hover:text-white" onClick={() => openTab("overview")}>
+              <button type="button" className="hover:text-white" onClick={() => openTab(isMember ? "leads" : "overview")}>
                 {t.crumbHome}
               </button>
               <span className="px-1.5 text-white/25">/</span>
@@ -357,7 +369,7 @@ export function DashboardApp({
           ) : null}
           <AppPromo />
           <AnnouncementBar />
-          {tab !== "billing" && store.access ? <AccessBanner access={store.access} onBilling={() => openTab("billing")} home={tab === "overview"} /> : null}
+          {tab !== "billing" && !isMember && store.access ? <AccessBanner access={store.access} onBilling={() => openTab("billing")} home={tab === "overview"} /> : null}
           {tab === "overview" ? (
             <OverviewTab
               store={store}
@@ -380,6 +392,7 @@ export function DashboardApp({
               onChanged={() => setRefreshKey((value) => value + 1)}
               liveTick={liveTick}
               orderSlug={store.platform === "facebook" || store.alsoFacebook ? store.slug : ""}
+              member={isMember}
             />
           ) : null}
           {tab === "risk" ? (
@@ -398,12 +411,14 @@ export function DashboardApp({
               messengerNotice={messengerNotice}
             />
           ) : null}
+          {tab === "team" ? <TeamTab onBilling={() => openTab("billing")} /> : null}
           {tab === "settings" ? <SettingsTab focus={settingsFocus} jump={settingsJump} /> : null}
           {tab === "billing" ? <BillingTab /> : null}
         </div>
       </div>
       <MobileNav
         tab={tab}
+        member={isMember}
         leadsCount={overview ? incomplete : 0}
         riskCount={overview ? highRisk : 0}
         onSelect={openTab}
@@ -503,11 +518,13 @@ function HeaderAction({
 /** Phone and tablet: app-style tab bar at the bottom, with the rarer pages under "More". */
 function MobileNav({
   tab,
+  member,
   leadsCount,
   riskCount,
   onSelect,
 }: {
   tab: TabId;
+  member: boolean;
   leadsCount: number;
   riskCount: number;
   onSelect: (tab: TabId) => void;
@@ -520,7 +537,8 @@ function MobileNav({
     { id: "risk", label: tr("ঝুঁকি", "Risk"), icon: Shield, badge: riskCount, alert: true },
     { id: "campaigns", label: tr("ক্যাম্পেইন", "Campaigns"), icon: Megaphone, badge: 0 },
   ];
-  const more: TabId[] = ["money", "connections", "settings", "billing"];
+  const primaryShown = member ? primary.filter((item) => MEMBER_TABS.includes(item.id)) : primary;
+  const more: TabId[] = member ? [] : ["money", "connections", "team", "settings", "billing"];
   const inMore = more.includes(tab);
 
   useEffect(() => {
@@ -580,8 +598,8 @@ function MobileNav({
         aria-label={t.nav}
         className="fixed right-0 bottom-0 left-0 z-40 border-t border-white/10 bg-[#0B100E] pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
-        <div className="mx-auto grid max-w-xl grid-cols-5">
-          {primary.map((item) => {
+        <div className={`mx-auto grid max-w-xl ${member ? "grid-cols-2" : "grid-cols-5"}`}>
+          {primaryShown.map((item) => {
             const selected = tab === item.id;
             const Icon = item.icon;
             return (
@@ -606,6 +624,7 @@ function MobileNav({
               </button>
             );
           })}
+          {member ? null : (
           <button
             type="button"
             aria-expanded={moreOpen}
@@ -617,6 +636,7 @@ function MobileNav({
             </span>
             {tr("আরও", "More")}
           </button>
+          )}
         </div>
       </nav>
     </>

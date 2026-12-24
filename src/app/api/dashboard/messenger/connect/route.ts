@@ -13,6 +13,7 @@ export async function GET(request: Request) {
   const origin = appOrigin(request);
   const store = await getCurrentStore();
   if (!store) return NextResponse.redirect(`${origin}/login`);
+  if (store.memberId) return NextResponse.redirect(`${origin}/dashboard`);
   if (!messengerConfigured()) return NextResponse.redirect(`${origin}/dashboard?tab=connections&messenger=unconfigured`);
   const nonce = randomBytes(16).toString("base64url");
   const response = NextResponse.redirect(loginUrl(`${origin}/api/dashboard/messenger/callback`, signState(store.id, nonce)));

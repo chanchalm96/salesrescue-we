@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { saveCaptureLead } from "@/lib/capture";
 import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { findOpenTestLead, skipLeadSms } from "@/lib/leads";
@@ -9,7 +9,7 @@ import { TEST_LEAD_NAME, TEST_LEAD_PHONE, TEST_LEAD_PRODUCT, type TestLeadLocale
 export async function POST(request: Request) {
   await connection();
   try {
-    const sessionStore = await requireStore();
+    const sessionStore = await requireOwner();
     const store = await findStoreByApiKey(sessionStore.apiKey);
     if (!store || store.id !== sessionStore.id) throw new HttpError(401, "API কী সঠিক নয়।");
 

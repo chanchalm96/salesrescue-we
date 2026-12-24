@@ -507,6 +507,7 @@ export async function bookLeadCourier(store: StoreRecord, leadId: string, input:
     await sql.query(
       `UPDATE leads SET courier_consignment_id = $3, courier_tracking_code = $4, courier_status = $5, courier_cod = $6,
          courier_booked_at = now(), courier_status_at = now(), courier_error = NULL,
+         booked_by_member_id = ${store.memberId ? "'" + store.memberId.replace(/[^0-9a-f-]/gi, "") + "'::uuid" : "NULL"},
          track_token = COALESCE(track_token, $9),
          customer_name = COALESCE(NULLIF($7, ''), customer_name), address = $8,
          status = CASE WHEN status IN ('incomplete', 'ordered') THEN ${PLACED_STATUS_SQL} ELSE status END,
@@ -784,6 +785,7 @@ export async function linkParcel(
   const rows = (await sql.query(
     `UPDATE leads SET courier_provider = $3, courier_consignment_id = $4, courier_tracking_code = NULL, courier_status = $5,
        courier_cod = $6, courier_charge = $7, courier_booked_at = now(), courier_status_at = now(), courier_error = NULL,
+       booked_by_member_id = ${store.memberId ? "'" + store.memberId.replace(/[^0-9a-f-]/gi, "") + "'::uuid" : "NULL"},
        track_token = COALESCE(track_token, $8),
        status = CASE WHEN status IN ('incomplete', 'ordered') THEN ${PLACED_STATUS_SQL} ELSE status END,
        sms_status = CASE WHEN sms_status = 'pending' THEN 'skipped' ELSE sms_status END,

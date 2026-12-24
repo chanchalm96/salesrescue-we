@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import {
   activatePage,
@@ -14,7 +14,7 @@ import {
 export async function GET() {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     return json({
       ok: true,
       configured: messengerConfigured(),
@@ -29,7 +29,7 @@ export async function GET() {
 export async function POST(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const body = await readJson(request);
     const action = textField(body.action, 20);
     const pageId = textField(body.pageId, 40);

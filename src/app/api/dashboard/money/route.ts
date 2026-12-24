@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { audit } from "@/lib/audit";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { courierSettings } from "@/lib/courier-booking";
 import { appOrigin, HttpError, intField, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import {
@@ -44,7 +44,7 @@ async function payload(storeId: string, month: string, origin: string, withBalan
 export async function GET(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const params = new URL(request.url).searchParams;
     return json(await payload(store.id, pickMonth(params.get("month")), appOrigin(request), params.get("balance") === "1"));
   } catch (error) {
@@ -55,7 +55,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const body = await readJson(request);
     const action = textField(body.action, 20);
     const month = pickMonth(textField(body.month, 7));

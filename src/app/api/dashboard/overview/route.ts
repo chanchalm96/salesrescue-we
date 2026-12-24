@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { hasFeature, storeLeadUsage, storePlanLimits } from "@/lib/billing";
 import { json, toErrorResponse } from "@/lib/http";
 import { dailyActivity, funnel30d, lossBreakdown30d, overviewStats, peakHours } from "@/lib/leads";
@@ -21,7 +21,7 @@ function storeHealth(store: StoreRecord): StoreHealth {
 export async function GET() {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const limits = await storePlanLimits(store);
     const lossAllowed = hasFeature(limits, "loss_report");
     const [week, month, all, activity, funnel, hours, loss, usage, setup] = await Promise.all([

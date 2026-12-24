@@ -8,7 +8,7 @@ export type DashboardCopy = {
   light: string;
   nav: string;
   groups: { home: string; recovery: string; system: string };
-  tabs: { overview: string; leads: string; risk: string; campaigns: string; money: string; connections: string; settings: string; billing: string };
+  tabs: { overview: string; leads: string; risk: string; campaigns: string; money: string; connections: string; team: string; settings: string; billing: string };
   pages: {
     overview: { title: string; subtitle: string };
     leads: { title: string; subtitle: string };
@@ -16,6 +16,7 @@ export type DashboardCopy = {
     campaigns: { title: string; subtitle: string };
     money: { title: string; subtitle: string };
     connections: { title: string; subtitle: string };
+    team: { title: string; subtitle: string };
     settings: { title: string; subtitle: string };
     billing: { title: string; subtitle: string };
   };
@@ -300,6 +301,16 @@ export type DashboardCopy = {
 };
 
 const errorEn: Record<string, string> = {
+  "এই অংশটা শুধু দোকানের মালিক দেখতে পারেন।": "Only the shop owner can see this part.",
+  "অর্ডার মুছতে পারেন শুধু দোকানের মালিক।": "Only the shop owner can delete orders.",
+  "এই নম্বরে আগেই একজন মডারেটর আছেন।": "There is already a moderator with this number.",
+  "এই মডারেটর এখন টিমে নেই বা বন্ধ আছেন।": "This moderator is no longer on the team or is turned off.",
+  "এটা দোকানের মালিকের নম্বর। মডারেটরের নিজের নম্বর দিন।": "This is the shop owner's number. Use the moderator's own number.",
+  "মডারেটর পাওয়া যায়নি।": "Moderator not found.",
+  "মডারেটর সঠিক নয়।": "That moderator isn't valid.",
+  "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন।": "Use a password of at least 6 characters.",
+  "পাসওয়ার্ড বেশি লম্বা।": "The password is too long.",
+  "সর্বোচ্চ ২০ জন মডারেটর রাখা যায়।": "You can have at most 20 moderators.",
   "এই WhatsApp নম্বর অন্য একটা দোকানে চালু আছে। সেখান থেকে বন্ধ করে আবার চেষ্টা করুন।": "This WhatsApp number is on in another shop. Turn it off there and try again.",
   "WhatsApp সংযোগ এখনো চালু হয়নি।": "WhatsApp isn't switched on yet.",
   "WhatsApp থেকে পুরো তথ্য আসেনি। আবার চেষ্টা করুন।": "WhatsApp didn't send all the details. Please try again.",
@@ -559,6 +570,7 @@ const bn: DashboardCopy = {
     campaigns: "ক্যাম্পেইন",
     money: "টাকার হিসাব",
     connections: "কানেকশন হাব",
+    team: "টিম",
     settings: "সেটিংস",
     billing: "বিল ও প্যাকেজ",
   },
@@ -569,6 +581,7 @@ const bn: DashboardCopy = {
     campaigns: { title: "ক্যাম্পেইন", subtitle: "পুরনো কাস্টমারকে ফিরিয়ে আনা আর রিভিউ চাওয়ার SMS" },
     money: { title: "টাকার হিসাব", subtitle: "কুরিয়ারের কাছে জমা COD, পেমেন্টের খাতা আর মাসের আসল লাভ" },
     connections: { title: "কানেকশন হাব", subtitle: "স্নিপেট, ফেসবুক অর্ডার লিংক ও ওয়েবহুক" },
+    team: { title: "টিম", subtitle: "মডারেটর যোগ করুন, অর্ডার ভাগ করে দিন, কে কতটা কাজ করল দেখুন" },
     settings: { title: "সেটিংস", subtitle: "স্টোর, আংশিক COD, কুরিয়ার, SMS ও টেলিগ্রাম" },
     billing: { title: "বিল ও প্যাকেজ", subtitle: "আপনার প্যাকেজ, মেয়াদ আর bKash/Nagad পেমেন্ট" },
   },
@@ -872,6 +885,7 @@ const en: DashboardCopy = {
     campaigns: "Campaigns",
     money: "Money",
     connections: "Connection hub",
+    team: "Team",
     settings: "Settings",
     billing: "Billing & plan",
   },
@@ -882,6 +896,7 @@ const en: DashboardCopy = {
     campaigns: { title: "Campaigns", subtitle: "Win back past customers and ask for reviews by SMS" },
     money: { title: "Money", subtitle: "COD held by the courier, payout record and real monthly profit" },
     connections: { title: "Connection hub", subtitle: "Snippet, Facebook order link, and webhook" },
+    team: { title: "Team", subtitle: "Add moderators, share orders and see who did how much" },
     settings: { title: "Settings", subtitle: "Store, partial COD, courier, SMS, and Telegram" },
     billing: { title: "Billing & plan", subtitle: "Your plan, paid period and bKash/Nagad payments" },
   },

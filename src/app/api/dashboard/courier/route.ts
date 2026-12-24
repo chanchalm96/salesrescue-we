@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { audit } from "@/lib/audit";
-import { requireStore } from "@/lib/auth";
+import { requireOwner, requireStore } from "@/lib/auth";
 import { confirmedWaiting, connectCarrybee, connectPathao, connectSteadfast, courierSettings, disconnectCourier, matchCourierPlace, pathaoPlaces, setCourierStore } from "@/lib/courier-booking";
 import { appOrigin, HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { parcelPrefs, saveParcelPrefs } from "@/lib/parcel-notify";
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const body = await readJson(request);
     const action = textField(body.action, 20);
     if (action === "prefs") {

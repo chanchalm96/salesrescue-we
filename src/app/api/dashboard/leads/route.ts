@@ -30,9 +30,13 @@ export async function GET(request: Request) {
     const query = textField(url.searchParams.get("q"), 80);
     const call = textField(url.searchParams.get("call"), 20);
     if (call && !CALL_STATUSES.includes(call as CallStatus)) throw new HttpError(400, "কলের অবস্থা সঠিক নয়।");
+    // assignee: "me" (a moderator's own orders), "none" (given to nobody) or a member id.
+    const who = textField(url.searchParams.get("assignee"), 40);
+    const assignee =
+      who === "me" ? store.memberId : who === "none" ? "none" : /^[0-9a-f-]{36}$/i.test(who) ? who : null;
     const [leads, callCounts, dueCallbacks, closedCount] = await Promise.all([
-      listLeads(store.id, status || null, query, call || null),
-      callStatusCounts(store.id, status || null, query),
+      listLeads(store.id, status || null, query, call || null, assignee),
+      callStatusCounts(store.id, status || null, query, assignee),
       dueCallbackCount(store.id),
       closedLeadCount(store.id),
     ]);

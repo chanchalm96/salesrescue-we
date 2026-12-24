@@ -28,6 +28,11 @@ export type StoreRecord = {
   apiKey: string;
   /** Set only when the super admin opened this shop's dashboard ("Login as shop"). */
   impersonatedBy: string | null;
+  /** Set when a team member (moderator) is logged in, not the owner. */
+  memberId: string | null;
+  memberName: string | null;
+  /** New orders are shared out among active team members. */
+  teamAutoAssign: boolean;
   partialCodEnabled: boolean;
   riskThreshold: number;
   dhakaAdvance: number;
@@ -122,6 +127,9 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     platform: String(row.platform ?? "custom"),
     apiKey: String(row.api_key ?? ""),
     impersonatedBy: asText(row.impersonator_admin_id),
+    memberId: asText(row.member_id),
+    memberName: asText(row.member_name),
+    teamAutoAssign: asBoolean(row.team_auto_assign, false),
     partialCodEnabled: asBoolean(row.partial_cod_enabled, true),
     riskThreshold: asNumber(row.risk_threshold, 60),
     dhakaAdvance: asNumber(row.dhaka_advance, 70),
@@ -195,7 +203,10 @@ export function sessionStore(store: StoreRecord) {
     ownerName: store.ownerName,
     phone: store.phone,
     platform: store.platform,
-    apiKey: store.apiKey,
+    // A moderator never gets the shop's keys.
+    apiKey: store.memberId ? "" : store.apiKey,
+    role: store.memberId ? ("member" as const) : ("owner" as const),
+    memberName: store.memberName,
     impersonating: Boolean(store.impersonatedBy),
     courierLive: storeCourierLive(store),
     partialCodEnabled: store.partialCodEnabled,

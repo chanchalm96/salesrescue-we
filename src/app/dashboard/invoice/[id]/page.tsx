@@ -23,6 +23,7 @@ async function InvoiceGate({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const store = await getCurrentStore();
   if (!store) redirect("/login");
+  if (store.memberId) redirect("/dashboard");
   const { id } = await params;
   const payment = await findPayment(id);
   if (!payment || payment.storeId !== store.id || payment.status !== "approved") notFound();

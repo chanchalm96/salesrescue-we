@@ -1,6 +1,6 @@
 import { RED_ACTIONS } from "@/lib/cod-decision";
 import { connection } from "next/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner, requireStore } from "@/lib/auth";
 import {
   HttpError,
   boolField,
@@ -32,7 +32,15 @@ export async function GET() {
   try {
     const store = await requireStore();
     const [courierPlan, limits] = await Promise.all([getCourierPlan(store), storePlanLimits(store)]);
-    return json({ ok: true, settings: settingsStore(store), courierPlan, features: limits.features });
+    const settings = settingsStore(store);
+    // A moderator sees what the order pages need (templates, advances), never keys or tokens.
+    if (store.memberId) {
+      settings.smsApiKey = "";
+      settings.courierApiKey = "";
+      settings.telegramBotToken = "";
+      settings.telegramChatId = "";
+    }
+    return json({ ok: true, settings, courierPlan, features: limits.features });
   } catch (error) {
     return toErrorResponse(error);
   }
@@ -41,7 +49,7 @@ export async function GET() {
 export async function PATCH(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const body = await readJson(request);
     const patch: SettingsPatch = {};
 

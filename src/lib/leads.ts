@@ -2,6 +2,7 @@ import "server-only";
 
 import { asNumber, asObject, asText, getSql } from "@/lib/db";
 import { announceNewLead } from "@/lib/push";
+import { autoAssignLead } from "@/lib/team";
 import {
   HOUR_BUCKETS,
   WEEKDAYS,
@@ -85,6 +86,8 @@ export type LeadRecord = {
   courierError: string | null;
   /** Separate visits to checkout with this number (updates within 10 minutes count as one). */
   attemptCount: number;
+  /** The team member this order is given to, if any. */
+  assignedMemberId: string | null;
   /** Earlier orders from the same number at this shop (only filled by the leads list). */
   priorOrders: number;
   createdAt: string;
@@ -160,6 +163,7 @@ export function mapLead(row: Record<string, unknown>): LeadRecord {
     otpVerified: row.otp_verified === true,
     courierError: asText(row.courier_error),
     attemptCount: asNumber(row.attempt_count, 1),
+    assignedMemberId: row.assigned_member_id ? String(row.assigned_member_id) : null,
     priorOrders: asNumber(row.prior_orders, 0),
     createdAt: String(row.created_at ?? ""),
     updatedAt: String(row.updated_at ?? ""),
@@ -177,7 +181,7 @@ const LEAD_RETURNING = `
   id, store_id, source, customer_name, phone_raw, phone_normalized, address, district,
   is_dhaka, product_summary, cart_value, status, risk_score, risk_level, courier_summary,
   cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id, external_status,
-  call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at,
+  call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at, assigned_member_id,
   cart_items, shipping_cost, wc_order_state, wc_order_number, wc_order_error,
   courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_cod, courier_error, track_token, otp_verified,
   courier_charge, supplier_cost
@@ -386,14 +390,26 @@ export async function upsertLead(
       draft.shippingCost ?? 0,
     ],
   );
-  const lead = leadFrom(rows);
+  let lead = leadFrom(rows);
   if (!lead) throw new Error("lead insert failed");
+  if (store.teamAutoAssign && lead.source !== "test") {
+    await autoAssignLead(store.id, lead.id);
+    lead = (await findLead(store.id, lead.id)) ?? lead;
+  }
   announceNewLead(lead);
   return { lead, risk };
 }
 
-function leadFilterSql(): string {
+/**
+ * assignee: a team member's id (their orders), "none" (orders given to nobody) or null (all).
+ * assigneeParam is the $ number it is passed as.
+ */
+function leadFilterSql(assigneeParam: number): string {
+  const a = `$${assigneeParam}`;
   return `store_id = $1
+       AND (${a}::text IS NULL
+         OR (${a} = 'none' AND assigned_member_id IS NULL)
+         OR assigned_member_id::text = ${a})
        AND (($2::text IS NULL AND status <> 'closed') OR status = $2
          OR ($2 = 'delivery_issue' AND courier_status IN ${DELIVERY_ISSUE_IN}))
        AND (
@@ -406,12 +422,17 @@ function leadFilterSql(): string {
 }
 
 /** How many leads in the current status/search sit in each call status, for the filter chips. */
-export async function callStatusCounts(storeId: string, status: string | null, query: string): Promise<Record<string, number>> {
+export async function callStatusCounts(
+  storeId: string,
+  status: string | null,
+  query: string,
+  assignee: string | null = null,
+): Promise<Record<string, number>> {
   const sql = getSql();
   const needle = query.replace(/[%_]/g, "").trim();
   const rows = await sql.query(
-    `SELECT call_status, count(*)::int AS n FROM leads WHERE ${leadFilterSql()} GROUP BY call_status`,
-    [storeId, status, needle || null],
+    `SELECT call_status, count(*)::int AS n FROM leads WHERE ${leadFilterSql(4)} GROUP BY call_status`,
+    [storeId, status, needle || null, assignee],
   );
   const out: Record<string, number> = {};
   for (const raw of Array.isArray(rows) ? rows : []) {
@@ -443,6 +464,7 @@ export async function listLeads(
   status: string | null,
   query: string,
   callStatus: string | null = null,
+  assignee: string | null = null,
 ): Promise<LeadRecord[]> {
   const sql = getSql();
   const needle = query.replace(/[%_]/g, "").trim();
@@ -456,10 +478,10 @@ export async function listLeads(
           AND p.source IS DISTINCT FROM 'test') AS prior_orders
      FROM leads
      WHERE ($4::text IS NULL OR call_status = $4)
-       AND ${leadFilterSql()}
+       AND ${leadFilterSql(5)}
      ORDER BY created_at DESC
      LIMIT 100`,
-    [storeId, status, needle || null, callStatus],
+    [storeId, status, needle || null, callStatus, assignee],
   );
   return (Array.isArray(rows) ? rows : []).map((row) => mapLead(row as Record<string, unknown>));
 }
@@ -544,6 +566,7 @@ export async function updateLeadCall(
   storeId: string,
   id: string,
   input: { callStatus?: CallStatus; callNote?: string | null; callbackAt?: string | null },
+  memberId: string | null = null,
 ): Promise<LeadRecord | null> {
   const sql = getSql();
   // callback_at: set when given; cleared when the call status moves away from "callback".
@@ -552,6 +575,7 @@ export async function updateLeadCall(
      SET call_status = COALESCE($3, call_status),
          call_note = CASE WHEN $4::boolean THEN $5 ELSE call_note END,
          called_at = CASE WHEN $3 IS NOT NULL AND $3 <> 'pending' THEN now() ELSE called_at END,
+         called_by_member_id = CASE WHEN $3 IS NOT NULL AND $3 <> 'pending' THEN $8::uuid ELSE called_by_member_id END,
          callback_at = CASE
            WHEN $6::boolean THEN $7::timestamptz
            WHEN $3 IS NOT NULL AND $3 <> 'callback' THEN NULL
@@ -568,6 +592,7 @@ export async function updateLeadCall(
       input.callNote ?? null,
       input.callbackAt !== undefined,
       input.callbackAt ?? null,
+      memberId,
     ],
   );
   return leadFrom(rows);

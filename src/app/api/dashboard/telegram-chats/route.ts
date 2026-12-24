@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { findTelegramChats } from "@/lib/telegram";
 
@@ -7,7 +7,7 @@ import { findTelegramChats } from "@/lib/telegram";
 export async function POST(request: Request) {
   await connection();
   try {
-    await requireStore();
+    await requireOwner();
     const body = await readJson(request);
     const result = await findTelegramChats(textField(body.token, 200));
     if (!result.ok) throw new HttpError(400, result.error);

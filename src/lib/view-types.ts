@@ -25,6 +25,9 @@ export type SessionStore = {
   /** A courier account (Steadfast) is connected, so leads can be booked from the panel. */
   courierBooking?: string | null;
   access: StoreAccessView;
+  /** "member" when a moderator is logged in: they see only orders and the risk check. */
+  role?: "owner" | "member";
+  memberName?: string | null;
 };
 
 export type StoreAccessView = {
@@ -74,6 +77,8 @@ export type LeadView = {
   calledAt: string | null;
   callbackAt: string | null;
   attemptCount: number;
+  /** The team member this order is given to, if any. */
+  assignedMemberId?: string | null;
   priorOrders: number;
   createdAt: string;
   cartItems?: { productId: number; variationId: number; qty: number; name: string; price: number }[];

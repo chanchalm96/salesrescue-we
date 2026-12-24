@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { normalizeBdPhone } from "@/lib/phone";
 import {
@@ -18,7 +18,7 @@ import {
 export async function GET(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const params = new URL(request.url).searchParams;
     if (params.get("list") === "1") {
       const query = textField(params.get("q"), 60);
@@ -40,7 +40,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const body = await readJson(request);
     const text = typeof body.text === "string" ? body.text : "";
     if (!text.trim()) throw new HttpError(400, "কাস্টমারের তালিকা দিন।");
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   await connection();
   try {
-    const store = await requireStore();
+    const store = await requireOwner();
     const rawPhone = new URL(request.url).searchParams.get("phone");
     if (rawPhone !== null) {
       const phone = normalizeBdPhone(textField(rawPhone, 30));

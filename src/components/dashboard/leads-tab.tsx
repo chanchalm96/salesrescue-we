@@ -52,14 +52,16 @@ function tally(leads: LeadView[]): Record<FilterId, number> {
 
 type LeadListResponse = { leads: LeadView[]; callCounts?: Record<string, number>; dueCallbacks?: number; closedCount?: number };
 
-async function fetchLeadBundle(status: string, query: string, call: string, signal?: AbortSignal) {
+async function fetchLeadBundle(status: string, query: string, call: string, signal?: AbortSignal, assignee = "") {
   const queryText = query.trim();
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (queryText) params.set("q", queryText);
   if (call) params.set("call", call);
+  if (assignee) params.set("assignee", assignee);
   const countParams = new URLSearchParams();
   if (queryText) countParams.set("q", queryText);
+  if (assignee) countParams.set("assignee", assignee);
   const listPromise = api<LeadListResponse>(`/api/dashboard/leads?${params.toString()}`, { signal });
   const countPromise = status || call
     ? api<LeadListResponse>(`/api/dashboard/leads?${countParams.toString()}`, { signal })
@@ -131,7 +133,10 @@ export function LeadsTab({
   onChanged,
   liveTick = 0,
   orderSlug = "",
+  member = false,
 }: {
+  /** A moderator is logged in: no assigning, no deleting. */
+  member?: boolean;
   storeName?: string;
   /** Shown as the page order link bar when the shop sells on a Facebook page. */
   orderSlug?: string;
@@ -176,6 +181,29 @@ export function LeadsTab({
   const [moneyLead, setMoneyLead] = useState<LeadView | null>(null);
   const closeMoney = useCallback(() => setMoneyLead(null), []);
   const [courierTick, setCourierTick] = useState(0);
+  /** "" all orders, "me" a moderator's own, "none" given to nobody, or a member id. */
+  const [assignee, setAssignee] = useState("");
+  const [team, setTeam] = useState<{ id: string; name: string; active?: boolean }[]>([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<{ members?: { id: string; name: string; active?: boolean }[] }>("/api/dashboard/team", { signal: controller.signal })
+      .then((data) => setTeam((data.members ?? []).filter((m) => m.active !== false)))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  async function assignTo(leadId: string, memberId: string) {
+    try {
+      const data = await api<{ lead: LeadView | null }>(`/api/dashboard/leads/${leadId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ assignedMemberId: memberId || null }),
+      });
+      if (data.lead) updateLocal(data.lead);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "কাজটি করা যায়নি।");
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -255,7 +283,7 @@ export function LeadsTab({
     setLoading(true);
     setError("");
     try {
-      const data = await fetchLeadBundle(nextStatus, nextQuery, call);
+      const data = await fetchLeadBundle(nextStatus, nextQuery, call, undefined, assignee);
       setLeads(data.leads);
       setCounts(data.counts);
       setCallCounts(data.callCounts);
@@ -271,7 +299,7 @@ export function LeadsTab({
   useEffect(() => {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      fetchLeadBundle(status, query, call, controller.signal)
+      fetchLeadBundle(status, query, call, controller.signal, assignee)
         .then((data) => {
           setLeads(data.leads);
           setCounts(data.counts);
@@ -291,7 +319,7 @@ export function LeadsTab({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [status, query, call]);
+  }, [status, query, call, assignee]);
 
   // New leads arrived while the panel was open: refresh quietly, unless the owner is
   // in the middle of something, then offer a bar instead of moving the list under them.
@@ -308,7 +336,7 @@ export function LeadsTab({
       setWaiting((value) => value + added);
       return;
     }
-    fetchLeadBundle(status, query, call)
+    fetchLeadBundle(status, query, call, undefined, assignee)
       .then((data) => {
         setLeads(data.leads);
         setCounts(data.counts);
@@ -316,7 +344,7 @@ export function LeadsTab({
         setDueCallbacks(data.dueCallbacks);
       })
       .catch(() => undefined);
-  }, [liveTick, status, query, call, wooLead, courierLead, shipLead, profilePhone, manualOpen, waMenu]);
+  }, [liveTick, status, query, call, assignee, wooLead, courierLead, shipLead, profilePhone, manualOpen, waMenu]);
 
   async function act(id: string, body: Record<string, unknown>) {
     setNotice("");
@@ -443,6 +471,7 @@ export function LeadsTab({
         </button>
       </form>
 
+      {member ? null : (
       <details className="group -mt-1 text-sm">
         <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 font-semibold text-[#94A3B8] hover:text-white">
           <Download className="h-4 w-4" aria-hidden="true" />
@@ -463,6 +492,7 @@ export function LeadsTab({
           {tr("CSV ফাইল নামবে। Google Sheet-এ File → Import দিয়ে খুলুন।", "A CSV file downloads. In Google Sheets, open it with File → Import.")}
         </p>
       </details>
+      )}
 
       {dueCallbacks > 0 && call !== "callback" ? (
         <div className="flex flex-col gap-2 rounded-2xl border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-4 py-3 text-sm text-[#7DD3FC] sm:flex-row sm:items-center sm:justify-between">
@@ -482,6 +512,37 @@ export function LeadsTab({
           >
             {tr("দেখুন", "Show them")}
           </button>
+        </div>
+      ) : null}
+
+      {team.length > 0 ? (
+        <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-1" role="group" aria-label={tr("কার অর্ডার", "Whose orders")}>
+          {(member
+            ? [
+                { id: "", label: tr("সব অর্ডার", "All orders") },
+                { id: "me", label: tr("আমার অর্ডার", "My orders") },
+              ]
+            : [
+                { id: "", label: tr("সবার অর্ডার", "Everyone's") },
+                { id: "none", label: tr("কাউকে দেওয়া হয়নি", "Not given") },
+                ...team.map((m) => ({ id: m.id, label: m.name })),
+              ]
+          ).map((option) => (
+            <button
+              key={option.id || "all"}
+              type="button"
+              aria-pressed={assignee === option.id}
+              className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${
+                assignee === option.id ? "bg-[#10B981]/20 text-[#34D399]" : "border border-white/10 text-[#94A3B8] hover:text-white"
+              }`}
+              onClick={() => {
+                setLoading(true);
+                setAssignee(option.id);
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
         </div>
       ) : null}
 
@@ -899,7 +960,7 @@ export function LeadsTab({
                     {tr("বন্ধ করুন", "Close")}
                   </button>
                 ) : null}
-                {lead.source === "test" ? (
+                {lead.source === "test" && !member ? (
                   <button
                     type="button"
                     className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 text-sm font-semibold text-[#FCA5A5] disabled:opacity-50"
@@ -951,6 +1012,31 @@ export function LeadsTab({
                     </button>
                   </div>
                 </div>
+              ) : null}
+              {team.length > 0 ? (
+                member ? (
+                  lead.assignedMemberId ? (
+                    <p className="text-xs text-[#94A3B8]">
+                      {tr("দায়িত্বে", "With")}: <span className="font-semibold text-white">{team.find((m) => m.id === lead.assignedMemberId)?.name ?? "—"}</span>
+                    </p>
+                  ) : null
+                ) : (
+                  <label className="flex items-center gap-2 text-xs text-[#94A3B8]">
+                    {tr("দায়িত্বে", "Given to")}
+                    <select
+                      className="min-h-9 rounded-full border border-white/10 bg-white/5 px-3 text-xs font-semibold text-white"
+                      value={lead.assignedMemberId ?? ""}
+                      onChange={(event) => void assignTo(lead.id, event.target.value)}
+                    >
+                      <option value="">{tr("কেউ না", "Nobody")}</option>
+                      {team.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )
               ) : null}
               <CallBox lead={lead} onSaved={updateLocal} />
             </li>
