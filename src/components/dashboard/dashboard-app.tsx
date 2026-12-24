@@ -77,7 +77,9 @@ export function DashboardApp({
 }) {
   const { locale, t, count: formatBadge, message } = useI18n();
   const isMember = store.role === "member";
-  const visibleTabs = isMember ? tabMeta.filter((item) => MEMBER_TABS.includes(item.id)) : tabMeta;
+  // A shop with a website keeps stock on its website (synced in the background), so no stock tab.
+  const hasWebsite = (store.platforms?.length ? store.platforms : [store.platform]).some((p) => p === "woocommerce" || p === "shopify" || p === "custom");
+  const visibleTabs = isMember ? tabMeta.filter((item) => MEMBER_TABS.includes(item.id)) : tabMeta.filter((item) => item.id !== "stock" || !hasWebsite);
   const [tab, setTab] = useState<TabId>(() =>
     visibleTabs.some((item) => item.id === initialTab) ? (initialTab as TabId) : isMember ? "leads" : "overview",
   );
@@ -371,7 +373,7 @@ export function DashboardApp({
           ) : null}
           <AppPromo />
           <AnnouncementBar />
-          {!isMember && tab !== "stock" ? <StockSyncBanner /> : null}
+          {!isMember && tab !== "connections" ? <StockSyncBanner /> : null}
           {tab !== "billing" && !isMember && store.access ? <AccessBanner access={store.access} onBilling={() => openTab("billing")} home={tab === "overview"} /> : null}
           {tab === "overview" ? (
             <OverviewTab
@@ -423,6 +425,7 @@ export function DashboardApp({
       <MobileNav
         tab={tab}
         member={isMember}
+        hideStock={hasWebsite}
         leadsCount={overview ? incomplete : 0}
         riskCount={overview ? highRisk : 0}
         onSelect={openTab}
@@ -523,12 +526,14 @@ function HeaderAction({
 function MobileNav({
   tab,
   member,
+  hideStock,
   leadsCount,
   riskCount,
   onSelect,
 }: {
   tab: TabId;
   member: boolean;
+  hideStock: boolean;
   leadsCount: number;
   riskCount: number;
   onSelect: (tab: TabId) => void;
@@ -542,7 +547,7 @@ function MobileNav({
     { id: "campaigns", label: tr("ক্যাম্পেইন", "Campaigns"), icon: Megaphone, badge: 0 },
   ];
   const primaryShown = member ? primary.filter((item) => MEMBER_TABS.includes(item.id)) : primary;
-  const more: TabId[] = member ? [] : ["money", "stock", "connections", "team", "settings", "billing"];
+  const more: TabId[] = member ? [] : ["money", ...(hideStock ? [] : (["stock"] as TabId[])), "connections", "team", "settings", "billing"];
   const inMore = more.includes(tab);
 
   useEffect(() => {

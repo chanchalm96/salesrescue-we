@@ -36,10 +36,6 @@ type SyncView = {
 };
 type SyncPayload = { website: boolean; platforms: string[]; apiKey: string; sync: SyncView };
 
-/**
- * A shop with a website keeps its website's stock as the one stock (synced); a shop that sells only
- * through its Facebook page or order link keeps stock here directly.
- */
 /** One-time OK for shops that may have been fixing website stock by hand. Also shown above the panel. */
 export function StockSyncAsk({ onDone }: { onDone: (sync: SyncView) => void }) {
   const { tr, message } = useI18n();
@@ -74,34 +70,36 @@ export function StockSyncAsk({ onDone }: { onDone: (sync: SyncView) => void }) {
   );
 }
 
+/**
+ * Stock for shops that sell only through a Facebook page, order link or landing page. Shops with a
+ * website don't see this tab: their website's stock is the one stock and syncs in the background.
+ */
 export function StockTab() {
-  const { tr, message } = useI18n();
-  const [site, setSite] = useState<SyncPayload | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    api<SyncPayload>("/api/dashboard/stock-sync", { signal: controller.signal })
-      .then(setSite)
-      .catch((caught: unknown) => {
-        if (!controller.signal.aborted) setError(message(caught instanceof Error ? caught.message : "ডেটা লোড করা যায়নি।"));
-      });
-    return () => controller.abort();
-  }, [message]);
-  if (!site) return <div className={`${panel} p-5 text-sm text-[#94A3B8]`}>{error || tr("লোড হচ্ছে…", "Loading…")}</div>;
-  return site.website ? <SiteStock initial={site} /> : <DirectStock />;
+  return <DirectStock />;
 }
 
 const codeBox = "overflow-x-auto rounded-xl border border-white/10 bg-black/40 p-3 font-mono text-[12px] leading-5 text-[#A7F3D0]";
 
+/** In the connection hub: the sync status, Shopify connection and the custom-site guide. */
+export function SiteStockConnect() {
+  const [site, setSite] = useState<SyncPayload | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    api<SyncPayload>("/api/dashboard/stock-sync", { signal: controller.signal })
+      .then(setSite)
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+  if (!site?.website) return null;
+  return <SiteStock initial={site} />;
+}
+
 function SiteStock({ initial }: { initial: SyncPayload }) {
-  const { tr, count, message, locale } = useI18n();
-  const when = (iso: string) =>
-    new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  const { tr, message } = useI18n();
   const [sync, setSync] = useState(initial.sync);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [low, setLow] = useState(String(initial.sync.lowAlert));
   const [shop, setShop] = useState({ domain: "", token: "", clientId: "", clientSecret: "" });
   const [useClient, setUseClient] = useState(false);
   const has = (p: string) => initial.platforms.includes(p);
@@ -123,7 +121,6 @@ function SiteStock({ initial }: { initial: SyncPayload }) {
     }
   }
 
-  const lowItems = sync.products.filter((p) => p.low);
   const base = typeof window === "undefined" ? "https://salesrescue.com" : window.location.origin;
 
   return (
@@ -138,23 +135,13 @@ function SiteStock({ initial }: { initial: SyncPayload }) {
           {notice}
         </p>
       ) : null}
-      {sync.enabled && lowItems.length ? (
-        <p className="flex items-start gap-2 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 py-3 text-sm text-[#FCD34D]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          {tr(
-            `স্টক কম: ${lowItems.slice(0, 8).map((p) => p.name).join(", ")}${lowItems.length > 8 ? ` আরো ${count(lowItems.length - 8)}টা` : ""}।`,
-            `Low stock: ${lowItems.slice(0, 8).map((p) => p.name).join(", ")}${lowItems.length > 8 ? ` and ${lowItems.length - 8} more` : ""}.`,
-          )}
-        </p>
-      ) : null}
-
       <section className={`${panel} grid gap-4 p-5`}>
         <div>
           <h2 className="text-base font-semibold text-white">{tr("সাইটের স্টকের সাথে সিঙ্ক", "Sync with your website's stock")}</h2>
           <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
             {tr(
-              "আপনার সাইটের স্টকই আসল হিসাব। সাইটের অর্ডারে সাইট নিজেই স্টক কমায়। চালু করলে Facebook, Messenger, WhatsApp বা হাতে লেখা অর্ডারের পার্সেল বুক হলে সাইটের স্টকও কমবে, আর ফেরত এলে আবার বাড়বে। এতে সাইটে ভুল করে শেষ হওয়া পণ্য বিক্রি হবে না।",
-              "Your website's stock is the one stock. Website orders are taken out by the website itself. When on, orders from Facebook, Messenger, WhatsApp or typed in also take stock out of your website once the parcel is booked, and put it back if it's returned, so the website never sells what you no longer have.",
+              "আপনার সাইটের স্টকই আসল হিসাব। Facebook, Messenger, WhatsApp বা হাতে লেখা অর্ডারের পার্সেল বুক হলে সাইটের স্টক নিজে থেকেই কমে, আর ফেরত এলে বাড়ে। স্টক দেখবেন আপনার সাইটেই।",
+              "Your website's stock is the one stock. When an order from Facebook, Messenger, WhatsApp or typed in is booked, your website's stock goes down by itself, and back up if it's returned. You see stock on your website.",
             )}
           </p>
         </div>
@@ -170,21 +157,6 @@ function SiteStock({ initial }: { initial: SyncPayload }) {
             {tr("নিচের ধাপ অনুযায়ী সাইট যুক্ত করলেই স্টক নিজে থেকে মিলতে শুরু করবে।", "Connect your website with the steps below and stock starts staying in step by itself.")}
           </p>
         )}
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void post({ lowAlert: low }, tr("রাখা হয়েছে।", "Saved."));
-          }}
-        >
-          <label className="grid gap-1 text-xs text-[#94A3B8]">
-            {tr("কতটায় নামলে সতর্ক করবে", "Warn when stock falls to")}
-            <input className={`${darkField} w-28`} inputMode="numeric" value={low} onChange={(event) => setLow(event.target.value)} />
-          </label>
-          <button type="submit" className={quietBtn} disabled={busy}>
-            {tr("রাখুন", "Save")}
-          </button>
-        </form>
       </section>
 
       {has("woocommerce") ? (
@@ -282,72 +254,21 @@ function SiteStock({ initial }: { initial: SyncPayload }) {
         </section>
       ) : null}
 
-      <section className={`${panel} grid gap-3 p-5`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-white">{tr("সাইটের পণ্য", "Website products")}</h3>
-          <span className="text-xs text-[#94A3B8]">
-            {sync.catalogAt ? tr(`শেষ হালনাগাদ: ${when(sync.catalogAt)}`, `Last updated: ${when(sync.catalogAt)}`) : tr("এখনো তালিকা আসেনি", "No list yet")}
-            {sync.pending ? tr(` · ${count(sync.pending)}টা বদল বাকি`, ` · ${sync.pending} changes waiting`) : ""}
-          </span>
+      {sync.failed.length ? (
+        <div className="grid gap-2 rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 p-3 text-sm text-[#FCA5A5]">
+          {tr("কিছু পণ্যের স্টক সাইটে বদলানো যায়নি:", "Some products' stock couldn't be changed on the website:")}
+          {sync.failed.slice(0, 5).map((f, i) => (
+            <span key={i}>
+              {f.name}: {f.error}
+            </span>
+          ))}
+          <div>
+            <button type="button" className={quietBtn} disabled={busy} onClick={() => void post({ retry: true }, tr("আবার চেষ্টা হবে।", "Will try again."))}>
+              {tr("আবার চেষ্টা করুন", "Try again")}
+            </button>
+          </div>
         </div>
-        {sync.failed.length ? (
-          <div className="grid gap-2 rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 p-3 text-sm text-[#FCA5A5]">
-            {sync.failed.slice(0, 5).map((f, i) => (
-              <span key={i}>
-                {f.name}: {f.error}
-              </span>
-            ))}
-            <div>
-              <button type="button" className={quietBtn} disabled={busy} onClick={() => void post({ retry: true }, tr("আবার চেষ্টা হবে।", "Will try again."))}>
-                {tr("আবার চেষ্টা করুন", "Try again")}
-              </button>
-            </div>
-          </div>
-        ) : null}
-        {sync.unmatched.length ? (
-          <div className="rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-3 text-sm text-[#FCD34D]">
-            {tr("এই অর্ডারগুলোর পণ্য সাইটের কোনো পণ্যের সাথে মেলেনি, তাই স্টক বদলায়নি: ", "These orders' products didn't match any website product, so stock wasn't changed: ")}
-            {sync.unmatched.slice(0, 5).map((u) => u.names).join(" · ")}
-            <span className="mt-1 block text-xs text-[#94A3B8]">{tr("অর্ডারে পণ্যের নাম সাইটের নামের মতো লিখলে মিলবে।", "Write product names in orders the way the website names them.")}</span>
-          </div>
-        ) : null}
-        {sync.products.length === 0 ? (
-          <p className="text-sm text-[#94A3B8]">
-            {tr("সাইট যুক্ত হলে এখানে সাইটের পণ্য আর স্টক দেখাবে।", "Once your website is connected, its products and stock show here.")}
-          </p>
-        ) : (
-          <div className="max-h-[420px] overflow-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-[#94A3B8]">
-                  <th className="py-2 pr-3 font-semibold">{tr("পণ্য", "Product")}</th>
-                  <th className="py-2 pl-2 text-right font-semibold">{tr("স্টক", "Stock")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sync.products.map((p) => (
-                  <tr key={p.id} className="border-t border-white/[0.06] text-white">
-                    <td className="py-2 pr-3">
-                      {p.name}
-                      {p.sku ? <span className="ml-2 text-xs text-[#94A3B8]">{p.sku}</span> : null}
-                    </td>
-                    <td className={`py-2 pl-2 text-right font-numeric font-semibold ${p.low ? "text-[#FCD34D]" : "text-[#34D399]"}`}>{p.stock === null ? "—" : count(p.stock)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {sync.recent.length ? (
-          <p className="text-xs leading-5 text-[#94A3B8]">
-            {tr("সাম্প্রতিক বদল: ", "Recent changes: ")}
-            {sync.recent
-              .slice(0, 5)
-              .map((r) => `${r.name} ${r.qty > 0 ? "+" : ""}${count(r.qty)}`)
-              .join(" · ")}
-          </p>
-        ) : null}
-      </section>
+      ) : null}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { SiteStockConnect } from "@/components/dashboard/stock-tab";
 import { CourierCard } from "@/components/dashboard/courier-card";
 import { MessengerCard } from "@/components/dashboard/messenger-card";
 import { WhatsappCard } from "@/components/dashboard/whatsapp-card";
@@ -270,6 +271,7 @@ export function ConnectionsTab({
         error={prefError ? message(prefError) : ""}
         onChange={(next) => void savePlatforms(next)}
       />
+      <SiteStockConnect key={platforms.join(",")} />
       <section className={`${panel} p-5 ring-1 ring-[#10B981]/45 sm:p-6`}>
         <p className="font-numeric text-xs font-semibold tracking-wide text-[#34D399]">{copy.testTitle}</p>
         <h2 className="mt-1 text-lg font-semibold text-white">{copy.testAction}</h2>
