@@ -215,30 +215,51 @@ function productWords(rest: string): string {
   return words.join(" ");
 }
 
-/** An unlabelled product with a quantity: "1 ta panjabi", "২টা থ্রি-পিস", "panjabi 2 pcs", "ekta watch". */
+/** Joins two products on one line: "2ta saree + 1ta orna", "panjabi 2 pcs ar pajama 1 pcs". */
+const ITEM_SPLIT = /\s*(?:\+|&|,|;|\/|\band\b|\bar\b|\bebong\b|\bsathe\b|(?<![\p{L}\p{M}])(?:আর|এবং|সাথে)(?![\p{L}\p{M}]))\s*/iu;
+
+/**
+ * Unlabelled products with a quantity: "1 ta panjabi", "২টা থ্রি-পিস", "panjabi 2 pcs", "ekta watch".
+ * Every one in the message is kept ("2ta saree + 1ta orna" → "saree × 2, orna × 1").
+ */
 function unlabelledProduct(lines: string[]): string | null {
   const numberWord = Object.keys(NUMBER_WORDS).sort((a, b) => b.length - a.length).join("|");
   const qtyFirst = new RegExp(`(?:^|[\\s,(])((?:[0-9০-৯]{1,2})|${numberWord})\\s*${UNIT}(?![\\p{L}\\p{M}])\\s+(.+)`, "iu");
   const qtyLast = new RegExp(`([\\p{L}\\p{M}][\\p{L}\\p{M}\\s\\-]{1,40}?)\\s+([0-9০-৯]{1,2})\\s*${UNIT}(?![\\p{L}\\p{M}])`, "iu");
+  const items: string[] = [];
+  const seen = new Set<string>();
+  const add = (name: string, qty: number) => {
+    const key = name.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    items.push(`${name} × ${qty}`);
+  };
   for (const line of lines) {
     if (phoneCandidates(line).length && digitsOnly(line).length >= 10 && line.replace(/[^\p{L}]/gu, "").length < 6) continue;
     if (labelled(line, [...LABELS.name, ...LABELS.address, ...LABELS.phone, ...LABELS.price])) continue;
     if (ADDRESS_WORDS.test(line)) continue;
-    const first = line.match(qtyFirst);
-    if (first) {
-      const qty = toNumber(first[1]);
-      const name = productWords(first[2]);
-      if (qty && qty <= 50 && name.length >= 2 && findDistrict(name) === null) return `${name} × ${qty}`;
+    for (const part of line.split(ITEM_SPLIT)) {
+      if (!part) continue;
+      const first = part.match(qtyFirst);
+      if (first) {
+        const qty = toNumber(first[1]);
+        const name = productWords(first[2]);
+        if (qty && qty <= 50 && name.length >= 2 && findDistrict(name) === null) {
+          add(name, qty);
+          continue;
+        }
+      }
+      const last = part.match(qtyLast);
+      if (last) {
+        const qty = toNumber(last[2]);
+        const words = last[1].trim().split(/\s+/).filter((word) => !PRODUCT_STOP.test(word)).slice(-4);
+        const name = words.join(" ");
+        if (qty && qty <= 50 && name.length >= 2 && findDistrict(name) === null && !CHAT_WORDS.test(name)) add(name, qty);
+      }
     }
-    const last = line.match(qtyLast);
-    if (last) {
-      const qty = toNumber(last[2]);
-      const words = last[1].trim().split(/\s+/).filter((word) => !PRODUCT_STOP.test(word)).slice(-4);
-      const name = words.join(" ");
-      if (qty && qty <= 50 && name.length >= 2 && findDistrict(name) === null && !CHAT_WORDS.test(name)) return `${name} × ${qty}`;
-    }
+    if (items.length >= 8) break;
   }
-  return null;
+  return items.length ? items.join(", ") : null;
 }
 
 export function parseCustomerMessage(text: string): ParsedMessage {

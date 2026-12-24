@@ -110,6 +110,25 @@ function findDistrict(text: string): string | null {
   return null;
 }
 
+/**
+ * Inside Dhaka or not, read from what the buyer wrote (district, city, address).
+ * Nothing recognisable → inside Dhaka, as before (the cheaper delivery charge is the safe guess for the buyer).
+ */
+/** The district (English name, as in DISTRICTS) the text names, or "Dhaka" for a Dhaka area; null if none. */
+export function districtFromText(text: string): string | null {
+  return findDistrict(text);
+}
+
+/** Every spelling we know for a district (English name first). */
+export function districtSpellings(name: string): string[] {
+  return DISTRICTS.find((names) => names[0] === name) ?? [name];
+}
+
+export function dhakaFromText(...parts: (string | null | undefined)[]): boolean {
+  const district = findDistrict(parts.filter(Boolean).join(", "));
+  return district === null || district === "Dhaka";
+}
+
 function parsePrice(value: string): number | null {
   const digits = digitsOnly(value.replace(/[,،]/g, ""));
   if (!digits || digits.length > 7) return null;
@@ -167,6 +186,83 @@ function addressPart(line: string): string {
   return after && findDistrict(after) !== null ? after : line;
 }
 
+const NUMBER_WORDS: Record<string, number> = {
+  ek: 1, dui: 2, du: 2, tin: 3, char: 4, pach: 5, panch: 5, chhoy: 6, choy: 6,
+  এক: 1, দুই: 2, দু: 2, তিন: 3, চার: 4, পাঁচ: 5, পাচ: 5, ছয়: 6,
+};
+const UNIT = "(?:ta|ti|tা|pcs?|piece?s?|pis|pice|khana|set|জোড়া|jora|টা|টি|খানা|পিস|সেট)";
+/** Words that end the product name: "1 ta panjabi lagbe" → "panjabi". */
+const PRODUCT_STOP =
+  /^(lagbe|chai|chae|dibo|diben|nibo|nebo|din|den|dao|dau|koto|dam|price|order|please|plz|pls|vai|bhai|apu|ache|hobe|pathan|pathiye|send|ar|r|and|ebong|o|er|ki|na|ta|লাগবে|চাই|দিবেন|দিন|নিব|নেব|পাঠান|পাঠিয়ে|অর্ডার|ভাই|আপু|আছে|হবে|কত|দাম|আর|এবং|ও|এর|কি|না|প্লিজ)$/iu;
+
+/** Address lines also have numbers ("বাসা ১২, রোড ৫"): never read a product from them. */
+const ADDRESS_WORDS = /\b(road|rd|house|flat|sector|block|lane|holding|village|vill|para|bazar|union|thana|upazila|post)\b|রোড|বাসা|বাড়ি|ফ্ল্যাট|সেক্টর|ব্লক|লেন|গলি|নং|হোল্ডিং|গ্রাম|পাড়া|বাজার|ইউনিয়ন|থানা|উপজেলা|পোস্ট/iu;
+
+function toNumber(value: string): number | null {
+  const digits = digitsOnly(value);
+  if (digits) return Number(digits) || null;
+  return NUMBER_WORDS[value.toLowerCase()] ?? null;
+}
+
+/** The first few words after a quantity, stopping at chat words, numbers or punctuation. */
+function productWords(rest: string): string {
+  const words: string[] = [];
+  for (const raw of rest.split(/\s+/)) {
+    const word = raw.replace(/[,.;:!?।]+$/u, "");
+    if (!word || /[0-9০-৯]/.test(word) || PRODUCT_STOP.test(word)) break;
+    words.push(word);
+    if (raw !== word || words.length >= 4) break;
+  }
+  return words.join(" ");
+}
+
+/** Joins two products on one line: "2ta saree + 1ta orna", "panjabi 2 pcs ar pajama 1 pcs". */
+const ITEM_SPLIT = /\s*(?:\+|&|,|;|\/|\band\b|\bar\b|\bebong\b|\bsathe\b|(?<![\p{L}\p{M}])(?:আর|এবং|সাথে)(?![\p{L}\p{M}]))\s*/iu;
+
+/**
+ * Unlabelled products with a quantity: "1 ta panjabi", "২টা থ্রি-পিস", "panjabi 2 pcs", "ekta watch".
+ * Every one in the message is kept ("2ta saree + 1ta orna" → "saree × 2, orna × 1").
+ */
+function unlabelledProduct(lines: string[]): string | null {
+  const numberWord = Object.keys(NUMBER_WORDS).sort((a, b) => b.length - a.length).join("|");
+  const qtyFirst = new RegExp(`(?:^|[\\s,(])((?:[0-9০-৯]{1,2})|${numberWord})\\s*${UNIT}(?![\\p{L}\\p{M}])\\s+(.+)`, "iu");
+  const qtyLast = new RegExp(`([\\p{L}\\p{M}][\\p{L}\\p{M}\\s\\-]{1,40}?)\\s+([0-9০-৯]{1,2})\\s*${UNIT}(?![\\p{L}\\p{M}])`, "iu");
+  const items: string[] = [];
+  const seen = new Set<string>();
+  const add = (name: string, qty: number) => {
+    const key = name.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    items.push(`${name} × ${qty}`);
+  };
+  for (const line of lines) {
+    if (phoneCandidates(line).length && digitsOnly(line).length >= 10 && line.replace(/[^\p{L}]/gu, "").length < 6) continue;
+    if (labelled(line, [...LABELS.name, ...LABELS.address, ...LABELS.phone, ...LABELS.price])) continue;
+    if (ADDRESS_WORDS.test(line)) continue;
+    for (const part of line.split(ITEM_SPLIT)) {
+      if (!part) continue;
+      const first = part.match(qtyFirst);
+      if (first) {
+        const qty = toNumber(first[1]);
+        const name = productWords(first[2]);
+        if (qty && qty <= 50 && name.length >= 2 && findDistrict(name) === null) {
+          add(name, qty);
+          continue;
+        }
+      }
+      const last = part.match(qtyLast);
+      if (last) {
+        const qty = toNumber(last[2]);
+        const words = last[1].trim().split(/\s+/).filter((word) => !PRODUCT_STOP.test(word)).slice(-4);
+        const name = words.join(" ");
+        if (qty && qty <= 50 && name.length >= 2 && findDistrict(name) === null && !CHAT_WORDS.test(name)) add(name, qty);
+      }
+    }
+    if (items.length >= 8) break;
+  }
+  return items.length ? items.join(", ") : null;
+}
+
 export function parseCustomerMessage(text: string): ParsedMessage {
   const source = (text || "").slice(0, 4000);
   const lines = source
@@ -198,6 +294,7 @@ export function parseCustomerMessage(text: string): ParsedMessage {
       if (value) price = parsePrice(value);
     }
   }
+  if (!product) product = unlabelledProduct(lines)?.slice(0, 200) ?? null;
   if (price === null) {
     const money = source.match(/(?:৳|tk\.?|taka|টাকা)\s*([0-9০-৯][0-9০-৯,]*)|([0-9০-৯][0-9০-৯,]*)\s*(?:৳|tk\.?|taka|টাকা|\/-)/iu);
     if (money) price = parsePrice(money[1] || money[2] || "");
