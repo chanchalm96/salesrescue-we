@@ -23,3 +23,16 @@ export function CourierLogo({ id, label, size = 32 }: { id: string; label: strin
     </span>
   );
 }
+
+type Countable = { total?: number | null; ratioOnly?: boolean };
+
+/** Couriers that have parcels for this number first (most parcels on top), empty ones after. */
+export function byParcels<T extends Countable>(entries: [string, T][]): [string, T][] {
+  const weight = (stat: T) => (stat.ratioOnly ? 0.5 : stat.total ?? 0);
+  return [...entries].sort(([, a], [, b]) => weight(b) - weight(a));
+}
+
+/** True when the courier has no parcels for this number. */
+export function isEmptyCourier(stat: Countable): boolean {
+  return !stat.ratioOnly && !(stat.total ?? 0);
+}

@@ -52,7 +52,10 @@ export function toneOf(ratio: number | null | undefined): string {
 export function CourierBreakdown({ data, emptyHint }: { data: CourierSummary; emptyHint: string }) {
   const entries = Object.entries(data.providerBreakdown ?? {})
     .filter(([key]) => key !== "store")
-    .sort(([a], [b]) => {
+    .sort(([a, sa], [b, sb]) => {
+      const wa = sa.ratioOnly ? 0.5 : sa.total ?? 0;
+      const wb = sb.ratioOnly ? 0.5 : sb.total ?? 0;
+      if (wa !== wb) return wb - wa;
       const ia = COURIER_ORDER.indexOf(a.toLowerCase());
       const ib = COURIER_ORDER.indexOf(b.toLowerCase());
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);

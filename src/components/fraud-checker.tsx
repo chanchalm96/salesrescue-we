@@ -1,5 +1,5 @@
 "use client";
-import { CourierLogo } from "@/components/courier-logo";
+import { byParcels, CourierLogo, isEmptyCourier } from "@/components/courier-logo";
 
 import { api } from "@/lib/api-client";
 import type { CourierSummary, FraudReport } from "@/lib/courier";
@@ -91,7 +91,7 @@ export function FraudChecker() {
   }
 
   const tone = result ? ratioTone(result.summary, t) : null;
-  const breakdown = result ? Object.entries(result.summary.providerBreakdown) : [];
+  const breakdown = result ? byParcels(Object.entries(result.summary.providerBreakdown)) : [];
 
   return (
     <div className="grid gap-4">
@@ -149,8 +149,8 @@ export function FraudChecker() {
           {breakdown.length > 0 ? (
             <ul className="grid gap-2 sm:grid-cols-2">
               {breakdown.map(([key, stat]) => (
-                <li key={key} className="rounded-2xl border border-white/10 bg-[#041510] px-3 py-3">
-                  <div className="flex items-baseline justify-between gap-2">
+                <li key={key} className={`rounded-2xl border border-white/10 bg-[#041510] px-3 py-3 ${isEmptyCourier(stat) ? "opacity-50" : ""}`}>
+                  <div className="flex items-center justify-between gap-2">
                     <p className="flex items-center gap-2.5 text-sm font-semibold text-white">
                       <CourierLogo id={key} label={stat.name?.trim() || key} />
                       {stat.name?.trim() || key}
