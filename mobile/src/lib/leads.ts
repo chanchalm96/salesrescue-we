@@ -106,6 +106,7 @@ export const SOURCE_LABEL = labels({
   manual: ["ম্যানুয়াল", "Manual"],
   paste: ["মেসেজ থেকে", "From message"],
   messenger: ["Messenger", "Messenger"],
+  whatsapp: ["WhatsApp", "WhatsApp"],
   woocommerce: ["WooCommerce", "WooCommerce"],
   shopify: ["Shopify", "Shopify"],
   snippet: ["ওয়েবসাইট", "Website"],
