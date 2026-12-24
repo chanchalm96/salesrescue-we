@@ -43,6 +43,17 @@ export const HOMEPAGE_PLANS: Array<
   PlanSummary & { key: string; nameBn: string; nameEn: string; price: number; taglineBn: string; taglineEn: string; popular?: boolean; extraBn?: string; extraEn?: string }
 > = [
   {
+    key: "mini",
+    nameBn: "মিনি",
+    nameEn: "Mini",
+    price: 490,
+    taglineBn: "দিনে ১০টার কম অর্ডারের দোকানের জন্য",
+    taglineEn: "For shops with under 10 orders a day",
+    leadLimit: 300,
+    courierChecksDay: 20,
+    features: ["followup"],
+  },
+  {
     key: "starter",
     nameBn: "স্টার্টার",
     nameEn: "Starter",

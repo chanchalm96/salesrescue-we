@@ -58,7 +58,7 @@ export function Pricing() {
           </div>
         </div>
 
-        <div className="mt-8 grid items-stretch gap-6 lg:grid-cols-3">
+        <div className="mt-8 grid items-stretch gap-6 md:grid-cols-2 xl:grid-cols-4">
           {HOMEPAGE_PLANS.map((plan) => (
             <article
               key={plan.key}

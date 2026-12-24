@@ -648,3 +648,8 @@ CREATE TABLE IF NOT EXISTS place_names (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (name_key, district, thana_key)
 );
+
+-- Mini plan: a cheap entry plan for shops with under 10 orders a day. Created once (by name).
+INSERT INTO plans (name, price_monthly, description, sort_order, is_active, is_popular, lead_limit, courier_checks_day, features)
+SELECT 'মিনি', 490, 'দিনে ১০টার কম অর্ডারের দোকানের জন্য', 0, true, false, 300, 20, ARRAY['followup']
+WHERE NOT EXISTS (SELECT 1 FROM plans WHERE name = 'মিনি');
