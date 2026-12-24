@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button, Card, IconTile } from "@/components/ui";
+import { CourierBreakdown, toneOf, type CourierSummary } from "@/components/courier-breakdown";
 import { useSession } from "@/lib/session";
 import { api, errorText } from "@/lib/api";
 import { bn, prettyPhone, taka } from "@/lib/format";
@@ -17,7 +18,7 @@ type RiskAnswer = {
     fullPrepay?: boolean;
     duplicateWarning: boolean;
     blacklisted: boolean;
-    courier: { successRatio: number | null; totalOrders: number; deliveredOrders: number; cancelledOrders: number; label?: string };
+    courier: CourierSummary & { successRatio: number | null; totalOrders: number; deliveredOrders: number; cancelledOrders: number; label?: string };
   };
 };
 
@@ -54,8 +55,8 @@ export default function CheckScreen() {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>{tr("নম্বর চেক", "Check a number")}</Text>
-        <Text style={styles.sub}>{tr("Steadfast, Pathao, RedX সহ সব কুরিয়ারে এই নম্বরের ডেলিভারি রেকর্ড দেখুন।", "See this number's delivery record across Steadfast, Pathao, RedX and other couriers.")}</Text>
+        <Text style={styles.title}>{tr("ঝুঁকি চেক", "Fraud check")}</Text>
+        <Text style={styles.sub}>{tr("ফেক অর্ডার ধরুন: কাস্টমারের নম্বর দিন, Steadfast, Pathao, RedX সহ সব কুরিয়ারে তার ডেলিভারি রেকর্ড আর ফ্রড রিপোর্ট দেখুন।", "Catch fake orders: enter the customer's number to see their delivery record and fraud reports across Steadfast, Pathao, RedX and more.")}</Text>
         <Card style={{ gap: 12 }}>
           <TextInput
             value={phone}
@@ -66,7 +67,7 @@ export default function CheckScreen() {
             style={styles.input}
             onSubmitEditing={check}
           />
-          <Button label={tr("চেক করুন", "Check")} icon="search" onPress={check} loading={busy} disabled={phone.replace(/\D/g, "").length < 11} />
+          <Button label={tr("ঝুঁকি চেক করুন", "Check risk")} icon="shield-checkmark" onPress={check} loading={busy} disabled={phone.replace(/\D/g, "").length < 11} />
           {error ? <Text style={{ color: colors.red }}>{error}</Text> : null}
         </Card>
 
@@ -80,6 +81,11 @@ export default function CheckScreen() {
               </View>
             </View>
             <Text style={styles.phone}>{prettyPhone(answer?.phone)}</Text>
+            {risk.courier.successRatio !== null ? (
+              <View style={styles.track}>
+                <View style={{ width: `${Math.max(0, Math.min(100, risk.courier.successRatio))}%`, height: "100%", backgroundColor: toneOf(risk.courier.successRatio), borderRadius: 4 }} />
+              </View>
+            ) : null}
             <View style={styles.stats}>
               <Stat label={tr("রেশিও", "Ratio")} value={risk.courier.successRatio === null ? "—" : `${bn(Math.round(risk.courier.successRatio))}%`} />
               <Stat label={tr("মোট", "Total")} value={bn(risk.courier.totalOrders)} />
@@ -90,7 +96,17 @@ export default function CheckScreen() {
               <Text style={styles.sub}>{tr("এই নম্বরের কোনো কুরিয়ার রেকর্ড পাওয়া যায়নি (নতুন কাস্টমার হতে পারে)।", "No courier record for this number (could be a new customer).")}</Text>
             ) : null}
             {risk.duplicateWarning ? <Text style={{ color: colors.amber, fontWeight: "600" }}>{tr("এই নম্বর থেকে সম্প্রতি আরেকটা অর্ডার এসেছে।", "Another order came from this number recently.")}</Text> : null}
+            {risk.courier.source === "store_history" ? (
+              <Text style={styles.sub}>{tr("এই হিসাব আপনার দোকানের নিজের অর্ডার থেকে।", "This is from your own shop's orders.")}</Text>
+            ) : null}
           </Card>
+        ) : null}
+
+        {risk ? (
+          <CourierBreakdown
+            data={risk.courier}
+            emptyHint={tr("কুরিয়ার অনুযায়ী আলাদা হিসাব পাওয়া যায়নি।", "No per-courier record found.")}
+          />
         ) : null}
       </ScrollView>
     </SafeAreaView>
@@ -113,6 +129,7 @@ const styles = themed(() =>
   input: { height: 56, borderRadius: 14, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, fontSize: 20, letterSpacing: 1, color: colors.text, backgroundColor: colors.card },
   verdict: { fontSize: 18, fontWeight: "800" },
   phone: { fontSize: 16, fontWeight: "700", color: colors.text },
+  track: { height: 8, borderRadius: 4, backgroundColor: colors.divider, overflow: "hidden" },
   stats: { flexDirection: "row", backgroundColor: colors.soft, borderRadius: 14, paddingVertical: 12 },
   }),
 );
