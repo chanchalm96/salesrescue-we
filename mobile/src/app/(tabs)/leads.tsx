@@ -95,8 +95,14 @@ export default function LeadsScreen() {
   const [busyId, setBusyId] = useState("");
   const requestId = useRef(0);
   const member = isMember(useSession().store);
-  /** A moderator can show only the orders the owner gave them. */
-  const [mine, setMine] = useState(false);
+  /** "" all, "me" a moderator's own, "none" given to nobody, or a moderator's id (owner). */
+  const [assignee, setAssignee] = useState("");
+  const [team, setTeam] = useState<{ id: string; name: string; active?: boolean }[]>([]);
+  useEffect(() => {
+    void api<{ members?: { id: string; name: string; active?: boolean }[] }>("/api/dashboard/team")
+      .then((d) => setTeam((d.members ?? []).filter((m) => m.active !== false)))
+      .catch(() => undefined);
+  }, []);
 
   // A tap on the home screen can open this tab with a filter.
   useEffect(() => {
@@ -115,14 +121,14 @@ export default function LeadsScreen() {
         if (call) search.set("call", call);
         if (status) search.set("status", status);
         if (query.trim()) search.set("q", query.trim());
-        if (mine) search.set("assignee", "me");
+        if (assignee) search.set("assignee", assignee);
         const qs = search.toString();
         if (qs) path += "?" + qs;
       }
       const filtered = risk || call || status;
       const allSearch = new URLSearchParams();
       if (query.trim()) allSearch.set("q", query.trim());
-      if (mine) allSearch.set("assignee", "me");
+      if (assignee) allSearch.set("assignee", assignee);
       const allPath = allSearch.toString() ? `/api/dashboard/leads?${allSearch.toString()}` : "/api/dashboard/leads";
       const [data, all] = await Promise.all([
         api<{ leads: Lead[]; callCounts?: Record<string, number> }>(path),
@@ -142,7 +148,7 @@ export default function LeadsScreen() {
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [call, risk, status, query, mine]);
+  }, [call, risk, status, query, assignee]);
 
   useFocusEffect(
     useCallback(() => {
@@ -308,7 +314,14 @@ export default function LeadsScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4, alignItems: "center" }}>
           {member ? (
             <>
-              <Chip label={tr("আমার অর্ডার", "My orders")} active={mine} onPress={() => { setMine(!mine); setLoading(true); }} />
+              <Chip label={tr("আমার অর্ডার", "My orders")} active={assignee === "me"} onPress={() => { setAssignee(assignee === "me" ? "" : "me"); setLoading(true); }} />
+              <View style={{ width: 1, alignSelf: "stretch", marginVertical: 6, backgroundColor: colors.border }} />
+            </>
+          ) : team.length > 0 ? (
+            <>
+              {[{ id: "none", name: tr("কাউকে দেওয়া হয়নি", "Not given") }, ...team].map((m) => (
+                <Chip key={m.id} label={m.name} active={assignee === m.id} onPress={() => { setAssignee(assignee === m.id ? "" : m.id); setLoading(true); }} />
+              ))}
               <View style={{ width: 1, alignSelf: "stretch", marginVertical: 6, backgroundColor: colors.border }} />
             </>
           ) : null}

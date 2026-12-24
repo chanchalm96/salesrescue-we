@@ -22,7 +22,7 @@ import {
   whatsappNumber,
   type Lead,
 } from "@/lib/leads";
-import { useSession } from "@/lib/session";
+import { isMember, useSession } from "@/lib/session";
 import { colors, themed } from "@/lib/theme";
 import { loadLabels, markPrinted, printLabels } from "@/lib/labels";
 import { tr } from "@/lib/prefs";
@@ -66,6 +66,13 @@ export default function LeadDetail() {
   const { store } = useSession();
   const [lead, setLead] = useState<Lead | undefined>(() => cachedLead(id));
   const [history, setHistory] = useState<History | null>(null);
+  /** Active moderators, for "Given to" (owner) or "With" (moderator). */
+  const [team, setTeam] = useState<{ id: string; name: string; active?: boolean }[]>([]);
+  useEffect(() => {
+    void api<{ members?: { id: string; name: string; active?: boolean }[] }>("/api/dashboard/team")
+      .then((d) => setTeam((d.members ?? []).filter((m) => m.active !== false)))
+      .catch(() => undefined);
+  }, []);
   const [note, setNote] = useState(lead?.callNote ?? "");
   const [busy, setBusy] = useState("");
   const [bookOpen, setBookOpen] = useState(false);
@@ -247,6 +254,24 @@ export default function LeadDetail() {
         <Info icon="time" text={`${SOURCE_LABEL[lead.source ?? ""] ?? lead.source ?? ""} · ${timeAgo(lead.createdAt)}`} />
         {lead.otpVerified ? <Info icon="shield-checkmark" text={tr("SMS কোড দিয়ে নম্বর যাচাই করা", "Number verified by SMS code")} /> : null}
       </Card>
+
+      {team.length > 0 ? (
+        <Card style={{ gap: 10 }}>
+          <Text style={styles.section}>{isMember(store) ? tr("দায়িত্বে", "With") : tr("কাকে দেবেন", "Give to")}</Text>
+          {isMember(store) ? (
+            <Text style={{ color: colors.text, fontSize: 15 }}>
+              {team.find((m) => m.id === lead.assignedMemberId)?.name ?? tr("কাউকে দেওয়া হয়নি", "Not given to anyone")}
+            </Text>
+          ) : (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <Chip label={tr("কেউ না", "Nobody")} active={!lead.assignedMemberId} onPress={() => void patch("assign", { assignedMemberId: null })} />
+              {team.map((m) => (
+                <Chip key={m.id} label={m.name} active={lead.assignedMemberId === m.id} onPress={() => void patch("assign", { assignedMemberId: m.id })} />
+              ))}
+            </View>
+          )}
+        </Card>
+      ) : null}
 
       {/* Call */}
       <Card style={{ gap: 12 }}>

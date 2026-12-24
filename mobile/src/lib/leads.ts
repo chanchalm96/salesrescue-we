@@ -27,6 +27,8 @@ export type Lead = {
   calledAt: string | null;
   callbackAt: string | null;
   attemptCount: number;
+  /** The team member this order is given to, if any. */
+  assignedMemberId?: string | null;
   priorOrders: number;
   createdAt: string;
   cartItems?: { productId: number; variationId: number; qty: number; name: string; price: number }[];

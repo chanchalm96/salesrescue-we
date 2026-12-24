@@ -36,6 +36,7 @@ function RootStack() {
         <Stack.Screen name="courier-record" options={{ headerShown: true, title: tr("কুরিয়ার রেকর্ড", "Courier record"), headerTintColor: colors.brand }} />
         <Stack.Screen name="new-lead" options={{ headerShown: true, title: tr("নতুন লিড", "New lead"), headerTintColor: colors.brand }} />
         <Stack.Screen name="risk" options={{ headerShown: true, title: tr("ঝুঁকি ও ব্ল্যাকলিস্ট", "Risk & blacklist"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="team" options={{ headerShown: true, title: tr("টিম", "Team"), headerTintColor: colors.brand }} />
         <Stack.Screen name="money" options={{ headerShown: true, title: tr("টাকার হিসাব", "Money"), headerTintColor: colors.brand }} />
         <Stack.Screen name="campaigns" options={{ headerShown: true, title: tr("ক্যাম্পেইন", "Campaigns"), headerTintColor: colors.brand }} />
         <Stack.Screen name="settings" options={{ headerShown: true, title: tr("সেটিংস", "Settings"), headerTintColor: colors.brand }} />
