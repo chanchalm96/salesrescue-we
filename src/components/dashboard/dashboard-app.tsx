@@ -12,7 +12,7 @@ import { useI18n } from "@/components/dashboard/prefs";
 import { AlertBell, AppPromo, LiveToasts, notifyNewLeads, useLiveLeads, useTitleCount, type LiveLead } from "@/components/dashboard/live-alerts";
 import { RiskTab } from "@/components/dashboard/risk-tab";
 import { SettingsTab } from "@/components/dashboard/settings-tab";
-import { StockTab } from "@/components/dashboard/stock-tab";
+import { StockSyncBanner, StockTab } from "@/components/dashboard/stock-tab";
 import { TeamTab } from "@/components/dashboard/team-tab";
 import { ShareAppButton } from "@/components/dashboard/share-app-button";
 import { SupportDialog, type SupportView } from "@/components/dashboard/support-panel";
@@ -371,6 +371,7 @@ export function DashboardApp({
           ) : null}
           <AppPromo />
           <AnnouncementBar />
+          {!isMember && tab !== "stock" ? <StockSyncBanner /> : null}
           {tab !== "billing" && !isMember && store.access ? <AccessBanner access={store.access} onBilling={() => openTab("billing")} home={tab === "overview"} /> : null}
           {tab === "overview" ? (
             <OverviewTab

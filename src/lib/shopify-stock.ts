@@ -93,7 +93,8 @@ export async function connectShopify(storeId: string, input: { domain: unknown; 
   if (!answer.data?.shop) throw new HttpError(400, answer.errors || "Shopify-তে যুক্ত হওয়া যায়নি।");
   const location = answer.data.locations?.nodes?.find((l) => l.isActive) ?? answer.data.locations?.nodes?.[0];
   if (!location) throw new HttpError(400, "Shopify-তে কোনো লোকেশন পাওয়া যায়নি (read_locations অনুমতি আছে কি?)।");
-  await getSql().query(`UPDATE stores SET shopify_domain = $2, shopify_token = $3, shopify_location_id = $4, stock_catalog_at = NULL WHERE id = $1`, [
+  await getSql().query(`UPDATE stores SET shopify_domain = $2, shopify_token = $3, shopify_location_id = $4, stock_catalog_at = NULL,
+       stock_sync_since = CASE WHEN stock_sync THEN stock_sync_since ELSE now() END, stock_sync = true WHERE id = $1`, [
     storeId,
     domain,
     sealToken(JSON.stringify(creds)),

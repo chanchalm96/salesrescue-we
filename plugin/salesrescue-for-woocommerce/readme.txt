@@ -80,7 +80,7 @@ Data is sent over HTTPS only to salesrescue.com and is used only to run the feat
 == Changelog ==
 
 = 2.2.0 =
-* Stock sync: when you turn it on in your SalesRescue panel (Stock), orders that came from Facebook, Messenger, WhatsApp or were typed in take their products out of WooCommerce stock once the parcel is booked, and a returned parcel puts them back. Your WooCommerce stock stays the one stock. Only products with "Manage stock" are touched.
+* Stock sync: once you say OK in your SalesRescue panel (new shops: right away), orders that came from Facebook, Messenger, WhatsApp or were typed in take their products out of WooCommerce stock once the parcel is booked, and a returned parcel puts them back. Your WooCommerce stock stays the one stock. Only products with "Manage stock" are touched.
 
 = 2.1.0 =
 * SMS code at checkout: when you turn on "SMS code for risky numbers" in your SalesRescue panel, a risky number that isn't paying an advance gets a 6-digit code and enters it before the order goes through. If SalesRescue can't be reached, the order goes ahead as usual.

@@ -3,7 +3,7 @@
 import { useI18n } from "@/components/dashboard/prefs";
 import { darkField, panel, quietBtn } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
-import { AlertTriangle, Package, PackagePlus, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Package, PackagePlus, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 type StockItem = {
@@ -32,6 +32,7 @@ type SyncView = {
   unmatched: { names: string; at: string }[];
   recent: { name: string; qty: number; kind: string; at: string }[];
   shopifyDomain: string | null;
+  ask: boolean;
 };
 type SyncPayload = { website: boolean; platforms: string[]; apiKey: string; sync: SyncView };
 
@@ -39,6 +40,40 @@ type SyncPayload = { website: boolean; platforms: string[]; apiKey: string; sync
  * A shop with a website keeps its website's stock as the one stock (synced); a shop that sells only
  * through its Facebook page or order link keeps stock here directly.
  */
+/** One-time OK for shops that may have been fixing website stock by hand. Also shown above the panel. */
+export function StockSyncAsk({ onDone }: { onDone: (sync: SyncView) => void }) {
+  const { tr, message } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <div className="grid gap-3 rounded-2xl border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-3 text-sm text-white">
+      <p className="leading-6">
+        {tr(
+          "আপনার সাইট SalesRescue-এর সাথে যুক্ত। এখন থেকে Facebook, Messenger বা হাতে লেখা অর্ডারের পার্সেল বুক হলে সাইটের স্টক নিজে থেকেই কমবে, আর ফেরত এলে বাড়বে। এসব অর্ডারের স্টক আর হাতে কমাতে হবে না।",
+          "Your website is connected to SalesRescue. From now on, when an order from Facebook, Messenger or typed in is booked, your website's stock goes down by itself, and back up if it's returned. No need to fix stock by hand for these orders.",
+        )}
+      </p>
+      {error ? <p className="text-[#FCA5A5]">{error}</p> : null}
+      <div>
+        <button
+          type="button"
+          className={primaryBtn}
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            api<{ sync: SyncView }>("/api/dashboard/stock-sync", { method: "POST", body: JSON.stringify({ enabled: true }) })
+              .then((answer) => onDone(answer.sync))
+              .catch((caught: unknown) => setError(message(caught instanceof Error ? caught.message : "কাজটি করা যায়নি।")))
+              .finally(() => setBusy(false));
+          }}
+        >
+          {tr("ঠিক আছে", "OK")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function StockTab() {
   const { tr, message } = useI18n();
   const [site, setSite] = useState<SyncPayload | null>(null);
@@ -123,21 +158,18 @@ function SiteStock({ initial }: { initial: SyncPayload }) {
             )}
           </p>
         </div>
-        <label className="flex items-start justify-between gap-4">
-          <span>
-            <span className="block text-sm font-semibold text-white">{tr("সাইটের স্টক সিঙ্ক চালু", "Website stock sync on")}</span>
-            <span className="mt-1 block text-xs leading-5 text-[#94A3B8]">
-              {tr("চালু করার পর বুক হওয়া পার্সেলই গোনা হবে, আগের অর্ডার নয়।", "Only parcels booked after you turn it on count, not older orders.")}
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            className="mt-1 h-5 w-5 shrink-0 accent-[#10B981]"
-            checked={sync.enabled}
-            disabled={busy}
-            onChange={(event) => void post({ enabled: event.target.checked }, event.target.checked ? tr("সিঙ্ক চালু হয়েছে।", "Sync is on.") : tr("সিঙ্ক বন্ধ হয়েছে।", "Sync is off."))}
-          />
-        </label>
+        {sync.enabled ? (
+          <p className="flex items-center gap-2 rounded-xl border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-3 text-sm font-semibold text-[#6EE7B7]">
+            <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {tr("সাইটের সাথে যুক্ত, স্টক নিজে থেকে মিলছে।", "Connected to your website, stock stays in step by itself.")}
+          </p>
+        ) : sync.ask ? (
+          <StockSyncAsk onDone={(next) => setSync(next)} />
+        ) : (
+          <p className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#94A3B8]">
+            {tr("নিচের ধাপ অনুযায়ী সাইট যুক্ত করলেই স্টক নিজে থেকে মিলতে শুরু করবে।", "Connect your website with the steps below and stock starts staying in step by itself.")}
+          </p>
+        )}
         <form
           className="flex flex-wrap items-end gap-2"
           onSubmit={(event) => {
@@ -160,8 +192,8 @@ function SiteStock({ initial }: { initial: SyncPayload }) {
           <h3 className="text-sm font-semibold text-white">WooCommerce</h3>
           <p className="text-sm leading-6 text-[#94A3B8]">
             {tr(
-              "SalesRescue প্লাগিন 2.2.0 বা নতুন লাগবে। সিঙ্ক চালু করলে ৫ মিনিটের মধ্যে প্লাগিন সাইটের পণ্যের তালিকা পাঠাবে আর স্টক বদলাবে। শুধু যেসব পণ্যে \"Manage stock\" চালু আছে, সেগুলোই বদলাবে।",
-              "Needs the SalesRescue plugin 2.2.0 or newer. Once sync is on, within 5 minutes the plugin sends your product list and starts changing stock. Only products with \"Manage stock\" on are changed.",
+              "SalesRescue প্লাগিন 2.2.0 বা নতুন বসান (পুরনো থাকলে আপডেট করুন), আর কিছু করতে হবে না। ৫ মিনিটের মধ্যে সাইটের পণ্য এখানে চলে আসবে। শুধু যেসব পণ্যে \"Manage stock\" চালু আছে, সেগুলোর স্টক বদলাবে।",
+              "Install the SalesRescue plugin 2.2.0 or newer (update an older one); nothing else to do. Within 5 minutes your products appear here. Only products with \"Manage stock\" on are changed.",
             )}
           </p>
         </section>
@@ -281,9 +313,7 @@ function SiteStock({ initial }: { initial: SyncPayload }) {
         ) : null}
         {sync.products.length === 0 ? (
           <p className="text-sm text-[#94A3B8]">
-            {sync.enabled
-              ? tr("সাইট থেকে পণ্যের তালিকা আসার অপেক্ষা।", "Waiting for the product list from your website.")
-              : tr("সিঙ্ক চালু করলে এখানে সাইটের পণ্য আর স্টক দেখাবে।", "Turn sync on to see your website's products and stock here.")}
+            {tr("সাইট যুক্ত হলে এখানে সাইটের পণ্য আর স্টক দেখাবে।", "Once your website is connected, its products and stock show here.")}
           </p>
         ) : (
           <div className="max-h-[420px] overflow-auto">
@@ -590,6 +620,24 @@ function DirectStock() {
           )}
         </p>
       </section>
+    </div>
+  );
+}
+
+/** At the top of the panel (owners only): the one-time OK, until it's given. */
+export function StockSyncBanner() {
+  const [ask, setAsk] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    api<SyncPayload>("/api/dashboard/stock-sync", { signal: controller.signal })
+      .then((answer) => setAsk(answer.website && answer.sync.ask))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+  if (!ask) return null;
+  return (
+    <div className="mb-4">
+      <StockSyncAsk onDone={() => setAsk(false)} />
     </div>
   );
 }

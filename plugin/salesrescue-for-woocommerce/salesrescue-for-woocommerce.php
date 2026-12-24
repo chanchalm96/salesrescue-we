@@ -935,16 +935,21 @@ final class SalesRescue_For_WooCommerce {
 			return;
 		}
 		$answer = self::api( 'stock-moves', array( 'ack' => array() ), 15 );
-		if ( empty( $answer['ok'] ) || empty( $answer['enabled'] ) ) {
+		if ( empty( $answer['ok'] ) ) {
 			return;
 		}
-		$last = (int) get_option( 'salesrescue_stock_catalog_at', 0 );
-		if ( time() - $last > HOUR_IN_SECONDS ) {
+		// The product list goes every hour while syncing, every 6 hours before (so the panel can show it).
+		$last  = (int) get_option( 'salesrescue_stock_catalog_at', 0 );
+		$every = empty( $answer['enabled'] ) ? 6 * HOUR_IN_SECONDS : HOUR_IN_SECONDS;
+		if ( time() - $last > $every ) {
 			$sent = self::api( 'stock', array( 'products' => self::stock_catalog() ), 30 );
 			if ( ! empty( $sent['ok'] ) ) {
 				update_option( 'salesrescue_stock_catalog_at', time(), false );
 				$answer = self::api( 'stock-moves', array( 'ack' => array() ), 15 );
 			}
+		}
+		if ( empty( $answer['enabled'] ) ) {
+			return;
 		}
 		for ( $round = 0; $round < 4 && ! empty( $answer['ok'] ) && ! empty( $answer['moves'] ) && is_array( $answer['moves'] ); $round++ ) {
 			$ack = array();

@@ -17,6 +17,11 @@ import type { StoreRecord } from "@/lib/stores";
 /** Lead sources that are the website's own orders. */
 const WEBSITE_SOURCES = ["woocommerce", "snippet", "webhook", "shopify", "custom", "test"];
 export const MAX_SITE_PRODUCTS = 3000;
+/**
+ * Shops that signed up from this day get the sync on as soon as their website connects. Older
+ * shops may have been fixing website stock by hand for Facebook orders, so they are asked once.
+ */
+const AUTO_SYNC_FROM = "2026-12-25";
 const MOVES_PER_PULL = 50;
 
 export type SiteProduct = { id: string; name: string; sku: string | null; stock: number | null };
@@ -32,6 +37,8 @@ export type StockSyncView = {
   unmatched: { names: string; at: string }[];
   recent: { name: string; qty: number; kind: string; at: string }[];
   shopifyDomain: string | null;
+  /** The website is connected but the shop hasn't said OK yet (shops from before auto-sync). */
+  ask: boolean;
 };
 
 export function storeHasWebsite(store: Pick<StoreRecord, "platforms" | "platform">): boolean {
@@ -72,7 +79,13 @@ export async function saveSiteCatalog(storeId: string, raw: unknown): Promise<nu
     );
   }
   await sql.query(`DELETE FROM site_products WHERE store_id = $1 AND updated_at < $2`, [storeId, started]);
-  await sql.query(`UPDATE stores SET stock_catalog_at = now() WHERE id = $1`, [storeId]);
+  await sql.query(
+    `UPDATE stores SET stock_catalog_at = now(),
+            stock_sync = stock_sync OR (stock_catalog_at IS NULL AND created_at >= $2::date),
+            stock_sync_since = CASE WHEN NOT stock_sync AND stock_catalog_at IS NULL AND created_at >= $2::date THEN now() ELSE stock_sync_since END
+      WHERE id = $1`,
+    [storeId, AUTO_SYNC_FROM],
+  );
   return rows.length;
 }
 
@@ -241,5 +254,6 @@ export async function stockSyncView(storeId: string): Promise<StockSyncView> {
     unmatched: (unmatched as { name: string; created_at: string }[]).map((u) => ({ names: u.name, at: u.created_at })),
     recent: (recent as { name: string; qty: number; kind: string; done_at: string }[]).map((r) => ({ name: r.name, qty: r.qty, kind: r.kind, at: r.done_at })),
     shopifyDomain: s?.shopify_domain ?? null,
+    ask: !s?.stock_sync && Boolean(s?.stock_catalog_at),
   };
 }

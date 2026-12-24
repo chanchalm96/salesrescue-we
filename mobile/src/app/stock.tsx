@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { Button, Card } from "@/components/ui";
@@ -20,6 +20,7 @@ type SyncView = {
   failed: { name: string; error: string | null }[];
   unmatched: { names: string }[];
   shopifyDomain: string | null;
+  ask: boolean;
 };
 type SyncPayload = { website: boolean; platforms: string[]; sync: SyncView };
 
@@ -100,12 +101,26 @@ function SiteStock({ initial }: { initial: SyncPayload }) {
             "Your website's stock is the one stock. When on, orders from Facebook, Messenger or typed in also take stock out of your website once booked, and put it back if returned.",
           )}
         </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Text style={[styles.title, { flex: 1, fontSize: 15 }]}>{tr("সিঙ্ক চালু", "Sync on")}</Text>
-          <Switch value={sync.enabled} disabled={busy} onValueChange={(on) => void post({ enabled: on })} trackColor={{ true: colors.green }} />
-        </View>
+        {sync.enabled ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Ionicons name="checkmark-circle" size={20} color={colors.green} />
+            <Text style={[styles.muted, { flex: 1, color: colors.green, fontWeight: "700" }]}>{tr("সাইটের সাথে যুক্ত, স্টক নিজে থেকে মিলছে।", "Connected, stock stays in step by itself.")}</Text>
+          </View>
+        ) : sync.ask ? (
+          <View style={{ gap: 10 }}>
+            <Text style={[styles.muted, { color: colors.text }]}>
+              {tr(
+                "আপনার সাইট যুক্ত। এখন থেকে Facebook, Messenger বা হাতে লেখা অর্ডারের পার্সেল বুক হলে সাইটের স্টক নিজে থেকেই কমবে, ফেরত এলে বাড়বে। এসব অর্ডারের স্টক আর হাতে কমাতে হবে না।",
+                "Your website is connected. From now on, orders from Facebook, Messenger or typed in take website stock down by themselves once booked, and back up if returned. No need to fix it by hand.",
+              )}
+            </Text>
+            <Button label={tr("ঠিক আছে", "OK")} loading={busy} onPress={() => void post({ enabled: true })} />
+          </View>
+        ) : (
+          <Text style={styles.small}>{tr("সাইট যুক্ত হলেই স্টক নিজে থেকে মিলতে শুরু করবে।", "Once your website is connected, stock starts staying in step by itself.")}</Text>
+        )}
         {has("woocommerce") ? (
-          <Text style={styles.small}>{tr("WooCommerce: SalesRescue প্লাগিন 2.2.0 বা নতুন লাগবে। শুধু \"Manage stock\" চালু থাকা পণ্য বদলাবে।", "WooCommerce: needs plugin 2.2.0 or newer. Only products with \"Manage stock\" are changed.")}</Text>
+          <Text style={styles.small}>{tr("WooCommerce: SalesRescue প্লাগিন 2.2.0 বা নতুন বসান, আর কিছু করতে হবে না। শুধু \"Manage stock\" চালু থাকা পণ্য বদলাবে।", "WooCommerce: needs plugin 2.2.0 or newer. Only products with \"Manage stock\" are changed.")}</Text>
         ) : null}
         {has("shopify") && !sync.shopifyDomain ? (
           <Text style={styles.small}>{tr("Shopify: ওয়েব প্যানেলের স্টক পাতা থেকে একবার Shopify যুক্ত করুন।", "Shopify: connect Shopify once from the Stock page in the web panel.")}</Text>
@@ -138,7 +153,7 @@ function SiteStock({ initial }: { initial: SyncPayload }) {
         <Text style={styles.title}>{tr("সাইটের পণ্য", "Website products")}</Text>
         {sync.products.length === 0 ? (
           <Text style={styles.small}>
-            {sync.enabled ? tr("সাইট থেকে তালিকা আসার অপেক্ষা।", "Waiting for the list from your website.") : tr("সিঙ্ক চালু করলে এখানে সাইটের পণ্য দেখাবে।", "Turn sync on to see your website's products here.")}
+            {tr("সাইট যুক্ত হলে এখানে সাইটের পণ্য দেখাবে।", "Once your website is connected, its products show here.")}
           </Text>
         ) : (
           sync.products.slice(0, 300).map((p) => (
