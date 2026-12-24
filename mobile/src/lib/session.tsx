@@ -21,7 +21,14 @@ export type SessionStore = {
   /** Path of the shop logo on the site, or null for none. */
   logoUrl?: string | null;
   impersonating?: boolean;
+  /** "member" when a moderator is logged in: orders and the fraud check only. */
+  role?: "owner" | "member";
+  memberName?: string | null;
 };
+
+export function isMember(store: SessionStore | null | undefined): boolean {
+  return store?.role === "member";
+}
 
 type SessionState = {
   /** undefined while the first check runs. */

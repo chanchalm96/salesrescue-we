@@ -4,11 +4,11 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Card, IconTile, type IconName } from "@/components/ui";
-import { useSession } from "@/lib/session";
+import { isMember, useSession } from "@/lib/session";
 import { logoSource } from "@/lib/logo";
 import { colors, themed } from "@/lib/theme";
 import { useAppLock } from "@/lib/app-lock";
-import { tr } from "@/lib/prefs";
+import { tr, usePrefs } from "@/lib/prefs";
 import { fetchAccess, planLine, type Access } from "@/lib/plan-status";
 
 type Item = { icon: IconName; label: string; sub: string; bg: string; fg: string; path?: string; route?: string; onPress?: () => void };
@@ -16,14 +16,20 @@ type Item = { icon: IconName; label: string; sub: string; bg: string; fg: string
 export default function MoreScreen() {
   const lock = useAppLock();
   const { store, logout } = useSession();
+  const member = isMember(store);
+  const { theme, locale, setTheme, setLocale } = usePrefs();
   const [access, setAccess] = useState<Access | null>(null);
   useFocusEffect(
     useCallback(() => {
-      void fetchAccess().then(setAccess);
-    }, []),
+      if (!member) void fetchAccess().then(setAccess);
+    }, [member]),
   );
 
-  const panel: Item[] = [
+  // A moderator works on orders only: the shop's money, settings and plan stay with the owner.
+  const memberPanel: Item[] = store?.courierBooking
+    ? [{ icon: "cube", label: tr("পার্সেল ও লেবেল", "Parcels & labels"), sub: tr("কনফার্ম অর্ডার পাঠান, লেবেল প্রিন্ট", "Send confirmed orders, print labels"), bg: colors.brandSoft, fg: colors.brand, route: "/parcels" }]
+    : [];
+  const ownerPanel: Item[] = [
     { icon: "shield", label: tr("ঝুঁকি ও ব্ল্যাকলিস্ট", "Risk & blacklist"), sub: tr("ঝুঁকির নিয়ম, ব্লক করা নম্বর", "Risk rules, blocked numbers"), bg: colors.redSoft, fg: colors.red, route: "/risk" },
     { icon: "megaphone", label: tr("ক্যাম্পেইন", "Campaigns"), sub: tr("পুরনো কাস্টমারকে SMS / Messenger", "SMS / Messenger to past customers"), bg: colors.blueSoft, fg: colors.blue, route: "/campaigns" },
     { icon: "wallet", label: tr("টাকার হিসাব", "Money"), sub: tr("COD পাওনা, লাভ-ক্ষতি", "COD due, profit and loss"), bg: colors.greenSoft, fg: colors.green, route: "/money" },
@@ -32,6 +38,8 @@ export default function MoreScreen() {
     { icon: "settings", label: tr("সেটিংস", "Settings"), sub: tr("SMS, অগ্রিম টাকা, নোটিফিকেশন", "SMS, advance, notifications"), bg: colors.soft2, fg: colors.muted, route: "/settings" },
     { icon: "card", label: tr("প্ল্যান ও বিল", "Plan & billing"), sub: access ? planLine(access).text : tr("আপনার প্ল্যান, পেমেন্ট", "Your plan, payments"), bg: colors.soft2, fg: colors.muted, route: "/billing" },
   ];
+
+  const panel = member ? memberPanel : ownerPanel;
 
   const lockRow: Item | null = lock.available
     ? {
@@ -44,7 +52,16 @@ export default function MoreScreen() {
       }
     : null;
 
+  // Moderators have no Home tab, where these two toggles live for the owner.
+  const look: Item[] = member
+    ? [
+        { icon: "language", label: locale === "en" ? "বাংলায় দেখুন" : "Switch to English", sub: locale === "en" ? "Language: English" : "ভাষা: বাংলা", bg: colors.blueSoft, fg: colors.blue, onPress: () => setLocale(locale === "en" ? "bn" : "en") },
+        { icon: theme === "dark" ? "sunny" : "moon", label: theme === "dark" ? tr("লাইট মোড", "Light mode") : tr("ডার্ক মোড", "Dark mode"), sub: tr("অ্যাপের রং বদলান", "Change the app's colours"), bg: colors.soft2, fg: colors.muted, onPress: () => setTheme(theme === "dark" ? "light" : "dark") },
+      ]
+    : [];
+
   const help: Item[] = [
+    ...look,
     ...(lockRow ? [lockRow] : []),
     { icon: "bug", label: tr("সমস্যা বা বাগ জানান", "Report a problem"), sub: tr("কিছু কাজ না করলে লিখে পাঠান, উত্তর অ্যাপেই পাবেন", "Tell us what's not working; the reply shows in the app"), bg: colors.amberSoft, fg: colors.amber, route: "/support?report=1" },
     { icon: "chatbubbles", label: tr("সাহায্য দরকার?", "Need help?"), sub: tr("WhatsApp, ফোন, সমস্যা জানান", "WhatsApp, phone, report a problem"), bg: colors.greenSoft, fg: colors.green, route: "/support" },
@@ -62,11 +79,13 @@ export default function MoreScreen() {
           ),
         }),
     },
-    { icon: "person-circle", label: tr("অ্যাকাউন্ট", "Account"), sub: tr("লোগো, পাসওয়ার্ড, অ্যাকাউন্ট মুছে ফেলা", "Logo, password, delete account"), bg: colors.soft2, fg: colors.muted, route: "/account" },
+    ...(member
+      ? []
+      : [{ icon: "person-circle" as const, label: tr("অ্যাকাউন্ট", "Account"), sub: tr("লোগো, পাসওয়ার্ড, অ্যাকাউন্ট মুছে ফেলা", "Logo, password, delete account"), bg: colors.soft2, fg: colors.muted, route: "/account" }]),
     {
       icon: "log-out",
       label: tr("লগআউট", "Log out"),
-      sub: store?.email ?? "",
+      sub: member ? (store?.memberName ?? "") : (store?.email ?? ""),
       bg: colors.redSoft,
       fg: colors.red,
       onPress: () =>
@@ -104,22 +123,24 @@ export default function MoreScreen() {
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }}>
         <View style={styles.profile}>
-          <Pressable onPress={() => router.push("/account")} style={styles.avatar}>
+          <Pressable onPress={() => !member && router.push("/account")} style={styles.avatar}>
             {logoSource(store?.logoUrl) ? (
               <Image source={logoSource(store?.logoUrl)!} style={{ width: 56, height: 56, borderRadius: 28 }} />
             ) : (
               <Text style={styles.avatarText}>{(store?.ownerName || store?.name || "S").charAt(0).toUpperCase()}</Text>
             )}
-            <View style={styles.avatarEdit}>
-              <Ionicons name="camera" size={12} color="#fff" />
-            </View>
+            {member ? null : (
+              <View style={styles.avatarEdit}>
+                <Ionicons name="camera" size={12} color="#fff" />
+              </View>
+            )}
           </Pressable>
           <View style={{ flex: 1 }}>
-            <Text style={styles.name} numberOfLines={1}>{store?.ownerName || store?.name}</Text>
-            <Text style={styles.sub} numberOfLines={1}>{store?.name}</Text>
+            <Text style={styles.name} numberOfLines={1}>{member ? store?.memberName : store?.ownerName || store?.name}</Text>
+            <Text style={styles.sub} numberOfLines={1}>{member ? `${tr("মডারেটর", "Moderator")} · ${store?.name}` : store?.name}</Text>
           </View>
         </View>
-        {group(panel)}
+        {panel.length ? group(panel) : null}
         {group(help)}
         {/* Everything is in the app now; the browser panel stays only as a quiet fallback. */}
         <Pressable onPress={() => router.push({ pathname: "/web", params: { path: "/dashboard", title: tr("ওয়েব প্যানেল", "Web panel") } })} style={{ alignItems: "center", paddingVertical: 6 }}>

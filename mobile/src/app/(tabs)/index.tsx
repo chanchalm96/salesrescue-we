@@ -7,7 +7,8 @@ import { setStatusBarStyle } from "expo-status-bar";
 import { Card, IconTile, type IconName } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { bn, greeting, taka } from "@/lib/format";
-import { useSession } from "@/lib/session";
+import { isMember, useSession } from "@/lib/session";
+import { Redirect } from "expo-router";
 import { tr, usePrefs } from "@/lib/prefs";
 import { colors, themed } from "@/lib/theme";
 import { fetchAccess, planLine, type Access } from "@/lib/plan-status";
@@ -24,6 +25,13 @@ type LeadSummary = { callCounts: Record<string, number>; dueCallbacks: number };
 type Row = { icon: IconName; bg: string; fg: string; title: string; sub?: string; count: number; go: () => void };
 
 export default function HomeScreen() {
+  const { store } = useSession();
+  // Moderators see orders and the fraud check only; the home numbers are the owner's.
+  if (isMember(store)) return <Redirect href="/leads" />;
+  return <OwnerHome />;
+}
+
+function OwnerHome() {
   const { store } = useSession();
   const { theme, locale, setTheme, setLocale } = usePrefs();
   const [overview, setOverview] = useState<Overview | null>(null);

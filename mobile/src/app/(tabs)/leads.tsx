@@ -1,3 +1,4 @@
+import { isMember, useSession } from "@/lib/session";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, FlatList, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -93,6 +94,9 @@ export default function LeadsScreen() {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const requestId = useRef(0);
+  const member = isMember(useSession().store);
+  /** A moderator can show only the orders the owner gave them. */
+  const [mine, setMine] = useState(false);
 
   // A tap on the home screen can open this tab with a filter.
   useEffect(() => {
@@ -111,11 +115,15 @@ export default function LeadsScreen() {
         if (call) search.set("call", call);
         if (status) search.set("status", status);
         if (query.trim()) search.set("q", query.trim());
+        if (mine) search.set("assignee", "me");
         const qs = search.toString();
         if (qs) path += "?" + qs;
       }
       const filtered = risk || call || status;
-      const allPath = query.trim() ? `/api/dashboard/leads?q=${encodeURIComponent(query.trim())}` : "/api/dashboard/leads";
+      const allSearch = new URLSearchParams();
+      if (query.trim()) allSearch.set("q", query.trim());
+      if (mine) allSearch.set("assignee", "me");
+      const allPath = allSearch.toString() ? `/api/dashboard/leads?${allSearch.toString()}` : "/api/dashboard/leads";
       const [data, all] = await Promise.all([
         api<{ leads: Lead[]; callCounts?: Record<string, number> }>(path),
         filtered ? api<{ leads: Lead[] }>(allPath).catch(() => null) : Promise.resolve(null),
@@ -134,7 +142,7 @@ export default function LeadsScreen() {
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [call, risk, status, query]);
+  }, [call, risk, status, query, mine]);
 
   useFocusEffect(
     useCallback(() => {
@@ -298,6 +306,12 @@ export default function LeadsScreen() {
         </View>
         {/* One row that scrolls sideways: order status first, then call status. */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4, alignItems: "center" }}>
+          {member ? (
+            <>
+              <Chip label={tr("আমার অর্ডার", "My orders")} active={mine} onPress={() => { setMine(!mine); setLoading(true); }} />
+              <View style={{ width: 1, alignSelf: "stretch", marginVertical: 6, backgroundColor: colors.border }} />
+            </>
+          ) : null}
           {STATUS_FILTERS.map((f) => (
             <Chip
               key={f.id || "all"}
