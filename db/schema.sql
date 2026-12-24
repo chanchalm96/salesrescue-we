@@ -421,6 +421,28 @@ CREATE TABLE IF NOT EXISTS messenger_events (
 );
 CREATE INDEX IF NOT EXISTS messenger_events_created_idx ON messenger_events (created_at);
 
+-- WhatsApp auto-collect: numbers connected with Embedded Signup. Chats reuse messenger_threads
+-- (page_id = 'wa:' || phone_number_id, psid = buyer's WhatsApp number) and messenger_events.
+CREATE TABLE IF NOT EXISTS whatsapp_numbers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  phone_number_id TEXT NOT NULL,
+  waba_id TEXT NOT NULL,
+  display_phone TEXT NOT NULL DEFAULT '',
+  verified_name TEXT NOT NULL DEFAULT '',
+  access_token TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT true,
+  auto_reply BOOLEAN NOT NULL DEFAULT true,
+  auto_reply_text TEXT,
+  leads_count INTEGER NOT NULL DEFAULT 0,
+  last_message_at TIMESTAMPTZ,
+  last_error TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS whatsapp_numbers_store_number_idx ON whatsapp_numbers (store_id, phone_number_id);
+CREATE UNIQUE INDEX IF NOT EXISTS whatsapp_numbers_active_idx ON whatsapp_numbers (phone_number_id) WHERE active;
+
 -- Create the WooCommerce order from a call-confirmed lead.
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS cart_items JSONB;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS shipping_cost INTEGER NOT NULL DEFAULT 0;

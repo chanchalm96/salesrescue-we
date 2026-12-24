@@ -2,6 +2,7 @@
 
 import { CourierCard } from "@/components/dashboard/courier-card";
 import { MessengerCard } from "@/components/dashboard/messenger-card";
+import { WhatsappCard } from "@/components/dashboard/whatsapp-card";
 import { useI18n } from "@/components/dashboard/prefs";
 import { panel } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
@@ -369,6 +370,7 @@ export function ConnectionsTab({
       {has("facebook") ? (
         <>
           <MessengerCard notice={messengerNotice} />
+          <WhatsappCard />
           <HubCard step={tr("Facebook পেজ", "Facebook page")} title={copy.orderTitle} body={copy.orderBody}>
             <CopyBlock caption="order-link" value={orderLink} ready={ready} />
             <a

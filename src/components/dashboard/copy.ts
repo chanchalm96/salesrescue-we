@@ -148,7 +148,7 @@ export type DashboardCopy = {
     unverified: string;
     ratio: (value: string) => string;
     history: (value: string) => string;
-    sources: { manual: string; paste: string; messenger: string; woocommerce: string; shopify: string; snippet: string; facebook: string; order: string; webhook: string; test: string };
+    sources: { manual: string; paste: string; messenger: string; whatsapp: string; woocommerce: string; shopify: string; snippet: string; facebook: string; order: string; webhook: string; test: string };
     testBadge: string;
     deleteTest: string;
     deleting: string;
@@ -300,6 +300,11 @@ export type DashboardCopy = {
 };
 
 const errorEn: Record<string, string> = {
+  "এই WhatsApp নম্বর অন্য একটা দোকানে চালু আছে। সেখান থেকে বন্ধ করে আবার চেষ্টা করুন।": "This WhatsApp number is on in another shop. Turn it off there and try again.",
+  "WhatsApp সংযোগ এখনো চালু হয়নি।": "WhatsApp isn't switched on yet.",
+  "WhatsApp থেকে পুরো তথ্য আসেনি। আবার চেষ্টা করুন।": "WhatsApp didn't send all the details. Please try again.",
+  "WhatsApp নম্বরটি যুক্ত করা গেল না। একটু পরে আবার চেষ্টা করুন।": "Couldn't connect the WhatsApp number. Please try again in a bit.",
+  "নম্বরটি পাওয়া যায়নি। আবার যুক্ত করুন।": "Number not found. Please connect it again.",
   "ছবিটা JPG বা PNG হতে হবে।": "The picture must be JPG or PNG.",
   "ছবিটা খালি।": "The picture is empty.",
   "ছবিটা অনেক বড়। ছোট ছবি দিন।": "The picture is too big. Use a smaller one.",
@@ -701,7 +706,7 @@ const bn: DashboardCopy = {
     unverified: "আনভেরিফায়েড",
     ratio: (value) => `রেশিও ${value}%`,
     history: (value) => `স্টোর হিস্ট্রি ${value}%`,
-    sources: { manual: "ম্যানুয়াল", paste: "মেসেজ থেকে", messenger: "Messenger", woocommerce: "WooCommerce", shopify: "Shopify", snippet: "ওয়েবসাইট", facebook: "ফেসবুক", order: "ফেসবুক", webhook: "ওয়েবহুক", test: "টেস্ট" },
+    sources: { manual: "ম্যানুয়াল", paste: "মেসেজ থেকে", messenger: "Messenger", whatsapp: "WhatsApp", woocommerce: "WooCommerce", shopify: "Shopify", snippet: "ওয়েবসাইট", facebook: "ফেসবুক", order: "ফেসবুক", webhook: "ওয়েবহুক", test: "টেস্ট" },
     testBadge: "টেস্ট",
     deleteTest: "টেস্ট লিড মুছুন",
     deleting: "মুছছি…",
@@ -1014,7 +1019,7 @@ const en: DashboardCopy = {
     unverified: "Unverified",
     ratio: (value) => `Ratio ${value}%`,
     history: (value) => `Store history ${value}%`,
-    sources: { manual: "Manual", paste: "From a message", messenger: "Messenger", woocommerce: "WooCommerce", shopify: "Shopify", snippet: "Website", facebook: "Facebook", order: "Facebook", webhook: "Webhook", test: "Test" },
+    sources: { manual: "Manual", paste: "From a message", messenger: "Messenger", whatsapp: "WhatsApp", woocommerce: "WooCommerce", shopify: "Shopify", snippet: "Website", facebook: "Facebook", order: "Facebook", webhook: "Webhook", test: "Test" },
     testBadge: "Test",
     deleteTest: "Delete test lead",
     deleting: "Deleting…",

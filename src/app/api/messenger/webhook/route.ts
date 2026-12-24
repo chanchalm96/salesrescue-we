@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { timingSafeStringEqual } from "@/lib/http";
 import { handleWebhook, messengerConfigured, validSignature, type WebhookBody } from "@/lib/messenger";
+import { handleWhatsappWebhook, type WaWebhookBody } from "@/lib/whatsapp";
 
 /** Meta's one-time check when the webhook URL is saved in the app dashboard. */
 export async function GET(request: Request) {
@@ -14,7 +15,7 @@ export async function GET(request: Request) {
   return new Response("Forbidden", { status: 403 });
 }
 
-/** Customer messages from every connected page. Always answers fast; Meta retries on errors. */
+/** Customer messages from every connected page and WhatsApp number. Always answers fast; Meta retries on errors. */
 export async function POST(request: Request) {
   await connection();
   if (!messengerConfigured()) return new Response("Not configured", { status: 503 });
@@ -22,14 +23,16 @@ export async function POST(request: Request) {
   if (raw.length > 1_000_000 || !validSignature(raw, request.headers.get("x-hub-signature-256"))) {
     return new Response("Bad signature", { status: 401 });
   }
-  let body: WebhookBody;
+  let body: WebhookBody & WaWebhookBody;
   try {
-    body = JSON.parse(raw) as WebhookBody;
+    body = JSON.parse(raw) as WebhookBody & WaWebhookBody;
   } catch {
     return new Response("Bad JSON", { status: 400 });
   }
   try {
-    await handleWebhook(body);
+    // The same URL serves Messenger (object "page") and WhatsApp (object "whatsapp_business_account").
+    if (body.object === "whatsapp_business_account") await handleWhatsappWebhook(body);
+    else await handleWebhook(body);
   } catch (error) {
     console.error("messenger webhook", error instanceof Error ? error.message : error);
   }

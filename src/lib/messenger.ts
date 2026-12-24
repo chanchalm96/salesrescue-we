@@ -43,14 +43,14 @@ function tokenKey(): Buffer {
   return Buffer.from(hkdfSync("sha256", secret, "salesrescue", "messenger-token-v1", 32));
 }
 
-function sealToken(plain: string): string {
+export function sealToken(plain: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", tokenKey(), iv);
   const body = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   return `v1:${iv.toString("base64")}:${cipher.getAuthTag().toString("base64")}:${body.toString("base64")}`;
 }
 
-function openToken(sealed: string): string {
+export function openToken(sealed: string): string {
   const [version, iv, tag, body] = sealed.split(":");
   if (version !== "v1" || !iv || !tag || !body) throw new Error("bad sealed token");
   const decipher = createDecipheriv("aes-256-gcm", tokenKey(), Buffer.from(iv, "base64"));
@@ -105,7 +105,7 @@ export function loginUrl(redirectUri: string, state: string): string {
 
 type GraphError = { error?: { message?: string; code?: number } };
 
-async function graph<T>(path: string, init?: { method?: string; params?: Record<string, string>; body?: unknown }): Promise<T> {
+export async function graph<T>(path: string, init?: { method?: string; params?: Record<string, string>; body?: unknown }): Promise<T> {
   const url = new URL(`${GRAPH}/${path.replace(/^\//, "")}`);
   for (const [key, value] of Object.entries(init?.params ?? {})) url.searchParams.set(key, value);
   const response = await fetch(url, {
@@ -317,11 +317,7 @@ export async function pruneMessenger(): Promise<void> {
 
 async function handleMessage(pageId: string, psid: string, mid: string | null, text: string): Promise<boolean> {
   const sql = getSql();
-  if (mid) {
-    // Meta retries deliveries; each message is handled once.
-    const fresh = await sql.query(`INSERT INTO messenger_events (mid) VALUES ($1) ON CONFLICT DO NOTHING RETURNING mid`, [mid.slice(0, 200)]);
-    if (!fresh.length) return false;
-  }
+  if (!(await firstDelivery(mid))) return false;
   const pages = await sql.query(
     `SELECT store_id, access_token, auto_reply, auto_reply_text FROM messenger_pages WHERE page_id = $1 AND active LIMIT 1`,
     [pageId],
@@ -330,7 +326,73 @@ async function handleMessage(pageId: string, psid: string, mid: string | null, t
   if (!page) return false;
   const store = await findStoreById(String(page.store_id));
   if (!store || !storeIsServed(store)) return false;
+  await sql.query(`UPDATE messenger_pages SET last_message_at = now() WHERE page_id = $1 AND active`, [pageId]);
 
+  const token = openToken(page.access_token);
+  const result = await collectChatLead({
+    store,
+    channelId: pageId,
+    userId: psid,
+    text,
+    source: "messenger",
+    lookupName: () =>
+      graph<{ first_name?: string; last_name?: string }>(psid, { params: { fields: "first_name,last_name", access_token: token } })
+        .then((profile) => [profile.first_name, profile.last_name].filter(Boolean).join(" ").trim() || null)
+        .catch(() => null),
+  });
+  if (!result.lead) return result.updated;
+  await sql.query(`UPDATE messenger_pages SET leads_count = leads_count + 1 WHERE page_id = $1 AND active`, [pageId]);
+
+  if (page.auto_reply && result.reply) {
+    await graph("me/messages", {
+      method: "POST",
+      params: { access_token: token },
+      body: {
+        recipient: { id: psid },
+        messaging_type: "RESPONSE",
+        message: { text: (page.auto_reply_text || DEFAULT_AUTO_REPLY).slice(0, 640) },
+      },
+    })
+      .then(() => markReplied(pageId, psid))
+      .catch(() => undefined);
+  }
+  return true;
+}
+
+// ── Shared by Messenger and WhatsApp: a chat becomes a lead once a phone number shows up. ──
+
+/** Meta retries deliveries; each message id is handled once. */
+export async function firstDelivery(mid: string | null): Promise<boolean> {
+  if (!mid) return true;
+  const fresh = await getSql().query(`INSERT INTO messenger_events (mid) VALUES ($1) ON CONFLICT DO NOTHING RETURNING mid`, [mid.slice(0, 200)]);
+  return fresh.length > 0;
+}
+
+export async function markReplied(channelId: string, userId: string): Promise<void> {
+  await getSql().query(`UPDATE messenger_threads SET replied_at = now() WHERE page_id = $1 AND psid = $2`, [channelId, userId]);
+}
+
+type ChatStore = NonNullable<Awaited<ReturnType<typeof findStoreById>>>;
+
+/**
+ * Adds the message to the chat (kept 48 hours), and saves a lead when a phone number is in it.
+ * `lead` is set when a new lead was saved; `updated` when details were added to the chat's lead;
+ * `reply` when the buyer should get the one-time auto-reply (not yet replied, not blocked).
+ */
+export async function collectChatLead(input: {
+  store: ChatStore;
+  channelId: string;
+  userId: string;
+  text: string;
+  source: "messenger" | "whatsapp";
+  profileName?: string | null;
+  lookupName?: () => Promise<string | null>;
+  /** WhatsApp: the sender's own number, used when the chat has an address or product but no number. */
+  fallbackPhone?: string | null;
+}): Promise<{ lead: { id: string } | null; updated: boolean; reply: boolean }> {
+  const { store, channelId: pageId, userId: psid, text } = input;
+  const sql = getSql();
+  const none = { lead: null, updated: false, reply: false };
   const threads = await sql.query(
     `INSERT INTO messenger_threads (page_id, psid, store_id, buffer)
      VALUES ($1, $2, $3, $4)
@@ -345,7 +407,6 @@ async function handleMessage(pageId: string, psid: string, mid: string | null, t
      RETURNING buffer, customer_name, lead_id, replied_at`,
     [pageId, psid, store.id, text.slice(0, BUFFER_LIMIT), THREAD_RESET_HOURS, BUFFER_LIMIT],
   );
-  await sql.query(`UPDATE messenger_pages SET last_message_at = now() WHERE page_id = $1 AND active`, [pageId]);
   const thread = threads[0] as { buffer: string; customer_name: string | null; lead_id: string | null; replied_at: string | null };
   let parsed = parseCustomerMessage(thread.buffer);
   // A new number in the same chat is a new order: read that message alone, not the older chat.
@@ -356,9 +417,9 @@ async function handleMessage(pageId: string, psid: string, mid: string | null, t
     // Start the chat over from this message, so later details attach to the new order.
     await sql.query(`UPDATE messenger_threads SET buffer = $3 WHERE page_id = $1 AND psid = $2`, [pageId, psid, text.slice(0, BUFFER_LIMIT)]);
   }
-  if (!parsed.phone) return false;
+  if (!parsed.phone && input.fallbackPhone && (parsed.address || parsed.district)) parsed = { ...parsed, phone: input.fallbackPhone };
+  if (!parsed.phone) return none;
 
-  const token = openToken(page.access_token);
   if (thread.lead_id) {
     const current = await sql.query(`SELECT phone_normalized FROM leads WHERE id = $1 AND store_id = $2`, [thread.lead_id, store.id]);
     const currentPhone = (current[0] as { phone_normalized?: string } | undefined)?.phone_normalized;
@@ -376,20 +437,14 @@ async function handleMessage(pageId: string, psid: string, mid: string | null, t
          WHERE id = $1 AND store_id = $2`,
         [thread.lead_id, store.id, parsed.name, parsed.address, parsed.district, parsed.isDhaka, parsed.product, parsed.price ?? 0],
       );
-      return true;
+      return { ...none, updated: true };
     }
   }
 
-  let customerName = parsed.name ?? (newNumber ? null : thread.customer_name);
-  if (!customerName) {
-    customerName = await graph<{ first_name?: string; last_name?: string; name?: string }>(psid, {
-      params: { fields: "first_name,last_name", access_token: token },
-    })
-      .then((profile) => [profile.first_name, profile.last_name].filter(Boolean).join(" ").trim() || null)
-      .catch(() => null);
-  }
+  let customerName = parsed.name ?? (newNumber ? null : thread.customer_name) ?? input.profileName ?? null;
+  if (!customerName && input.lookupName) customerName = await input.lookupName();
   const saved = await upsertLead(store, {
-    source: "messenger",
+    source: input.source,
     customerName: customerName ? customerName.slice(0, 120) : null,
     phoneRaw: parsed.phone,
     phoneNormalized: parsed.phone,
@@ -407,21 +462,6 @@ async function handleMessage(pageId: string, psid: string, mid: string | null, t
     `UPDATE messenger_threads SET lead_id = $3, customer_name = COALESCE(customer_name, $4) WHERE page_id = $1 AND psid = $2`,
     [pageId, psid, saved.lead.id, customerName],
   );
-  await sql.query(`UPDATE messenger_pages SET leads_count = leads_count + 1 WHERE page_id = $1 AND active`, [pageId]);
-
   const blocked = saved.risk.codDecision === "blocked" || saved.risk.blacklisted;
-  if (page.auto_reply && !thread.replied_at && !blocked) {
-    await graph("me/messages", {
-      method: "POST",
-      params: { access_token: token },
-      body: {
-        recipient: { id: psid },
-        messaging_type: "RESPONSE",
-        message: { text: (page.auto_reply_text || DEFAULT_AUTO_REPLY).slice(0, 640) },
-      },
-    })
-      .then(() => sql.query(`UPDATE messenger_threads SET replied_at = now() WHERE page_id = $1 AND psid = $2`, [pageId, psid]))
-      .catch(() => undefined);
-  }
-  return true;
+  return { lead: { id: saved.lead.id }, updated: false, reply: !thread.replied_at && !blocked };
 }
