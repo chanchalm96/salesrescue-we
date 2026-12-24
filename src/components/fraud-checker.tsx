@@ -1,4 +1,5 @@
 "use client";
+import { CourierLogo } from "@/components/courier-logo";
 
 import { api } from "@/lib/api-client";
 import type { CourierSummary, FraudReport } from "@/lib/courier";
@@ -150,7 +151,10 @@ export function FraudChecker() {
               {breakdown.map(([key, stat]) => (
                 <li key={key} className="rounded-2xl border border-white/10 bg-[#041510] px-3 py-3">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className="text-sm font-semibold text-white">{stat.name?.trim() || key}</p>
+                    <p className="flex items-center gap-2.5 text-sm font-semibold text-white">
+                      <CourierLogo id={key} label={stat.name?.trim() || key} />
+                      {stat.name?.trim() || key}
+                    </p>
                     <p className="font-numeric text-sm font-semibold tabular-nums text-ivory">
                       {stat.ratio === null ? t("নেই", "None") : `${stat.ratio}%`}
                     </p>

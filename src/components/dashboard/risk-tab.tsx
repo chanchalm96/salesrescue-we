@@ -1,4 +1,5 @@
 "use client";
+import { CourierLogo } from "@/components/courier-logo";
 
 import { CourierPlanBadge } from "@/components/dashboard/courier-plan";
 import { RiskyLeads } from "@/components/dashboard/risk-leads";
@@ -242,7 +243,10 @@ export function RiskTab({
                 <ul className="mt-3 grid gap-1.5">
                   {breakdown.map(([name, stat]) => (
                     <li key={name} className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl bg-[#041510] px-3 py-2">
-                      <span>{name === "store" ? copy.store : stat.name?.trim() || name}</span>
+                      <span className="flex items-center gap-2.5">
+                        {name === "store" ? null : <CourierLogo id={name} label={stat.name?.trim() || name} />}
+                        <span>{name === "store" ? copy.store : stat.name?.trim() || name}</span>
+                      </span>
                       <span className="font-numeric tabular-nums text-ivory/80">
                         {stat.ratioOnly
                           ? `${stat.range ?? "—"} (${percent(stat.ratio ?? 0)})`
