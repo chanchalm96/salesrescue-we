@@ -391,7 +391,8 @@ export function DashboardApp({
           {tab === "leads" ? (
             <LeadsTab
               storeName={store.name}
-              wooOrders={Boolean(store.wooOrders)}
+              wooOrders={Boolean(store.siteOrders ?? store.wooOrders)}
+              site={store.siteOrders === "shopify" ? "shopify" : "woo"}
               courierBooking={Boolean(store.courierBooking)}
               courierProvider={store.courierBooking ?? null}
               manualOpen={leadOpen}

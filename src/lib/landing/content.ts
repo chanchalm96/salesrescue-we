@@ -14,7 +14,7 @@ export type LandingProduct = {
   /** Linked item in the shop's own stock list: the page shows "stock out" when it runs out. */
   stockProductId: string;
   /** Taken from the shop's WooCommerce site: its product ID, and the variation ID for each option. */
-  siteSource: "" | "woo";
+  siteSource: "" | "woo" | "shopify";
   siteProductId: string;
   siteVariants: Record<string, string>;
 };
@@ -210,14 +210,15 @@ function textLine(max: number) {
 }
 
 function siteLink(p: Record<string, unknown>): Pick<LandingProduct, "siteSource" | "siteProductId" | "siteVariants"> {
-  const id = str(p.siteProductId, 14);
-  if (p.siteSource !== "woo" || !/^\d{1,12}$/.test(id)) return { siteSource: "", siteProductId: "", siteVariants: {} };
+  const id = str(p.siteProductId, 20);
+  const source = p.siteSource === "woo" || p.siteSource === "shopify" ? p.siteSource : "";
+  if (!source || !/^\d{1,16}$/.test(id)) return { siteSource: "", siteProductId: "", siteVariants: {} };
   const variants: Record<string, string> = {};
   for (const [label, value] of Object.entries(obj(p.siteVariants)).slice(0, 20)) {
-    const v = str(value, 14);
-    if (label && label.length <= 40 && /^\d{1,12}$/.test(v)) variants[label] = v;
+    const v = str(value, 20);
+    if (label && label.length <= 40 && /^\d{1,16}$/.test(v)) variants[label] = v;
   }
-  return { siteSource: "woo", siteProductId: id, siteVariants: variants };
+  return { siteSource: source, siteProductId: id, siteVariants: variants };
 }
 
 export function cleanContent(raw: unknown): LandingContent {

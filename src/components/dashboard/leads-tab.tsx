@@ -126,6 +126,7 @@ function wooStatusBadge(status: string | null | undefined, tr: (bn: string, en: 
 export function LeadsTab({
   storeName = "",
   wooOrders = false,
+  site = "woo",
   courierBooking = false,
   courierProvider = null,
   manualOpen = false,
@@ -141,6 +142,8 @@ export function LeadsTab({
   /** Shown as the page order link bar when the shop sells on a Facebook page. */
   orderSlug?: string;
   wooOrders?: boolean;
+  /** Which site the order button makes the order on. */
+  site?: "woo" | "shopify";
   /** A courier account is connected: show "Send to courier". */
   courierBooking?: boolean;
   courierProvider?: string | null;
@@ -614,6 +617,7 @@ export function LeadsTab({
       ) : null}
       {wooLead ? (
         <WooOrderDialog
+          site={site}
           lead={wooLead}
           onClose={closeWoo}
           onDone={(updated) => {
@@ -731,11 +735,11 @@ export function LeadsTab({
                   ) : null}
                   {lead.wcOrderState === "created" ? (
                     <span className="inline-flex min-h-7 items-center rounded-full bg-[#7F54B3]/20 px-2.5 text-xs font-semibold text-[#C4B5FD]">
-                      {tr(`Woo অর্ডার #${lead.wcOrderNumber ?? ""}`, `Woo order #${lead.wcOrderNumber ?? ""}`)}
+                      {tr(`${site === "shopify" ? "Shopify" : "Woo"} অর্ডার #${lead.wcOrderNumber ?? ""}`, `${site === "shopify" ? "Shopify" : "Woo"} order #${lead.wcOrderNumber ?? ""}`)}
                     </span>
                   ) : lead.wcOrderState === "failed" ? (
                     <span className="inline-flex min-h-7 items-center rounded-full bg-[#EF4444]/15 px-2.5 text-xs font-semibold text-[#FCA5A5]" title={lead.wcOrderError ?? ""}>
-                      {tr("Woo অর্ডার হয়নি", "Woo order failed")}
+                      {site === "shopify" ? tr("Shopify অর্ডার হয়নি", "Shopify order failed") : tr("Woo অর্ডার হয়নি", "Woo order failed")}
                     </span>
                   ) : null}
                   <CourierChip lead={lead} />
@@ -920,11 +924,15 @@ export function LeadsTab({
                   <button
                     type="button"
                     className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-white"
-                    style={{ background: "#7F54B3", color: "#ffffff" }}
+                    style={{ background: site === "shopify" ? "#008060" : "#7F54B3", color: "#ffffff" }}
                     onClick={() => setWooLead(lead)}
                   >
                     <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-                    {lead.wcOrderState === "queued" ? tr("Woo-তে যাচ্ছে…", "Sending to Woo…") : tr("Woo-তে অর্ডার বানান", "Create Woo order")}
+                    {site === "shopify"
+                      ? tr("Shopify-তে অর্ডার বানান", "Create Shopify order")
+                      : lead.wcOrderState === "queued"
+                        ? tr("Woo-তে যাচ্ছে…", "Sending to Woo…")
+                        : tr("Woo-তে অর্ডার বানান", "Create Woo order")}
                   </button>
                 ) : null}
                 {!wooCancelled && lead.status !== "closed" ? (
@@ -1529,7 +1537,8 @@ function ManualResult({
   );
 }
 
-function WooOrderDialog({ lead, onClose, onDone }: { lead: LeadView; onClose: () => void; onDone: (lead: LeadView | null) => void }) {
+function WooOrderDialog({ site, lead, onClose, onDone }: { site: "woo" | "shopify"; lead: LeadView; onClose: () => void; onDone: (lead: LeadView | null) => void }) {
+  const siteName = site === "shopify" ? "Shopify" : "WooCommerce";
   const { tr, taka, count, message } = useI18n();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(lead.wcOrderState === "failed" ? lead.wcOrderError ?? "" : "");
@@ -1562,7 +1571,7 @@ function WooOrderDialog({ lead, onClose, onDone }: { lead: LeadView; onClose: ()
       const body = await api<{ state: string; lead: LeadView | null }>(`/api/dashboard/leads/${lead.id}/woo-order`, { method: "POST", body: "{}" });
       onDone(body.lead);
       if (body.state === "failed") {
-        setError(body.lead?.wcOrderError || "WooCommerce অর্ডার বানাতে পারেনি।");
+        setError(body.lead?.wcOrderError || `${siteName} অর্ডার বানাতে পারেনি।`);
       } else {
         setResult({ state: body.state, number: body.lead?.wcOrderNumber ?? null });
       }
@@ -1585,10 +1594,12 @@ function WooOrderDialog({ lead, onClose, onDone }: { lead: LeadView; onClose: ()
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="woo-order-title" className="text-lg font-semibold text-white">
-              {tr("WooCommerce-এ অর্ডার বানান", "Create the WooCommerce order")}
+              {tr(`${siteName}-এ অর্ডার বানান`, `Create the ${siteName} order`)}
             </h2>
             <p className="mt-1 text-sm text-[#94A3B8]">
-              {tr("আপনার সাইটে Processing অর্ডার তৈরি হবে, পেমেন্ট COD, স্টক কমবে।", "A Processing order is created on your site, paid by COD, and stock goes down.")}
+              {site === "shopify"
+                ? tr("আপনার Shopify-তে অর্ডার তৈরি হবে, পেমেন্ট বাকি (COD), স্টক কমবে।", "An unpaid (COD) order is created in your Shopify, and stock goes down.")
+                : tr("আপনার সাইটে Processing অর্ডার তৈরি হবে, পেমেন্ট COD, স্টক কমবে।", "A Processing order is created on your site, paid by COD, and stock goes down.")}
             </p>
           </div>
           <button ref={closeRef} type="button" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 text-[#94A3B8]" onClick={onClose} aria-label={tr("বন্ধ করুন", "Close")}>
@@ -1641,7 +1652,7 @@ function WooOrderDialog({ lead, onClose, onDone }: { lead: LeadView; onClose: ()
         {result ? (
           <p role="status" className="mt-4 rounded-2xl border border-[#10B981]/30 bg-[#10B981]/10 px-4 py-3 text-sm leading-6 text-[#34D399]">
             {result.state === "created"
-              ? tr(`অর্ডার #${result.number ?? ""} তৈরি হয়েছে। WooCommerce → Orders-এ দেখুন।`, `Order #${result.number ?? ""} created. See it in WooCommerce → Orders.`)
+              ? tr(`অর্ডার #${result.number ?? ""} তৈরি হয়েছে। ${siteName} → Orders-এ দেখুন।`, `Order #${result.number ?? ""} created. See it in ${siteName} → Orders.`)
               : tr("অর্ডারটা আপনার সাইটে পাঠানো হয়েছে। সাইট এখনই সাড়া দেয়নি, ৫ মিনিটের মধ্যে plugin নিজে তৈরি করে নেবে।", "Sent to your site. It didn't answer right away; the plugin will create it within 5 minutes.")}
           </p>
         ) : null}

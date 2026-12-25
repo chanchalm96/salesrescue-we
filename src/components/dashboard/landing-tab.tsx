@@ -42,7 +42,7 @@ type Page = {
   updatedAt: string;
   stats?: Stats;
 };
-type ListPayload = { storeSlug: string; logoUrl: string | null; pages: Page[]; stock: { id: string; name: string; available: number }[]; site: "woo" | null };
+type ListPayload = { storeSlug: string; logoUrl: string | null; pages: Page[]; stock: { id: string; name: string; available: number }[]; site: "woo" | "shopify" | null };
 
 type SiteProduct = { id: string; name: string; price: number; oldPrice: number; imageUrl: string; options: { label: string; variantId: string }[]; inStock: boolean };
 
@@ -512,7 +512,7 @@ const BLANK_PRODUCT: LandingProduct = {
 };
 
 /** Search the shop's WooCommerce products and put one on the page (name, price, photo, sizes). */
-function SitePicker({ onPick }: { onPick: (product: SiteProduct, image: string) => void }) {
+function SitePicker({ siteName, onPick }: { siteName: string; onPick: (product: SiteProduct, image: string) => void }) {
   const { tr, digits } = useI18n();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -560,14 +560,14 @@ function SitePicker({ onPick }: { onPick: (product: SiteProduct, image: string) 
           if (!items) void search("");
         }}
       >
-        <Plus className="h-4 w-4" aria-hidden /> {tr("আপনার WooCommerce সাইট থেকে পণ্য নিন", "Take a product from your WooCommerce site")}
+        <Plus className="h-4 w-4" aria-hidden /> {tr(`আপনার ${siteName} সাইট থেকে পণ্য নিন`, `Take a product from your ${siteName} site`)}
       </button>
     );
   }
   return (
     <div className="space-y-3 rounded-xl border border-[#10B981]/30 p-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-white">{tr("WooCommerce-এর পণ্য", "WooCommerce products")}</p>
+        <p className="text-sm font-semibold text-white">{tr(`${siteName}-এর পণ্য`, `${siteName} products`)}</p>
         <button type="button" className="text-white/60" onClick={() => setOpen(false)} aria-label={tr("বন্ধ করুন", "Close")}>
           <X className="h-4 w-4" aria-hidden />
         </button>
@@ -608,8 +608,8 @@ function SitePicker({ onPick }: { onPick: (product: SiteProduct, image: string) 
       </div>
       <p className={hint}>
         {tr(
-          "নাম, দাম, ছবি আর সাইজ/রং নিজে থেকে বসবে, পরে বদলাতে পারবেন। ক্রেতা অর্ডার দিলে সেটা আপনার WooCommerce-এ অর্ডার হয়ে যাবে, স্টকও কমবে।",
-          "Name, price, photo and options fill in by themselves; you can change them. Orders become WooCommerce orders and stock goes down.",
+          `নাম, দাম, ছবি আর সাইজ/রং নিজে থেকে বসবে, পরে বদলাতে পারবেন। ক্রেতা অর্ডার দিলে সেটা আপনার ${siteName}-এ অর্ডার হয়ে যাবে, স্টকও কমবে।`,
+          `Name, price, photo and options fill in by themselves; you can change them. Orders become ${siteName} orders and stock goes down.`,
         )}
       </p>
     </div>
@@ -818,6 +818,7 @@ function Editor({ initial, storeSlug, stock, site, onBack }: { initial: Page; st
   const [device, setDevice] = useState<"phone" | "desktop">("phone");
   const [slug, setSlug] = useState(initial.slug);
   const link = pageLink(storeSlug, page.slug);
+  const siteName = site === "shopify" ? "Shopify" : "WooCommerce";
 
   const set = <K extends keyof LandingContent>(key: K, value: LandingContent[K]) => {
     setC((prev) => ({ ...prev, [key]: value }));
@@ -1021,9 +1022,9 @@ function Editor({ initial, storeSlug, stock, site, onBack }: { initial: Page; st
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-semibold text-white">
                     {tr("পণ্য", "Product")} {i + 1}
-                    {p.siteSource === "woo" ? (
+                    {p.siteSource ? (
                       <span className="ml-2 rounded-full bg-[#10B981]/15 px-2 py-0.5 text-xs font-semibold text-[#34D399]">
-                        {tr("WooCommerce-এর পণ্য", "WooCommerce product")}
+                        {p.siteSource === "shopify" ? tr("Shopify-র পণ্য", "Shopify product") : tr("WooCommerce-এর পণ্য", "WooCommerce product")}
                       </span>
                     ) : null}
                   </p>
@@ -1072,8 +1073,9 @@ function Editor({ initial, storeSlug, stock, site, onBack }: { initial: Page; st
                 </div>
               </div>
             ))}
-            {site === "woo" && c.products.length < 12 ? (
+            {site && c.products.length < 12 ? (
               <SitePicker
+                siteName={siteName}
                 onPick={(product, image) => {
                   const next: LandingProduct = {
                     ...BLANK_PRODUCT,
@@ -1083,7 +1085,7 @@ function Editor({ initial, storeSlug, stock, site, onBack }: { initial: Page; st
                     oldPrice: product.oldPrice,
                     image,
                     options: product.options.map((o) => o.label),
-                    siteSource: "woo",
+                    siteSource: site ?? "woo",
                     siteProductId: product.id,
                     siteVariants: Object.fromEntries(product.options.map((o) => [o.label, o.variantId])),
                   };
@@ -1098,11 +1100,11 @@ function Editor({ initial, storeSlug, stock, site, onBack }: { initial: Page; st
                 }}
               />
             ) : null}
-            {c.products.some((x) => x.siteSource === "woo") ? (
+            {site && c.products.some((x) => x.siteSource === site) ? (
               <label className="flex items-start gap-3 rounded-xl border border-white/[0.08] p-3">
                 <input type="checkbox" className="mt-1 h-4 w-4 accent-[#10B981]" checked={c.sendToSite} onChange={(e) => set("sendToSite", e.target.checked)} />
                 <span>
-                  <span className="block text-sm font-semibold text-white">{tr("অর্ডার এলেই WooCommerce-এ পাঠান", "Send each order to WooCommerce right away")}</span>
+                  <span className="block text-sm font-semibold text-white">{tr(`অর্ডার এলেই ${siteName}-এ পাঠান`, `Send each order to ${siteName} right away`)}</span>
                   <span className={hint}>
                     {tr(
                       "বন্ধ থাকলে: কল করে “কনফার্ম” করলে পাঠানো হবে (সেটিংসে চালু থাকলে), অথবা লিডের পাতা থেকে নিজে পাঠাবেন। ব্লক করা বা অগ্রিম বাকি থাকা অর্ডার কখনো পাঠানো হয় না।",

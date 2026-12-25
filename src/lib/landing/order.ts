@@ -22,7 +22,7 @@ function siteItems(content: LandingContent, lines: Line[]): CartItem[] {
   const items: CartItem[] = [];
   for (const line of lines) {
     const product = content.products.find((p) => p.id === line.id);
-    if (!product || product.siteSource !== "woo" || !product.siteProductId) return [];
+    if (!product || !product.siteSource || !product.siteProductId) return [];
     const variation = line.option ? product.siteVariants[line.option] : "";
     // A variable product needs the exact variation; without one WooCommerce can't take the order.
     if (Object.keys(product.siteVariants).length && !variation) return [];

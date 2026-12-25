@@ -27,7 +27,7 @@ export function cleanShopDomain(raw: unknown): string {
   return domain;
 }
 
-async function accessToken(domain: string, creds: Credentials): Promise<string> {
+export async function accessToken(domain: string, creds: Credentials): Promise<string> {
   if (creds.token) return creds.token;
   if (!creds.clientId || !creds.clientSecret) throw new HttpError(400, "Shopify-র অ্যাক্সেস টোকেন দিন।");
   const cached = tokenCache.get(domain);
@@ -44,7 +44,7 @@ async function accessToken(domain: string, creds: Credentials): Promise<string> 
   return data.access_token;
 }
 
-async function graphql<T>(domain: string, token: string, query: string, variables: Record<string, unknown> = {}): Promise<{ data?: T; errors?: string }> {
+export async function graphql<T>(domain: string, token: string, query: string, variables: Record<string, unknown> = {}): Promise<{ data?: T; errors?: string }> {
   const response = await fetch(`https://${domain}/admin/api/${API_VERSION}/graphql.json`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
@@ -58,7 +58,7 @@ async function graphql<T>(domain: string, token: string, query: string, variable
   return { data: body.data, errors: errors || (response.ok ? undefined : `HTTP ${response.status}`) };
 }
 
-async function loadCreds(storeId: string): Promise<{ domain: string; creds: Credentials; locationId: string | null } | null> {
+export async function loadCreds(storeId: string): Promise<{ domain: string; creds: Credentials; locationId: string | null } | null> {
   const rows = (await getSql().query(`SELECT shopify_domain, shopify_token, shopify_location_id FROM stores WHERE id = $1`, [storeId])) as {
     shopify_domain: string | null;
     shopify_token: string | null;

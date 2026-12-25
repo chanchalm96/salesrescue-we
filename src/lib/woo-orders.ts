@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { HttpError } from "@/lib/http";
 import { findLead, PLACED_STATUS_SQL, type LeadRecord } from "@/lib/leads";
+import { createShopifyOrder } from "@/lib/shopify-orders";
 import type { StoreRecord } from "@/lib/stores";
 
 /**
@@ -55,7 +56,7 @@ export function wooJob(lead: LeadRecord): WooJob {
 
 /** Why this lead can't become a Woo order, or null if it can. */
 export function wooOrderBlocker(store: StoreRecord, lead: LeadRecord): string | null {
-  if (!store.pluginVersion) return "WordPress plugin যুক্ত নেই। কানেকশন হাব থেকে plugin লাগান।";
+  if (!store.pluginVersion && !store.shopifyDomain) return "WordPress plugin যুক্ত নেই। কানেকশন হাব থেকে plugin লাগান।";
   if (lead.status === "blocked") return "ব্লক করা লিড থেকে অর্ডার বানানো যায় না।";
   // The buyer finished checkout on the site: the order is already in WooCommerce, don't make a second one.
   if (lead.externalOrderId) return `এই অর্ডারটা আগে থেকেই আপনার ওয়েবসাইটে আছে (#${lead.externalOrderId}), নতুন করে বানাতে হবে না।`;
@@ -140,6 +141,18 @@ async function pushJob(store: StoreRecord, job: WooJob): Promise<"created" | "fa
   return "queued";
 }
 
+/** Shops without our plugin but with Shopify connected: the order is made in Shopify directly. */
+async function pushShopify(store: StoreRecord, job: WooJob): Promise<"created" | "failed"> {
+  try {
+    const order = await createShopifyOrder(store.id, job);
+    await markWooCreated(store.id, job.leadId, order.orderId, order.orderNumber);
+    return "created";
+  } catch (error) {
+    await markWooFailed(store.id, job.leadId, error instanceof Error ? error.message : "Shopify অর্ডার বানানো যায়নি।");
+    return "failed";
+  }
+}
+
 export type WooOrderResult = { state: "created" | "queued" | "failed"; lead: LeadRecord | null };
 
 /** Queue the order (once) and try to create it right away. */
@@ -157,7 +170,7 @@ export async function requestWooOrder(store: StoreRecord, leadId: string): Promi
     [store.id, lead.id],
   );
   if (!queued.length) return { state: "queued", lead };
-  const state = await pushJob(store, wooJob(lead));
+  const state = store.pluginVersion ? await pushJob(store, wooJob(lead)) : await pushShopify(store, wooJob(lead));
   return { state, lead: await findLead(store.id, lead.id) };
 }
 

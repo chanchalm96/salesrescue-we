@@ -197,7 +197,12 @@ function SiteStock({ initial }: { initial: SyncPayload }) {
             <>
               <ol className="list-decimal space-y-1 pl-5 text-sm leading-6 text-[#94A3B8]">
                 <li>{tr("Shopify অ্যাডমিনে Settings → Apps → Develop apps-এ একটা অ্যাপ বানান (নাম: SalesRescue)।", "In Shopify admin, go to Settings → Apps → Develop apps and create an app (name: SalesRescue).")}</li>
-                <li>{tr("Admin API-তে এই অনুমতিগুলো দিন: read_products, read_inventory, write_inventory, read_locations।", "Give it these Admin API scopes: read_products, read_inventory, write_inventory, read_locations.")}</li>
+                <li>
+                  {tr(
+                    "Admin API-তে এই অনুমতিগুলো দিন: read_products, read_inventory, write_inventory, read_locations। ল্যান্ডিং পেজের অর্ডার Shopify-তে পাঠাতে চাইলে write_orders-ও দিন।",
+                    "Give it these Admin API scopes: read_products, read_inventory, write_inventory, read_locations. To send landing page orders to Shopify, add write_orders too.",
+                  )}
+                </li>
                 <li>{tr("অ্যাপ Install করে Admin API access token কপি করুন। (নতুন Dev Dashboard অ্যাপ হলে Client ID আর Client secret দিন।)", "Install the app and copy the Admin API access token. (For a newer Dev Dashboard app, use its Client ID and Client secret.)")}</li>
               </ol>
               <form

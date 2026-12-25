@@ -2,6 +2,7 @@ import "server-only";
 
 import { HttpError } from "@/lib/http";
 import { saveImage } from "@/lib/landing/pages";
+import { getShopifyProduct, searchShopifyProducts } from "@/lib/shopify-orders";
 import type { StoreRecord } from "@/lib/stores";
 import { pushableSite } from "@/lib/woo-orders";
 
@@ -14,7 +15,7 @@ import { pushableSite } from "@/lib/woo-orders";
  * plugin (`requestWooOrder`), with the product IDs saved here.
  */
 
-export type SiteSource = "woo";
+export type SiteSource = "woo" | "shopify";
 
 export type SiteOption = { label: string; variantId: string };
 
@@ -40,8 +41,10 @@ type StoreApiProduct = {
   variations?: { id?: number; attributes?: { name?: string; value?: string }[] }[];
 };
 
-export function siteSourceFor(store: Pick<StoreRecord, "pluginVersion" | "pluginSiteUrl">): SiteSource | null {
-  return store.pluginVersion && pushableSite(store.pluginSiteUrl) ? "woo" : null;
+/** WooCommerce when our plugin is on the site; otherwise Shopify when it is connected. */
+export function siteSourceFor(store: Pick<StoreRecord, "pluginVersion" | "pluginSiteUrl" | "shopifyDomain">): SiteSource | null {
+  if (store.pluginVersion && pushableSite(store.pluginSiteUrl)) return "woo";
+  return store.shopifyDomain ? "shopify" : null;
 }
 
 function wooBase(store: StoreRecord): string {
@@ -125,6 +128,7 @@ async function storeApi(store: StoreRecord, path: string, query: Record<string, 
 }
 
 export async function searchSiteProducts(store: StoreRecord, q: string): Promise<SiteProduct[]> {
+  if (siteSourceFor(store) === "shopify") return (await searchShopifyProducts(store.id, q)).map((p) => ({ ...p, source: "shopify" as const }));
   const query: Record<string, string> = { per_page: "24" };
   if (q.trim()) query.search = q.trim().slice(0, 60);
   const data = await storeApi(store, "products", query);
@@ -133,8 +137,14 @@ export async function searchSiteProducts(store: StoreRecord, q: string): Promise
 
 /** One product, with its photo copied into the shop's landing photos (so the page never depends on the site's image links). */
 export async function importSiteProduct(store: StoreRecord, id: string): Promise<SiteProduct & { image: string }> {
-  if (!/^\d{1,12}$/.test(id)) throw new HttpError(400, "পণ্যটা পাওয়া যায়নি।");
-  const product = toSiteProduct((await storeApi(store, `products/${id}`, {})) as StoreApiProduct);
+  if (!/^\d{1,16}$/.test(id)) throw new HttpError(400, "পণ্যটা পাওয়া যায়নি।");
+  let product: SiteProduct | null;
+  if (siteSourceFor(store) === "shopify") {
+    const found = await getShopifyProduct(store.id, id);
+    product = found ? { ...found, source: "shopify" } : null;
+  } else {
+    product = toSiteProduct((await storeApi(store, `products/${id}`, {})) as StoreApiProduct);
+  }
   if (!product) throw new HttpError(404, "পণ্যটা পাওয়া যায়নি। পণ্যটা কি প্রকাশ (publish) করা আছে?");
   let image = "";
   const url = product.imageUrl;

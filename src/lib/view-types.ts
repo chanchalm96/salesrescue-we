@@ -19,6 +19,8 @@ export type SessionStore = {
   avgReturnCost: number;
   /** The WordPress plugin is connected, so orders can be created in WooCommerce. */
   wooOrders?: boolean;
+  /** Where "make the order on my site" goes: WooCommerce (plugin) or Shopify. */
+  siteOrders?: "woo" | "shopify" | null;
   autoWcOrder?: boolean;
   alsoFacebook?: boolean;
   platforms?: string[];
