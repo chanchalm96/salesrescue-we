@@ -16,6 +16,9 @@ export function sampleContent(design: string, productName: string, price: number
     image,
     options,
     stockProductId: "",
+    siteSource: "",
+    siteProductId: "",
+    siteVariants: {},
   });
 
   if (design === "nakshi") {

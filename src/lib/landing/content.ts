@@ -13,6 +13,10 @@ export type LandingProduct = {
   options: string[];
   /** Linked item in the shop's own stock list: the page shows "stock out" when it runs out. */
   stockProductId: string;
+  /** Taken from the shop's WooCommerce site: its product ID, and the variation ID for each option. */
+  siteSource: "" | "woo";
+  siteProductId: string;
+  siteVariants: Record<string, string>;
 };
 
 export type LandingFeature = { title: string; text: string };
@@ -84,6 +88,8 @@ export type LandingContent = {
   deliveryOutside: number;
   /** Free delivery when the products cost at least this much (0 = never). */
   freeDeliveryFrom: number;
+  /** Send each order to the shop's WooCommerce site as soon as it is placed (not only after a call). */
+  sendToSite: boolean;
   /** Shown as a stock bar when the products aren't linked to the stock list (0 = hidden). */
   stockLeft: number;
   primary: string;
@@ -157,6 +163,7 @@ export function emptyContent(): LandingContent {
     deliveryInside: 70,
     deliveryOutside: 130,
     freeDeliveryFrom: 0,
+    sendToSite: false,
     stockLeft: 0,
     primary: "",
     accent: "",
@@ -202,6 +209,17 @@ function textLine(max: number) {
   return (v: unknown) => str(v, max) || null;
 }
 
+function siteLink(p: Record<string, unknown>): Pick<LandingProduct, "siteSource" | "siteProductId" | "siteVariants"> {
+  const id = str(p.siteProductId, 14);
+  if (p.siteSource !== "woo" || !/^\d{1,12}$/.test(id)) return { siteSource: "", siteProductId: "", siteVariants: {} };
+  const variants: Record<string, string> = {};
+  for (const [label, value] of Object.entries(obj(p.siteVariants)).slice(0, 20)) {
+    const v = str(value, 14);
+    if (label && label.length <= 40 && /^\d{1,12}$/.test(v)) variants[label] = v;
+  }
+  return { siteSource: "woo", siteProductId: id, siteVariants: variants };
+}
+
 export function cleanContent(raw: unknown): LandingContent {
   const r = obj(raw);
   const base = emptyContent();
@@ -218,6 +236,7 @@ export function cleanContent(raw: unknown): LandingContent {
       image: image(p.image),
       options: list(p.options, 20, textLine(40)),
       stockProductId: IMAGE_ID.test(str(p.stockProductId, 40)) ? str(p.stockProductId, 40) : "",
+      ...siteLink(p),
     } satisfies LandingProduct;
   });
   return {
@@ -282,6 +301,7 @@ export function cleanContent(raw: unknown): LandingContent {
     deliveryInside: num(r.deliveryInside, 2000),
     deliveryOutside: num(r.deliveryOutside, 2000),
     freeDeliveryFrom: num(r.freeDeliveryFrom),
+    sendToSite: r.sendToSite === true,
     stockLeft: num(r.stockLeft, 10000),
     primary: color(r.primary),
     accent: color(r.accent),

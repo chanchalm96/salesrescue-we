@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { json, readJson, toErrorResponse } from "@/lib/http";
 import { createPage, listPages } from "@/lib/landing/pages";
+import { siteSourceFor } from "@/lib/landing/site-products";
 import { listStock } from "@/lib/stock";
 
 export async function GET() {
@@ -15,6 +16,7 @@ export async function GET() {
       logoUrl: store.logoUpdatedAt ? `/api/public/logo/${store.id}?v=${new Date(store.logoUpdatedAt).getTime()}` : null,
       pages,
       stock: stock.map((s) => ({ id: s.id, name: s.name, available: s.available })),
+      site: siteSourceFor(store),
     });
   } catch (error) {
     return toErrorResponse(error);

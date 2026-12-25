@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       SalesRescue for WooCommerce
  * Description:       Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync in one plugin. Just add your API key.
- * Version:           2.2.0
+ * Version:           2.2.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SRFW_VERSION', '2.2.0' );
+define( 'SRFW_VERSION', '2.2.1' );
 define( 'SRFW_FILE', __FILE__ );
 if ( ! defined( 'SRFW_API_BASE' ) ) {
 	define( 'SRFW_API_BASE', 'https://salesrescue.com' );
@@ -1092,7 +1092,9 @@ final class SalesRescue_For_WooCommerce {
 					sprintf( /* translators: %s: product name */ __( 'Product "%s" no longer exists in the shop.', 'salesrescue-for-woocommerce' ), sanitize_text_field( $item['name'] ?? '#' . $id ) )
 				);
 			}
-			$products[] = array( $product, max( 1, min( 999, (int) ( $item['qty'] ?? 1 ) ) ) );
+			$qty   = max( 1, min( 999, (int) ( $item['qty'] ?? 1 ) ) );
+			$price = ! empty( $job['itemPrices'] ) && isset( $item['price'] ) ? (float) $item['price'] : 0;
+			$products[] = array( $product, $qty, $price );
 		}
 
 		$order = wc_create_order( array( 'created_via' => 'salesrescue' ) );
@@ -1100,7 +1102,12 @@ final class SalesRescue_For_WooCommerce {
 			return $order;
 		}
 		foreach ( $products as $line ) {
-			$order->add_product( $line[0], $line[1] );
+			// Landing page orders keep the page's own (offer) price; other orders use the shop's price.
+			if ( $line[2] > 0 ) {
+				$order->add_product( $line[0], $line[1], array( 'subtotal' => $line[2] * $line[1], 'total' => $line[2] * $line[1] ) );
+			} else {
+				$order->add_product( $line[0], $line[1] );
+			}
 		}
 		$name  = trim( sanitize_text_field( $job['name'] ?? '' ) );
 		$parts = preg_split( '/\s+/u', $name, 2 );
@@ -1144,7 +1151,9 @@ final class SalesRescue_For_WooCommerce {
 		$order->calculate_totals( false );
 		$order->save();
 
-		$note = __( 'SalesRescue: customer confirmed this order on a call.', 'salesrescue-for-woocommerce' );
+		$note = isset( $job['callConfirmed'] ) && ! $job['callConfirmed']
+			? __( 'SalesRescue: order placed on a SalesRescue landing page.', 'salesrescue-for-woocommerce' )
+			: __( 'SalesRescue: customer confirmed this order on a call.', 'salesrescue-for-woocommerce' );
 		if ( ! empty( $job['note'] ) ) {
 			$note .= ' ' . __( 'Note: ', 'salesrescue-for-woocommerce' ) . sanitize_text_field( $job['note'] );
 		}

@@ -83,6 +83,7 @@
  "SalesRescue panel ↗": "SalesRescue প্যানেল ↗",
  "SalesRescue sent an unexpected answer (HTTP %d).": "SalesRescue থেকে ঠিক উত্তর আসেনি (HTTP %d)।",
  "SalesRescue: customer confirmed this order on a call.": "SalesRescue: কাস্টমার কলে অর্ডার কনফার্ম করেছেন।",
+ "SalesRescue: order placed on a SalesRescue landing page.": "SalesRescue: SalesRescue-এর ল্যান্ডিং পেজ থেকে আসা অর্ডার।",
  "SalesRescue: risky number. Kept On hold. Call the customer and confirm before shipping.": "SalesRescue: ঝুঁকির নম্বর। On hold রাখা হয়েছে। কাস্টমারকে কল করে কনফার্ম করে তারপর পাঠান।",
  "SalesRescue: the old SalesRescue plugin is still active. Deactivate and delete it from Plugins. Your settings and API key stay as they are.": "SalesRescue: পুরোনো SalesRescue প্লাগইনটি এখনো চালু আছে। Plugins থেকে সেটি বন্ধ করে মুছে দিন। আপনার সেটিংস আর API key আগের মতোই থাকবে।",
  "Save changes": "সেভ করুন",

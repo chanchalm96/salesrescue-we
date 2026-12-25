@@ -24,6 +24,7 @@ import {
   Monitor,
   Plus,
   RefreshCw,
+  Search,
   Smartphone,
   Trash2,
   X,
@@ -41,7 +42,9 @@ type Page = {
   updatedAt: string;
   stats?: Stats;
 };
-type ListPayload = { storeSlug: string; logoUrl: string | null; pages: Page[]; stock: { id: string; name: string; available: number }[] };
+type ListPayload = { storeSlug: string; logoUrl: string | null; pages: Page[]; stock: { id: string; name: string; available: number }[]; site: "woo" | null };
+
+type SiteProduct = { id: string; name: string; price: number; oldPrice: number; imageUrl: string; options: { label: string; variantId: string }[]; inStock: boolean };
 
 const primaryBtn =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#10B981] px-5 text-sm font-semibold text-white transition hover:bg-[#059669] disabled:opacity-50 sr-on-fill";
@@ -136,6 +139,7 @@ export function LandingTab() {
           initial={page}
           storeSlug={data.storeSlug}
           stock={data.stock}
+          site={data.site}
           onBack={async () => {
             await load();
             setMode({ kind: "list" });
@@ -494,6 +498,124 @@ function StoryList({ value, onChange }: { value: LandingStory[]; onChange: (v: L
   );
 }
 
+const BLANK_PRODUCT: LandingProduct = {
+  id: "",
+  name: "",
+  price: 0,
+  oldPrice: 0,
+  image: "",
+  options: [],
+  stockProductId: "",
+  siteSource: "",
+  siteProductId: "",
+  siteVariants: {},
+};
+
+/** Search the shop's WooCommerce products and put one on the page (name, price, photo, sizes). */
+function SitePicker({ onPick }: { onPick: (product: SiteProduct, image: string) => void }) {
+  const { tr, digits } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [items, setItems] = useState<SiteProduct[] | null>(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+
+  async function search(text: string) {
+    setBusy("search");
+    setError("");
+    try {
+      const result = await api<{ products: SiteProduct[] }>(`/api/dashboard/landing/site-products?q=${encodeURIComponent(text)}`);
+      setItems(result.products);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "পণ্যের তালিকা আনা গেল না।");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function take(product: SiteProduct) {
+    setBusy(product.id);
+    setError("");
+    try {
+      const result = await api<{ product: SiteProduct & { image: string } }>("/api/dashboard/landing/site-products", {
+        method: "POST",
+        body: JSON.stringify({ id: product.id }),
+      });
+      onPick(result.product, result.product.image);
+      setOpen(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "পণ্যটা আনা গেল না।");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#10B981]/40 bg-[#10B981]/10 px-4 text-sm font-semibold text-[#34D399]"
+        onClick={() => {
+          setOpen(true);
+          if (!items) void search("");
+        }}
+      >
+        <Plus className="h-4 w-4" aria-hidden /> {tr("আপনার WooCommerce সাইট থেকে পণ্য নিন", "Take a product from your WooCommerce site")}
+      </button>
+    );
+  }
+  return (
+    <div className="space-y-3 rounded-xl border border-[#10B981]/30 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-white">{tr("WooCommerce-এর পণ্য", "WooCommerce products")}</p>
+        <button type="button" className="text-white/60" onClick={() => setOpen(false)} aria-label={tr("বন্ধ করুন", "Close")}>
+          <X className="h-4 w-4" aria-hidden />
+        </button>
+      </div>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void search(q);
+        }}
+      >
+        <input className={darkField} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("পণ্যের নাম লিখে খুঁজুন", "Search by product name")} />
+        <button type="submit" className={quietBtn} disabled={busy === "search"}>
+          <Search className="h-4 w-4" aria-hidden />
+        </button>
+      </form>
+      {error ? <p className="text-sm text-[#FCA5A5]">{error}</p> : null}
+      {busy === "search" ? <p className={hint}>{tr("খোঁজা হচ্ছে…", "Searching…")}</p> : null}
+      {items && !items.length && busy !== "search" ? <p className={hint}>{tr("কোনো পণ্য পাওয়া যায়নি। শুধু প্রকাশ (publish) করা পণ্য দেখায়।", "No products found. Only published products show.")}</p> : null}
+      <div className="max-h-96 space-y-2 overflow-y-auto">
+        {(items ?? []).map((item) => (
+          <div key={item.id} className="flex items-center gap-3 rounded-xl border border-white/[0.08] p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" loading="lazy" /> : <span className="h-12 w-12 shrink-0 rounded-lg bg-white/5" />}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-white">{item.name}</span>
+              <span className="block text-xs text-white/60">
+                ৳{digits(String(item.price))}
+                {item.options.length ? ` · ${tr(`${digits(String(item.options.length))}টা সাইজ/রং`, `${item.options.length} options`)}` : ""}
+                {!item.inStock ? ` · ${tr("স্টকে নেই", "out of stock")}` : ""}
+              </span>
+            </span>
+            <button type="button" className="inline-flex min-h-10 items-center rounded-full bg-[#10B981] px-4 text-sm font-semibold text-white disabled:opacity-60" disabled={Boolean(busy)} onClick={() => void take(item)}>
+              {busy === item.id ? "…" : tr("নিন", "Take")}
+            </button>
+          </div>
+        ))}
+      </div>
+      <p className={hint}>
+        {tr(
+          "নাম, দাম, ছবি আর সাইজ/রং নিজে থেকে বসবে, পরে বদলাতে পারবেন। ক্রেতা অর্ডার দিলে সেটা আপনার WooCommerce-এ অর্ডার হয়ে যাবে, স্টকও কমবে।",
+          "Name, price, photo and options fill in by themselves; you can change them. Orders become WooCommerce orders and stock goes down.",
+        )}
+      </p>
+    </div>
+  );
+}
+
 function ImageField({ title, value, onChange, help }: { title: string; value: string; onChange: (id: string) => void; help?: string }) {
   const { tr } = useI18n();
   const [busy, setBusy] = useState(false);
@@ -684,7 +806,7 @@ function PairList<T extends Record<string, string | number>>({
   );
 }
 
-function Editor({ initial, storeSlug, stock, onBack }: { initial: Page; storeSlug: string; stock: ListPayload["stock"]; onBack: () => void }) {
+function Editor({ initial, storeSlug, stock, site, onBack }: { initial: Page; storeSlug: string; stock: ListPayload["stock"]; site: ListPayload["site"]; onBack: () => void }) {
   const { tr, digits } = useI18n();
   const [page, setPage] = useState<Page>(initial);
   const [c, setC] = useState<LandingContent>(initial.content);
@@ -899,6 +1021,11 @@ function Editor({ initial, storeSlug, stock, onBack }: { initial: Page; storeSlu
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-semibold text-white">
                     {tr("পণ্য", "Product")} {i + 1}
+                    {p.siteSource === "woo" ? (
+                      <span className="ml-2 rounded-full bg-[#10B981]/15 px-2 py-0.5 text-xs font-semibold text-[#34D399]">
+                        {tr("WooCommerce-এর পণ্য", "WooCommerce product")}
+                      </span>
+                    ) : null}
                   </p>
                   {c.products.length > 1 ? (
                     <button type="button" className="text-xs text-[#FCA5A5]" onClick={() => set("products", c.products.filter((_, j) => j !== i))}>
@@ -945,11 +1072,51 @@ function Editor({ initial, storeSlug, stock, onBack }: { initial: Page; storeSlu
                 </div>
               </div>
             ))}
+            {site === "woo" && c.products.length < 12 ? (
+              <SitePicker
+                onPick={(product, image) => {
+                  const next: LandingProduct = {
+                    ...BLANK_PRODUCT,
+                    id: Math.random().toString(36).slice(2, 10),
+                    name: product.name,
+                    price: product.price,
+                    oldPrice: product.oldPrice,
+                    image,
+                    options: product.options.map((o) => o.label),
+                    siteSource: "woo",
+                    siteProductId: product.id,
+                    siteVariants: Object.fromEntries(product.options.map((o) => [o.label, o.variantId])),
+                  };
+                  // Starter products with sample photos make way; products with the shop's own photos stay.
+                  const keep = c.products.filter((x) => x.siteSource || (x.image && !isSample(x.image)));
+                  setC((prev) => ({
+                    ...prev,
+                    products: [...keep, next].slice(0, 12),
+                    heroImage: image && (!prev.heroImage || isSample(prev.heroImage)) ? image : prev.heroImage,
+                  }));
+                  setDirty(true);
+                }}
+              />
+            ) : null}
+            {c.products.some((x) => x.siteSource === "woo") ? (
+              <label className="flex items-start gap-3 rounded-xl border border-white/[0.08] p-3">
+                <input type="checkbox" className="mt-1 h-4 w-4 accent-[#10B981]" checked={c.sendToSite} onChange={(e) => set("sendToSite", e.target.checked)} />
+                <span>
+                  <span className="block text-sm font-semibold text-white">{tr("অর্ডার এলেই WooCommerce-এ পাঠান", "Send each order to WooCommerce right away")}</span>
+                  <span className={hint}>
+                    {tr(
+                      "বন্ধ থাকলে: কল করে “কনফার্ম” করলে পাঠানো হবে (সেটিংসে চালু থাকলে), অথবা লিডের পাতা থেকে নিজে পাঠাবেন। ব্লক করা বা অগ্রিম বাকি থাকা অর্ডার কখনো পাঠানো হয় না।",
+                      "Off: it goes when you mark the call “confirmed” (if that setting is on), or you send it from the lead. Blocked orders or ones waiting for an advance are never sent.",
+                    )}
+                  </span>
+                </span>
+              </label>
+            ) : null}
             {c.products.length < 12 ? (
               <button
                 type="button"
                 className="text-sm font-semibold text-[#34D399]"
-                onClick={() => set("products", [...c.products, { id: Math.random().toString(36).slice(2, 10), name: "", price: 0, oldPrice: 0, image: "", options: [], stockProductId: "" }])}
+                onClick={() => set("products", [...c.products, { ...BLANK_PRODUCT, id: Math.random().toString(36).slice(2, 10) }])}
               >
                 + {tr("আরেকটা পণ্য যোগ করুন (একই পেজে)", "Add another product (same page)")}
               </button>

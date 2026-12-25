@@ -4,7 +4,7 @@ Tags: abandoned cart, cash on delivery, fraud, courier, bangladesh
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.2.0
+Stable tag: 2.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -78,6 +78,9 @@ Data is sent over HTTPS only to salesrescue.com and is used only to run the feat
 3. A risky number is asked for an advance payment at checkout.
 
 == Changelog ==
+
+= 2.2.1 =
+* Orders from a SalesRescue landing page that uses your WooCommerce products now keep the page's own offer price in the WooCommerce order.
 
 = 2.2.0 =
 * Stock sync: once you say OK in your SalesRescue panel (new shops: right away), orders that came from Facebook, Messenger, WhatsApp or were typed in take their products out of WooCommerce stock once the parcel is booked, and a returned parcel puts them back. Your WooCommerce stock stays the one stock. Only products with "Manage stock" are touched.

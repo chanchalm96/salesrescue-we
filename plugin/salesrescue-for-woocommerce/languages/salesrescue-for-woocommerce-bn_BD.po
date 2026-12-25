@@ -259,6 +259,9 @@ msgstr "SalesRescue থেকে ঠিক উত্তর আসেনি (HTTP
 msgid "SalesRescue: customer confirmed this order on a call."
 msgstr "SalesRescue: কাস্টমার কলে অর্ডার কনফার্ম করেছেন।"
 
+msgid "SalesRescue: order placed on a SalesRescue landing page."
+msgstr "SalesRescue: SalesRescue-এর ল্যান্ডিং পেজ থেকে আসা অর্ডার।"
+
 msgid "SalesRescue: risky number. Kept On hold. Call the customer and confirm before shipping."
 msgstr "SalesRescue: ঝুঁকির নম্বর। On hold রাখা হয়েছে। কাস্টমারকে কল করে কনফার্ম করে তারপর পাঠান।"
 

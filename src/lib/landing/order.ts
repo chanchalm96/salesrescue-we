@@ -6,14 +6,36 @@ import { getSql } from "@/lib/db";
 import { HttpError, textField } from "@/lib/http";
 import { DESIGN_IDS, type LandingContent } from "@/lib/landing/content";
 import { linkedStock, recordOrder, type LandingPage } from "@/lib/landing/pages";
-import { findIncompleteLead, upsertLead } from "@/lib/leads";
+import { findIncompleteLead, upsertLead, type CartItem } from "@/lib/leads";
 import { markLeadOtpVerified, otpApplies, recentlyVerified, sendOrderOtp, verifyOrderOtp } from "@/lib/order-otp";
 import { evaluateOrderRisk } from "@/lib/risk-engine";
 import type { StoreRecord } from "@/lib/stores";
+import { requestWooOrder, wooOrderBlocker } from "@/lib/woo-orders";
+import { after } from "next/server";
 
 type Line = { id: string; name: string; option: string; qty: number; price: number };
 
-export type Basket = { lines: Line[]; subtotal: number; delivery: number; total: number; summary: string };
+export type Basket = { lines: Line[]; subtotal: number; delivery: number; total: number; summary: string; cartItems: CartItem[] };
+
+/** WooCommerce lines for the basket, only when every product on it came from the shop's site. */
+function siteItems(content: LandingContent, lines: Line[]): CartItem[] {
+  const items: CartItem[] = [];
+  for (const line of lines) {
+    const product = content.products.find((p) => p.id === line.id);
+    if (!product || product.siteSource !== "woo" || !product.siteProductId) return [];
+    const variation = line.option ? product.siteVariants[line.option] : "";
+    // A variable product needs the exact variation; without one WooCommerce can't take the order.
+    if (Object.keys(product.siteVariants).length && !variation) return [];
+    items.push({
+      productId: Number(product.siteProductId),
+      variationId: variation ? Number(variation) : 0,
+      qty: line.qty,
+      name: `${line.name}${line.option ? ` (${line.option})` : ""}`.slice(0, 160),
+      price: line.price,
+    });
+  }
+  return items;
+}
 
 /** Prices always come from the page itself, never from what the browser sends. */
 export async function priceBasket(store: StoreRecord, content: LandingContent, body: Record<string, unknown>): Promise<Basket> {
@@ -43,7 +65,7 @@ export async function priceBasket(store: StoreRecord, content: LandingContent, b
     .map((l) => `${l.name}${l.option ? ` (${l.option})` : ""} × ${l.qty}`)
     .join(", ")
     .slice(0, 300);
-  return { lines, subtotal, delivery, total: subtotal + delivery, summary };
+  return { lines, subtotal, delivery, total: subtotal + delivery, summary, cartItems: siteItems(content, lines) };
 }
 
 function draftFor(body: Record<string, unknown>, basket: Basket, status: "incomplete" | "ordered") {
@@ -93,6 +115,7 @@ export async function checkLandingBuyer(store: StoreRecord, page: LandingPage, b
 export async function placeLandingOrder(store: StoreRecord, page: LandingPage, body: Record<string, unknown>) {
   const basket = await priceBasket(store, page.content, body);
   const draft = draftFor(body, basket, "ordered");
+  if (basket.cartItems.length) draft.cartItems = basket.cartItems;
   if (!draft.customerName) throw new HttpError(400, "আপনার নাম দিন।");
   if (!draft.address) throw new HttpError(400, "পুরো ঠিকানা দিন।");
   const design = pickDesign(page, body);
@@ -151,6 +174,11 @@ export async function placeLandingOrder(store: StoreRecord, page: LandingPage, b
   const saved = await savedWith(draft.status, draft.advanceTrxId);
   if (otpVerified) await markLeadOtpVerified(store.id, saved.lead.id).catch(() => undefined);
   await recordOrder(page.id, design, basket.total).catch(() => undefined);
+  // "Send orders to WooCommerce right away" is on for this page: do it after answering the buyer.
+  if (page.content.sendToSite && basket.cartItems.length && saved.lead.status === "ordered" && !wooOrderBlocker(store, saved.lead)) {
+    const leadId = saved.lead.id;
+    after(() => requestWooOrder(store, leadId).then(() => undefined, () => undefined));
+  }
   return {
     status: 200,
     body: {
