@@ -16,6 +16,8 @@ export type LandingDomain = {
   checkedAt: string | null;
   /** What to put in the shop's DNS. */
   record: { type: "A"; name: string; value: string };
+  /** Every record to add: a bare domain also needs www, so the lock covers both addresses. */
+  records: { type: "A"; name: string; value: string }[];
 };
 
 const OUR_HOSTS = /(^|\.)salesrescue\.com$|hostingersite\.com$|hstgr\.(io|net)$/;
@@ -47,6 +49,13 @@ function toDomain(row: Record<string, unknown>): LandingDomain {
     note: row.note ? String(row.note) : null,
     checkedAt: row.checked_at ? new Date(String(row.checked_at)).toISOString() : null,
     record: { type: "A", name: recordName(domain), value: SERVER_IP },
+    records:
+      recordName(domain) === "@"
+        ? [
+            { type: "A", name: "@", value: SERVER_IP },
+            { type: "A", name: "www", value: SERVER_IP },
+          ]
+        : [{ type: "A", name: recordName(domain), value: SERVER_IP }],
   };
 }
 

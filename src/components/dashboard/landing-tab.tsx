@@ -42,7 +42,7 @@ type Page = {
   updatedAt: string;
   stats?: Stats;
 };
-type Domain = { domain: string; pageId: string | null; status: "waiting" | "requested" | "active"; note: string | null; checkedAt: string | null; record: { type: string; name: string; value: string } };
+type Domain = { domain: string; pageId: string | null; status: "waiting" | "requested" | "active"; note: string | null; checkedAt: string | null; record: { type: string; name: string; value: string }; records?: { type: string; name: string; value: string }[] };
 type ListPayload = {
   storeSlug: string;
   logoUrl: string | null;
@@ -314,6 +314,7 @@ function DomainCard({ pages, initial, onChanged }: { pages: Page[]; initial: Dom
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
   const live = pages.filter((p) => p.published);
+  const records = domain ? (domain.records ?? [domain.record]) : [];
   const pageName = (p: Page) => p.content.products[0]?.name || p.content.headline || p.slug;
 
   async function run(method: "PUT" | "POST" | "DELETE", body?: unknown) {
@@ -332,9 +333,9 @@ function DomainCard({ pages, initial, onChanged }: { pages: Page[]; initial: Dom
     }
   }
 
-  function copy(value: string) {
+  function copy(value: string, key: string) {
     void navigator.clipboard?.writeText(value);
-    setCopied(value);
+    setCopied(key);
     setTimeout(() => setCopied(""), 1500);
   }
 
@@ -404,25 +405,35 @@ function DomainCard({ pages, initial, onChanged }: { pages: Page[]; initial: Dom
             <>
               <p className="text-sm text-white/70">
                 <b className="text-white">{domain.domain}</b> —{" "}
-                {tr("ডোমেইন যেখান থেকে কিনেছেন (যেমন Namecheap, GoDaddy, Hostinger) সেখানে DNS সেটিংসে এই রেকর্ডটা যোগ করুন:", "Add this record in your domain's DNS settings (where you bought it, e.g. Namecheap, GoDaddy):")}
+                {records.length > 1
+                  ? tr(
+                      "ডোমেইন যেখান থেকে কিনেছেন (যেমন Namecheap, GoDaddy, Hostinger) সেখানে DNS সেটিংসে এই দুটো রেকর্ড যোগ করুন। দুটো বসানোর পর \"চেক করুন\" চাপুন, তাহলে www দিয়েও তালাসহ খুলবে:",
+                      "Add both of these records in your domain's DNS settings (where you bought it, e.g. Namecheap, GoDaddy). Press Check after adding both, so www also opens with the lock:",
+                    )
+                  : tr("ডোমেইন যেখান থেকে কিনেছেন (যেমন Namecheap, GoDaddy, Hostinger) সেখানে DNS সেটিংসে এই রেকর্ডটা যোগ করুন:", "Add this record in your domain's DNS settings (where you bought it, e.g. Namecheap, GoDaddy):")}
               </p>
-              <div className="grid gap-2 text-sm sm:grid-cols-3">
-                {[
-                  [tr("ধরন (Type)", "Type"), domain.record.type],
-                  [tr("নাম (Name/Host)", "Name"), domain.record.name],
-                  [tr("মান (Value)", "Value"), domain.record.value],
-                ].map(([k, v]) => (
-                  <button key={k} type="button" onClick={() => copy(v)} className="rounded-xl bg-white/[0.05] px-3 py-2.5 text-left">
-                    <span className="block text-[11px] text-white/50">{k}</span>
-                    <span className="block font-mono font-semibold text-white">{v}</span>
-                    <span className="block text-[10px] text-[#34D399]">{copied === v ? tr("কপি হয়েছে", "Copied") : tr("চাপলে কপি", "Tap to copy")}</span>
-                  </button>
-                ))}
-              </div>
+              {records.map((record, i) => (
+                <div key={record.name} className="space-y-1.5">
+                  {records.length > 1 ? <p className="text-xs font-semibold text-white/60">{tr(`রেকর্ড ${i === 0 ? "১" : "২"}`, `Record ${i + 1}`)}</p> : null}
+                  <div className="grid gap-2 text-sm sm:grid-cols-3">
+                    {[
+                      [tr("ধরন (Type)", "Type"), record.type],
+                      [tr("নাম (Name/Host)", "Name"), record.name],
+                      [tr("মান (Value)", "Value"), record.value],
+                    ].map(([k, v]) => (
+                      <button key={k} type="button" onClick={() => copy(v, `${i}:${k}`)} className="rounded-xl bg-white/[0.05] px-3 py-2.5 text-left">
+                        <span className="block text-[11px] text-white/50">{k}</span>
+                        <span className="block font-mono font-semibold text-white">{v}</span>
+                        <span className="block text-[10px] text-[#34D399]">{copied === `${i}:${k}` ? tr("কপি হয়েছে", "Copied") : tr("চাপলে কপি", "Tap to copy")}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
               <p className={hint}>
                 {tr(
-                  "ঐ নামে আগে থেকে অন্য A বা CNAME রেকর্ড থাকলে সেটা মুছে দিন। Cloudflare হলে কমলা মেঘ (Proxy) বন্ধ রাখুন। যোগ করার পর চালু হতে ৫ মিনিট থেকে কয়েক ঘণ্টা লাগতে পারে।",
-                  "Remove any other A or CNAME record with that name. On Cloudflare, turn the orange cloud (proxy) off. It can take 5 minutes to a few hours.",
+                  "ঐ নামে আগে থেকে অন্য A, ALIAS বা CNAME রেকর্ড থাকলে সেটা মুছে দিন (MX/TXT রাখুন, ওগুলো ইমেইলের)। কিছু জায়গায় @ এর বদলে নামের ঘর খালি রাখতে হয়। Cloudflare হলে কমলা মেঘ (Proxy) বন্ধ রাখুন। যোগ করার পর চালু হতে ৫ মিনিট থেকে কয়েক ঘণ্টা লাগতে পারে।",
+                  "Remove any other A, ALIAS or CNAME record with that name (keep MX/TXT, they are for email). Some providers want the name left empty instead of @. On Cloudflare, turn the orange cloud (proxy) off. It can take 5 minutes to a few hours.",
                 )}
               </p>
               {domain.note === "dns" && domain.checkedAt ? (
