@@ -8,8 +8,76 @@ import { bn } from "@/lib/format";
 import { colors, themed } from "@/lib/theme";
 import { tr } from "@/lib/prefs";
 
-type Item = { id: string; name: string; aliases: string; lowAlert: number; stockIn: number; sold: number; returned: number; available: number; low: boolean };
-type Payload = { items: Item[] };
+type Item = { id: string; name: string; aliases: string; unit: string; lowAlert: number; stockIn: number; sold: number; returned: number; available: number; low: boolean };
+type Payload = { items: Item[]; defaultUnit?: string };
+
+/** Common ways shops count stock. Stored in Bangla, shown in English when the app is in English. */
+const UNITS: [string, string][] = [
+  ["পিস", "pcs"],
+  ["কেজি", "kg"],
+  ["গ্রাম", "g"],
+  ["লিটার", "L"],
+  ["গজ", "yd"],
+  ["সেট", "set"],
+  ["জোড়া", "pair"],
+  ["প্যাক", "pack"],
+  ["বক্স", "box"],
+];
+
+function unitLabel(unit: string): string {
+  const known = UNITS.find(([bnName]) => bnName === unit);
+  return known ? tr(known[0], known[1]) : unit;
+}
+
+/** Preset units as chips, plus "other" for anything else (e.g. ডজন). With `saveOnDone`, a typed unit is sent once, when typing ends. */
+function UnitPicker({ value, onChange, saveOnDone = false }: { value: string; onChange: (unit: string) => void; saveOnDone?: boolean }) {
+  const [other, setOther] = useState(!UNITS.some(([bnName]) => bnName === value));
+  const [text, setText] = useState(other ? value : "");
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {UNITS.map(([bnName, en]) => {
+          const on = !other && value === bnName;
+          return (
+            <Pressable
+              key={bnName}
+              onPress={() => {
+                setOther(false);
+                onChange(bnName);
+              }}
+              style={[styles.chip, on ? styles.chipOn : null]}
+            >
+              <Text style={[styles.chipText, on ? { color: "#fff" } : null]}>{tr(bnName, en)}</Text>
+            </Pressable>
+          );
+        })}
+        <Pressable
+          onPress={() => {
+            setOther(true);
+            if (!saveOnDone) onChange(text);
+          }}
+          style={[styles.chip, other ? styles.chipOn : null]}
+        >
+          <Text style={[styles.chipText, other ? { color: "#fff" } : null]}>{tr("অন্য", "Other")}</Text>
+        </Pressable>
+      </View>
+      {other ? (
+        <TextInput
+          value={text}
+          onChangeText={(next) => {
+            setText(next);
+            if (!saveOnDone) onChange(next);
+          }}
+          onEndEditing={() => {
+            if (saveOnDone && text.trim()) onChange(text.trim());
+          }}
+          returnKeyType="done"
+          autoFocus={saveOnDone}
+          placeholder={tr("যেমন: ডজন", "e.g. dozen")} placeholderTextColor={colors.placeholder} style={styles.input} maxLength={20} />
+      ) : null}
+    </View>
+  );
+}
 
 /** Stock for shops selling through a Facebook page or order link. Shops with a website don't get this screen. */
 export default function StockScreen() {
@@ -24,12 +92,17 @@ function DirectStock() {
   const [name, setName] = useState("");
   const [stock, setStock] = useState("");
   const [aliases, setAliases] = useState("");
+  const [defaultUnit, setDefaultUnit] = useState("পিস");
+  const [unitOpen, setUnitOpen] = useState(false);
+  const [unitFor, setUnitFor] = useState("");
   const [addFor, setAddFor] = useState("");
   const [addQty, setAddQty] = useState("");
 
   const load = useCallback(async () => {
     try {
-      setItems((await api<Payload>("/api/dashboard/stock")).items);
+      const payload = await api<Payload>("/api/dashboard/stock");
+      setItems(payload.items);
+      if (payload.defaultUnit) setDefaultUnit(payload.defaultUnit);
     } catch (e) {
       Alert.alert(tr("লোড হয়নি", "Couldn't load"), errorText(e));
     } finally {
@@ -46,7 +119,9 @@ function DirectStock() {
   async function run(key: string, call: () => Promise<Payload>) {
     setBusy(key);
     try {
-      setItems((await call()).items);
+      const payload = await call();
+      setItems(payload.items);
+      if (payload.defaultUnit) setDefaultUnit(payload.defaultUnit);
       return true;
     } catch (e) {
       Alert.alert(tr("হয়নি", "Failed"), errorText(e));
@@ -83,6 +158,27 @@ function DirectStock() {
               "When an order names the product, stock goes down when the parcel is booked and comes back if it's returned.",
             )}
           </Text>
+          <Pressable onPress={() => setUnitOpen(!unitOpen)} style={styles.unitRow}>
+            <Ionicons name="scale-outline" size={18} color={colors.brand} />
+            <Text style={[styles.small, { flex: 1, color: colors.text }]}>
+              {tr("আপনি গোনেন: ", "You count in: ")}
+              <Text style={{ fontWeight: "800" }}>{unitLabel(defaultUnit)}</Text>
+            </Text>
+            <Text style={{ color: colors.brand, fontWeight: "700", fontSize: 13 }}>{unitOpen ? tr("বন্ধ", "Close") : tr("বদলান", "Change")}</Text>
+          </Pressable>
+          {unitOpen ? (
+            <View style={{ gap: 6 }}>
+              <UnitPicker
+                saveOnDone
+                key={defaultUnit}
+                value={defaultUnit}
+                onChange={(next) => {
+                  void run("unit", () => api<Payload>("/api/dashboard/stock", { method: "PATCH", body: { defaultUnit: next } })).then((ok) => ok && setUnitOpen(false));
+                }}
+              />
+              <Text style={styles.small}>{tr("সব পণ্যে এটাই চলবে। কোনো পণ্য আলাদা এককে বেচলে সেই পণ্যের \"একক\" বোতাম থেকে বদলান।", "Used for all products. If one sells in another unit, use that product's \"Unit\" button.")}</Text>
+            </View>
+          ) : null}
           {items && items.length === 0 ? <Text style={styles.muted}>{tr("এখনো কোনো পণ্য নেই। নিচে প্রথম পণ্যটা যোগ করুন।", "No products yet. Add your first one below.")}</Text> : null}
           {(items ?? []).map((item) => (
             <View key={item.id} style={styles.item}>
@@ -95,7 +191,7 @@ function DirectStock() {
                 </View>
                 <View style={{ alignItems: "flex-end" }}>
                   <Text style={[styles.left, { color: item.low ? colors.amber : colors.green }]}>{bn(item.available)}</Text>
-                  <Text style={styles.small}>{tr("আছে", "left")}</Text>
+                  <Text style={styles.small}>{tr(`${unitLabel(item.unit)} আছে`, `${unitLabel(item.unit)} left`)}</Text>
                 </View>
               </View>
               <View style={{ flexDirection: "row", gap: 8 }}>
@@ -106,9 +202,20 @@ function DirectStock() {
                   label={tr("স্টক যোগ", "Add stock")}
                   onPress={() => {
                     setAddFor(addFor === item.id ? "" : item.id);
+                    setUnitFor("");
                     setAddQty("");
                   }}
                   style={{ flex: 1 }}
+                />
+                <Button
+                  small
+                  tone="soft"
+                  icon="scale-outline"
+                  label={tr("একক", "Unit")}
+                  onPress={() => {
+                    setUnitFor(unitFor === item.id ? "" : item.id);
+                    setAddFor("");
+                  }}
                 />
                 <Pressable
                   accessibilityLabel={tr("মুছুন", "Delete")}
@@ -128,7 +235,7 @@ function DirectStock() {
                   <TextInput
                     value={addQty}
                     onChangeText={setAddQty}
-                    placeholder={tr("যেমন ২০ বা -২", "e.g. 20 or -2")}
+                    placeholder={tr(`যেমন ২০ বা -২ (${unitLabel(item.unit)})`, `e.g. 20 or -2 (${unitLabel(item.unit)})`)}
                     placeholderTextColor={colors.placeholder}
                     keyboardType="numbers-and-punctuation"
                     style={[styles.input, { flex: 1 }]}
@@ -146,6 +253,15 @@ function DirectStock() {
                   />
                 </View>
               ) : null}
+              {unitFor === item.id ? (
+                <UnitPicker
+                  saveOnDone
+                  value={item.unit}
+                  onChange={(next) => {
+                    void run(`unit-${item.id}`, () => api<Payload>("/api/dashboard/stock", { method: "PATCH", body: { id: item.id, unit: next } }));
+                  }}
+                />
+              ) : null}
             </View>
           ))}
         </Card>
@@ -153,7 +269,7 @@ function DirectStock() {
         <Card style={{ gap: 8 }}>
           <Text style={styles.label}>{tr("নতুন পণ্য", "New product")}</Text>
           <TextInput value={name} onChangeText={setName} placeholder={tr("পণ্যের নাম, যেমন: থ্রি-পিস", "Product name, e.g. Three-piece")} placeholderTextColor={colors.placeholder} style={styles.input} maxLength={80} />
-          <TextInput value={stock} onChangeText={setStock} placeholder={tr("এখন কতগুলো আছে", "How many you have now")} placeholderTextColor={colors.placeholder} keyboardType="number-pad" style={styles.input} />
+          <TextInput value={stock} onChangeText={setStock} placeholder={tr(`এখন কত ${unitLabel(defaultUnit)} আছে`, `How many ${unitLabel(defaultUnit)} you have now`)} placeholderTextColor={colors.placeholder} keyboardType="number-pad" style={styles.input} />
           <TextInput
             value={aliases}
             onChangeText={setAliases}
@@ -192,6 +308,10 @@ const styles = themed(() =>
     small: { fontSize: 12, color: colors.muted, lineHeight: 17 },
     left: { fontSize: 22, fontWeight: "800" },
     item: { gap: 8, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.border },
+    unitRow: { flexDirection: "row", alignItems: "center", gap: 8, padding: 10, borderRadius: 12, backgroundColor: colors.soft2 },
+    chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+    chipOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+    chipText: { fontSize: 13, fontWeight: "600", color: colors.text },
     remove: { width: 42, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.redSoft },
     input: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: colors.text, backgroundColor: colors.card },
   }),

@@ -5,10 +5,12 @@ import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
 import { Button, Card, Chip } from "@/components/ui";
 import { api, errorText, SITE } from "@/lib/api";
 import { LANDING_DESIGNS, landingImageUrl, pickLandingImage } from "@/lib/landing-image";
+import { bn } from "@/lib/format";
 import { tr } from "@/lib/prefs";
 import { colors, themed } from "@/lib/theme";
 
-type Product = { id: string; name: string; price: number; oldPrice: number; image: string; options: string[]; [k: string]: unknown };
+type Product = { id: string; name: string; price: number; oldPrice: number; image: string; options: string[]; stockProductId?: string; [k: string]: unknown };
+type StockOption = { id: string; name: string; available: number };
 type Pair = { title: string; text: string };
 type Content = {
   brand: string;
@@ -63,8 +65,13 @@ export default function LandingEditScreen() {
   const [design, setDesign] = useState("");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState("");
+  const [stock, setStock] = useState<StockOption[]>([]);
 
   const load = useCallback(async () => {
+    // The stock list (Facebook-page shops only) for "link to stock"; a failure just hides it.
+    api<{ stock?: StockOption[] }>("/api/dashboard/landing")
+      .then((res) => setStock(res.stock ?? []))
+      .catch(() => undefined);
     try {
       const res = await api<{ page: Page }>(`/api/dashboard/landing/${id}`);
       setPage(res.page);
@@ -208,6 +215,17 @@ export default function LandingEditScreen() {
                 value={p.options.join(", ")}
                 onChange={(v) => setProduct(i, { options: v.split(/[,،]/).map((x) => x.trim()).filter(Boolean) })}
               />
+              {stock.length ? (
+                <View style={{ gap: 6 }}>
+                  <Text style={styles.small}>{tr("স্টকের সাথে যুক্ত করুন (স্টক শেষ হলে পেজে নিজে থেকেই \"স্টক শেষ\" দেখাবে)", "Link to stock (shows \"out of stock\" by itself when it runs out)")}</Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    <Chip label={tr("যুক্ত নয়", "Not linked")} active={!p.stockProductId} onPress={() => setProduct(i, { stockProductId: "" })} />
+                    {stock.map((s) => (
+                      <Chip key={s.id} label={`${s.name} (${bn(s.available)})`} active={p.stockProductId === s.id} onPress={() => setProduct(i, { stockProductId: s.id })} />
+                    ))}
+                  </View>
+                </View>
+              ) : null}
             </View>
           ))}
           {c.products.length < 12 ? (

@@ -4,7 +4,7 @@ import { getSql } from "@/lib/db";
 import { HttpError } from "@/lib/http";
 import { cleanContent, DESIGN_IDS, slugify, type LandingContent } from "@/lib/landing/content";
 import { sampleContent } from "@/lib/landing/samples";
-import { listStock } from "@/lib/stock";
+import { listStock, rememberLinkedName } from "@/lib/stock";
 import { findStoreById, findStoreBySlug, type StoreRecord } from "@/lib/stores";
 
 export const MAX_PAGES = 30;
@@ -124,6 +124,11 @@ export async function updatePage(
       WHERE store_id = $1 AND id = $2 RETURNING *`,
     [storeId, id, JSON.stringify(content), design, designB, slug, published],
   )) as Record<string, unknown>[];
+  // Linked products: orders carry the page's product name, so stock must know that name too.
+  for (const p of content.products) {
+    if (p.stockProductId) await rememberLinkedName(storeId, p.stockProductId, p.name).catch(() => undefined);
+  }
+  stockCache.delete(storeId);
   return toPage(rows[0]);
 }
 

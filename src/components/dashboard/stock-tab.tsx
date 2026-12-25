@@ -6,10 +6,86 @@ import { api } from "@/lib/api-client";
 import { AlertTriangle, Check, Package, PackagePlus, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+/** Common ways shops count stock. Stored in Bangla; shown in English when the panel is in English. */
+const UNITS: [string, string][] = [
+  ["পিস", "pcs"],
+  ["কেজি", "kg"],
+  ["গ্রাম", "g"],
+  ["লিটার", "L"],
+  ["গজ", "yd"],
+  ["সেট", "set"],
+  ["জোড়া", "pair"],
+  ["প্যাক", "pack"],
+  ["বক্স", "box"],
+];
+
+function useUnitLabel() {
+  const { tr } = useI18n();
+  return (unit: string) => {
+    const known = UNITS.find(([bnName]) => bnName === unit);
+    return known ? tr(known[0], known[1]) : unit;
+  };
+}
+
+/** Preset units as a dropdown, plus "other" for anything else (e.g. ফুট, ডজন). */
+function UnitPicker({ value, onChange, saveOnDone = false }: { value: string; onChange: (unit: string) => void; saveOnDone?: boolean }) {
+  const { tr } = useI18n();
+  const preset = UNITS.some(([bnName]) => bnName === value);
+  const [other, setOther] = useState(!preset);
+  const [text, setText] = useState(preset ? "" : value);
+  const commit = () => {
+    if (saveOnDone && text.trim() && text.trim() !== value) onChange(text.trim());
+  };
+  return (
+    <div className="flex gap-2">
+      <select
+        className={`${darkField} ${other ? "w-28" : "w-full"}`}
+        value={other ? "__other" : value}
+        onChange={(event) => {
+          if (event.target.value === "__other") {
+            setOther(true);
+            if (!saveOnDone) onChange(text);
+          } else {
+            setOther(false);
+            onChange(event.target.value);
+          }
+        }}
+        aria-label={tr("একক", "Unit")}
+      >
+        {UNITS.map(([bnName, en]) => (
+          <option key={bnName} value={bnName}>
+            {tr(bnName, en)}
+          </option>
+        ))}
+        <option value="__other">{tr("অন্য…", "Other…")}</option>
+      </select>
+      {other ? (
+        <input
+          className={`${darkField} min-w-0 flex-1`}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            if (!saveOnDone) onChange(event.target.value);
+          }}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && saveOnDone) {
+              event.preventDefault();
+              commit();
+            }
+          }}
+          autoFocus={saveOnDone}
+          placeholder={tr("যেমন: ডজন", "e.g. dozen")} maxLength={20} aria-label={tr("একক", "Unit")} />
+      ) : null}
+    </div>
+  );
+}
+
 type StockItem = {
   id: string;
   name: string;
   aliases: string;
+  unit: string;
   lowAlert: number;
   stockIn: number;
   sold: number;
@@ -17,7 +93,7 @@ type StockItem = {
   available: number;
   low: boolean;
 };
-type StockPayload = { items: StockItem[]; lowCount?: number };
+type StockPayload = { items: StockItem[]; defaultUnit?: string; lowCount?: number };
 
 const primaryBtn =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#10B981] px-5 text-sm font-semibold text-white transition hover:bg-[#059669] disabled:opacity-50 sr-on-fill";
@@ -285,16 +361,21 @@ function DirectStock() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const unitLabel = useUnitLabel();
+  const [defaultUnit, setDefaultUnit] = useState("পিস");
   const [form, setForm] = useState({ name: "", stock: "", aliases: "", lowAlert: "3" });
   const [addFor, setAddFor] = useState<string | null>(null);
   const [addQty, setAddQty] = useState("");
   const [editFor, setEditFor] = useState<string | null>(null);
-  const [edit, setEdit] = useState({ name: "", aliases: "", lowAlert: "" });
+  const [edit, setEdit] = useState({ name: "", aliases: "", unit: "", lowAlert: "" });
 
   useEffect(() => {
     const controller = new AbortController();
     api<StockPayload>("/api/dashboard/stock", { signal: controller.signal })
-      .then((payload) => setItems(payload.items))
+      .then((payload) => {
+        setItems(payload.items);
+        if (payload.defaultUnit) setDefaultUnit(payload.defaultUnit);
+      })
       .catch((caught: unknown) => {
         if (!controller.signal.aborted) setError(message(caught instanceof Error ? caught.message : "ডেটা লোড করা যায়নি।"));
       });
@@ -309,6 +390,7 @@ function DirectStock() {
       try {
         const payload = await action();
         setItems(payload.items);
+        if (payload.defaultUnit) setDefaultUnit(payload.defaultUnit);
         setNotice(done);
         return true;
       } catch (caught) {
@@ -364,6 +446,21 @@ function DirectStock() {
               "When an order names the product, stock goes down as soon as the parcel is booked and comes back if it's returned. Only parcels booked after you add the product count.",
             )}
           </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
+            <span>{tr("আপনি কীভাবে গোনেন (একক):", "You count stock in:")}</span>
+            <div className="w-44">
+              <UnitPicker
+                saveOnDone
+                key={defaultUnit}
+                value={defaultUnit}
+                onChange={(unit) => {
+                  if (!unit.trim()) return;
+                  void run(() => api<StockPayload>("/api/dashboard/stock", { method: "PATCH", body: JSON.stringify({ defaultUnit: unit }) }), tr("একক রাখা হয়েছে।", "Unit saved."));
+                }}
+              />
+            </div>
+            <span>{tr("সব পণ্যে এটাই চলবে। কোনো পণ্য আলাদা এককে বেচলে সেটার ✎ থেকে বদলান।", "Used for all products. If one sells in another unit, change it with its ✎.")}</span>
+          </div>
         </div>
 
         {items.length === 0 ? (
@@ -411,7 +508,7 @@ function DirectStock() {
                             inputMode="numeric"
                             value={addQty}
                             onChange={(event) => setAddQty(event.target.value)}
-                            placeholder={tr("যেমন ২০ বা -২", "e.g. 20 or -2")}
+                            placeholder={tr(`যেমন ২০ বা -২ (${unitLabel(item.unit)})`, `e.g. 20 or -2 (${unitLabel(item.unit)})`)}
                             aria-label={tr("কতগুলো যোগ করবেন", "How many to add")}
                           />
                           <button type="submit" className={primaryBtn} disabled={busy || !addQty.trim()}>
@@ -421,7 +518,7 @@ function DirectStock() {
                       ) : null}
                       {editFor === item.id ? (
                         <form
-                          className="mt-2 grid gap-2 sm:grid-cols-3"
+                          className="mt-2 grid gap-2 sm:grid-cols-2"
                           onSubmit={(event) => {
                             event.preventDefault();
                             void run(
@@ -438,6 +535,7 @@ function DirectStock() {
                             placeholder={tr("অন্য নাম, কমা দিয়ে", "Other names, with commas")}
                             aria-label={tr("অন্য নাম", "Other names")}
                           />
+                          <UnitPicker value={edit.unit} onChange={(unit) => setEdit({ ...edit, unit })} />
                           <div className="flex gap-2">
                             <input
                               className={`${darkField} w-20`}
@@ -453,7 +551,7 @@ function DirectStock() {
                         </form>
                       ) : null}
                     </td>
-                    <td className={`px-2 py-2.5 text-right font-numeric text-base font-semibold ${item.low ? "text-[#FCD34D]" : "text-[#34D399]"}`}>{count(item.available)}</td>
+                    <td className={`px-2 py-2.5 text-right font-numeric text-base font-semibold ${item.low ? "text-[#FCD34D]" : "text-[#34D399]"}`}>{count(item.available)} <span className="text-xs font-normal text-[#94A3B8]">{unitLabel(item.unit)}</span></td>
                     <td className="px-2 py-2.5 text-right font-numeric">{count(item.stockIn)}</td>
                     <td className="px-2 py-2.5 text-right font-numeric">{count(item.sold)}</td>
                     <td className="px-2 py-2.5 text-right font-numeric">{count(item.returned)}</td>
@@ -478,7 +576,7 @@ function DirectStock() {
                           onClick={() => {
                             setEditFor(editFor === item.id ? null : item.id);
                             setAddFor(null);
-                            setEdit({ name: item.name, aliases: item.aliases, lowAlert: String(item.lowAlert) });
+                            setEdit({ name: item.name, aliases: item.aliases, unit: item.unit, lowAlert: String(item.lowAlert) });
                           }}
                         >
                           <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -515,7 +613,7 @@ function DirectStock() {
             <input className={darkField} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder={tr("যেমন: থ্রি-পিস", "e.g. Three-piece")} maxLength={80} />
           </label>
           <label className="grid gap-1 text-xs text-[#94A3B8]">
-            {tr("এখন কতগুলো আছে", "How many you have now")}
+            {tr(`এখন কত ${unitLabel(defaultUnit)} আছে`, `How many ${unitLabel(defaultUnit)} you have now`)}
             <input className={darkField} inputMode="numeric" value={form.stock} onChange={(event) => setForm({ ...form, stock: event.target.value })} placeholder="0" />
           </label>
           <label className="grid gap-1 text-xs text-[#94A3B8]">

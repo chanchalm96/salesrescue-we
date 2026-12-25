@@ -851,3 +851,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS stores_sheet_token_idx ON stores (sheet_token)
 -- Which ad (utm/fbclid, _fbc/_fbp) brought a shop to SalesRescue itself, for our own ads report and Conversions API.
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS signup_ad JSONB;
 CREATE INDEX IF NOT EXISTS stores_created_idx ON stores (created_at);
+
+-- Stock unit: the shop's default (stores.stock_unit, empty = পিস) and an optional
+-- different unit for one product (products.unit, empty = the shop's default).
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS stock_unit TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS unit TEXT;

@@ -9,6 +9,8 @@ export type StockItem = {
   id: string;
   name: string;
   aliases: string;
+  /** How it is counted: পিস, কেজি, লিটার... */
+  unit: string;
   lowAlert: number;
   /** All stock added since the product was created. */
   stockIn: number;
@@ -40,9 +42,9 @@ export function orderItems(summary: string | null): { name: string; qty: number 
     .map((part) => {
       const withQty = part.match(/^(.+?)\s*[×xX*]\s*([0-9০-৯]{1,3})$/u);
       if (withQty) return { name: withQty[1].trim(), qty: Math.max(1, Math.min(999, toInt(withQty[2]))) };
-      const unitLast = part.match(/^(.+?)\s*([0-9০-৯]{1,3})\s*(?:টা|টি|পিস|ta|ti|pcs?|piece)$/iu);
+      const unitLast = part.match(/^(.+?)\s*([0-9০-৯]{1,3})\s*(?:টা|টি|পিস|ta|ti|pcs?|piece|কেজি|kg|লিটার|ltr|গজ|সেট|জোড়া|প্যাক|বক্স)$/iu);
       if (unitLast) return { name: unitLast[1].trim(), qty: Math.max(1, Math.min(999, toInt(unitLast[2]))) };
-      const unitFirst = part.match(/^([0-9০-৯]{1,3})\s*(?:টা|টি|পিস|ta|ti|pcs?|piece)?\s+(.+)$/iu);
+      const unitFirst = part.match(/^([0-9০-৯]{1,3})\s*(?:টা|টি|পিস|ta|ti|pcs?|piece|কেজি|kg|লিটার|ltr|গজ|সেট|জোড়া|প্যাক|বক্স)?\s+(.+)$/iu);
       if (unitFirst) return { name: unitFirst[2].trim(), qty: Math.max(1, Math.min(999, toInt(unitFirst[1]))) };
       return { name: part, qty: 1 };
     });
@@ -71,12 +73,13 @@ function keysOf(name: string, aliases: string | null): string[] {
 
 export async function listStock(storeId: string): Promise<StockItem[]> {
   const sql = getSql();
+  const shopUnit = await getDefaultUnit(storeId);
   const products = (await sql.query(
-    `SELECT p.id, p.name, p.aliases, p.low_alert, p.created_at,
+    `SELECT p.id, p.name, p.aliases, p.unit, p.low_alert, p.created_at,
             COALESCE((SELECT sum(qty) FROM stock_entries e WHERE e.product_id = p.id), 0)::int AS stock_in
        FROM products p WHERE p.store_id = $1 ORDER BY lower(p.name)`,
     [storeId],
-  )) as { id: string; name: string; aliases: string | null; low_alert: number; created_at: string; stock_in: number }[];
+  )) as { id: string; name: string; aliases: string | null; unit: string | null; low_alert: number; created_at: string; stock_in: number }[];
   if (!products.length) return [];
   const since = products.reduce((min, p) => (p.created_at < min ? p.created_at : min), products[0].created_at);
   const leads = (await sql.query(
@@ -110,6 +113,7 @@ export async function listStock(storeId: string): Promise<StockItem[]> {
       id: p.id,
       name: p.name,
       aliases: p.aliases ?? "",
+      unit: p.unit || shopUnit,
       lowAlert: p.low_alert,
       stockIn: p.stock_in,
       sold: out,
@@ -132,13 +136,38 @@ function cleanAliases(value: unknown): string | null {
   return text || null;
 }
 
+export const DEFAULT_UNIT = "পিস";
+
+function unitText(value: unknown): string {
+  return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, 20) : "";
+}
+
+/** The unit the shop counts most products in. পিস until the shop picks another. */
+export async function getDefaultUnit(storeId: string): Promise<string> {
+  const rows = (await getSql().query(`SELECT stock_unit FROM stores WHERE id = $1`, [storeId])) as { stock_unit: string | null }[];
+  return rows[0]?.stock_unit || DEFAULT_UNIT;
+}
+
+export async function setDefaultUnit(storeId: string, value: unknown): Promise<void> {
+  const text = unitText(value);
+  if (!text) throw new HttpError(400, "একক লিখুন।");
+  await getSql().query(`UPDATE stores SET stock_unit = $2 WHERE id = $1`, [storeId, text === DEFAULT_UNIT ? null : text]);
+}
+
+/** A product's own unit; empty or the same as the shop's default is stored as null (follows the default). */
+async function cleanUnit(storeId: string, value: unknown): Promise<string | null> {
+  const text = unitText(value);
+  if (!text) return null;
+  return text === (await getDefaultUnit(storeId)) ? null : text;
+}
+
 function cleanQty(value: unknown, min: number): number {
   const n = Math.round(Number(value));
   if (!Number.isFinite(n) || n < min || n > 100000) throw new HttpError(400, "সংখ্যাটা ঠিক করে লিখুন।");
   return n;
 }
 
-export async function createProduct(storeId: string, input: { name: unknown; aliases?: unknown; stock?: unknown; lowAlert?: unknown }): Promise<void> {
+export async function createProduct(storeId: string, input: { name: unknown; aliases?: unknown; unit?: unknown; stock?: unknown; lowAlert?: unknown }): Promise<void> {
   const sql = getSql();
   const name = cleanName(input.name);
   const count = (await sql.query(`SELECT count(*)::int AS n FROM products WHERE store_id = $1`, [storeId])) as { n: number }[];
@@ -148,8 +177,8 @@ export async function createProduct(storeId: string, input: { name: unknown; ali
   const stock = input.stock === undefined || input.stock === "" ? 0 : cleanQty(input.stock, 0);
   const lowAlert = input.lowAlert === undefined || input.lowAlert === "" ? 3 : cleanQty(input.lowAlert, 0);
   const rows = (await sql.query(
-    `INSERT INTO products (store_id, name, aliases, low_alert) VALUES ($1, $2, $3, $4) RETURNING id`,
-    [storeId, name, cleanAliases(input.aliases), lowAlert],
+    `INSERT INTO products (store_id, name, aliases, unit, low_alert) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [storeId, name, cleanAliases(input.aliases), await cleanUnit(storeId, input.unit), lowAlert],
   )) as { id: string }[];
   if (stock > 0) {
     await sql.query(`INSERT INTO stock_entries (store_id, product_id, qty, note) VALUES ($1, $2, $3, 'শুরুর স্টক')`, [storeId, rows[0].id, stock]);
@@ -159,11 +188,14 @@ export async function createProduct(storeId: string, input: { name: unknown; ali
 export async function updateProduct(
   storeId: string,
   id: string,
-  input: { name?: unknown; aliases?: unknown; lowAlert?: unknown; add?: unknown; note?: unknown },
+  input: { name?: unknown; aliases?: unknown; unit?: unknown; lowAlert?: unknown; add?: unknown; note?: unknown },
 ): Promise<void> {
   const sql = getSql();
   const found = (await sql.query(`SELECT id FROM products WHERE id = $1 AND store_id = $2`, [id, storeId])) as unknown[];
   if (!found.length) throw new HttpError(404, "পণ্যটা পাওয়া যায়নি।");
+  if (input.unit !== undefined) {
+    await sql.query(`UPDATE products SET unit = $3, updated_at = now() WHERE id = $1 AND store_id = $2`, [id, storeId, await cleanUnit(storeId, input.unit)]);
+  }
   if (input.name !== undefined || input.aliases !== undefined || input.lowAlert !== undefined) {
     await sql.query(
       `UPDATE products SET name = COALESCE($3, name), aliases = CASE WHEN $4::boolean THEN $5 ELSE aliases END,
@@ -185,6 +217,26 @@ export async function updateProduct(
     const note = typeof input.note === "string" ? input.note.trim().slice(0, 120) || null : null;
     await sql.query(`INSERT INTO stock_entries (store_id, product_id, qty, note) VALUES ($1, $2, $3, $4)`, [storeId, id, qty, note]);
   }
+}
+
+/**
+ * A landing page product linked to a stock product: make sure orders under the page's product
+ * name are counted for it, by adding that name to the stock product's other names if needed.
+ */
+export async function rememberLinkedName(storeId: string, productId: string, pageName: string): Promise<void> {
+  const name = pageName.trim().replace(/\s+/g, " ").slice(0, 80);
+  if (name.length < 2) return;
+  const sql = getSql();
+  const rows = (await sql.query(`SELECT id, name, aliases FROM products WHERE id = $1 AND store_id = $2`, [productId, storeId])) as {
+    id: string;
+    name: string;
+    aliases: string | null;
+  }[];
+  const p = rows[0];
+  if (!p || keysOf(p.name, p.aliases).includes(key(name))) return;
+  const aliases = [p.aliases?.trim(), name].filter(Boolean).join(", ");
+  if (aliases.length > 300) return;
+  await sql.query(`UPDATE products SET aliases = $3, updated_at = now() WHERE id = $1 AND store_id = $2`, [p.id, storeId, aliases]);
 }
 
 export async function deleteProduct(storeId: string, id: string): Promise<void> {
