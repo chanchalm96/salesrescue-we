@@ -83,6 +83,8 @@ export type LeadRecord = {
   /** What the shop paid its supplier for this order, if it wrote it down. */
   supplierCost: number | null;
   otpVerified: boolean;
+  /** The order came through a VPN or proxy (only checked when the shop turned it on). */
+  fromVpn: boolean;
   courierError: string | null;
   /** Separate visits to checkout with this number (updates within 10 minutes count as one). */
   attemptCount: number;
@@ -161,6 +163,7 @@ export function mapLead(row: Record<string, unknown>): LeadRecord {
     courierCharge: row.courier_charge === null || row.courier_charge === undefined ? null : asNumber(row.courier_charge, 0),
     supplierCost: row.supplier_cost === null || row.supplier_cost === undefined ? null : asNumber(row.supplier_cost, 0),
     otpVerified: row.otp_verified === true,
+    fromVpn: row.from_vpn === true,
     courierError: asText(row.courier_error),
     attemptCount: asNumber(row.attempt_count, 1),
     assignedMemberId: row.assigned_member_id ? String(row.assigned_member_id) : null,
@@ -183,7 +186,7 @@ const LEAD_RETURNING = `
   cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id, external_status,
   call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at, assigned_member_id,
   cart_items, shipping_cost, wc_order_state, wc_order_number, wc_order_error,
-  courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_cod, courier_error, track_token, otp_verified,
+  courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_cod, courier_error, track_token, otp_verified, from_vpn,
   courier_charge, supplier_cost
 `;
 

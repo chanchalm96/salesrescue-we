@@ -11,6 +11,7 @@ import { markLeadOtpVerified, otpApplies, recentlyVerified, sendOrderOtp, verify
 import { evaluateOrderRisk } from "@/lib/risk-engine";
 import type { StoreRecord } from "@/lib/stores";
 import { requestWooOrder, wooOrderBlocker } from "@/lib/woo-orders";
+import { buyerOnVpn, markLeadFromVpn, smsReady } from "@/lib/vpn-check";
 import { after } from "next/server";
 
 type Line = { id: string; name: string; option: string; qty: number; price: number };
@@ -112,7 +113,7 @@ export async function checkLandingBuyer(store: StoreRecord, page: LandingPage, b
   return { status: view.ok ? 200 : 403, body: { ...view, leadId: saved.lead.id } };
 }
 
-export async function placeLandingOrder(store: StoreRecord, page: LandingPage, body: Record<string, unknown>) {
+export async function placeLandingOrder(store: StoreRecord, page: LandingPage, body: Record<string, unknown>, opts: { ip?: string } = {}) {
   const basket = await priceBasket(store, page.content, body);
   const draft = draftFor(body, basket, "ordered");
   if (basket.cartItems.length) draft.cartItems = basket.cartItems;
@@ -148,7 +149,9 @@ export async function placeLandingOrder(store: StoreRecord, page: LandingPage, b
     draft.advanceTrxId = trx;
   }
   let otpVerified = false;
-  if (!draft.advanceTrxId && draft.phoneNormalized && otpApplies(store, risk)) {
+  // A buyer behind a VPN or proxy (when the shop checks for it) confirms the number with a code too.
+  const vpn = await buyerOnVpn(store, opts.ip);
+  if (!draft.advanceTrxId && draft.phoneNormalized && (otpApplies(store, risk) || (vpn && smsReady(store)))) {
     if (await recentlyVerified(store.id, draft.phoneNormalized)) {
       otpVerified = true;
     } else {
@@ -173,6 +176,7 @@ export async function placeLandingOrder(store: StoreRecord, page: LandingPage, b
   }
   const saved = await savedWith(draft.status, draft.advanceTrxId);
   if (otpVerified) await markLeadOtpVerified(store.id, saved.lead.id).catch(() => undefined);
+  if (vpn) await markLeadFromVpn(store.id, saved.lead.id).catch(() => undefined);
   await recordOrder(page.id, design, basket.total).catch(() => undefined);
   // "Send orders to WooCommerce right away" is on for this page: do it after answering the buyer.
   if (page.content.sendToSite && basket.cartItems.length && saved.lead.status === "ordered" && !wooOrderBlocker(store, saved.lead)) {

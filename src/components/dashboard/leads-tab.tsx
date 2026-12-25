@@ -753,6 +753,11 @@ export function LeadsTab({
                       {woo.label}
                     </span>
                   ) : null}
+                  {lead.fromVpn ? (
+                    <span className="inline-flex min-h-7 items-center rounded-full bg-[#F59E0B]/15 px-2.5 text-xs font-semibold text-[#FBBF24]" title={tr("কাস্টমার VPN বা প্রক্সি চালিয়ে অর্ডার দিয়েছেন", "The buyer ordered through a VPN or proxy")}>
+                      VPN
+                    </span>
+                  ) : null}
                   {lead.otpVerified ? (
                     <span className="inline-flex min-h-7 items-center gap-1 rounded-full bg-[#10B981]/15 px-2.5 text-xs font-semibold text-[#34D399]" title={tr("কাস্টমার SMS কোড দিয়ে নম্বরটি নিশ্চিত করেছেন", "The buyer confirmed this number with an SMS code")}>
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />

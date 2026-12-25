@@ -104,6 +104,7 @@ export const privacyPolicy: LegalDoc = {
           en: "The SMS company the shop picks (such as BulkSMSBD or GreenWeb): only the number and the message text.",
         },
         { bn: "BD Courier: কুরিয়ার রিস্ক চেকের জন্য শুধু মোবাইল নম্বর।", en: "BD Courier: only the mobile number, for the courier risk check." },
+        { bn: "proxycheck.io: দোকান VPN যাচাই চালু করলে, অর্ডার পেজে ক্রেতার IP ঠিকানা (শুধু VPN/প্রক্সি কিনা জানতে)।", en: "proxycheck.io: if a shop turns on the VPN check, the buyer's IP address on the order page (only to tell whether it is a VPN/proxy)." },
         { bn: "Telegram: দোকান চালু করলে শুধু সেই দোকানের সাপ্তাহিক সারাংশ।", en: "Telegram: only the shop's weekly summary, if the shop turns it on." },
         { bn: "Meta (Facebook ও WhatsApp): দোকান Messenger বা WhatsApp যুক্ত করলে, অটো-রিপ্লাই পাঠাতে আর কাস্টমারের নাম জানতে।", en: "Meta (Facebook and WhatsApp): if a shop connects Messenger or WhatsApp, to send the auto-reply and read the customer's name." },
         { bn: "Google বা ব্রাউজারের নোটিফিকেশন সার্ভিস: নোটিফিকেশন চালু থাকলে, এনক্রিপ্ট করা নতুন অর্ডারের খবর ফোনে পৌঁছাতে।", en: "Google or the browser's push service: if notifications are on, to deliver encrypted new-order alerts to the phone." },

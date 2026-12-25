@@ -95,6 +95,7 @@ export async function PATCH(request: Request) {
     }
     if ("redThreshold" in body) patch.red_threshold = intField(body.redThreshold, 30, 0, 100);
     if ("otpRisky" in body) patch.otp_risky = boolField(body.otpRisky, false);
+    if ("vpnCheck" in body) patch.vpn_check = boolField(body.vpnCheck, false);
     if ("redAction" in body) {
       const action = textField(body.redAction, 20);
       if (!(RED_ACTIONS as readonly string[]).includes(action)) throw new HttpError(400, "খুব ঝুঁকির অর্ডারের নিয়ম সঠিক নয়।");

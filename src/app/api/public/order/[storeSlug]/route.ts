@@ -5,6 +5,8 @@ import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/htt
 import { findIncompleteLead, upsertLead } from "@/lib/leads";
 import { evaluateOrderRisk } from "@/lib/risk-engine";
 import { findStoreBySlug } from "@/lib/stores";
+import { requestClientIp } from "@/lib/courier-access";
+import { buyerOnVpn, markLeadFromVpn, smsReady } from "@/lib/vpn-check";
 import { markLeadOtpVerified, otpApplies, recentlyVerified, sendOrderOtp, verifyOrderOtp } from "@/lib/order-otp";
 
 export async function POST(request: Request, context: { params: Promise<{ storeSlug: string }> }) {
@@ -45,7 +47,9 @@ export async function POST(request: Request, context: { params: Promise<{ storeS
     }
     // A risky number that isn't paying an advance confirms it's really theirs with an SMS code.
     let otpVerified = false;
-    if (!draft.advanceTrxId && draft.phoneNormalized && otpApplies(store, risk)) {
+    // A buyer behind a VPN or proxy (when the shop checks for it) confirms the number with a code too.
+    const vpn = await buyerOnVpn(store, requestClientIp(request));
+    if (!draft.advanceTrxId && draft.phoneNormalized && (otpApplies(store, risk) || (vpn && smsReady(store)))) {
       if (await recentlyVerified(store.id, draft.phoneNormalized)) {
         otpVerified = true;
       } else {
@@ -70,6 +74,7 @@ export async function POST(request: Request, context: { params: Promise<{ storeS
     }
     const saved = await savedWith(draft.status, draft.advanceTrxId);
     if (otpVerified) await markLeadOtpVerified(store.id, saved.lead.id).catch(() => undefined);
+    if (vpn) await markLeadFromVpn(store.id, saved.lead.id).catch(() => undefined);
     return json({
       ...customerRiskView(store, saved.risk),
       ok: true,
