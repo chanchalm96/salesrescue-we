@@ -14,10 +14,13 @@ import { storePlanLimits } from "@/lib/billing";
 import { dhakaTodayKey } from "@/lib/overview-series";
 import { asNumber, getSql } from "@/lib/db";
 import type { StoreRecord } from "@/lib/stores";
+import { EMPTY_NETWORK, safeNetworkScore, type NetworkScore } from "@/lib/network-score";
 
 export type RiskEvaluation = PartialCodDecision & {
   blacklisted: boolean;
   courier: CourierSummary;
+  /** All SalesRescue shops together (counts only). Shown next to the courier record; it does not change the decision. */
+  network: NetworkScore;
 };
 
 async function isBlacklisted(storeId: string, phone: string): Promise<boolean> {
@@ -132,6 +135,7 @@ export async function evaluateOrderRisk(input: {
     });
     return {
       ...decision,
+      network: await safeNetworkScore(phoneNormalized),
       blacklisted: true,
       courier: {
         source: "unverified",
@@ -145,9 +149,10 @@ export async function evaluateOrderRisk(input: {
     };
   }
 
-  const [duplicateWarning, courier] = await Promise.all([
+  const [duplicateWarning, courier, network] = await Promise.all([
     hasRecentDuplicate(store.id, phoneNormalized, excludeLeadId),
     resolveCourier(store, phoneNormalized, excludeLeadId),
+    safeNetworkScore(phoneNormalized),
   ]);
 
   const decision = decidePartialCod({
@@ -171,5 +176,5 @@ export async function evaluateOrderRisk(input: {
     if (!/postgres:\/\/|password/i.test(message)) console.error("courier check log failed");
   }
 
-  return { ...decision, blacklisted: false, courier };
+  return { ...decision, blacklisted: false, courier, network: network ?? EMPTY_NETWORK };
 }

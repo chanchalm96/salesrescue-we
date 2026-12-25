@@ -87,6 +87,10 @@ export const privacyPolicy: LegalDoc = {
           bn: "অসম্পূর্ণ অর্ডারের কাস্টমারকে দোকানের নামে SMS পাঠাতে, ফেক বা ঝুঁকিপূর্ণ অর্ডার চিনতে, দোকানকে রিপোর্ট দেখাতে, বিল নিতে আর সাপোর্ট দিতে। আমরা কোনো তথ্য বিক্রি করি না, আর বিজ্ঞাপনের জন্য ব্যবহার করি না।",
           en: "To send SMS to unfinished-order customers in the shop's name, spot fake or risky orders, show the shop its reports, bill for the service and give support. We never sell data or use it for advertising.",
         },
+        {
+          bn: "SalesRescue নেটওয়ার্ক: কোনো নম্বরে ঝুঁকি চেক করলে দোকান দেখে, SalesRescue-এর সব দোকান মিলিয়ে ঐ নম্বরে কতটা পার্সেল ডেলিভারি হয়েছে, কতটা ফেরত এসেছে, কতবার ফেক মার্ক হয়েছে আর কতগুলো দোকান ব্লক করেছে। শুধু মোট সংখ্যা দেখানো হয়; কোন দোকানের তথ্য, কাস্টমারের নাম, ঠিকানা বা অর্ডারের বিবরণ কখনো অন্য দোকানকে দেখানো হয় না। কোনো ক্রেতা ভুল রেকর্ডের অভিযোগ জানালে আমরা যাচাই করে ঠিক করে দিই।",
+          en: "SalesRescue network: when a shop checks a number, it sees how many parcels to that number were delivered or returned across all SalesRescue shops, how often it was marked fake and how many shops blocked it. Only totals are shown; which shop, the customer's name, address or order details are never shown to another shop. If a buyer reports a wrong record, we check and correct it.",
+        },
       ],
     },
     {

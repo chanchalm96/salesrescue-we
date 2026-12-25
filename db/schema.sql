@@ -808,3 +808,7 @@ INSERT INTO tutorials (youtube_id, title_bn, title_en, sort) VALUES
   ('oHhJ52RpWqI', 'SalesRescue কী, কীভাবে লস বাঁচায়', 'What SalesRescue does', 10),
   ('UnH70uh-H-4', 'অ্যাপে ঝুঁকি চেক কীভাবে করবেন', 'How to run a risk check in the app', 20)
 ON CONFLICT (youtube_id) DO NOTHING;
+
+-- Network score: every shop's results for one phone number (counts only, see src/lib/network-score.ts).
+CREATE INDEX IF NOT EXISTS leads_phone_idx ON leads (phone_normalized);
+CREATE INDEX IF NOT EXISTS blacklist_phone_idx ON blacklist (phone_normalized);

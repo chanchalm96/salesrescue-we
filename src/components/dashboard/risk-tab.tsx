@@ -1,4 +1,6 @@
 "use client";
+
+import { NetworkBox, type NetworkView } from "@/components/dashboard/network-box";
 import { byParcels, CourierLogo, isEmptyCourier } from "@/components/courier-logo";
 
 import { CourierPlanBadge } from "@/components/dashboard/courier-plan";
@@ -32,6 +34,7 @@ type RiskPayload = {
       reports?: FraudReport[];
       providerBreakdown: Record<string, { total: number; delivered: number; cancelled: number; ratio: number | null; name?: string; range?: string; ratioOnly?: boolean }>;
     };
+    network?: NetworkView;
   };
   courierPlan?: CourierPlan;
 };
@@ -257,6 +260,7 @@ export function RiskTab({
                 </ul>
               ) : null}
             </div>
+            <NetworkBox network={result?.risk.network} />
           </div>
         ) : null}
       </section>

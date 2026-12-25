@@ -19,8 +19,38 @@ type RiskAnswer = {
     duplicateWarning: boolean;
     blacklisted: boolean;
     courier: CourierSummary & { successRatio: number | null; totalOrders: number; deliveredOrders: number; cancelledOrders: number; label?: string };
+    network?: Network;
   };
 };
+
+type Network = { shops: number; delivered: number; returned: number; fake: number; blockedBy: number; ratio: number | null; level: "none" | "good" | "mixed" | "bad" };
+
+/** All SalesRescue shops together: counts only, never which shop. */
+function NetworkCard({ n }: { n: Network }) {
+  const tone = n.level === "good" ? colors.green : n.level === "mixed" ? colors.amber : n.level === "bad" ? colors.red : colors.muted;
+  const verdict = {
+    none: tr("SalesRescue-এর কোনো দোকানে এই নম্বরের রেকর্ড এখনো নেই।", "No SalesRescue shop has a record for this number yet."),
+    good: tr("অন্য দোকানগুলোতে ভালো ক্রেতা।", "A good buyer at other shops."),
+    mixed: tr("মিশ্র রেকর্ড, কল করে নিশ্চিত হোন।", "Mixed record; call to confirm."),
+    bad: tr("অন্য দোকানে ঝামেলা করেছে, সাবধান।", "Caused trouble at other shops; be careful."),
+  }[n.level];
+  const parts = [
+    n.delivered ? tr(`${bn(n.delivered)}টা ডেলিভারি`, `${n.delivered} delivered`) : "",
+    n.returned ? tr(`${bn(n.returned)}টা ফেরত`, `${n.returned} returned`) : "",
+    n.fake ? tr(`${bn(n.fake)} বার ফেক`, `fake ${n.fake}×`) : "",
+    n.blockedBy ? tr(`${bn(n.blockedBy)}টা দোকানের ব্লকলিস্টে`, `blocked by ${n.blockedBy} shops`) : "",
+  ].filter(Boolean);
+  return (
+    <Card>
+      <Text style={[styles.phone, { color: tone }]}>
+        {tr("SalesRescue নেটওয়ার্ক", "SalesRescue network")}
+        {n.ratio !== null ? ` · ${bn(n.ratio)}%` : ""}
+      </Text>
+      <Text style={{ color: colors.text, fontSize: 14 }}>{verdict}</Text>
+      {parts.length ? <Text style={styles.sub}>{(n.shops ? tr(`${bn(n.shops)}টা দোকান মিলিয়ে: `, `Across ${n.shops} shops: `) : "") + parts.join(" · ")}</Text> : null}
+    </Card>
+  );
+}
 
 export default function CheckScreen() {
   const { store } = useSession();
@@ -101,6 +131,8 @@ export default function CheckScreen() {
             ) : null}
           </Card>
         ) : null}
+
+        {risk?.network ? <NetworkCard n={risk.network} /> : null}
 
         {risk ? (
           <CourierBreakdown
