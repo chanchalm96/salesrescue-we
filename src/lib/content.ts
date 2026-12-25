@@ -12,6 +12,7 @@ export const platforms = [
 export const navLinks = [
   { href: "#how", label: "কীভাবে কাজ করে", en: "How it works" },
   { href: "#features", label: "ফিচার", en: "Features" },
+  { href: "#landing", label: "ল্যান্ডিং পেজ", en: "Landing pages" },
   { href: "#pricing", label: "প্রাইসিং", en: "Pricing" },
   { href: "/fraud-check", label: "ফ্রড চেকার", en: "Fraud checker" },
   { href: "#support", label: "সাপোর্ট", en: "Support" },
@@ -218,6 +219,18 @@ export const faqs = [
     q: "মোবাইল অ্যাপ আছে?",
     a: "হ্যাঁ, Android অ্যাপ আছে। salesrescue.com/app থেকে নামিয়ে লগইন করলেই নতুন বা অসম্পূর্ণ অর্ডার এলে ফোনে notification যায়, অ্যাপ বন্ধ থাকলেও।",
   },
+  {
+    q: "ওয়েবসাইট ছাড়াই কি অর্ডার নেওয়ার পেজ বানানো যায়?",
+    a: "হ্যাঁ। প্যানেলের \"ল্যান্ডিং পেজ\" থেকে ১২টা তৈরি ডিজাইনের একটা বেছে নিন, নিজের ছবি, দাম আর লেখা বসান, তারপর প্রকাশ করুন। পেজ থেকে আসা অর্ডারে ঝুঁকি চেক, অগ্রিম আর SMS কোড যাচাই সব চলে। কত মানুষ পেজ দেখল আর কতজন অর্ডার দিল, সেটাও দেখা যায়। Facebook অ্যাডের লিংক হিসেবে সরাসরি দিতে পারবেন।",
+  },
+  {
+    q: "নিজের ডোমেইনে ল্যান্ডিং পেজ চালানো যায়?",
+    a: "হ্যাঁ। ডোমেইনের DNS-এ আমাদের দেখানো A রেকর্ডটা বসিয়ে প্যানেলে \"চেক করুন\" চাপলেই হয়। সাবডোমেইন (order.myshop.com) বা মূল ডোমেইন (myshop.com) দুটোই চলে, তালা (https) নিজে থেকে বসে যায়। ডোমেইনে শুধু আপনার ল্যান্ডিং পেজ খুলবে, প্যানেল নয়।",
+  },
+  {
+    q: "টিমের লোকদের আলাদা লগইন দেওয়া যায়?",
+    a: "হ্যাঁ, গ্রোথ আর প্রো প্যাকেজে। মালিক মডারেটরদের আলাদা লগইন বানিয়ে দিতে পারেন। কোন অর্ডার কে দেখবে ভাগ করে দেওয়া যায়, আর কে কত কল করল ও কত অর্ডার কনফার্ম করল তার রিপোর্ট পাওয়া যায়। মডারেটররা শুধু অর্ডার আর ঝুঁকি চেক দেখেন, টাকার হিসাব আর সেটিংস দেখেন না।",
+  },
 ] as const;
 
 export const faqsEn = [
@@ -248,6 +261,18 @@ export const faqsEn = [
   {
     q: "Is there a mobile app?",
     a: "Yes, an Android app. Download it from salesrescue.com/app and log in, and your phone is notified whenever a new or abandoned order arrives, even when the app is closed.",
+  },
+  {
+    q: "Can I make an order page without a website?",
+    a: "Yes. In the panel's Landing pages, pick one of 12 ready designs, add your own photos, price and text, and publish. Orders from the page get the risk check, advance payment and SMS code check, and you can see how many people viewed the page and how many ordered. You can use it directly as your Facebook ad link.",
+  },
+  {
+    q: "Can landing pages run on my own domain?",
+    a: "Yes. Add the A record we show to your domain's DNS and press Check in the panel. A subdomain (order.myshop.com) or the main domain (myshop.com) both work, and the https lock is set up for you. Only your landing pages open on that domain, never the panel.",
+  },
+  {
+    q: "Can my team have their own logins?",
+    a: "Yes, on the Growth and Pro plans. The owner can create separate logins for moderators, share out which orders each person handles, and get a report of how many calls and confirmations each person made. Moderators see only orders and the risk check, never the money or settings.",
   },
 ] as const;
 

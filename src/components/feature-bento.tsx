@@ -167,8 +167,26 @@ export function FeatureBento() {
 
 const EXTRAS = [
   {
-    bn: "Steadfast-এ এক ক্লিকে পার্সেল বুকিং",
-    en: "One-click Steadfast booking",
+    bn: "রেডি ল্যান্ডিং পেজ, ১২টা ডিজাইন",
+    en: "Ready landing pages, 12 designs",
+    bnText: "খাবার, পোশাক, গ্যাজেট, গয়না, বিছানার চাদরসহ নানা পণ্যের জন্য তৈরি ডিজাইন। ছবি আর লেখা বদলে মিনিটেই অর্ডার পেজ, অর্ডারে ঝুঁকি চেকও চলে।",
+    enText: "Designs for food, clothing, gadgets, jewellery, bedsheets and more. Change the photos and text and you have an order page in minutes, with the risk check built in.",
+  },
+  {
+    bn: "নিজের ডোমেইনে পেজ",
+    en: "Pages on your own domain",
+    bnText: "order.myshop.com বা myshop.com, ক্রেতা ঠিকানায় আপনার দোকানের নামই দেখবে। তালা (https) নিজে থেকে বসে যায়।",
+    enText: "order.myshop.com or myshop.com, so buyers see your shop's name. The https lock is set up for you.",
+  },
+  {
+    bn: "টিমের জন্য আলাদা লগইন",
+    en: "Separate logins for your team",
+    bnText: "মডারেটরদের আলাদা অ্যাকাউন্ট দিন, অর্ডার ভাগ করে দিন, কে কত কল আর কনফার্ম করল তার হিসাব দেখুন (গ্রোথ ও প্রো প্যাকেজে)।",
+    enText: "Give moderators their own accounts, share out orders, and see how many calls and confirmations each person made (Growth and Pro plans).",
+  },
+  {
+    bn: "Steadfast, Pathao ও Carrybee-এ এক ক্লিকে বুকিং",
+    en: "One-click Steadfast, Pathao and Carrybee booking",
     bnText: "কল কনফার্ম হলেই পার্সেল নিজে থেকে বুক, বারকোডসহ লেবেল এক ক্লিকে প্রিন্ট। ডেলিভারি বা ফেরতের খবর নিজে থেকে আসে।",
     enText: "Parcels book themselves when a call is confirmed, and barcode labels print in one click. Delivery and return updates arrive on their own.",
   },

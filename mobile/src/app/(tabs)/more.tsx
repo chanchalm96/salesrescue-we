@@ -35,6 +35,7 @@ export default function MoreScreen() {
     { icon: "megaphone", label: tr("ক্যাম্পেইন", "Campaigns"), sub: tr("পুরনো কাস্টমারকে SMS / Messenger", "SMS / Messenger to past customers"), bg: colors.blueSoft, fg: colors.blue, route: "/campaigns" },
     // A shop with a website keeps stock on its website (synced in the background).
     ...(hasWebsite ? [] : [{ icon: "cube" as const, label: tr("স্টক", "Stock"), sub: tr("কোন পণ্য কতগুলো আছে, কী ফুরিয়ে আসছে", "What's in stock and what's running out"), bg: colors.amberSoft, fg: colors.amber, route: "/stock" }]),
+    { icon: "browsers", label: tr("ল্যান্ডিং পেজ", "Landing pages"), sub: tr("কতজন দেখল, কত অর্ডার, লিংক কপি", "Views, orders, copy link"), bg: colors.greenSoft, fg: colors.green, route: "/landing" },
     { icon: "people", label: tr("টিম", "Team"), sub: tr("মডারেটর, অর্ডার ভাগ, কাজের হিসাব", "Moderators, order sharing, work report"), bg: colors.blueSoft, fg: colors.blue, route: "/team" },
     { icon: "wallet", label: tr("টাকার হিসাব", "Money"), sub: tr("COD পাওনা, লাভ-ক্ষতি", "COD due, profit and loss"), bg: colors.greenSoft, fg: colors.green, route: "/money" },
     ...(store?.courierBooking ? [{ icon: "cube" as const, label: tr("পার্সেল ও লেবেল", "Parcels & labels"), sub: tr("সব কনফার্ম অর্ডার একসাথে পাঠান, লেবেল প্রিন্ট", "Send all confirmed orders, print labels"), bg: colors.brandSoft, fg: colors.brand, route: "/parcels" }] : []),
@@ -66,6 +67,7 @@ export default function MoreScreen() {
 
   const help: Item[] = [
     ...look,
+    { icon: "play-circle", label: tr("টিউটোরিয়াল", "Tutorials"), sub: tr("কোন কাজ কীভাবে করবেন, ভিডিওতে দেখুন", "Short how-to videos"), bg: colors.redSoft, fg: colors.red, route: "/tutorials" },
     ...(lockRow ? [lockRow] : []),
     { icon: "bug", label: tr("সমস্যা বা বাগ জানান", "Report a problem"), sub: tr("কিছু কাজ না করলে লিখে পাঠান, উত্তর অ্যাপেই পাবেন", "Tell us what's not working; the reply shows in the app"), bg: colors.amberSoft, fg: colors.amber, route: "/support?report=1" },
     { icon: "chatbubbles", label: tr("সাহায্য দরকার?", "Need help?"), sub: tr("WhatsApp, ফোন, সমস্যা জানান", "WhatsApp, phone, report a problem"), bg: colors.greenSoft, fg: colors.green, route: "/support" },

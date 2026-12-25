@@ -13,6 +13,7 @@ import { AlertBell, AppPromo, LiveToasts, notifyNewLeads, useLiveLeads, useTitle
 import { RiskTab } from "@/components/dashboard/risk-tab";
 import { SettingsTab } from "@/components/dashboard/settings-tab";
 import { LandingTab } from "@/components/dashboard/landing-tab";
+import { TutorialsTab } from "@/components/dashboard/tutorials-tab";
 import { StockSyncBanner, StockTab } from "@/components/dashboard/stock-tab";
 import { TeamTab } from "@/components/dashboard/team-tab";
 import { ShareAppButton } from "@/components/dashboard/share-app-button";
@@ -20,7 +21,7 @@ import { SupportDialog, type SupportView } from "@/components/dashboard/support-
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api-client";
 import type { SessionStore } from "@/lib/view-types";
-import { Bug, Cable, ClipboardList, Megaphone, CreditCard, ExternalLink, House, Package, LayoutDashboard, LayoutTemplate, LifeBuoy, LogOut, MoreHorizontal, Plus, Settings, Shield, Users, Wallet, X } from "lucide-react";
+import { Bug, Cable, ClipboardList, PlayCircle, Megaphone, CreditCard, ExternalLink, House, Package, LayoutDashboard, LayoutTemplate, LifeBuoy, LogOut, MoreHorizontal, Plus, Settings, Shield, Users, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -34,6 +35,7 @@ const tabMeta = [
   { id: "landing", icon: LayoutTemplate, group: "recovery" },
   { id: "connections", icon: Cable, group: "system" },
   { id: "team", icon: Users, group: "system" },
+  { id: "tutorials", icon: PlayCircle, group: "system" },
   { id: "settings", icon: Settings, group: "system" },
   { id: "billing", icon: CreditCard, group: "system" },
 ] as const;
@@ -41,7 +43,7 @@ const tabMeta = [
 type TabId = (typeof tabMeta)[number]["id"];
 
 /** A moderator (team member) sees only these. */
-const MEMBER_TABS: readonly TabId[] = ["leads", "risk"];
+const MEMBER_TABS: readonly TabId[] = ["leads", "risk", "tutorials"];
 type SettingsFocus = "cod" | "telegram" | "sms";
 
 const groups = ["home", "recovery", "system"] as const;
@@ -422,6 +424,7 @@ export function DashboardApp({
           {tab === "stock" ? <StockTab /> : null}
           {tab === "landing" ? <LandingTab /> : null}
           {tab === "team" ? <TeamTab onBilling={() => openTab("billing")} /> : null}
+          {tab === "tutorials" ? <TutorialsTab /> : null}
           {tab === "settings" ? <SettingsTab focus={settingsFocus} jump={settingsJump} /> : null}
           {tab === "billing" ? <BillingTab /> : null}
         </div>

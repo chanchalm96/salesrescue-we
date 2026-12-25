@@ -8,7 +8,7 @@ export type DashboardCopy = {
   light: string;
   nav: string;
   groups: { home: string; recovery: string; system: string };
-  tabs: { overview: string; leads: string; risk: string; campaigns: string; money: string; stock: string; landing: string; connections: string; team: string; settings: string; billing: string };
+  tabs: { overview: string; leads: string; risk: string; campaigns: string; money: string; stock: string; landing: string; connections: string; team: string; tutorials: string; settings: string; billing: string };
   pages: {
     overview: { title: string; subtitle: string };
     leads: { title: string; subtitle: string };
@@ -17,6 +17,7 @@ export type DashboardCopy = {
     money: { title: string; subtitle: string };
     connections: { title: string; subtitle: string };
     team: { title: string; subtitle: string };
+    tutorials: { title: string; subtitle: string };
     stock: { title: string; subtitle: string };
     landing: { title: string; subtitle: string };
     settings: { title: string; subtitle: string };
@@ -586,6 +587,7 @@ const bn: DashboardCopy = {
     money: "টাকার হিসাব",
     connections: "কানেকশন হাব",
     team: "টিম",
+    tutorials: "টিউটোরিয়াল",
     stock: "স্টক",
     landing: "ল্যান্ডিং পেজ",
     settings: "সেটিংস",
@@ -599,6 +601,7 @@ const bn: DashboardCopy = {
     money: { title: "টাকার হিসাব", subtitle: "কুরিয়ারের কাছে জমা COD, পেমেন্টের খাতা আর মাসের আসল লাভ" },
     connections: { title: "কানেকশন হাব", subtitle: "স্নিপেট, ফেসবুক অর্ডার লিংক ও ওয়েবহুক" },
     team: { title: "টিম", subtitle: "মডারেটর যোগ করুন, অর্ডার ভাগ করে দিন, কে কতটা কাজ করল দেখুন" },
+    tutorials: { title: "টিউটোরিয়াল", subtitle: "কোন কাজ কীভাবে করবেন, ছোট ছোট ভিডিওতে দেখে নিন" },
     stock: { title: "স্টক", subtitle: "কোন পণ্য কতগুলো আছে, কতগুলো বিক্রি হলো, কোনটা ফুরিয়ে আসছে" },
     landing: { title: "ল্যান্ডিং পেজ", subtitle: "পণ্যের জন্য আলাদা অর্ডার পেজ — ফেসবুক বিজ্ঞাপনে লিংক দিন" },
     settings: { title: "সেটিংস", subtitle: "স্টোর, আংশিক COD, কুরিয়ার, SMS ও টেলিগ্রাম" },
@@ -905,6 +908,7 @@ const en: DashboardCopy = {
     money: "Money",
     connections: "Connection hub",
     team: "Team",
+    tutorials: "Tutorials",
     stock: "Stock",
     landing: "Landing pages",
     settings: "Settings",
@@ -918,6 +922,7 @@ const en: DashboardCopy = {
     money: { title: "Money", subtitle: "COD held by the courier, payout record and real monthly profit" },
     connections: { title: "Connection hub", subtitle: "Snippet, Facebook order link, and webhook" },
     team: { title: "Team", subtitle: "Add moderators, share orders and see who did how much" },
+    tutorials: { title: "Tutorials", subtitle: "Short videos showing how to do each job" },
     stock: { title: "Stock", subtitle: "How many of each product you have, how many sold, and what is running out" },
     landing: { title: "Landing pages", subtitle: "A separate order page for each product — use the link in your Facebook ads" },
     settings: { title: "Settings", subtitle: "Store, partial COD, courier, SMS, and Telegram" },

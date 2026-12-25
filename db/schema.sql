@@ -793,3 +793,18 @@ CREATE TABLE IF NOT EXISTS landing_domains (
   checked_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- How-to videos (YouTube) shown in the shop panel and app "টিউটোরিয়াল" tab. Managed in super admin.
+CREATE TABLE IF NOT EXISTS tutorials (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  youtube_id TEXT NOT NULL UNIQUE,
+  title_bn TEXT NOT NULL,
+  title_en TEXT NOT NULL DEFAULT '',
+  sort INT NOT NULL DEFAULT 0,
+  active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO tutorials (youtube_id, title_bn, title_en, sort) VALUES
+  ('oHhJ52RpWqI', 'SalesRescue কী, কীভাবে লস বাঁচায়', 'What SalesRescue does', 10),
+  ('UnH70uh-H-4', 'অ্যাপে ঝুঁকি চেক কীভাবে করবেন', 'How to run a risk check in the app', 20)
+ON CONFLICT (youtube_id) DO NOTHING;

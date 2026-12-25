@@ -9,6 +9,7 @@ import { Footer } from "@/components/footer";
 import { Hero } from "@/components/hero";
 import { HowItWorks } from "@/components/how-it-works";
 import { WooPlugin } from "@/components/woo-plugin";
+import { LandingShowcase } from "@/components/landing-showcase";
 import { OrderLoop } from "@/components/order-loop";
 import { MobileCtaBar } from "@/components/mobile-cta";
 import { Navbar } from "@/components/navbar";
@@ -41,6 +42,9 @@ export default function HomePage() {
         </Reveal>
         <Reveal>
           <FeatureBento />
+        </Reveal>
+        <Reveal>
+          <LandingShowcase />
         </Reveal>
         <Reveal>
           <Calculator />

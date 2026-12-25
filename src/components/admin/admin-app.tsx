@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  PlayCircle,
   House,
   Plus,
   ScrollText,
@@ -128,6 +129,7 @@ const tabs = [
   { id: "payments", label: "পেমেন্ট", labelEn: "Payments", icon: CreditCard, group: "business", subtitle: "bKash/Nagad TrxID যাচাই করে অনুমোদন দিন", subtitleEn: "Check bKash/Nagad TrxIDs and approve" },
   { id: "reports", label: "রিপোর্ট", labelEn: "Reports", icon: Bug, group: "business", subtitle: "দোকান থেকে আসা সমস্যা আর প্রশ্ন, উত্তর দিন ও সমাধান করুন", subtitleEn: "Problems and questions from shops: reply and resolve" },
   { id: "plans", label: "প্যাকেজ", labelEn: "Plans", icon: Package, group: "business", subtitle: "মাসিক প্যাকেজের নাম, দাম আর বিবরণ", subtitleEn: "Monthly plan names, prices and details" },
+  { id: "tutorials", label: "টিউটোরিয়াল", labelEn: "Tutorials", icon: PlayCircle, group: "business", subtitle: "দোকানের প্যানেল আর অ্যাপে যে ভিডিওগুলো দেখায়", subtitleEn: "Videos shown in the shop panel and app" },
   { id: "audit", label: "অডিট লগ", labelEn: "Audit log", icon: ScrollText, group: "system", subtitle: "কে কখন কী করেছে, সব রেকর্ড", subtitleEn: "Who did what and when" },
   { id: "settings", label: "সেটিংস", labelEn: "Settings", icon: Settings, group: "system", subtitle: "পেমেন্ট নম্বর, পাসওয়ার্ড আর 2-ধাপের যাচাই", subtitleEn: "Payment numbers, password and two-step verification" },
 ] as const;
@@ -314,6 +316,7 @@ export function AdminApp({ email }: { email: string }) {
           {tab === "payments" ? <PaymentsPanel onPending={setPendingCount} /> : null}
           {tab === "reports" ? <ReportsPanel onOpenCount={setOpenReports} /> : null}
           {tab === "plans" ? <PlansPanel /> : null}
+          {tab === "tutorials" ? <TutorialsPanel /> : null}
           {tab === "audit" ? <AuditPanel /> : null}
           {tab === "settings" ? <SettingsPanel email={email} /> : null}
         </div>
@@ -968,6 +971,88 @@ function PlansPanel() {
         />
       ) : null}
       <PromoCodesCard />
+    </div>
+  );
+}
+
+type TutorialRow = { id: string; youtubeId: string; titleBn: string; titleEn: string; active: boolean };
+
+function TutorialsPanel() {
+  const { t, msg } = useAdminT();
+  const { data, error, reload } = useLoad<{ tutorials: TutorialRow[] }>("/api/super-admin/tutorials");
+  const [form, setForm] = useState({ link: "", titleBn: "", titleEn: "" });
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  async function send(method: "POST" | "PATCH" | "DELETE", body?: Record<string, unknown>, query = "") {
+    setBusy(true);
+    setProblem("");
+    try {
+      await api(`/api/super-admin/tutorials${query}`, { method, body: body ? JSON.stringify(body) : undefined });
+      await reload();
+      return true;
+    } catch (caught) {
+      setProblem(msg(caught instanceof Error ? caught.message : ""));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function add(event: FormEvent) {
+    event.preventDefault();
+    if (await send("POST", form)) setForm({ link: "", titleBn: "", titleEn: "" });
+  }
+
+  if (!data) return <Loading error={error} />;
+  return (
+    <div className="grid gap-4">
+      <form onSubmit={add} className={`${panel} grid gap-3 p-4`}>
+        <p className="font-semibold">{t("নতুন ভিডিও যোগ করুন", "Add a video")}</p>
+        <input className={darkField} placeholder={t("ইউটিউব লিংক", "YouTube link")} value={form.link} onChange={(e) => setForm({ ...form, link: e.target.value })} required />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <input className={darkField} placeholder={t("বাংলা নাম (ফাঁকা রাখলে ইউটিউবের নাম)", "Bangla title (empty = YouTube title)")} value={form.titleBn} onChange={(e) => setForm({ ...form, titleBn: e.target.value })} />
+          <input className={darkField} placeholder={t("ইংরেজি নাম (ঐচ্ছিক)", "English title (optional)")} value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} />
+        </div>
+        <button type="submit" disabled={busy} className="glow-btn justify-self-start gap-1.5">
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          {t("যোগ করুন", "Add")}
+        </button>
+        {problem ? <p className="text-sm text-[#FCA5A5]">{problem}</p> : null}
+      </form>
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {data.tutorials.map((row, index) => (
+          <li key={row.id} className={`${panel} overflow-hidden ${row.active ? "" : "opacity-60"}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`https://i.ytimg.com/vi/${row.youtubeId}/mqdefault.jpg`} alt="" className="aspect-video w-full object-cover" />
+            <div className="grid gap-2 p-3">
+              <p className="text-sm font-semibold leading-6">{row.titleBn}</p>
+              {row.titleEn ? <p className="text-xs text-[#94A3B8]">{row.titleEn}</p> : null}
+              <div className="flex flex-wrap gap-3 text-xs font-semibold">
+                <button type="button" disabled={busy || index === 0} className="text-white/80 disabled:opacity-30" onClick={() => void send("PATCH", { id: row.id, move: "up" })}>
+                  ↑ {t("আগে", "Up")}
+                </button>
+                <button type="button" disabled={busy || index === data.tutorials.length - 1} className="text-white/80 disabled:opacity-30" onClick={() => void send("PATCH", { id: row.id, move: "down" })}>
+                  ↓ {t("পরে", "Down")}
+                </button>
+                <button type="button" disabled={busy} className="text-emerald" onClick={() => void send("PATCH", { id: row.id, active: !row.active })}>
+                  {row.active ? t("লুকান", "Hide") : t("দেখান", "Show")}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="text-[#FCA5A5]"
+                  onClick={() => {
+                    if (window.confirm(t("ভিডিওটা তালিকা থেকে মুছবেন?", "Remove this video from the list?"))) void send("DELETE", undefined, `?id=${row.id}`);
+                  }}
+                >
+                  {t("মুছুন", "Remove")}
+                </button>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
