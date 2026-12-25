@@ -3,6 +3,7 @@
 import { SiteStockConnect } from "@/components/dashboard/stock-tab";
 import { CourierCard } from "@/components/dashboard/courier-card";
 import { CapiCard } from "@/components/dashboard/capi-card";
+import { SheetLinkCard } from "@/components/dashboard/sheet-link-card";
 import { MessengerCard } from "@/components/dashboard/messenger-card";
 import { WhatsappCard } from "@/components/dashboard/whatsapp-card";
 import { useI18n } from "@/components/dashboard/prefs";
@@ -315,6 +316,7 @@ export function ConnectionsTab({
 
       <ExtensionCard keyBlock={keyBlock} />
       <CapiCard />
+      <SheetLinkCard />
 
       {has("woocommerce") ? (
         <>

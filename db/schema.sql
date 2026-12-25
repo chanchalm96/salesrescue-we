@@ -843,3 +843,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS leads_confirm_token_idx ON leads (confirm_toke
 -- Returned parcels: did the shop get it back? 'received' or 'lost' (lost/damaged ones don't go back into stock).
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS return_state TEXT;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS return_state_at TIMESTAMPTZ;
+
+-- Google Sheet link: a secret CSV address the shop pastes into =IMPORTDATA(). NULL = off.
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS sheet_token TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS stores_sheet_token_idx ON stores (sheet_token) WHERE sheet_token IS NOT NULL;
