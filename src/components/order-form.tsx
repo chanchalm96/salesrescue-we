@@ -10,6 +10,7 @@ import { card, textField } from "@/lib/ui";
 import type { CustomerRisk, PublicStore } from "@/lib/view-types";
 import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { adClickForOrder, rememberAdClick } from "@/lib/ad-click";
 
 type Phase = "form" | "success";
 
@@ -50,6 +51,7 @@ export function OrderForm({ store }: { store: PublicStore }) {
   const draftLeadId = useRef("");
   const done = useRef(false);
 
+  useEffect(() => rememberAdClick(), []);
   useEffect(() => {
     const left = (event: Event) => {
       if (event.type === "visibilitychange" && document.visibilityState !== "hidden") return;
@@ -127,6 +129,7 @@ export function OrderForm({ store }: { store: PublicStore }) {
           price,
           trxId,
           otpCode: otpNote && !resend ? otpCode : undefined,
+          ad: adClickForOrder(),
         }),
       });
       const data = (await response.json().catch(() => null)) as { code?: string; error?: string; message?: string } | null;
@@ -137,6 +140,12 @@ export function OrderForm({ store }: { store: PublicStore }) {
       }
       if (!response.ok || !data) throw new Error(data?.error || data?.message || "অর্ডার সেভ করা যায়নি।");
       done.current = true;
+      try {
+        const w = window as { fbq?: (...a: unknown[]) => void; __srCapi?: boolean };
+        w.fbq?.("track", w.__srCapi ? "Lead" : "Purchase", { value: Number(price) || 0, currency: "BDT" });
+      } catch {
+        // pixel is optional
+      }
       setPhase("success");
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "অর্ডার সেভ করা যায়নি।";

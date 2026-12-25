@@ -6,6 +6,7 @@ import { findIncompleteLead, upsertLead } from "@/lib/leads";
 import { evaluateOrderRisk } from "@/lib/risk-engine";
 import { findStoreBySlug } from "@/lib/stores";
 import { requestClientIp } from "@/lib/courier-access";
+import { adInfoFromRequest, saveAdInfo } from "@/lib/ad-info";
 import { buyerOnVpn, markLeadFromVpn, smsReady } from "@/lib/vpn-check";
 import { markLeadOtpVerified, otpApplies, recentlyVerified, sendOrderOtp, verifyOrderOtp } from "@/lib/order-otp";
 
@@ -75,6 +76,7 @@ export async function POST(request: Request, context: { params: Promise<{ storeS
     const saved = await savedWith(draft.status, draft.advanceTrxId);
     if (otpVerified) await markLeadOtpVerified(store.id, saved.lead.id).catch(() => undefined);
     if (vpn) await markLeadFromVpn(store.id, saved.lead.id).catch(() => undefined);
+    await saveAdInfo(store.id, saved.lead.id, adInfoFromRequest(body, request)).catch(() => undefined);
     return json({
       ...customerRiskView(store, saved.risk),
       ok: true,

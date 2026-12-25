@@ -1,4 +1,6 @@
 import { OrderForm } from "@/components/order-form";
+import { FbPixel } from "@/components/fb-pixel";
+import { storePixel } from "@/lib/fb-capi";
 import { FallbackCard, OrderChrome } from "@/components/order-chrome";
 import { DatabaseConfigError } from "@/lib/db";
 import { findStoreBySlug, publicStore } from "@/lib/stores";
@@ -16,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 type LoadedOrder =
-  | { status: "ok"; store: PublicStore }
+  | { status: "ok"; store: PublicStore; pixel: { pixelId: string; capiOn: boolean } }
   | { status: "missing" }
   | { status: "unavailable" };
 
@@ -32,7 +34,8 @@ async function loadOrder(storeSlug: string): Promise<LoadedOrder> {
   try {
     const store = await findStoreBySlug(storeSlug);
     if (!store) return { status: "missing" };
-    return { status: "ok", store: publicStore(store) };
+    const pixel = await storePixel(store.id).catch(() => ({ pixelId: "", capiOn: false }));
+    return { status: "ok", store: publicStore(store), pixel };
   } catch (error) {
     if (error instanceof DatabaseConfigError) return { status: "unavailable" };
     throw error;
@@ -55,6 +58,7 @@ async function OrderGate({ params }: { params: Promise<{ storeSlug: string }> })
     <OrderChrome kicker={["ফেসবুক অর্ডার", "Facebook order"]}
       title={loaded.store.name}
       body={["নাম, ফোন, এলাকা, ঠিকানা এবং পণ্যের দাম দিন।", "Enter your name, phone, area, address and the product price."]}>
+      <FbPixel pixelId={loaded.pixel.pixelId} capiOn={loaded.pixel.capiOn} />
       <OrderForm store={loaded.store} />
     </OrderChrome>
   );

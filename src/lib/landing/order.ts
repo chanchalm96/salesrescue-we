@@ -12,6 +12,7 @@ import { evaluateOrderRisk } from "@/lib/risk-engine";
 import type { StoreRecord } from "@/lib/stores";
 import { requestWooOrder, wooOrderBlocker } from "@/lib/woo-orders";
 import { buyerOnVpn, markLeadFromVpn, smsReady } from "@/lib/vpn-check";
+import { saveAdInfo, type AdInfo } from "@/lib/ad-info";
 import { after } from "next/server";
 
 type Line = { id: string; name: string; option: string; qty: number; price: number };
@@ -113,7 +114,7 @@ export async function checkLandingBuyer(store: StoreRecord, page: LandingPage, b
   return { status: view.ok ? 200 : 403, body: { ...view, leadId: saved.lead.id } };
 }
 
-export async function placeLandingOrder(store: StoreRecord, page: LandingPage, body: Record<string, unknown>, opts: { ip?: string } = {}) {
+export async function placeLandingOrder(store: StoreRecord, page: LandingPage, body: Record<string, unknown>, opts: { ip?: string; ad?: AdInfo } = {}) {
   const basket = await priceBasket(store, page.content, body);
   const draft = draftFor(body, basket, "ordered");
   if (basket.cartItems.length) draft.cartItems = basket.cartItems;
@@ -177,6 +178,7 @@ export async function placeLandingOrder(store: StoreRecord, page: LandingPage, b
   const saved = await savedWith(draft.status, draft.advanceTrxId);
   if (otpVerified) await markLeadOtpVerified(store.id, saved.lead.id).catch(() => undefined);
   if (vpn) await markLeadFromVpn(store.id, saved.lead.id).catch(() => undefined);
+  if (opts.ad) await saveAdInfo(store.id, saved.lead.id, opts.ad).catch(() => undefined);
   await recordOrder(page.id, design, basket.total).catch(() => undefined);
   // "Send orders to WooCommerce right away" is on for this page: do it after answering the buyer.
   if (page.content.sendToSite && basket.cartItems.length && saved.lead.status === "ordered" && !wooOrderBlocker(store, saved.lead)) {

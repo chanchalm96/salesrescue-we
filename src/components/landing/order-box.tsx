@@ -5,6 +5,7 @@ import { bnNum, discountPercent, imageUrl, taka, type LandingContent } from "@/l
 import { normalizeBdPhone } from "@/lib/phone";
 import { CheckCircle2, Lock, Minus, Phone, Plus, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { adClickForOrder, rememberAdClick } from "@/lib/ad-click";
 
 type Pick = { qty: number; option: string; on: boolean };
 type Risk = {
@@ -29,7 +30,9 @@ const t = (bn: string) => bn;
 
 function track(event: string, data?: Record<string, unknown>) {
   try {
-    window.fbq?.("track", event, data);
+    // With delivered-only Purchase on (Conversions API), the browser reports the order as a Lead.
+    const capi = (window as { __srCapi?: boolean }).__srCapi;
+    window.fbq?.("track", event === "Purchase" && capi ? "Lead" : event, data);
   } catch {
     // pixel is optional
   }
@@ -73,6 +76,7 @@ export function OrderBox({
   const started = useRef(false);
 
   // Product buttons elsewhere on the page ("এটা নেব") pick a product here.
+  useEffect(() => rememberAdClick(), []);
   useEffect(() => {
     const onPick = (event: Event) => {
       const id = (event as CustomEvent<string>).detail;
@@ -126,7 +130,7 @@ export function OrderBox({
   }
 
   function body(extra: Record<string, unknown> = {}) {
-    return JSON.stringify({ name, phone, address, note, area, design, items: items.map(({ id, qty, option }) => ({ id, qty, option })), ...extra });
+    return JSON.stringify({ name, phone, address, note, area, design, items: items.map(({ id, qty, option }) => ({ id, qty, option })), ad: adClickForOrder(), ...extra });
   }
 
   async function checkPhone(value: string) {

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { sendDeliveredPurchase } from "@/lib/fb-capi";
 import { randomBytes } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { HttpError, timingSafeStringEqual } from "@/lib/http";
@@ -653,6 +654,7 @@ export async function applyCourierStatus(
     return true;
   }
   if (status === "delivered") void learnFromDelivered(row.address as string | null).catch(() => undefined);
+  if (status === "delivered" || status === "partial_delivered") void sendDeliveredPurchase(storeId, String(row.id));
   const label = STATUS_PUSH[status];
   if (label) {
     const who = String(row.customer_name || row.phone_normalized || "");

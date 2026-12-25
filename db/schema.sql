@@ -820,3 +820,13 @@ CREATE INDEX IF NOT EXISTS stores_account_group_idx ON stores (account_group) WH
 -- VPN/proxy check on order pages (off by default; src/lib/vpn-check.ts).
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS vpn_check BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS from_vpn BOOLEAN NOT NULL DEFAULT false;
+
+-- Facebook Conversions API with the shop's own pixel (src/lib/fb-capi.ts) and the ad click behind each order (src/lib/ad-info.ts).
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS fb_pixel_id TEXT;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS fb_capi_token TEXT;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS fb_test_code TEXT;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS fb_capi_last_at TIMESTAMPTZ;
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS fb_capi_error TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS ad_info JSONB;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS capi_sent_at TIMESTAMPTZ;
+ALTER TABLE store_expenses ADD COLUMN IF NOT EXISTS campaign TEXT;
