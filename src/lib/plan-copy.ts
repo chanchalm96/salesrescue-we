@@ -1,6 +1,6 @@
 /** Plan wording shared by the homepage, the shop's billing tab and the Super Admin plan form. */
 
-export type PlanFeatureKey = "followup" | "checkout_monitor" | "loss_report" | "telegram_reports" | "campaigns" | "team" | "custom_domain";
+export type PlanFeatureKey = "followup" | "checkout_monitor" | "loss_report" | "telegram_reports" | "campaigns" | "team" | "custom_domain" | "multi_shop";
 
 export const FEATURE_LABELS: Record<PlanFeatureKey, { bn: string; en: string }> = {
   followup: { bn: "২-ধাপের স্মার্ট ফলো-আপ SMS", en: "Two-step smart follow-up SMS" },
@@ -10,9 +10,10 @@ export const FEATURE_LABELS: Record<PlanFeatureKey, { bn: string; en: string }> 
   campaigns: { bn: "পুরনো কাস্টমার ফেরানো ও রিভিউ SMS", en: "Win-back and review SMS campaigns" },
   team: { bn: "টিম: মডারেটর অ্যাকাউন্ট, অর্ডার ভাগ ও কাজের হিসাব", en: "Team: moderator logins, order sharing and work report" },
   custom_domain: { bn: "ল্যান্ডিং পেজ নিজের ডোমেইনে (তালাসহ)", en: "Landing pages on your own domain (with https)" },
+  multi_shop: { bn: "একাধিক দোকান এক লগইনে", en: "Several shops under one login" },
 };
 
-export const FEATURE_ORDER: PlanFeatureKey[] = ["followup", "loss_report", "campaigns", "team", "custom_domain", "checkout_monitor", "telegram_reports"];
+export const FEATURE_ORDER: PlanFeatureKey[] = ["followup", "loss_report", "campaigns", "team", "custom_domain", "multi_shop", "checkout_monitor", "telegram_reports"];
 
 export type PlanSummary = {
   leadLimit: number | null;
@@ -87,7 +88,7 @@ export const HOMEPAGE_PLANS: Array<
     taglineEn: "For big shops and several pages",
     leadLimit: null,
     courierChecksDay: 500,
-    features: ["followup", "loss_report", "campaigns", "team", "custom_domain", "checkout_monitor", "telegram_reports"],
+    features: ["followup", "loss_report", "campaigns", "team", "custom_domain", "multi_shop", "checkout_monitor", "telegram_reports"],
     extraBn: "অগ্রাধিকার সাপোর্ট ও সেটআপে সাহায্য",
     extraEn: "Priority support and setup help",
   },
@@ -97,5 +98,5 @@ export const HOMEPAGE_PLANS: Array<
 export const TRIAL_SUMMARY: PlanSummary = {
   leadLimit: 100,
   courierChecksDay: 10,
-  features: ["followup", "loss_report", "campaigns", "team", "custom_domain", "checkout_monitor", "telegram_reports"],
+  features: ["followup", "loss_report", "campaigns", "team", "custom_domain", "multi_shop", "checkout_monitor", "telegram_reports"],
 };

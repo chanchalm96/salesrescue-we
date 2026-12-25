@@ -28,6 +28,7 @@ function featureLabel(f: string): string {
     campaigns: ["পুরনো কাস্টমার ফেরানো ও রিভিউ SMS", "Win-back and review SMS"],
     team: ["টিম: মডারেটর অ্যাকাউন্ট ও কাজের হিসাব", "Team: moderator logins and work report"],
     custom_domain: ["ল্যান্ডিং পেজ নিজের ডোমেইনে", "Landing pages on your own domain"],
+    multi_shop: ["একাধিক দোকান এক লগইনে", "Several shops under one login"],
   };
   const row = table[f];
   return row ? tr(row[0], row[1]) : f;

@@ -1,5 +1,7 @@
 "use client";
 
+import { ShopsSection } from "@/components/dashboard/shops";
+
 import { CourierPlanBadge } from "@/components/dashboard/courier-plan";
 import { useI18n } from "@/components/dashboard/prefs";
 import { api } from "@/lib/api-client";
@@ -450,6 +452,7 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
         </button>
       </Section>
 
+      <ShopsSection />
       <PasswordSection />
       <DeleteAccountSection />
 

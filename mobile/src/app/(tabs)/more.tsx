@@ -40,6 +40,7 @@ export default function MoreScreen() {
     { icon: "wallet", label: tr("টাকার হিসাব", "Money"), sub: tr("COD পাওনা, লাভ-ক্ষতি", "COD due, profit and loss"), bg: colors.greenSoft, fg: colors.green, route: "/money" },
     ...(store?.courierBooking ? [{ icon: "cube" as const, label: tr("পার্সেল ও লেবেল", "Parcels & labels"), sub: tr("সব কনফার্ম অর্ডার একসাথে পাঠান, লেবেল প্রিন্ট", "Send all confirmed orders, print labels"), bg: colors.brandSoft, fg: colors.brand, route: "/parcels" }] : []),
     { icon: "git-network", label: tr("কানেকশন", "Connections"), sub: tr("ওয়েবসাইট, Facebook পেজ, কুরিয়ার", "Website, Facebook page, courier"), bg: colors.amberSoft, fg: colors.amber, route: "/connections" },
+    { icon: "storefront", label: tr("আমার দোকানগুলো", "My shops"), sub: tr("একাধিক দোকান এক লগইনে, এক চাপে বদলান", "Several shops under one login"), bg: colors.greenSoft, fg: colors.green, route: "/shops" },
     { icon: "settings", label: tr("সেটিংস", "Settings"), sub: tr("SMS, অগ্রিম টাকা, নোটিফিকেশন", "SMS, advance, notifications"), bg: colors.soft2, fg: colors.muted, route: "/settings" },
     { icon: "card", label: tr("প্ল্যান ও বিল", "Plan & billing"), sub: access ? planLine(access).text : tr("আপনার প্ল্যান, পেমেন্ট", "Your plan, payments"), bg: colors.soft2, fg: colors.muted, route: "/billing" },
   ];

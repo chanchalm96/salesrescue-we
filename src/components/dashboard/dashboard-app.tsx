@@ -1,5 +1,7 @@
 "use client";
 
+import { ShopSwitcher } from "@/components/dashboard/shops";
+
 import { AnnouncementBar } from "@/components/dashboard/announcement-bar";
 import { AccessBanner, BillingTab } from "@/components/dashboard/billing-tab";
 import { CampaignsTab } from "@/components/dashboard/campaigns-tab";
@@ -231,6 +233,7 @@ export function DashboardApp({
           <span className="mt-3 inline-flex rounded-full border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/80">
             {platformName(store.platform)}
           </span>
+          <ShopSwitcher className="mt-3" />
         </div>
         <nav className="mt-2 px-3 pb-3" aria-label={t.nav}>
           {groups.filter((group) => visibleTabs.some((item) => item.group === group)).map((group) => (
@@ -302,6 +305,7 @@ export function DashboardApp({
       <div className="min-w-0 flex-1">
         <div className="sticky top-0 z-40 border-b border-white/10 bg-[#080C0B]/95 backdrop-blur">
           <div className="border-b border-white/10 lg:hidden">
+            <ShopSwitcher className="px-4 pt-2.5" />
             <div className="flex items-center gap-2 px-4 py-2.5">
               <Link href="/" className="min-w-0 shrink">
                 <BrandLockup compact />

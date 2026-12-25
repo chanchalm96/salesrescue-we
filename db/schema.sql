@@ -812,3 +812,7 @@ ON CONFLICT (youtube_id) DO NOTHING;
 -- Network score: every shop's results for one phone number (counts only, see src/lib/network-score.ts).
 CREATE INDEX IF NOT EXISTS leads_phone_idx ON leads (phone_normalized);
 CREATE INDEX IF NOT EXISTS blacklist_phone_idx ON blacklist (phone_normalized);
+
+-- Several shops under one login: shops with the same account_group can switch to each other (src/lib/shops.ts).
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS account_group UUID;
+CREATE INDEX IF NOT EXISTS stores_account_group_idx ON stores (account_group) WHERE account_group IS NOT NULL;
