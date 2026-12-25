@@ -59,7 +59,7 @@ export function wooOrderBlocker(store: StoreRecord, lead: LeadRecord): string | 
   if (lead.status === "blocked") return "ব্লক করা লিড থেকে অর্ডার বানানো যায় না।";
   // The buyer finished checkout on the site: the order is already in WooCommerce, don't make a second one.
   if (lead.externalOrderId) return `এই অর্ডারটা আগে থেকেই আপনার ওয়েবসাইটে আছে (#${lead.externalOrderId}), নতুন করে বানাতে হবে না।`;
-  if (!lead.cartItems.length) return "এই লিডে কোন পণ্য সেটা লেখা নেই, তাই WooCommerce অর্ডার বানানো যাবে না। শুধু ওয়েবসাইটের চেকআউট থেকে আসা লিডে, আর WooCommerce থেকে নেওয়া পণ্যের ল্যান্ডিং পেজের অর্ডারে পণ্যসহ আসে।";
+  if (!lead.cartItems.length) return "এই লিডে কোন পণ্য সেটা লেখা নেই, তাই WooCommerce অর্ডার বানানো যাবে না। শুধু ওয়েবসাইটের চেকআউট থেকে আসা লিডে পণ্যসহ আসে।";
   if (!lead.phoneNormalized) return "লিডে সঠিক ফোন নম্বর নেই।";
   return null;
 }
