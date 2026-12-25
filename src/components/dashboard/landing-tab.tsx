@@ -296,11 +296,8 @@ function DesignCard({ id, selected, onPick }: { id: string; selected: boolean; o
   const d = LANDING_DESIGNS.find((x) => x.id === id);
   if (!d) return null;
   return (
-    <button
-      type="button"
-      onClick={onPick}
-      className={`overflow-hidden rounded-2xl border text-left transition ${selected ? "border-[#10B981] ring-2 ring-[#10B981]/40" : "border-white/10 hover:border-white/10"}`}
-    >
+    <div className={`overflow-hidden rounded-2xl border transition ${selected ? "border-[#10B981] ring-2 ring-[#10B981]/40" : "border-white/10"}`}>
+    <button type="button" onClick={onPick} className="block w-full text-left">
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-white/5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`/landing-designs/${d.id}.jpg`} alt="" className="h-full w-full object-cover object-top" loading="lazy" />
@@ -319,6 +316,22 @@ function DesignCard({ id, selected, onPick }: { id: string; selected: boolean; o
         </span>
       </div>
     </button>
+      <div className="flex gap-2 px-3 pb-3">
+        <a
+          href={`/landing-demo/${d.id}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 text-sm font-semibold text-white hover:bg-white/10"
+        >
+          <Eye className="h-4 w-4" aria-hidden /> {tr("পুরো ডেমো দেখুন", "See full demo")}
+        </a>
+        {!selected ? (
+          <button type="button" onClick={onPick} className="inline-flex min-h-10 items-center justify-center rounded-full bg-[#10B981] px-4 text-sm font-semibold text-white">
+            {tr("এটা নেব", "Use this")}
+          </button>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

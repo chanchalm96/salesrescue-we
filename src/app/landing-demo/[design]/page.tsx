@@ -1,0 +1,40 @@
+import { LandingView } from "@/components/landing/landing-view";
+import { DESIGN_IDS, designById } from "@/lib/landing/content";
+import { sampleContent } from "@/lib/landing/samples";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+
+/** What a shop sees before picking a design: the whole page with the starter text and sample photos. */
+const DEMO: Record<string, { product: string; price: number; oldPrice: number; brand: string }> = {
+  khati: { product: "সুন্দরবনের চাকের মধু", price: 950, oldPrice: 1200, brand: "মধুবাড়ি" },
+  nakshi: { product: "থ্রি-পিস", price: 1400, oldPrice: 2500, brand: "রঙ্গন ফ্যাশন" },
+  volt: { product: "ওয়্যারলেস ইয়ারবাডস", price: 1290, oldPrice: 1990, brand: "টেকবক্স" },
+};
+
+export const dynamicParams = false;
+
+type Params = { params: Promise<{ design: string }> };
+
+export function generateStaticParams() {
+  return [...DESIGN_IDS].map((design) => ({ design }));
+}
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { design } = await params;
+  return { title: `ডেমো: ${designById(design).name[0]} ডিজাইন`, robots: { index: false, follow: false } };
+}
+
+export default async function LandingDemo({ params }: Params) {
+  const { design } = await params;
+  const demo = DEMO[design];
+  if (!demo || !DESIGN_IDS.has(design)) notFound();
+  const content = { ...sampleContent(design, demo.product, demo.price, demo.oldPrice), brand: demo.brand, phone: "01700000000", whatsapp: "01700000000" };
+  return (
+    <>
+      <div className="sticky top-0 z-50 bg-[#111827] px-3 py-2 text-center text-[13px] text-white">
+        ডেমো: “{designById(design).name[0]}” ডিজাইন। লেখা আর ছবি শুধু নমুনা, আপনি সব নিজের মতো বদলাতে পারবেন। এখান থেকে অর্ডার হবে না।
+      </div>
+      <LandingView pageId="demo" design={design} content={content} stock={{}} preview logoUrl={null} offerLive={false} />
+    </>
+  );
+}
