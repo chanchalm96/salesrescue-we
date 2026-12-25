@@ -1336,6 +1336,7 @@ function Editor({ initial, storeSlug, stock, site, onBack }: { initial: Page; st
                 help={tr("ফাঁকা = কখনো ফ্রি না", "Empty = never free")}
               />
             </div>
+            <QtyOffers value={c.qtyOffers ?? []} onChange={(v) => set("qtyOffers", v)} />
           </Section>
 
           <Section title={tr("কেন আমাদের পণ্য", "Why us")} toggle={sec("features")}>
@@ -1523,3 +1524,36 @@ function toLocalInput(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+
+/** "Take 2, save ৳100" rows (up to 3). Empty rows are dropped when saved. */
+function QtyOffers({ value, onChange }: { value: { qty: number; off: number }[]; onChange: (v: { qty: number; off: number }[]) => void }) {
+  const { tr } = useI18n();
+  const rows = value.length ? value : [];
+  const update = (i: number, patch: Partial<{ qty: number; off: number }>) => onChange(rows.map((r, k) => (k === i ? { ...r, ...patch } : r)));
+  return (
+    <div className="grid gap-2">
+      <span className={label}>{tr("বেশি নিলে ছাড় (ঐচ্ছিক)", "Discount for taking more (optional)")}</span>
+      {rows.map((r, i) => (
+        <div key={i} className="flex flex-wrap items-center gap-2 text-sm text-[#CBD5E1]">
+          <input className={`${darkField} w-20`} inputMode="numeric" value={r.qty || ""} placeholder="2" onChange={(e) => update(i, { qty: toNum(e.target.value) })} />
+          <span>{tr("টা বা বেশি নিলে ৳", "or more pieces: ৳")}</span>
+          <input className={`${darkField} w-28`} inputMode="numeric" value={r.off || ""} placeholder="100" onChange={(e) => update(i, { off: toNum(e.target.value) })} />
+          <span>{tr("ছাড়", "off")}</span>
+          <button type="button" className="text-xs text-[#F87171] underline" onClick={() => onChange(rows.filter((_, k) => k !== i))}>
+            {tr("সরান", "Remove")}
+          </button>
+        </div>
+      ))}
+      {rows.length < 3 ? (
+        <button
+          type="button"
+          className="w-fit rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-[#CBD5E1]"
+          onClick={() => onChange([...rows, { qty: rows.length ? rows[rows.length - 1].qty + 1 : 2, off: 0 }])}
+        >
+          {tr("+ অফার যোগ করুন", "+ Add an offer")}
+        </button>
+      ) : null}
+      <p className="text-xs text-[#94A3B8]">{tr("যেমন: ২টা নিলে ৳১০০ ছাড়, ৩টা নিলে ৳২০০ ছাড়। অর্ডার ফর্মে ক্রেতা নিজেই দেখবেন।", "E.g. 2 pieces: ৳100 off, 3 pieces: ৳200 off. Buyers see it on the order form.")}</p>
+    </div>
+  );
+}

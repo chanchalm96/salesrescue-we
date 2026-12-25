@@ -88,6 +88,8 @@ export type LandingContent = {
   deliveryOutside: number;
   /** Free delivery when the products cost at least this much (0 = never). */
   freeDeliveryFrom: number;
+  /** "Take 2, save ৳100": taka off the order when the buyer takes at least this many pieces in all. */
+  qtyOffers: { qty: number; off: number }[];
   /** Send each order to the shop's WooCommerce site as soon as it is placed (not only after a call). */
   sendToSite: boolean;
   /** Shown as a stock bar when the products aren't linked to the stock list (0 = hidden). */
@@ -172,6 +174,7 @@ export function emptyContent(): LandingContent {
     deliveryInside: 70,
     deliveryOutside: 130,
     freeDeliveryFrom: 0,
+    qtyOffers: [],
     sendToSite: false,
     stockLeft: 0,
     primary: "",
@@ -311,6 +314,12 @@ export function cleanContent(raw: unknown): LandingContent {
     deliveryInside: num(r.deliveryInside, 2000),
     deliveryOutside: num(r.deliveryOutside, 2000),
     freeDeliveryFrom: num(r.freeDeliveryFrom),
+    qtyOffers: list(r.qtyOffers, 3, (v) => {
+      const o = obj(v);
+      const qty = Math.round(num(o.qty, 50));
+      const off = Math.round(num(o.off, 100000));
+      return qty >= 2 && off > 0 ? { qty, off } : null;
+    }).sort((a, b) => a.qty - b.qty),
     sendToSite: r.sendToSite === true,
     stockLeft: num(r.stockLeft, 10000),
     primary: color(r.primary),
@@ -369,4 +378,11 @@ export function bnNum(n: number | string): string {
 
 export function taka(n: number): string {
   return `৳${bnNum(Math.round(n).toLocaleString("en-IN"))}`;
+}
+
+/** The biggest "take N, save ৳X" offer the buyer's pieces reach; never more than the products cost. */
+export function qtyDiscount(content: Pick<LandingContent, "qtyOffers">, pieces: number, subtotal: number): number {
+  let off = 0;
+  for (const o of content.qtyOffers ?? []) if (pieces >= o.qty) off = Math.max(off, o.off);
+  return Math.min(off, Math.max(0, subtotal));
 }

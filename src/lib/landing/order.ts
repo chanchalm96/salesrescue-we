@@ -4,7 +4,7 @@ import { BLOCKED_CUSTOMER_MESSAGE, customerRiskView } from "@/lib/customer-risk"
 import { assertTrx, draftFromBody } from "@/lib/draft";
 import { getSql } from "@/lib/db";
 import { HttpError, textField } from "@/lib/http";
-import { DESIGN_IDS, type LandingContent } from "@/lib/landing/content";
+import { DESIGN_IDS, type LandingContent, qtyDiscount } from "@/lib/landing/content";
 import { linkedStock, recordOrder, type LandingPage } from "@/lib/landing/pages";
 import { findIncompleteLead, upsertLead, type CartItem } from "@/lib/leads";
 import { markLeadOtpVerified, otpApplies, recentlyVerified, sendOrderOtp, verifyOrderOtp } from "@/lib/order-otp";
@@ -17,7 +17,7 @@ import { after } from "next/server";
 
 type Line = { id: string; name: string; option: string; qty: number; price: number };
 
-export type Basket = { lines: Line[]; subtotal: number; delivery: number; total: number; summary: string; cartItems: CartItem[] };
+export type Basket = { lines: Line[]; subtotal: number; discount: number; delivery: number; total: number; summary: string; cartItems: CartItem[] };
 
 /** WooCommerce lines for the basket, only when every product on it came from the shop's site. */
 function siteItems(content: LandingContent, lines: Line[]): CartItem[] {
@@ -60,14 +60,16 @@ export async function priceBasket(store: StoreRecord, content: LandingContent, b
   }
   if (!lines.length) throw new HttpError(400, "একটা পণ্য বেছে নিন।");
   const subtotal = lines.reduce((sum, l) => sum + l.price * l.qty, 0);
+  const discount = qtyDiscount(content, lines.reduce((n, l) => n + l.qty, 0), subtotal);
   const inside = body.area !== "outside";
-  const free = content.freeDeliveryFrom > 0 && subtotal >= content.freeDeliveryFrom;
+  const free = content.freeDeliveryFrom > 0 && subtotal - discount >= content.freeDeliveryFrom;
   const delivery = free ? 0 : inside ? content.deliveryInside : content.deliveryOutside;
   const summary = lines
     .map((l) => `${l.name}${l.option ? ` (${l.option})` : ""} × ${l.qty}`)
     .join(", ")
+    .concat(discount ? ` (ছাড় ৳${discount})` : "")
     .slice(0, 300);
-  return { lines, subtotal, delivery, total: subtotal + delivery, summary, cartItems: siteItems(content, lines) };
+  return { lines, subtotal, discount, delivery, total: subtotal - discount + delivery, summary, cartItems: siteItems(content, lines) };
 }
 
 function draftFor(body: Record<string, unknown>, basket: Basket, status: "incomplete" | "ordered") {

@@ -1,7 +1,7 @@
 "use client";
 
 import { AddressHelp } from "@/components/address-help";
-import { bnNum, discountPercent, imageUrl, taka, type LandingContent } from "@/lib/landing/content";
+import { bnNum, discountPercent, imageUrl, qtyDiscount, taka, type LandingContent } from "@/lib/landing/content";
 import { normalizeBdPhone } from "@/lib/phone";
 import { CheckCircle2, Lock, Minus, Phone, Plus, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -116,9 +116,12 @@ export function OrderBox({
     [products, picks],
   );
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-  const free = content.freeDeliveryFrom > 0 && subtotal >= content.freeDeliveryFrom;
+  const pieces = items.reduce((n, i) => n + i.qty, 0);
+  const discount = qtyDiscount(content, pieces, subtotal);
+  const nextOffer = (content.qtyOffers ?? []).find((o) => o.qty > pieces && o.off > discount);
+  const free = content.freeDeliveryFrom > 0 && subtotal - discount >= content.freeDeliveryFrom;
   const delivery = free ? 0 : area === "inside" ? content.deliveryInside : content.deliveryOutside;
-  const total = subtotal + delivery;
+  const total = subtotal - discount + delivery;
 
   function setPick(id: string, patch: Partial<Pick>) {
     setPicks((prev) => {
@@ -357,6 +360,12 @@ export function OrderBox({
               <dt className="text-[var(--lp-muted)]">{t("পণ্যের দাম")}</dt>
               <dd>{taka(subtotal)}</dd>
             </div>
+            {discount ? (
+              <div className="flex justify-between text-[#047857]">
+                <dt>{t("অফারে ছাড়")}</dt>
+                <dd>−{taka(discount)}</dd>
+              </div>
+            ) : null}
             <div className="flex justify-between">
               <dt className="text-[var(--lp-muted)]">{t("ডেলিভারি চার্জ")}</dt>
               <dd>{free ? t("ফ্রি") : taka(delivery)}</dd>
@@ -366,6 +375,11 @@ export function OrderBox({
               <dd className="text-[var(--lp-p)]">{taka(total)}</dd>
             </div>
           </dl>
+          {nextOffer ? (
+            <p className="mt-2 rounded-md bg-[#ECFDF5] px-2.5 py-1.5 text-xs font-semibold text-[#047857]">
+              {t("অফার:")} {bnNum(nextOffer.qty)}টা নিলে {taka(nextOffer.off)} ছাড়
+            </p>
+          ) : null}
           {content.freeDeliveryFrom > 0 && !free ? (
             <p className="mt-2 text-xs text-[var(--lp-muted)]">{taka(content.freeDeliveryFrom)} বা বেশি কিনলে ডেলিভারি ফ্রি</p>
           ) : null}
