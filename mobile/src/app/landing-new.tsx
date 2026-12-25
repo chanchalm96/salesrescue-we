@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import { Alert, Image, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Button, Card } from "@/components/ui";
-import { api, errorText } from "@/lib/api";
+import { api, errorText, SITE } from "@/lib/api";
 import { LANDING_DESIGNS } from "@/lib/landing-image";
 import { tr } from "@/lib/prefs";
 import { colors, themed } from "@/lib/theme";
@@ -16,6 +17,12 @@ export default function LandingNewScreen() {
   const [price, setPrice] = useState("");
   const [oldPrice, setOldPrice] = useState("");
   const [busy, setBusy] = useState(false);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+
+  function choose(id: string) {
+    setDesign(id);
+    setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
+  }
 
   async function create() {
     setBusy(true);
@@ -31,20 +38,35 @@ export default function LandingNewScreen() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Text style={styles.step}>{tr("১. ডিজাইন বেছে নিন", "1. Pick a design")}</Text>
         <View style={styles.grid}>
           {LANDING_DESIGNS.map((d) => {
             const on = design === d.id;
             return (
-              <Pressable key={d.id} onPress={() => setDesign(d.id)} style={[styles.design, on ? { borderColor: colors.brand, borderWidth: 2 } : null]}>
-                <View style={{ flexDirection: "row", gap: 4 }}>
-                  <View style={[styles.swatch, { backgroundColor: d.primary }]} />
-                  <View style={[styles.swatch, { backgroundColor: d.accent }]} />
+              <View key={d.id} style={[styles.design, on ? { borderColor: colors.brand, borderWidth: 2 } : null]}>
+                <Pressable onPress={() => choose(d.id)}>
+                  <Image source={{ uri: `${SITE}/landing-designs/${d.id}.jpg` }} style={styles.preview} resizeMode="cover" />
+                </Pressable>
+                <View style={{ padding: 10, gap: 8, flex: 1 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                    <View style={[styles.dot, { backgroundColor: d.primary }]} />
+                    <View style={[styles.dot, { backgroundColor: d.accent }]} />
+                    <Text style={[styles.name, { flex: 1, marginLeft: 2 }]} numberOfLines={1}>{tr(d.name[0], d.name[1])}</Text>
+                  </View>
+                  <Text style={[styles.small, { flex: 1 }]} numberOfLines={2}>{tr(d.category[0], d.category[1])}</Text>
+                  <View style={{ flexDirection: "row", gap: 6 }}>
+                    <Pressable onPress={() => void Linking.openURL(`${SITE}/landing-demo/${d.id}`)} style={[styles.btn, styles.btnOutline]}>
+                      <Ionicons name="eye-outline" size={14} color={colors.text} />
+                      <Text style={[styles.btnText, { color: colors.text }]}>{tr("ডেমো", "Demo")}</Text>
+                    </Pressable>
+                    <Pressable onPress={() => choose(d.id)} style={[styles.btn, { backgroundColor: on ? colors.brand : colors.green }]}>
+                      {on ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}
+                      <Text style={[styles.btnText, { color: "#fff" }]}>{on ? tr("নেওয়া", "Picked") : tr("এটা নেব", "Use")}</Text>
+                    </Pressable>
+                  </View>
                 </View>
-                <Text style={styles.name}>{tr(d.name[0], d.name[1])}</Text>
-                <Text style={styles.small} numberOfLines={2}>{tr(d.category[0], d.category[1])}</Text>
-              </Pressable>
+              </View>
             );
           })}
         </View>
@@ -69,8 +91,12 @@ const styles = themed(() =>
   StyleSheet.create({
     step: { fontSize: 16, fontWeight: "800", color: colors.text },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-    design: { flexBasis: "47%", flexGrow: 1, gap: 6, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
-    swatch: { width: 22, height: 22, borderRadius: 6 },
+    design: { flexBasis: "47%", flexGrow: 1, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: "hidden" },
+    preview: { width: "100%", aspectRatio: 4 / 3, backgroundColor: colors.soft2 },
+    dot: { width: 14, height: 14, borderRadius: 7 },
+    btn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3, borderRadius: 999, paddingVertical: 8 },
+    btnOutline: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.soft2 },
+    btnText: { fontSize: 12.5, fontWeight: "700" },
     name: { fontSize: 15, fontWeight: "700", color: colors.text },
     small: { fontSize: 12, color: colors.muted, lineHeight: 17 },
     input: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: colors.text, backgroundColor: colors.card },

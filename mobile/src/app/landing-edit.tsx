@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Image, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams, useNavigation, usePreventRemove } from "expo-router";
 import { Button, Card, Chip } from "@/components/ui";
-import { api, errorText } from "@/lib/api";
+import { api, errorText, SITE } from "@/lib/api";
 import { LANDING_DESIGNS, landingImageUrl, pickLandingImage } from "@/lib/landing-image";
 import { tr } from "@/lib/prefs";
 import { colors, themed } from "@/lib/theme";
@@ -148,14 +148,22 @@ export default function LandingEditScreen() {
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
-        <Card style={{ gap: 10 }}>
-          <Text style={styles.title}>{tr("ডিজাইন", "Design")}</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {LANDING_DESIGNS.map((d) => (
-              <Chip key={d.id} label={tr(d.name[0], d.name[1])} active={design === d.id} onPress={() => { setDesign(d.id); setDirty(true); }} />
-            ))}
-          </View>
-        </Card>
+        {(() => {
+          const d = LANDING_DESIGNS.find((x) => x.id === design);
+          return (
+            <Card style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <Image source={{ uri: `${SITE}/landing-designs/${design}.jpg` }} style={{ width: 96, height: 72, borderRadius: 10, backgroundColor: colors.soft2 }} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.small}>{tr("ডিজাইন", "Design")}</Text>
+                <Text style={styles.title}>{d ? tr(d.name[0], d.name[1]) : design}</Text>
+                <Pressable onPress={() => void Linking.openURL(`${SITE}/landing-demo/${design}`)} hitSlop={8} style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
+                  <Ionicons name="eye-outline" size={16} color={colors.brand} />
+                  <Text style={{ color: colors.brand, fontWeight: "700" }}>{tr("ডেমো দেখুন", "See demo")}</Text>
+                </Pressable>
+              </View>
+            </Card>
+          );
+        })()}
 
         <Card style={{ gap: 10 }}>
           <Text style={styles.title}>{tr("উপরের অংশ", "Top of the page")}</Text>
