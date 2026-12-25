@@ -58,7 +58,9 @@ function shopHost(request: NextRequest): string | null {
 function shopDomain(request: NextRequest, host: string): NextResponse {
   const { pathname } = request.nextUrl;
   let response: NextResponse;
-  if (SHOP_PASS.test(pathname)) response = NextResponse.next();
+  // Our own "is this domain pointed here?" check. Hostinger's CDN drops custom headers, so it reads a body.
+  if (pathname === "/_sr/landing-check") response = new NextResponse(`sr-landing:${host}`, { headers: { "content-type": "text/plain", "cache-control": "no-store" } });
+  else if (SHOP_PASS.test(pathname)) response = NextResponse.next();
   else if (pathname.startsWith("/api/")) response = NextResponse.json({ ok: false }, { status: 404 });
   else {
     const url = request.nextUrl.clone();

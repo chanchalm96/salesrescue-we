@@ -89,8 +89,10 @@ async function pointsHere(domain: string): Promise<boolean> {
 /** Our app answers on the domain (it was parked, by API or by hand in hPanel). */
 async function servedHere(domain: string): Promise<boolean> {
   try {
-    const response = await fetch(`https://${domain}/`, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(10_000), cache: "no-store" });
-    return response.headers.get("x-sr-landing") === "1";
+    // The proxy answers this path on any shop domain that reaches us (headers get dropped by the CDN, a body does not).
+    const response = await fetch(`https://${domain}/_sr/landing-check`, { redirect: "manual", signal: AbortSignal.timeout(10_000), cache: "no-store" });
+    if (!response.ok) return false;
+    return (await response.text()).trim() === `sr-landing:${domain}`;
   } catch {
     return false;
   }
