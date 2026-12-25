@@ -53,7 +53,7 @@ async function TrackGate({ params }: { params: Promise<{ token: string }> }) {
   };
   return (
     <OrderChrome kicker={["পার্সেল ট্র্যাকিং", "Parcel tracking"]} title={track.storeName}>
-      <TrackCard track={view} />
+      <TrackCard track={view} token={token} />
     </OrderChrome>
   );
 }

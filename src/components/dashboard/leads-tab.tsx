@@ -753,6 +753,21 @@ export function LeadsTab({
                       {woo.label}
                     </span>
                   ) : null}
+                  {lead.buyerReply ? (
+                    <span
+                      className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${lead.buyerReply === "cancelled" ? "bg-[#EF4444]/15 text-[#F87171]" : lead.buyerReply === "confirmed" ? "bg-[#10B981]/15 text-[#34D399]" : "bg-[#3B82F6]/15 text-[#60A5FA]"}`}
+                      title={lead.buyerReplyNote ?? undefined}
+                    >
+                      {({
+                        confirmed: tr("কাস্টমার SMS-এ নিশ্চিত করেছেন", "Buyer confirmed by SMS"),
+                        cancelled: tr("কাস্টমার বাতিল করেছেন", "Buyer cancelled"),
+                        retry: tr("কাস্টমার: আবার পাঠান", "Buyer: send again"),
+                        later: tr("কাস্টমার: অন্য দিন", "Buyer: another day"),
+                        address: tr("কাস্টমার: নতুন ঠিকানা", "Buyer: new address"),
+                      } as Record<string, string>)[lead.buyerReply] ?? lead.buyerReply}
+                      {lead.buyerReplyNote ? ` · ${lead.buyerReplyNote.slice(0, 60)}` : ""}
+                    </span>
+                  ) : null}
                   {lead.fromVpn ? (
                     <span className="inline-flex min-h-7 items-center rounded-full bg-[#F59E0B]/15 px-2.5 text-xs font-semibold text-[#FBBF24]" title={tr("কাস্টমার VPN বা প্রক্সি চালিয়ে অর্ডার দিয়েছেন", "The buyer ordered through a VPN or proxy")}>
                       VPN

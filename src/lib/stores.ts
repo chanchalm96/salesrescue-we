@@ -43,6 +43,8 @@ export type StoreRecord = {
   otpRisky: boolean;
   /** Order pages check the buyer's IP; a VPN or proxy order must confirm with an SMS code. */
   vpnCheck: boolean;
+  /** New orders get one SMS with a confirm/cancel link (buyer-reply.ts). */
+  confirmSms: boolean;
   bkashNumber: string | null;
   nagadNumber: string | null;
   smsProvider: string;
@@ -91,7 +93,7 @@ export type StoreRecord = {
 
 const STORE_COLUMNS = `
   id, name, slug, owner_name, email, password_hash, phone, platform, api_key,
-  partial_cod_enabled, risk_threshold, dhaka_advance, outside_dhaka_advance, red_threshold, red_action, otp_risky, vpn_check,
+  partial_cod_enabled, risk_threshold, dhaka_advance, outside_dhaka_advance, red_threshold, red_action, otp_risky, vpn_check, confirm_sms,
   bkash_number, nagad_number, sms_provider, sms_api_key, sms_sender_id,
   sms_delay_minutes, sms_template_bn, courier_api_provider, courier_api_key,
   telegram_bot_token, telegram_chat_id, avg_return_cost,
@@ -142,6 +144,7 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     redAction: (RED_ACTIONS as readonly string[]).includes(String(row.red_action)) ? (row.red_action as RedAction) : "advance",
     otpRisky: asBoolean(row.otp_risky, false),
     vpnCheck: asBoolean(row.vpn_check, false),
+    confirmSms: asBoolean(row.confirm_sms, false),
     bkashNumber: asText(row.bkash_number),
     nagadNumber: asText(row.nagad_number),
     smsProvider: String(row.sms_provider ?? "none"),
@@ -247,6 +250,7 @@ export function settingsStore(store: StoreRecord) {
     redAction: store.redAction,
     otpRisky: store.otpRisky,
     vpnCheck: store.vpnCheck,
+    confirmSms: store.confirmSms,
     bkashNumber: store.bkashNumber ?? "",
     nagadNumber: store.nagadNumber ?? "",
     smsProvider: store.smsProvider,
@@ -346,6 +350,7 @@ const SETTINGS_COLUMNS = {
   red_action: "red_action",
   otp_risky: "otp_risky",
   vpn_check: "vpn_check",
+  confirm_sms: "confirm_sms",
   bkash_number: "bkash_number",
   nagad_number: "nagad_number",
   sms_provider: "sms_provider",

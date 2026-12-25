@@ -830,3 +830,12 @@ ALTER TABLE stores ADD COLUMN IF NOT EXISTS fb_capi_error TEXT;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS ad_info JSONB;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS capi_sent_at TIMESTAMPTZ;
 ALTER TABLE store_expenses ADD COLUMN IF NOT EXISTS campaign TEXT;
+
+-- Buyer answers without a call: confirm/cancel link for new orders, and delivery-problem replies (src/lib/buyer-reply.ts).
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS confirm_sms BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS confirm_token TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS confirm_sms_at TIMESTAMPTZ;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS buyer_reply TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS buyer_reply_note TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS buyer_reply_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS leads_confirm_token_idx ON leads (confirm_token) WHERE confirm_token IS NOT NULL;

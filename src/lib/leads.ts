@@ -2,6 +2,7 @@ import "server-only";
 
 import { asNumber, asObject, asText, getSql } from "@/lib/db";
 import { announceNewLead } from "@/lib/push";
+import { sendConfirmSms } from "@/lib/buyer-reply";
 import { autoAssignLead } from "@/lib/team";
 import {
   HOUR_BUCKETS,
@@ -85,6 +86,10 @@ export type LeadRecord = {
   otpVerified: boolean;
   /** The order came through a VPN or proxy (only checked when the shop turned it on). */
   fromVpn: boolean;
+  /** What the buyer answered by SMS link or on the tracking page (see buyer-reply.ts). */
+  buyerReply: string | null;
+  buyerReplyNote: string | null;
+  buyerReplyAt: string | null;
   courierError: string | null;
   /** Separate visits to checkout with this number (updates within 10 minutes count as one). */
   attemptCount: number;
@@ -164,6 +169,9 @@ export function mapLead(row: Record<string, unknown>): LeadRecord {
     supplierCost: row.supplier_cost === null || row.supplier_cost === undefined ? null : asNumber(row.supplier_cost, 0),
     otpVerified: row.otp_verified === true,
     fromVpn: row.from_vpn === true,
+    buyerReply: (row.buyer_reply as string | null) ?? null,
+    buyerReplyNote: (row.buyer_reply_note as string | null) ?? null,
+    buyerReplyAt: row.buyer_reply_at ? new Date(String(row.buyer_reply_at)).toISOString() : null,
     courierError: asText(row.courier_error),
     attemptCount: asNumber(row.attempt_count, 1),
     assignedMemberId: row.assigned_member_id ? String(row.assigned_member_id) : null,
@@ -186,7 +194,7 @@ const LEAD_RETURNING = `
   cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id, external_status,
   call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at, assigned_member_id,
   cart_items, shipping_cost, wc_order_state, wc_order_number, wc_order_error,
-  courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_cod, courier_error, track_token, otp_verified, from_vpn,
+  courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_cod, courier_error, track_token, otp_verified, from_vpn, buyer_reply, buyer_reply_note, buyer_reply_at,
   courier_charge, supplier_cost
 `;
 
@@ -352,7 +360,11 @@ export async function upsertLead(
     );
     const lead = leadFrom(rows);
     if (!lead) throw new Error("lead update failed");
-    if (before?.status === "incomplete" && lead.status !== "incomplete") announceNewLead(lead);
+    if (before?.status === "incomplete" && lead.status !== "incomplete") {
+      announceNewLead(lead);
+  if (lead.status === "ordered") void sendConfirmSms(lead.storeId, lead.id);
+      if (lead.status === "ordered") void sendConfirmSms(lead.storeId, lead.id);
+    }
     return { lead, risk };
   }
 

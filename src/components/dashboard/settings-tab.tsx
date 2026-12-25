@@ -195,6 +195,23 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
         </label>
         <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-white/10 p-4">
           <span className="min-w-0">
+            <span className="block text-sm font-semibold text-white">{tr("নতুন অর্ডারে কাস্টমারকে নিশ্চিত করার SMS লিংক", "SMS new buyers a link to confirm the order")}</span>
+            <span className="mt-0.5 block text-xs leading-5 text-[#94A3B8]">
+              {tr(
+                "অর্ডার এলেই কাস্টমার একটা SMS পাবেন, লিংকে চেপে \"নিশ্চিত\" বা \"বাতিল\" করবেন। নিশ্চিত করলে লিডে কল \"কনফার্ম\" হয়ে যাবে, বাতিল করলে আপনার ফোনে খবর যাবে। সবাইকে কল করার ঝামেলা কমে। প্রতিটা অর্ডারে একটা SMS খরচ হবে।",
+                "When an order comes in, the buyer gets one SMS with a link to \"confirm\" or \"cancel\". Confirming marks the lead's call as confirmed; cancelling notifies your phone. Fewer calls to make. Costs one SMS per order.",
+              )}
+            </span>
+            {settings.confirmSms && settings.smsProvider === "none" ? (
+              <span className="mt-2 block rounded-xl bg-[#F59E0B]/10 px-3 py-2 text-xs leading-5 text-[#FBBF24]">
+                {tr("কাজ করতে হলে নিচে SMS গেটওয়ে যুক্ত করুন।", "Add an SMS gateway below for this to work.")}
+              </span>
+            ) : null}
+          </span>
+          <input className="mt-1 h-5 w-5 shrink-0 accent-[#10B981]" type="checkbox" checked={Boolean(settings.confirmSms)} onChange={(event) => update("confirmSms", event.target.checked)} />
+        </label>
+        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-white/10 p-4">
+          <span className="min-w-0">
             <span className="block text-sm font-semibold text-white">{tr("VPN বা প্রক্সি দিয়ে অর্ডার এলে যাচাই", "Check orders placed through a VPN or proxy")}</span>
             <span className="mt-0.5 block text-xs leading-5 text-[#94A3B8]">
               {tr(

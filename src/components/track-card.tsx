@@ -1,5 +1,6 @@
 "use client";
 
+import { DeliveryReply } from "@/components/delivery-reply";
 import type { TrackView } from "@/lib/parcel-notify";
 import { useT } from "@/lib/site-prefs";
 import { card } from "@/lib/ui";
@@ -35,7 +36,7 @@ function when(iso: string | null, locale: string): string {
 }
 
 /** The buyer's view of their parcel: where it is, what to pay, who to call. */
-export function TrackCard({ track }: { track: TrackView }) {
+export function TrackCard({ track, token }: { track: TrackView; token?: string }) {
   const t = useT();
   const locale = t("bn-BD", "en-GB");
   const { stage, issue } = stageOf(track.status);
@@ -65,6 +66,7 @@ export function TrackCard({ track }: { track: TrackView }) {
           </p>
         </div>
       ) : null}
+      {token && (issue === "hold" || issue === "returning") ? <DeliveryReply token={token} /> : null}
 
       <ol className="grid gap-4">
         {steps.map((step, index) => {
