@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { courierStatsForDistrict } from "@/lib/courier-by-area";
 import { audit } from "@/lib/audit";
 import { requireOwner, requireStore } from "@/lib/auth";
 import { confirmedWaiting, connectCarrybee, connectPathao, connectSteadfast, courierSettings, disconnectCourier, matchCourierPlace, pathaoPlaces, setCourierStore } from "@/lib/courier-booking";
@@ -13,6 +14,9 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams;
     if (params.get("match") === "1") {
       return json({ ok: true, match: await matchCourierPlace(store.id, (params.get("address") ?? "").slice(0, 500)) });
+    }
+    if (params.has("district")) {
+      return json({ ok: true, stats: await courierStatsForDistrict(store.id, (params.get("district") ?? "").slice(0, 60)) });
     }
     if (params.get("places") === "1") {
       const city = Number(params.get("city") ?? 0);

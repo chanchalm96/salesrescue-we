@@ -61,6 +61,7 @@ export type LeadView = {
   phoneRaw: string | null;
   phoneNormalized: string | null;
   address: string | null;
+  district?: string | null;
   isDhaka: boolean;
   productSummary: string | null;
   cartValue: number;

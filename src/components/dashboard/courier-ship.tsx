@@ -178,6 +178,17 @@ export function CourierBookDialog({
   const [error, setError] = useState(lead.courierError ?? "");
   const [booked, setBooked] = useState<LeadView | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const district = lead.district ?? "";
+  const [areaStats, setAreaStats] = useState<{ provider: string; parcels: number; rate: number }[]>([]);
+
+  useEffect(() => {
+    if (!district) return;
+    api<{ stats: { provider: string; parcels: number; rate: number }[] }>(`/api/dashboard/courier?district=${encodeURIComponent(district)}`)
+      .then((data) => setAreaStats(data.stats))
+      .catch(() => undefined);
+  }, [district]);
+  const mine = areaStats.find((s) => s.provider === (provider ?? "steadfast"));
+  const better = areaStats.find((s) => s.provider !== (provider ?? "steadfast") && s.rate >= (mine?.rate ?? 0) + 10);
   const advance = lead.advanceTrxId && lead.advanceRequired > 0 ? lead.advanceRequired : 0;
 
   useEffect(() => {
@@ -272,6 +283,22 @@ export function CourierBookDialog({
           </div>
         ) : (
           <div className="mt-4 grid gap-3">
+            {mine || better ? (
+              <p className={`rounded-xl px-3 py-2 text-xs leading-5 ${better ? "bg-[#F59E0B]/10 text-[#FBBF24]" : "bg-white/5 text-[#94A3B8]"}`}>
+                {mine
+                  ? tr(
+                      `${district}-এ আপনার ${c} পার্সেল: ${mine.rate}% ডেলিভারি হয়েছে (${mine.parcels}টার মধ্যে)।`,
+                      `Your ${c} parcels to ${district}: ${mine.rate}% delivered (of ${mine.parcels}).`,
+                    )
+                  : ""}
+                {better
+                  ? tr(
+                      ` এই জেলায় ${courierLabel(better.provider)}-এ আপনার ${better.rate}% ডেলিভারি হয়েছে (${better.parcels}টা), ওটা ভালো হতে পারে।`,
+                      ` To this district ${courierLabel(better.provider)} delivered ${better.rate}% of yours (${better.parcels}), which may do better.`,
+                    )
+                  : ""}
+              </p>
+            ) : null}
             <label className="grid gap-1 text-sm font-semibold text-white">
               {tr("কাস্টমারের নাম", "Customer name")}
               <input className={darkField} value={name} maxLength={100} onChange={(event) => setName(event.target.value)} />
