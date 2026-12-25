@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Image, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams, useNavigation, usePreventRemove } from "expo-router";
+import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
 import { Button, Card, Chip } from "@/components/ui";
 import { api, errorText, SITE } from "@/lib/api";
 import { LANDING_DESIGNS, landingImageUrl, pickLandingImage } from "@/lib/landing-image";
@@ -58,7 +58,6 @@ const SECTION_NAMES: [string, string, string][] = [
 /** Edit a landing page on the phone: photos, text, products, prices, delivery, offers, FAQ. */
 export default function LandingEditScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const navigation = useNavigation();
   const [page, setPage] = useState<Page | null>(null);
   const [c, setC] = useState<Content | null>(null);
   const [design, setDesign] = useState("");
@@ -81,10 +80,19 @@ export default function LandingEditScreen() {
     void load();
   }, [load]);
 
-  usePreventRemove(dirty, ({ data }) => {
+  // Ask before leaving with unsaved changes. "Leave" first turns the guard off, then goes back
+  // (dispatching the blocked action straight away was stopped by the guard again).
+  usePreventRemove(dirty, () => {
     Alert.alert(tr("পরিবর্তন সেভ হয়নি", "Changes not saved"), tr("সেভ না করে বের হবেন?", "Leave without saving?"), [
       { text: tr("থাকুন", "Stay"), style: "cancel" },
-      { text: tr("বের হন", "Leave"), style: "destructive", onPress: () => navigation.dispatch(data.action) },
+      {
+        text: tr("বের হন", "Leave"),
+        style: "destructive",
+        onPress: () => {
+          setDirty(false);
+          setTimeout(() => (router.canGoBack() ? router.back() : router.replace("/landing")), 50);
+        },
+      },
     ]);
   });
 
