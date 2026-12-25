@@ -231,6 +231,14 @@ export const faqs = [
     q: "টিমের লোকদের আলাদা লগইন দেওয়া যায়?",
     a: "হ্যাঁ, গ্রোথ আর প্রো প্যাকেজে। মালিক মডারেটরদের আলাদা লগইন বানিয়ে দিতে পারেন। কোন অর্ডার কে দেখবে ভাগ করে দেওয়া যায়, আর কে কত কল করল ও কত অর্ডার কনফার্ম করল তার রিপোর্ট পাওয়া যায়। মডারেটররা শুধু অর্ডার আর ঝুঁকি চেক দেখেন, টাকার হিসাব আর সেটিংস দেখেন না।",
   },
+  {
+    q: "Facebook বিজ্ঞাপনে এটা কীভাবে সাহায্য করে?",
+    a: "গ্রোথ আর প্রো প্যাকেজে Facebook CAPI আছে: শুধু যে অর্ডার আসলে ডেলিভারি হয়েছে সেটাই Facebook-এ Purchase হিসেবে যায়। ফলে Facebook ফেক অর্ডার করা লোকদের বদলে আসল ক্রেতা খোঁজে। সব প্যাকেজেই খরচ লিখলে কোন ক্যাম্পেইন থেকে কত বিক্রি আর ROAS দেখা যায়।",
+  },
+  {
+    q: "একাধিক পেজ বা দোকান থাকলে কী করব?",
+    a: "প্রো প্যাকেজে একাধিক দোকান এক লগইনে রাখা যায়, এক চাপে দোকান বদলানো যায়। প্রতিটা দোকানের অর্ডার, টাকা আর সেটিংস আলাদা থাকে।",
+  },
 ] as const;
 
 export const faqsEn = [
@@ -273,6 +281,14 @@ export const faqsEn = [
   {
     q: "Can my team have their own logins?",
     a: "Yes, on the Growth and Pro plans. The owner can create separate logins for moderators, share out which orders each person handles, and get a report of how many calls and confirmations each person made. Moderators see only orders and the risk check, never the money or settings.",
+  },
+  {
+    q: "How does it help my Facebook ads?",
+    a: "Growth and Pro include Facebook CAPI: only orders that were actually delivered go to Facebook as Purchase, so Facebook looks for real buyers instead of people who place fake orders. On every plan, if you enter your ad spend you see sales and ROAS per campaign.",
+  },
+  {
+    q: "I have several pages or shops. What then?",
+    a: "On Pro you can keep several shops under one login and switch with a tap. Each shop's orders, money and settings stay separate.",
   },
 ] as const;
 
