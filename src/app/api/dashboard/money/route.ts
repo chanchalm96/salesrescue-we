@@ -13,6 +13,7 @@ import {
   saveMonthCosts,
   addExpense,
   deleteExpense,
+  adReport,
   settleCod,
   undoSettlement,
 } from "@/lib/money";
@@ -21,11 +22,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function payload(storeId: string, month: string, origin: string, withBalance: boolean) {
   const costs = await moneyCosts(storeId);
-  const [summary, settlements, profit, courier] = await Promise.all([
+  const [summary, settlements, profit, courier, ads] = await Promise.all([
     moneySummary(storeId),
     listSettlements(storeId),
     monthProfit(storeId, month, costs),
     courierSettings(storeId, origin, withBalance),
+    adReport(storeId, month),
   ]);
   return {
     ok: true,
@@ -35,6 +37,7 @@ async function payload(storeId: string, month: string, origin: string, withBalan
     summary,
     settlements,
     profit,
+    ads,
     costs,
     currentMonth: pickMonth(null),
   };
@@ -90,7 +93,8 @@ export async function POST(request: Request) {
       if (amount <= 0) throw new HttpError(400, "খরচের টাকার পরিমাণ দিন।");
       const kind = body.kind === "ad" ? "ad" : "other";
       const note = textField(body.note, 120).trim() || null;
-      await addExpense(store.id, { date, kind, amount, note });
+      const campaign = textField(body.campaign, 120).trim() || null;
+      await addExpense(store.id, { date, kind, amount, note, campaign });
       return json(await payload(store.id, date.slice(0, 7), appOrigin(request), false));
     } else if (action === "expense-delete") {
       const id = textField(body.id, 40);

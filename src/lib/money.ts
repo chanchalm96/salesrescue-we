@@ -55,7 +55,7 @@ export type MonthProfit = {
 const num = (value: unknown) => Math.round(Number(value ?? 0)) || 0;
 
 export type ExpenseKind = "ad" | "other";
-export type Expense = { id: string; date: string; kind: ExpenseKind; amount: number; note: string | null };
+export type Expense = { id: string; date: string; kind: ExpenseKind; amount: number; note: string | null; campaign: string | null };
 
 function monthOf(date: string): string {
   return date.slice(0, 7);
@@ -78,7 +78,7 @@ async function syncMonthTotals(storeId: string, month: string): Promise<void> {
  * Writes down one ad or other expense. The first entry in a month that already had a total typed
  * in the old single box keeps that total as an entry on the 1st, so nothing typed before is lost.
  */
-export async function addExpense(storeId: string, input: { date: string; kind: ExpenseKind; amount: number; note: string | null }): Promise<string> {
+export async function addExpense(storeId: string, input: { date: string; kind: ExpenseKind; amount: number; note: string | null; campaign?: string | null }): Promise<string> {
   const month = monthOf(input.date);
   const sql = getSql();
   const existing = (await sql.query(
@@ -106,8 +106,8 @@ export async function addExpense(storeId: string, input: { date: string; kind: E
     }
   }
   const inserted = (await sql.query(
-    `INSERT INTO store_expenses (store_id, spent_on, kind, amount, note) VALUES ($1, $2::date, $3, $4, $5) RETURNING id`,
-    [storeId, input.date, input.kind, input.amount, input.note],
+    `INSERT INTO store_expenses (store_id, spent_on, kind, amount, note, campaign) VALUES ($1, $2::date, $3, $4, $5, $6) RETURNING id`,
+    [storeId, input.date, input.kind, input.amount, input.note, input.kind === "ad" ? input.campaign || null : null],
   )) as { id: string }[];
   await syncMonthTotals(storeId, month);
   return String(inserted[0]?.id ?? "");
@@ -124,7 +124,7 @@ export async function deleteExpense(storeId: string, id: string): Promise<void> 
 
 async function monthExpenses(storeId: string, month: string): Promise<Expense[]> {
   const rows = (await getSql().query(
-    `SELECT id, to_char(spent_on, 'YYYY-MM-DD') AS day, kind, amount, note FROM store_expenses
+    `SELECT id, to_char(spent_on, 'YYYY-MM-DD') AS day, kind, amount, note, campaign FROM store_expenses
      WHERE store_id = $1 AND spent_on >= $2::date AND spent_on < ($2::date + interval '1 month')
      ORDER BY spent_on DESC, created_at DESC LIMIT 300`,
     [storeId, `${month}-01`],
@@ -135,7 +135,64 @@ async function monthExpenses(storeId: string, month: string): Promise<Expense[]>
     kind: row.kind === "ad" ? "ad" : "other",
     amount: num(row.amount),
     note: row.note ? String(row.note) : null,
+    campaign: row.campaign ? String(row.campaign) : null,
   }));
+}
+
+/** One row of "which ad brought which sales": orders that arrived this month, by campaign. */
+export type AdRow = { key: string; orders: number; delivered: number; returned: number; revenue: number; spend: number };
+export type AdReport = { rows: AdRow[]; unassignedSpend: number; totalSpend: number; totalRevenue: number; tracked: number };
+
+/**
+ * Orders from the order link and landing pages carry the ad click (utm_campaign or fbclid).
+ * key: the campaign name, "__fb" for a Facebook ad click without a name, "__none" for the rest.
+ * Revenue is money from delivered parcels; spend comes from ad expenses written for that campaign.
+ */
+export async function adReport(storeId: string, month: string): Promise<AdReport> {
+  const sql = getSql();
+  const [rows, spend] = await Promise.all([
+    sql.query(
+      `SELECT COALESCE(NULLIF(ad_info->>'utm_campaign', ''),
+                       CASE WHEN ad_info ? 'fbclid' OR ad_info->>'utm_source' ILIKE '%facebook%' OR ad_info->>'utm_source' ILIKE 'fb%' THEN '__fb' END,
+                       '__none') AS key,
+              COUNT(*)::int AS orders,
+              COUNT(*) FILTER (WHERE courier_status IN ('delivered', 'partial_delivered'))::int AS delivered,
+              COUNT(*) FILTER (WHERE courier_status = 'cancelled')::int AS returned,
+              COALESCE(SUM(CASE WHEN courier_status IN ('delivered', 'partial_delivered')
+                                THEN COALESCE(courier_collected, NULLIF(courier_cod, 0), cart_value) END), 0)::bigint AS revenue
+         FROM leads
+        WHERE store_id = $1 AND source IS DISTINCT FROM 'test' AND status NOT IN ('incomplete', 'blocked')
+          AND (created_at AT TIME ZONE 'Asia/Dhaka') >= $2::date
+          AND (created_at AT TIME ZONE 'Asia/Dhaka') < ($2::date + interval '1 month')
+        GROUP BY 1`,
+      [storeId, `${month}-01`],
+    ),
+    sql.query(
+      `SELECT COALESCE(campaign, '') AS campaign, SUM(amount)::bigint AS spend FROM store_expenses
+        WHERE store_id = $1 AND kind = 'ad' AND spent_on >= $2::date AND spent_on < ($2::date + interval '1 month')
+        GROUP BY 1`,
+      [storeId, `${month}-01`],
+    ),
+  ]);
+  const spendBy = new Map((spend as Record<string, unknown>[]).map((r) => [String(r.campaign), num(r.spend)]));
+  const out: AdRow[] = (rows as Record<string, unknown>[]).map((r) => {
+    const key = String(r.key);
+    const s = spendBy.get(key) ?? 0;
+    spendBy.delete(key);
+    return { key, orders: num(r.orders), delivered: num(r.delivered), returned: num(r.returned), revenue: num(r.revenue), spend: s };
+  });
+  // Spend written for a campaign that brought no order this month still shows.
+  for (const [key, s] of spendBy) if (key) out.push({ key, orders: 0, delivered: 0, returned: 0, revenue: 0, spend: s });
+  const order = (k: string) => (k === "__none" ? 2 : k === "__fb" ? 1 : 0);
+  out.sort((a, b) => order(a.key) - order(b.key) || b.revenue - a.revenue || b.orders - a.orders);
+  const totalSpend = (spend as Record<string, unknown>[]).reduce((n, r) => n + num(r.spend), 0);
+  return {
+    rows: out,
+    unassignedSpend: spendBy.get("") ?? 0,
+    totalSpend,
+    totalRevenue: out.reduce((n, r) => n + r.revenue, 0),
+    tracked: out.filter((r) => r.key !== "__none").reduce((n, r) => n + r.orders, 0),
+  };
 }
 
 /** "2026-12" for the current month in Bangladesh time, or the given month if it's valid and not in the future. */

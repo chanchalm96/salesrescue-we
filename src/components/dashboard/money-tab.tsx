@@ -32,7 +32,9 @@ type Profit = {
   profit: number;
   returnRate: number | null;
 };
-type Expense = { id: string; date: string; kind: "ad" | "other"; amount: number; note: string | null };
+type Expense = { id: string; date: string; kind: "ad" | "other"; amount: number; note: string | null; campaign?: string | null };
+type AdRow = { key: string; orders: number; delivered: number; returned: number; revenue: number; spend: number };
+type AdReport = { rows: AdRow[]; unassignedSpend: number; totalSpend: number; totalRevenue: number; tracked: number };
 type Payload = {
   connected: boolean;
   balance: number | null;
@@ -40,6 +42,7 @@ type Payload = {
   summary: Summary;
   settlements: Settlement[];
   profit: Profit;
+  ads?: AdReport;
   costs: Costs;
   currentMonth: string;
 };
@@ -157,6 +160,8 @@ export function MoneyTab({ onConnections }: { onConnections: () => void }) {
         onDeleteExpense={(id) => post("expense-delete", { id })}
         onCosts={(costs) => post("costs", costs)}
       />
+
+      {data.ads ? <AdReportCard ads={data.ads} monthLabel={monthLabel} /> : null}
 
       {data.settlements.length > 0 ? (
         <section className={`${panel} p-5`}>
@@ -339,7 +344,7 @@ function ProfitCard({
   monthLabel: string;
   busy: string;
   onMonth: (month: string) => void;
-  onAddExpense: (expense: { date: string; kind: "ad" | "other"; amount: number; note: string }) => Promise<boolean>;
+  onAddExpense: (expense: { date: string; kind: "ad" | "other"; amount: number; note: string; campaign?: string }) => Promise<boolean>;
   onDeleteExpense: (id: string) => Promise<boolean>;
   onCosts: (costs: Costs) => Promise<boolean>;
 }) {
@@ -348,7 +353,9 @@ function ProfitCard({
   const [kind, setKind] = useState<"ad" | "other">("ad");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [campaign, setCampaign] = useState("");
   const [day, setDay] = useState("");
+  const campaignNames = (data.ads?.rows ?? []).map((r) => r.key).filter((k) => !k.startsWith("__"));
   const [costsOpen, setCostsOpen] = useState(data.costs.productCostPct === 0);
   const [costs, setCosts] = useState({
     productCostPct: String(data.costs.productCostPct || ""),
@@ -456,10 +463,11 @@ function ProfitCard({
                 event.preventDefault();
                 const value = Number(amount || 0);
                 if (value <= 0) return;
-                const ok = await onAddExpense({ date: formDay, kind, amount: value, note: note.trim() });
+                const ok = await onAddExpense({ date: formDay, kind, amount: value, note: note.trim(), campaign: kind === "ad" ? campaign.trim() : "" });
                 if (ok) {
                   setAmount("");
                   setNote("");
+                  setCampaign("");
                 }
               }}
             >
@@ -487,6 +495,24 @@ function ProfitCard({
                   <input className={darkField} type="date" min={`${p.month}-01`} max={monthEnd} value={formDay} onChange={(event) => setDay(event.target.value)} />
                 </label>
               </div>
+              {kind === "ad" ? (
+                <label className="grid gap-1 text-xs font-medium text-white/80">
+                  {tr("কোন ক্যাম্পেইন (ঐচ্ছিক)", "Which campaign (optional)")}
+                  <input
+                    className={darkField}
+                    maxLength={120}
+                    list="sr-campaigns"
+                    placeholder={tr("Ads Manager-এ ক্যাম্পেইনের যে নাম", "The campaign name in Ads Manager")}
+                    value={campaign}
+                    onChange={(event) => setCampaign(event.target.value)}
+                  />
+                  <datalist id="sr-campaigns">
+                    {campaignNames.map((name) => (
+                      <option key={name} value={name} />
+                    ))}
+                  </datalist>
+                </label>
+              ) : null}
               <label className="grid gap-1 text-xs font-medium text-white/80">
                 {tr("নোট (ঐচ্ছিক)", "Note (optional)")}
                 <input
@@ -601,4 +627,113 @@ function dayLabel(date: string, tr: (bn: string, en: string) => string): string 
   const [, m, d] = date.split("-").map(Number);
   const bnDay = String(d).replace(/\d/g, (digit) => BN_DIGITS[Number(digit)]);
   return tr(`${bnDay} ${BN_MONTHS[m - 1]}`, `${d} ${EN_MONTHS[m - 1].slice(0, 3)}`);
+}
+
+const UTM_PARAMS = "utm_source=facebook&utm_campaign={{campaign.name}}&utm_content={{ad.name}}";
+
+/** Which ad brought which sales this month, with spend and return on ad spend (ROAS). */
+function AdReportCard({ ads, monthLabel }: { ads: AdReport; monthLabel: string }) {
+  const { tr, taka, count } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const [help, setHelp] = useState(ads.tracked === 0);
+  const roas = (revenue: number, spend: number) => (spend > 0 ? `${(revenue / spend).toFixed(1)}x` : "—");
+  const name = (key: string) =>
+    key === "__none" ? tr("বিজ্ঞাপন চেনা যায়নি", "Ad not known") : key === "__fb" ? tr("Facebook বিজ্ঞাপন (নাম ছাড়া)", "Facebook ad (no name)") : key;
+  return (
+    <section className={`${panel} p-5`}>
+      <h2 className="font-semibold text-white">{tr("কোন বিজ্ঞাপন থেকে কত বিক্রি", "Sales by ad")}</h2>
+      <p className="mt-1 text-xs leading-5 text-[#94A3B8]">
+        {tr(
+          `${monthLabel}-এ আসা অর্ডার। বিক্রি মানে শুধু ডেলিভারি হওয়া পার্সেলের টাকা, তাই ফেক বা ফেরত অর্ডার এখানে গোনা হয় না।`,
+          `Orders that came in ${monthLabel}. Sales means money from delivered parcels only, so fake or returned orders don't count.`,
+        )}
+      </p>
+      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-xl border border-white/10 px-2 py-3">
+          <p className="text-xs text-[#94A3B8]">{tr("বিজ্ঞাপন খরচ", "Ad spend")}</p>
+          <p className="mt-1 font-semibold text-white">{taka(ads.totalSpend)}</p>
+        </div>
+        <div className="rounded-xl border border-white/10 px-2 py-3">
+          <p className="text-xs text-[#94A3B8]">{tr("ডেলিভারি হওয়া বিক্রি", "Delivered sales")}</p>
+          <p className="mt-1 font-semibold text-white">{taka(ads.totalRevenue)}</p>
+        </div>
+        <div className="rounded-xl border border-white/10 px-2 py-3">
+          <p className="text-xs text-[#94A3B8]">{tr("প্রতি ১ টাকা খরচে বিক্রি", "Sales per ৳1 spent")}</p>
+          <p className="mt-1 font-semibold text-[#34D399]">{roas(ads.totalRevenue, ads.totalSpend)}</p>
+        </div>
+      </div>
+      {ads.rows.length ? (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[520px] text-sm">
+            <thead>
+              <tr className="text-left text-xs text-[#94A3B8]">
+                <th className="py-2 pr-2 font-medium">{tr("ক্যাম্পেইন", "Campaign")}</th>
+                <th className="px-2 py-2 text-right font-medium">{tr("অর্ডার", "Orders")}</th>
+                <th className="px-2 py-2 text-right font-medium">{tr("ডেলিভারি", "Delivered")}</th>
+                <th className="px-2 py-2 text-right font-medium">{tr("ফেরত", "Returned")}</th>
+                <th className="px-2 py-2 text-right font-medium">{tr("বিক্রি", "Sales")}</th>
+                <th className="px-2 py-2 text-right font-medium">{tr("খরচ", "Spend")}</th>
+                <th className="py-2 pl-2 text-right font-medium">ROAS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ads.rows.map((r) => (
+                <tr key={r.key} className="border-t border-white/[0.06] text-[#E2E8F0]">
+                  <td className={`max-w-[200px] truncate py-2 pr-2 ${r.key.startsWith("__") ? "text-[#94A3B8]" : "font-medium"}`} title={name(r.key)}>
+                    {name(r.key)}
+                  </td>
+                  <td className="px-2 py-2 text-right">{count(r.orders)}</td>
+                  <td className="px-2 py-2 text-right">{count(r.delivered)}</td>
+                  <td className="px-2 py-2 text-right">{r.returned ? <span className="text-[#F87171]">{count(r.returned)}</span> : count(0)}</td>
+                  <td className="px-2 py-2 text-right">{taka(r.revenue)}</td>
+                  <td className="px-2 py-2 text-right">{r.spend ? taka(r.spend) : "—"}</td>
+                  <td className="py-2 pl-2 text-right font-semibold">{roas(r.revenue, r.spend)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {ads.unassignedSpend > 0 ? (
+        <p className="mt-2 text-xs text-[#94A3B8]">
+          {tr(
+            `${taka(ads.unassignedSpend)} বিজ্ঞাপন খরচে ক্যাম্পেইনের নাম দেওয়া নেই, তাই সেটা শুধু মোট হিসাবে আছে।`,
+            `${taka(ads.unassignedSpend)} of ad spend has no campaign name, so it only counts in the total.`,
+          )}
+        </p>
+      ) : null}
+      <button type="button" className="mt-3 text-sm font-semibold text-[#34D399] underline" onClick={() => setHelp((v) => !v)}>
+        {tr("কোন বিজ্ঞাপন থেকে অর্ডার এলো, সেটা কীভাবে ধরবে?", "How does it know which ad an order came from?")}
+      </button>
+      {help ? (
+        <div className="mt-2 grid gap-2 rounded-xl border border-white/10 p-3 text-sm leading-6 text-[#CBD5E1]">
+          <p>
+            {tr(
+              "একবার করলেই হবে: Ads Manager-এ বিজ্ঞাপনের লিংক যেখানে দেন, তার নিচে \"URL parameters\" ঘরে এটা বসান। লিংক হবে আপনার ল্যান্ডিং পেজ বা অর্ডার লিংক।",
+              "Do this once: in Ads Manager, under the ad's link, paste this into \"URL parameters\". The link should be your landing page or order link.",
+            )}
+          </p>
+          <code className="break-all rounded-lg bg-black/30 px-3 py-2 text-xs text-[#A7F3D0]">{UTM_PARAMS}</code>
+          <button
+            type="button"
+            className={`${quietBtn} w-fit`}
+            onClick={() => {
+              void navigator.clipboard?.writeText(UTM_PARAMS).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1800);
+              });
+            }}
+          >
+            {copied ? tr("কপি হয়েছে", "Copied") : tr("কপি করুন", "Copy")}
+          </button>
+          <p className="text-xs text-[#94A3B8]">
+            {tr(
+              "এরপর অর্ডারগুলো ক্যাম্পেইনের নামে আলাদা দেখাবে। খরচ লেখার সময় একই ক্যাম্পেইনের নাম দিলে প্রতিটার ROAS দেখবেন। WooCommerce/Shopify-র অর্ডারে এখনো বিজ্ঞাপন ধরা হয় না।",
+              "Orders then show up by campaign name. Write the same campaign name when adding ad spend to see each one's ROAS. WooCommerce/Shopify orders aren't tracked yet.",
+            )}
+          </p>
+        </div>
+      ) : null}
+    </section>
+  );
 }
