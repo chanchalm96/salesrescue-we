@@ -46,7 +46,7 @@ type ListPayload = { storeSlug: string; logoUrl: string | null; pages: Page[]; s
 const primaryBtn =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#10B981] px-5 text-sm font-semibold text-white transition hover:bg-[#059669] disabled:opacity-50 sr-on-fill";
 const label = "mb-1.5 block text-sm font-semibold text-white/80";
-const hint = "mt-1 text-xs text-white/45";
+const hint = "mt-1 text-xs text-white/60";
 
 function pageLink(storeSlug: string, slug: string) {
   return `${typeof window === "undefined" ? "" : window.location.origin}/p/${storeSlug}/${encodeURIComponent(slug)}`;
@@ -175,7 +175,7 @@ function PageList({ data, onNew, onEdit, onChanged }: { data: ListPayload; onNew
       <div className={`${panel} flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between`}>
         <div>
           <h2 className="text-lg font-bold text-white">{tr("পণ্যের ল্যান্ডিং পেজ", "Product landing pages")}</h2>
-          <p className="mt-1 text-sm text-white/55">
+          <p className="mt-1 text-sm text-white/60">
             {tr(
               "রেডি ডিজাইন বেছে নিন, নিজের ছবি আর লেখা দিন। অর্ডার সরাসরি লিড তালিকায় আসবে — ঝুঁকি চেক, অসম্পূর্ণ অর্ডারের SMS সব চলবে।",
               "Pick a ready design, add your photos and text. Orders land in your leads with risk checks and recovery SMS.",
@@ -205,12 +205,12 @@ function PageList({ data, onNew, onEdit, onChanged }: { data: ListPayload; onNew
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-base font-bold text-white">{p.content.products[0]?.name || p.content.headline || p.slug}</p>
-                  <p className="mt-0.5 text-xs text-white/45">
+                  <p className="mt-0.5 text-xs text-white/60">
                     {tr("ডিজাইন", "Design")}: {designName(p.design)}
                     {p.designB ? ` + ${designName(p.designB)} (${tr("তুলনা চলছে", "split test")})` : ""}
                   </p>
                 </div>
-                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${p.published ? "bg-[#10B981]/15 text-[#34D399]" : "bg-white/10 text-white/55"}`}>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${p.published ? "bg-[#10B981]/15 text-[#34D399]" : "bg-white/10 text-white/60"}`}>
                   {p.published ? tr("চালু", "Live") : tr("বন্ধ", "Off")}
                 </span>
               </div>
@@ -222,12 +222,12 @@ function PageList({ data, onNew, onEdit, onChanged }: { data: ListPayload; onNew
                 ].map(([k, v]) => (
                   <div key={k} className="rounded-xl bg-white/[0.04] px-2 py-2.5">
                     <p className="text-lg font-bold text-white">{v}</p>
-                    <p className="text-[11px] text-white/45">{k}</p>
+                    <p className="text-[11px] text-white/60">{k}</p>
                   </div>
                 ))}
               </div>
               {p.designB && stats.length ? (
-                <div className="mt-3 space-y-1 rounded-xl border border-white/[0.06] p-3 text-xs text-white/65">
+                <div className="mt-3 space-y-1 rounded-xl border border-white/[0.06] p-3 text-xs text-white/70">
                   {[p.design, p.designB].map((d) => {
                     const s = stats.find((x) => x.design === d) ?? { views: 0, orders: 0, sales: 0 };
                     return (
@@ -244,7 +244,7 @@ function PageList({ data, onNew, onEdit, onChanged }: { data: ListPayload; onNew
               <p className="mt-2 text-[11px] text-white/35">
                 {tr("গত ৩০ দিন", "Last 30 days")} · {tr("বিক্রি", "Sales")} {taka(totals.sales)}
               </p>
-              <div className="mt-4 flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2">
+              <div className="mt-4 flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2">
                 <span className="min-w-0 flex-1 truncate text-xs text-white/60">{link}</span>
                 <button
                   type="button"
@@ -299,7 +299,7 @@ function DesignCard({ id, selected, onPick }: { id: string; selected: boolean; o
     <button
       type="button"
       onClick={onPick}
-      className={`overflow-hidden rounded-2xl border text-left transition ${selected ? "border-[#10B981] ring-2 ring-[#10B981]/40" : "border-white/10 hover:border-white/25"}`}
+      className={`overflow-hidden rounded-2xl border text-left transition ${selected ? "border-[#10B981] ring-2 ring-[#10B981]/40" : "border-white/10 hover:border-white/10"}`}
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-white/5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -315,7 +315,7 @@ function DesignCard({ id, selected, onPick }: { id: string; selected: boolean; o
         <span className="h-4 w-4 rounded-full" style={{ background: d.accent }} aria-hidden />
         <span className="min-w-0">
           <span className="block font-bold text-white">{tr(...d.name)}</span>
-          <span className="block truncate text-xs text-white/50">{tr(...d.category)}</span>
+          <span className="block truncate text-xs text-white/60">{tr(...d.category)}</span>
         </span>
       </div>
     </button>
@@ -354,7 +354,7 @@ function NewPage({ onCancel, onCreated }: { onCancel: () => void; onCreated: (pa
       </button>
       <div className={`${panel} p-5`}>
         <h2 className="text-lg font-bold text-white">১. {tr("ডিজাইন বেছে নিন", "Pick a design")}</h2>
-        <p className="mt-1 text-sm text-white/55">{tr("পরে যেকোনো সময় বদলানো যাবে, লেখা আর ছবি থেকে যাবে।", "You can switch later; your text and photos stay.")}</p>
+        <p className="mt-1 text-sm text-white/60">{tr("পরে যেকোনো সময় বদলানো যাবে, লেখা আর ছবি থেকে যাবে।", "You can switch later; your text and photos stay.")}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {LANDING_DESIGNS.map((d) => (
             <DesignCard key={d.id} id={d.id} selected={design === d.id} onPick={() => setDesign(d.id)} />
@@ -378,7 +378,12 @@ function NewPage({ onCancel, onCreated }: { onCancel: () => void; onCreated: (pa
               <input className={darkField} inputMode="numeric" value={oldPrice} onChange={(e) => setOldPrice(e.target.value)} placeholder="১২০০" />
             </label>
           </div>
-          <p className={hint}>{tr("লেখাগুলো আমরা শুরুতে বসিয়ে দেব — পরের ধাপে নিজের মতো বদলে নেবেন।", "We'll fill in starter text — you'll change it next.")}</p>
+          <p className="mt-3 rounded-xl border border-[#10B981]/30 bg-[#10B981]/10 px-3 py-2.5 text-sm text-[#34D399]">
+            {tr(
+              "“পেজ বানান” চাপলেই এডিটর খুলবে। সেখানে লোগো, শিরোনাম, লেখা, ছবি, রঙ, দাম — সব নিজের মতো বদলাতে পারবেন। শুরুর লেখা আর নমুনা ছবি আমরা বসিয়ে দিচ্ছি।",
+              "Press “Create page” to open the editor, where you can change the logo, headline, text, photos, colours and price. We fill in starter text and sample photos.",
+            )}
+          </p>
           {error ? <p className="mt-3 text-sm text-[#FCA5A5]">{error}</p> : null}
           <button type="button" className={`${primaryBtn} mt-4`} disabled={busy || !name.trim() || toNum(price) <= 0} onClick={create}>
             {busy ? tr("বানানো হচ্ছে…", "Creating…") : tr("পেজ বানান", "Create page")}
@@ -416,7 +421,7 @@ function Section({ title, children, open = false, toggle }: { title: string; chi
                   toggle.set(!toggle.on);
                 }
               }}
-              className={`relative h-6 w-11 rounded-full transition ${toggle.on ? "bg-[#10B981]" : "bg-white/15"}`}
+              className={`relative h-6 w-11 rounded-full transition ${toggle.on ? "bg-[#10B981]" : "bg-white/10"}`}
             >
               <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${toggle.on ? "left-[22px]" : "left-0.5"}`} />
             </span>
@@ -491,7 +496,7 @@ function ImageField({ title, value, onChange, help }: { title: string; value: st
             {isSample(value) ? <SampleTag /> : null}
           </span>
         ) : (
-          <span className="grid h-20 w-20 place-items-center rounded-lg border border-dashed border-white/20 text-white/35">
+          <span className="grid h-20 w-20 place-items-center rounded-lg border border-dashed border-white/10 text-white/35">
             <ImagePlus className="h-6 w-6" aria-hidden />
           </span>
         )}
@@ -500,7 +505,7 @@ function ImageField({ title, value, onChange, help }: { title: string; value: st
             {busy ? tr("আপলোড হচ্ছে…", "Uploading…") : value ? tr("ছবি বদলান", "Change") : tr("ছবি দিন", "Add photo")}
           </button>
           {value ? (
-            <button type="button" className="text-left text-xs text-white/45 hover:text-white" onClick={() => onChange("")}>
+            <button type="button" className="text-left text-xs text-white/60 hover:text-white" onClick={() => onChange("")}>
               {tr("সরিয়ে দিন", "Remove")}
             </button>
           ) : null}
@@ -554,7 +559,7 @@ function ImageList({ title, value, onChange, max, help }: { title: string; value
           </span>
         ))}
         {value.length < max ? (
-          <button type="button" disabled={busy} onClick={() => input.current?.click()} className="grid h-20 w-20 place-items-center rounded-lg border border-dashed border-white/20 text-xs text-white/50">
+          <button type="button" disabled={busy} onClick={() => input.current?.click()} className="grid h-20 w-20 place-items-center rounded-lg border border-dashed border-white/10 text-xs text-white/60">
             {busy ? "…" : <Plus className="h-5 w-5" aria-label={tr("ছবি দিন", "Add")} />}
           </button>
         ) : null}
@@ -734,7 +739,7 @@ function Editor({ initial, storeSlug, stock, onBack }: { initial: Page; storeSlu
         >
           <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden /> {tr("সব পেজ", "All pages")}
         </button>
-        <span className="min-w-0 flex-1 truncate px-2 text-sm text-white/50">{link}</span>
+        <span className="min-w-0 flex-1 truncate px-2 text-sm text-white/60">{link}</span>
         <a className={quietBtn} href={`${link}?preview=1`} target="_blank" rel="noopener noreferrer">
           <ExternalLink className="mr-1.5 h-4 w-4" aria-hidden /> {tr("নতুন ট্যাবে", "Open")}
         </a>
@@ -790,7 +795,7 @@ function Editor({ initial, storeSlug, stock, onBack }: { initial: Page; storeSlu
                 <span className="flex items-center gap-2">
                   <input type="color" value={c.primary || LANDING_DESIGNS.find((d) => d.id === page.design)?.primary} onChange={(e) => set("primary", e.target.value)} className="h-11 w-14 rounded-lg bg-transparent" />
                   {c.primary ? (
-                    <button type="button" className="text-xs text-white/50" onClick={() => set("primary", "")}>
+                    <button type="button" className="text-xs text-white/60" onClick={() => set("primary", "")}>
                       <RefreshCw className="mr-1 inline h-3 w-3" /> {tr("আগের মতো", "Reset")}
                     </button>
                   ) : null}
@@ -801,7 +806,7 @@ function Editor({ initial, storeSlug, stock, onBack }: { initial: Page; storeSlu
                 <span className="flex items-center gap-2">
                   <input type="color" value={c.accent || LANDING_DESIGNS.find((d) => d.id === page.design)?.accent} onChange={(e) => set("accent", e.target.value)} className="h-11 w-14 rounded-lg bg-transparent" />
                   {c.accent ? (
-                    <button type="button" className="text-xs text-white/50" onClick={() => set("accent", "")}>
+                    <button type="button" className="text-xs text-white/60" onClick={() => set("accent", "")}>
                       <RefreshCw className="mr-1 inline h-3 w-3" /> {tr("আগের মতো", "Reset")}
                     </button>
                   ) : null}
@@ -1115,10 +1120,10 @@ function Editor({ initial, storeSlug, stock, onBack }: { initial: Page; storeSlu
             <div className="mb-2 flex items-center justify-between gap-2">
               <p className="text-sm font-semibold text-white">{tr("প্রিভিউ", "Preview")}</p>
               <div className="flex items-center gap-1">
-                <button type="button" aria-label={tr("ফোন", "Phone")} onClick={() => setDevice("phone")} className={`rounded-md p-1.5 ${device === "phone" ? "bg-white/15 text-white" : "text-white/45"}`}>
+                <button type="button" aria-label={tr("ফোন", "Phone")} onClick={() => setDevice("phone")} className={`rounded-md p-1.5 ${device === "phone" ? "bg-white/10 text-white" : "text-white/60"}`}>
                   <Smartphone className="h-4 w-4" />
                 </button>
-                <button type="button" aria-label={tr("কম্পিউটার", "Desktop")} onClick={() => setDevice("desktop")} className={`rounded-md p-1.5 ${device === "desktop" ? "bg-white/15 text-white" : "text-white/45"}`}>
+                <button type="button" aria-label={tr("কম্পিউটার", "Desktop")} onClick={() => setDevice("desktop")} className={`rounded-md p-1.5 ${device === "desktop" ? "bg-white/10 text-white" : "text-white/60"}`}>
                   <Monitor className="h-4 w-4" />
                 </button>
               </div>
