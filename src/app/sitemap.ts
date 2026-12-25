@@ -6,6 +6,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: SITE_URL, changeFrequency: "weekly", priority: 1 },
     { url: `${SITE_URL}/fraud-check`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${SITE_URL}/delivery-charge`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/tutorials`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE_URL}/blog`, changeFrequency: "weekly", priority: 0.8 },
     ...blogPosts.map((post) => ({
