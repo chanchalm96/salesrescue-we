@@ -111,7 +111,14 @@ export type LandingDesign = {
 export const LANDING_DESIGNS: LandingDesign[] = [
   { id: "khati", name: ["খাঁটি", "Khati"], category: ["মধু, ঘি, আচার, খাবার", "Honey, ghee, pickles, food"], primary: "#1F5135", accent: "#D9911A" },
   { id: "nakshi", name: ["নকশি", "Nakshi"], category: ["থ্রি-পিস, শাড়ি, পাঞ্জাবি, পোশাক", "Three-piece, saree, clothing"], primary: "#B0145F", accent: "#F4B400" },
-  { id: "volt", name: ["ভোল্ট", "Volt"], category: ["গ্যাজেট, ইলেকট্রনিক্স, বিউটি", "Gadgets, electronics, beauty"], primary: "#1D4ED8", accent: "#F97316" },
+  { id: "volt", name: ["ভোল্ট", "Volt"], category: ["গ্যাজেট, ইলেকট্রনিক্স", "Gadgets, electronics"], primary: "#1D4ED8", accent: "#F97316" },
+  { id: "phol", name: ["ফলবাগান", "Fruit garden"], category: ["আম, লিচু, খেজুর, মৌসুমি ফল", "Mango, lychee, dates, seasonal fruit"], primary: "#C2410C", accent: "#4D7C0F" },
+  { id: "rup", name: ["রূপ", "Rup"], category: ["ক্রিম, সিরাম, ফেসওয়াশ, বিউটি", "Cream, serum, face wash, beauty"], primary: "#A8516E", accent: "#D9A066" },
+  { id: "shekor", name: ["শেকড়", "Shekor"], category: ["ভেষজ, কালোজিরা, তেল, স্বাস্থ্য", "Herbal, black seed, oils, health"], primary: "#4B5A2A", accent: "#B5562E" },
+  { id: "bahar", name: ["বাহার", "Bahar"], category: ["ব্যাগ, জুতা, ঘড়ি, এক্সেসরিজ", "Bags, shoes, watches, accessories"], primary: "#111111", accent: "#B07D48" },
+  { id: "subas", name: ["সুবাস", "Subas"], category: ["আতর, পারফিউম, বডি স্প্রে", "Attar, perfume, body spray"], primary: "#C9A24D", accent: "#E7D3A1" },
+  { id: "ghorowa", name: ["ঘরোয়া", "Ghorowa"], category: ["রান্নাঘর, ঘরের জিনিস, ইলেকট্রিক", "Kitchen, home, appliances"], primary: "#0F766E", accent: "#F59E0B" },
+  { id: "khushi", name: ["খুশি", "Khushi"], category: ["খেলনা, বাচ্চার জিনিস", "Toys, baby and kids"], primary: "#7C3AED", accent: "#FBBF24" },
 ];
 
 export const DESIGN_IDS = new Set(LANDING_DESIGNS.map((d) => d.id));
