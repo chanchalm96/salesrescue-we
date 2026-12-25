@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/components/dashboard/prefs";
+import { PayoutFileCard } from "@/components/dashboard/payout-file-card";
 import { darkField, panel, quietBtn } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
 import { ChevronLeft, ChevronRight, HandCoins, Info, Plus, Trash2, Truck, Undo2, Wallet } from "lucide-react";
@@ -149,6 +150,8 @@ export function MoneyTab({ onConnections }: { onConnections: () => void }) {
       ) : (
         <DueCard data={data} busy={busy} onSettle={(received, note) => post("settle", { received, note })} />
       )}
+
+      {data.connected ? <PayoutFileCard onDone={() => void load(month, false)} /> : null}
 
       <ProfitCard
         data={data}
