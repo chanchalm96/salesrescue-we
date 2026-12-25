@@ -1,8 +1,8 @@
 import { useCallback, useState } from "react";
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
-import { Card } from "@/components/ui";
+import { Button, Card } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { colors, themed } from "@/lib/theme";
@@ -10,13 +10,30 @@ import { tr } from "@/lib/prefs";
 
 type Shop = { id: string; name: string; current: boolean };
 
-/** The owner's linked shops: tap one to open it. Linking a new one is done once on the web panel. */
+/** The owner's linked shops: tap one to open it, or link another with its own login. */
 export default function ShopsScreen() {
   const { refresh } = useSession();
   const [shops, setShops] = useState<Shop[] | null>(null);
   const [canLink, setCanLink] = useState(false);
   const [busy, setBusy] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [login, setLogin] = useState("");
+  const [password, setPassword] = useState("");
+
+  async function link() {
+    setBusy("link");
+    try {
+      const data = await api<{ shops: Shop[] }>("/api/dashboard/shops", { body: { email: login.trim(), password } });
+      setShops(data.shops);
+      setLogin("");
+      setPassword("");
+      Alert.alert(tr("দোকান যোগ হয়েছে", "Shop added"), tr("এখন তালিকা থেকে চাপ দিয়ে খুলুন।", "Tap it in the list to open it."));
+    } catch (e) {
+      Alert.alert(tr("যোগ করা যায়নি", "Couldn't add"), errorText(e));
+    } finally {
+      setBusy("");
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -70,17 +87,24 @@ export default function ShopsScreen() {
           </Card>
         </Pressable>
       ))}
-      {shops && shops.length < 2 ? (
-        <Card>
-          <Text style={styles.name}>{tr("আরেকটা দোকান যোগ করবেন?", "Add another shop?")}</Text>
-          <Text style={styles.muted}>
-            {canLink
-              ? tr("ওয়েব প্যানেলের সেটিংস → \"আমার দোকানগুলো\"-তে ঐ দোকানের লগইন দিয়ে একবার যোগ করুন। তারপর এখান থেকে এক চাপে বদলাতে পারবেন।", "Add it once on the web panel under Settings → \"My shops\" with that shop's login. Then switch here in one tap.")
-              : tr("একাধিক দোকান এক লগইনে রাখার সুবিধা প্রো প্যাকেজে আছে।", "Several shops under one login comes with the Pro plan.")}
-          </Text>
-          <Pressable onPress={() => router.push({ pathname: "/web", params: { path: canLink ? "/dashboard?tab=settings" : "/dashboard?tab=billing", title: tr("আমার দোকানগুলো", "My shops") } })}>
-            <Text style={styles.link}>{canLink ? tr("সেটিংস খুলুন", "Open settings") : tr("প্যাকেজ দেখুন", "See plans")}</Text>
-          </Pressable>
+      {shops ? (
+        <Card style={{ gap: 10 }}>
+          <Text style={styles.name}>{tr("আরেকটা দোকান যোগ করুন", "Add another shop")}</Text>
+          {canLink ? (
+            <>
+              <Text style={styles.muted}>{tr("ঐ দোকানের SalesRescue লগইন (ইমেইল বা মোবাইল) আর পাসওয়ার্ড দিন। একবার যোগ করলে এখান থেকে এক চাপে বদলাতে পারবেন।", "Enter that shop's SalesRescue login (email or mobile) and password. Once added, switch here in one tap.")}</Text>
+              <TextInput value={login} onChangeText={setLogin} autoCapitalize="none" keyboardType="email-address" placeholder={tr("ইমেইল বা মোবাইল নম্বর", "Email or mobile number")} placeholderTextColor={colors.placeholder} style={styles.input} />
+              <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder={tr("পাসওয়ার্ড", "Password")} placeholderTextColor={colors.placeholder} style={styles.input} />
+              <Button label={tr("দোকান যোগ করুন", "Add shop")} icon="add-circle" loading={busy === "link"} disabled={!login.trim() || !password} onPress={() => void link()} />
+            </>
+          ) : (
+            <>
+              <Text style={styles.muted}>{tr("একাধিক দোকান এক লগইনে রাখার সুবিধা প্রো প্যাকেজে আছে।", "Several shops under one login comes with the Pro plan.")}</Text>
+              <Pressable onPress={() => router.push("/billing")}>
+                <Text style={styles.link}>{tr("প্যাকেজ দেখুন", "See plans")}</Text>
+              </Pressable>
+            </>
+          )}
         </Card>
       ) : null}
     </ScrollView>
@@ -92,5 +116,6 @@ const styles = themed(() =>
     name: { fontSize: 16, fontWeight: "700", color: colors.text },
     muted: { fontSize: 13.5, color: colors.muted, lineHeight: 20 },
     link: { marginTop: 8, fontSize: 14.5, fontWeight: "700", color: colors.brand },
+    input: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: colors.text, backgroundColor: colors.card },
   }),
 );

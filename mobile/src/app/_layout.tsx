@@ -37,6 +37,9 @@ function RootStack() {
         <Stack.Screen name="new-lead" options={{ headerShown: true, title: tr("নতুন লিড", "New lead"), headerTintColor: colors.brand }} />
         <Stack.Screen name="risk" options={{ headerShown: true, title: tr("ঝুঁকি ও ব্ল্যাকলিস্ট", "Risk & blacklist"), headerTintColor: colors.brand }} />
         <Stack.Screen name="stock" options={{ headerShown: true, title: tr("স্টক", "Stock"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="landing-new" options={{ headerShown: true, title: tr("নতুন ল্যান্ডিং পেজ", "New landing page"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="landing-edit" options={{ headerShown: true, title: tr("পেজ এডিট", "Edit page"), headerTintColor: colors.brand }} />
+        <Stack.Screen name="delivery-calc" options={{ headerShown: true, title: tr("ডেলিভারি চার্জ", "Delivery charge"), headerTintColor: colors.brand }} />
         <Stack.Screen name="returns" options={{ headerShown: true, title: tr("ফেরত পার্সেল", "Returned parcels"), headerTintColor: colors.brand }} />
         <Stack.Screen name="tutorials" options={{ headerShown: true, title: tr("টিউটোরিয়াল", "Tutorials"), headerTintColor: colors.brand }} />
         <Stack.Screen name="landing" options={{ headerShown: true, title: tr("ল্যান্ডিং পেজ", "Landing pages"), headerTintColor: colors.brand }} />

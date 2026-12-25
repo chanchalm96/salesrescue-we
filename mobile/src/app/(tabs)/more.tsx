@@ -69,7 +69,7 @@ export default function MoreScreen() {
 
   const help: Item[] = [
     ...look,
-    { icon: "calculator", label: tr("ডেলিভারি চার্জ ক্যালকুলেটর", "Delivery charge calculator"), sub: tr("কুরিয়ার চার্জ আর COD বাদে হাতে কত আসবে", "What reaches you after courier and COD charges"), bg: colors.blueSoft, fg: colors.blue, path: "/delivery-charge" },
+    { icon: "calculator", label: tr("ডেলিভারি চার্জ ক্যালকুলেটর", "Delivery charge calculator"), sub: tr("কুরিয়ার চার্জ আর COD বাদে হাতে কত আসবে", "What reaches you after courier and COD charges"), bg: colors.blueSoft, fg: colors.blue, route: "/delivery-calc" },
     { icon: "play-circle", label: tr("টিউটোরিয়াল", "Tutorials"), sub: tr("কোন কাজ কীভাবে করবেন, ভিডিওতে দেখুন", "Short how-to videos"), bg: colors.redSoft, fg: colors.red, route: "/tutorials" },
     ...(lockRow ? [lockRow] : []),
     { icon: "bug", label: tr("সমস্যা বা বাগ জানান", "Report a problem"), sub: tr("কিছু কাজ না করলে লিখে পাঠান, উত্তর অ্যাপেই পাবেন", "Tell us what's not working; the reply shows in the app"), bg: colors.amberSoft, fg: colors.amber, route: "/support?report=1" },

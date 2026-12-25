@@ -3,7 +3,7 @@ import { Alert, Linking, Pressable, RefreshControl, ScrollView, Share, StyleShee
 import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
-import { Card, EmptyState } from "@/components/ui";
+import { Button, Card, EmptyState } from "@/components/ui";
 import { api, errorText, SITE } from "@/lib/api";
 import { bn, taka } from "@/lib/format";
 import { colors, themed } from "@/lib/theme";
@@ -22,7 +22,7 @@ type Page = {
 type Domain = { domain: string; pageId: string | null; status: string };
 type Payload = { storeSlug: string; pages: Page[]; domain: Domain | null };
 
-/** The shop's landing pages: how each is doing (last 30 days), its link, and on/off. Editing stays on the computer panel. */
+/** The shop's landing pages: how each is doing (last 30 days), its link, on/off, and make or edit one. */
 export default function LandingScreen() {
   const [data, setData] = useState<Payload | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -62,7 +62,6 @@ export default function LandingScreen() {
     }
   }
 
-  const editOnWeb = () => router.push({ pathname: "/web", params: { path: "/dashboard?tab=landing", title: tr("ল্যান্ডিং পেজ", "Landing pages") } });
 
   return (
     <ScrollView
@@ -71,8 +70,9 @@ export default function LandingScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}
     >
       {!data ? <Text style={styles.muted}>{tr("লোড হচ্ছে…", "Loading…")}</Text> : null}
+      {data ? <Button icon="add-circle" label={tr("নতুন পেজ বানান", "Make a new page")} onPress={() => router.push("/landing-new")} /> : null}
       {data && data.pages.length === 0 ? (
-        <EmptyState icon="browsers" title={tr("এখনো কোনো ল্যান্ডিং পেজ নেই", "No landing pages yet")} text={tr("কম্পিউটারের প্যানেল থেকে ১২টা ডিজাইনের একটা বেছে পেজ বানান।", "Make one from 12 designs in the computer panel.")} />
+        <EmptyState icon="browsers" title={tr("এখনো কোনো ল্যান্ডিং পেজ নেই", "No landing pages yet")} text={tr("উপরের বোতাম চেপে ১২টা ডিজাইনের একটা বেছে পেজ বানান।", "Tap the button above and pick one of 12 designs.")} />
       ) : null}
       {data?.pages.map((page) => {
         const views = page.stats.reduce((s, x) => s + x.views, 0);
@@ -105,16 +105,12 @@ export default function LandingScreen() {
               <Action icon="copy-outline" label={tr("লিংক কপি", "Copy link")} onPress={() => void Clipboard.setStringAsync(url).then(() => Alert.alert(tr("লিংক কপি হয়েছে", "Link copied")))} />
               <Action icon="share-social-outline" label={tr("শেয়ার", "Share")} onPress={() => void Share.share({ message: url })} />
               <Action icon="open-outline" label={tr("দেখুন", "Open")} onPress={() => void Linking.openURL(url)} />
+              <Action icon="create-outline" label={tr("এডিট", "Edit")} onPress={() => router.push({ pathname: "/landing-edit", params: { id: page.id } })} />
             </View>
             {!page.published ? <Text style={styles.small}>{tr("পেজ বন্ধ থাকলে ক্রেতারা খুলতে পারবেন না। উপরের \"বন্ধ\" চাপলে চালু হবে।", "Buyers can't open it while it's off. Tap \"Off\" above to make it live.")}</Text> : null}
           </Card>
         );
       })}
-      {data ? (
-        <Pressable onPress={editOnWeb} style={{ alignItems: "center", paddingVertical: 6 }}>
-          <Text style={{ color: colors.brand, fontWeight: "700" }}>{tr("নতুন পেজ বানাতে বা লেখা-ছবি বদলাতে প্যানেল খুলুন", "Open the panel to make a page or edit text and photos")}</Text>
-        </Pressable>
-      ) : null}
     </ScrollView>
   );
 }
@@ -147,6 +143,6 @@ const styles = themed(() =>
     statBox: { flexGrow: 1, flexBasis: "45%", backgroundColor: colors.soft2, borderRadius: 12, padding: 10 },
     statValue: { fontSize: 17, fontWeight: "800", color: colors.text },
     actions: { flexDirection: "row", gap: 8 },
-    action: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: 1, borderColor: colors.divider, borderRadius: 12, paddingVertical: 10 },
+    action: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, borderWidth: 1, borderColor: colors.divider, borderRadius: 12, paddingVertical: 10 },
   }),
 );
