@@ -14,7 +14,23 @@ export type LabelLead = {
   trackingCode: string | null;
   note: string | null;
   createdAt: string;
+  /** For the invoice: the order lines (when known), delivery charge, total and advance paid. */
+  items: { name: string; qty: number; price: number }[];
+  shipping: number;
+  total: number;
+  advance: number;
 };
+
+function invoiceItems(value: unknown): { name: string; qty: number; price: number }[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .slice(0, 30)
+    .map((raw) => {
+      const row = (raw ?? {}) as Record<string, unknown>;
+      return { name: String(row.name ?? "").slice(0, 120), qty: Math.max(1, Math.round(Number(row.qty) || 1)), price: Math.max(0, Math.round(Number(row.price) || 0)) };
+    })
+    .filter((i) => i.name);
+}
 
 const MAX_LABELS = 200;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -38,7 +54,9 @@ export async function labelLeads(storeId: string, ids: string[]): Promise<LabelL
   const params: unknown[] = ids.length ? [storeId, ids] : [storeId];
   const rows = (await getSql().query(
     `SELECT id, customer_name, COALESCE(phone_normalized, phone_raw) AS phone, address, district, product_summary,
-            COALESCE(courier_cod, cart_value, 0)::int AS cod, courier_consignment_id, courier_tracking_code, call_note, created_at
+            COALESCE(courier_cod, cart_value, 0)::int AS cod, courier_consignment_id, courier_tracking_code, call_note, created_at,
+            cart_items, COALESCE(shipping_cost, 0)::int AS shipping, COALESCE(cart_value, 0)::int AS total,
+            CASE WHEN advance_trx_id IS NOT NULL THEN COALESCE(advance_required, 0) ELSE 0 END::int AS advance
        FROM leads WHERE store_id = $1 AND ${where}
       ORDER BY created_at ASC LIMIT ${MAX_LABELS}`,
     params,
@@ -55,6 +73,10 @@ export async function labelLeads(storeId: string, ids: string[]): Promise<LabelL
     trackingCode: row.courier_tracking_code ? String(row.courier_tracking_code) : null,
     note: row.call_note ? String(row.call_note) : null,
     createdAt: new Date(String(row.created_at)).toISOString(),
+    items: invoiceItems(row.cart_items),
+    shipping: Number(row.shipping ?? 0),
+    total: Number(row.total ?? 0),
+    advance: Number(row.advance ?? 0),
   }));
 }
 

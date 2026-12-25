@@ -556,6 +556,15 @@ export function CourierChip({ lead }: { lead: LeadView }) {
         <Printer className="h-3.5 w-3.5" aria-hidden="true" />
         {tr("লেবেল", "Label")}
       </a>
+      <a
+        className="inline-flex min-h-7 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 text-xs font-semibold text-white/80 hover:bg-white/10"
+        href={`/dashboard/labels?ids=${lead.id}&size=invoice`}
+        target="_blank"
+        rel="noreferrer"
+        title={tr("পার্সেলের ভেতরে দেওয়ার ইনভয়েস প্রিন্ট করুন", "Print the invoice to put inside the parcel")}
+      >
+        {tr("ইনভয়েস", "Invoice")}
+      </a>
     </>
   );
 }
