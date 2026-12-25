@@ -46,6 +46,10 @@ export type Lead = {
   supplierCost?: number | null;
   courierError?: string | null;
   otpVerified?: boolean;
+  fromVpn?: boolean;
+  buyerReply?: string | null;
+  buyerReplyNote?: string | null;
+  district?: string | null;
 };
 
 const cache = new Map<string, Lead>();

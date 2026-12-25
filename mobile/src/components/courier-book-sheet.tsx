@@ -5,10 +5,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { AddressHelp } from "@/components/address-help";
 import { Button } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
+import { bn } from "@/lib/format";
 import { tr } from "@/lib/prefs";
 import { colors, themed } from "@/lib/theme";
 
-type Initial = { name: string; phone: string; address: string; cod: number };
+type Initial = { name: string; phone: string; address: string; cod: number; district?: string | null };
 
 /** "Send to courier": shows what the courier will get, lets the owner fix it, then books. Same as the web dialog. */
 export function CourierBookSheet<L>({
@@ -48,6 +49,16 @@ export function CourierBookSheet<L>({
 
   const addressShort = address.trim().length < 8;
   const c = courierName(provider);
+  const [areaStats, setAreaStats] = useState<{ provider: string; parcels: number; rate: number }[]>([]);
+  const district = initial.district ?? "";
+  useEffect(() => {
+    if (!visible || !district) return;
+    api<{ stats: { provider: string; parcels: number; rate: number }[] }>(`/api/dashboard/courier?district=${encodeURIComponent(district)}`)
+      .then((d) => setAreaStats(d.stats))
+      .catch(() => undefined);
+  }, [visible, district]);
+  const mine = areaStats.find((s) => s.provider === (provider ?? "steadfast"));
+  const better = areaStats.find((s) => s.provider !== (provider ?? "steadfast") && s.rate >= (mine?.rate ?? 0) + 10);
 
   async function book() {
     setBusy(true);
@@ -81,6 +92,12 @@ export function CourierBookSheet<L>({
               </Pressable>
             </View>
 
+            {mine || better ? (
+              <Text style={{ fontSize: 13, lineHeight: 19, color: better ? colors.amber : colors.muted, backgroundColor: better ? colors.amberSoft : colors.soft2, padding: 10, borderRadius: 12 }}>
+                {mine ? tr(`${district}-এ আপনার ${c} পার্সেল: ${bn(mine.rate)}% ডেলিভারি হয়েছে (${bn(mine.parcels)}টার মধ্যে)।`, `Your ${c} parcels to ${district}: ${mine.rate}% delivered (of ${mine.parcels}).`) : ""}
+                {better ? tr(` এই জেলায় ${courierName(better.provider)}-এ ${bn(better.rate)}% ডেলিভারি হয়েছে (${bn(better.parcels)}টা), ওটা ভালো হতে পারে।`, ` ${courierName(better.provider)} delivered ${better.rate}% of yours here (${better.parcels}), which may do better.`) : ""}
+              </Text>
+            ) : null}
             <Text style={styles.label}>{tr("কাস্টমারের নাম", "Customer name")}</Text>
             <TextInput value={name} onChangeText={setName} style={styles.input} placeholderTextColor={colors.placeholder} />
 

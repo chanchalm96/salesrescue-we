@@ -39,6 +39,7 @@ export default function MoreScreen() {
     { icon: "people", label: tr("টিম", "Team"), sub: tr("মডারেটর, অর্ডার ভাগ, কাজের হিসাব", "Moderators, order sharing, work report"), bg: colors.blueSoft, fg: colors.blue, route: "/team" },
     { icon: "wallet", label: tr("টাকার হিসাব", "Money"), sub: tr("COD পাওনা, লাভ-ক্ষতি", "COD due, profit and loss"), bg: colors.greenSoft, fg: colors.green, route: "/money" },
     ...(store?.courierBooking ? [{ icon: "cube" as const, label: tr("পার্সেল ও লেবেল", "Parcels & labels"), sub: tr("সব কনফার্ম অর্ডার একসাথে পাঠান, লেবেল প্রিন্ট", "Send all confirmed orders, print labels"), bg: colors.brandSoft, fg: colors.brand, route: "/parcels" }] : []),
+    ...(store?.courierBooking ? [{ icon: "return-down-back" as const, label: tr("ফেরত পার্সেল", "Returned parcels"), sub: tr("হাতে পেয়েছেন কিনা চিহ্ন দিন, দেরি হলে সতর্ক করবে", "Mark them received; late ones are flagged"), bg: colors.amberSoft, fg: colors.amber, route: "/returns" }] : []),
     { icon: "git-network", label: tr("কানেকশন", "Connections"), sub: tr("ওয়েবসাইট, Facebook পেজ, কুরিয়ার", "Website, Facebook page, courier"), bg: colors.amberSoft, fg: colors.amber, route: "/connections" },
     { icon: "storefront", label: tr("আমার দোকানগুলো", "My shops"), sub: tr("একাধিক দোকান এক লগইনে, এক চাপে বদলান", "Several shops under one login"), bg: colors.greenSoft, fg: colors.green, route: "/shops" },
     { icon: "settings", label: tr("সেটিংস", "Settings"), sub: tr("SMS, অগ্রিম টাকা, নোটিফিকেশন", "SMS, advance, notifications"), bg: colors.soft2, fg: colors.muted, route: "/settings" },
@@ -68,6 +69,7 @@ export default function MoreScreen() {
 
   const help: Item[] = [
     ...look,
+    { icon: "calculator", label: tr("ডেলিভারি চার্জ ক্যালকুলেটর", "Delivery charge calculator"), sub: tr("কুরিয়ার চার্জ আর COD বাদে হাতে কত আসবে", "What reaches you after courier and COD charges"), bg: colors.blueSoft, fg: colors.blue, path: "/delivery-charge" },
     { icon: "play-circle", label: tr("টিউটোরিয়াল", "Tutorials"), sub: tr("কোন কাজ কীভাবে করবেন, ভিডিওতে দেখুন", "Short how-to videos"), bg: colors.redSoft, fg: colors.red, route: "/tutorials" },
     ...(lockRow ? [lockRow] : []),
     { icon: "bug", label: tr("সমস্যা বা বাগ জানান", "Report a problem"), sub: tr("কিছু কাজ না করলে লিখে পাঠান, উত্তর অ্যাপেই পাবেন", "Tell us what's not working; the reply shows in the app"), bg: colors.amberSoft, fg: colors.amber, route: "/support?report=1" },

@@ -253,6 +253,21 @@ export default function LeadDetail() {
         <Info icon="navigate" text={lead.isDhaka ? tr("ঢাকার ভেতরে", "Inside Dhaka") : tr("ঢাকার বাইরে", "Outside Dhaka")} />
         <Info icon="time" text={`${SOURCE_LABEL[lead.source ?? ""] ?? lead.source ?? ""} · ${timeAgo(lead.createdAt)}`} />
         {lead.otpVerified ? <Info icon="shield-checkmark" text={tr("SMS কোড দিয়ে নম্বর যাচাই করা", "Number verified by SMS code")} /> : null}
+        {lead.fromVpn ? <Info icon="warning" text={tr("VPN বা প্রক্সি দিয়ে অর্ডার করা হয়েছে", "Ordered through a VPN or proxy")} /> : null}
+        {lead.buyerReply ? (
+          <Info
+            icon="chatbox-ellipses"
+            text={`${
+              ({
+                confirmed: tr("কাস্টমার SMS লিংকে নিশ্চিত করেছেন", "Buyer confirmed by SMS link"),
+                cancelled: tr("কাস্টমার বাতিল করেছেন", "Buyer cancelled"),
+                retry: tr("কাস্টমার: আবার পাঠান", "Buyer: send again"),
+                later: tr("কাস্টমার: অন্য দিন নেবেন", "Buyer: another day"),
+                address: tr("কাস্টমার: নতুন ঠিকানা", "Buyer: new address"),
+              } as Record<string, string>)[lead.buyerReply] ?? lead.buyerReply
+            }${lead.buyerReplyNote ? ` · ${lead.buyerReplyNote}` : ""}`}
+          />
+        ) : null}
       </Card>
 
       {team.length > 0 ? (
@@ -443,7 +458,7 @@ export default function LeadDetail() {
         leadId={lead.id}
         provider={provider}
         visible={bookOpen}
-        initial={{ name: lead.customerName ?? "", phone, address: lead.address ?? "", cod }}
+        initial={{ name: lead.customerName ?? "", phone, address: lead.address ?? "", cod, district: lead.district }}
         onClose={() => setBookOpen(false)}
         onBooked={(next) => { if (next) apply(next); }}
       />

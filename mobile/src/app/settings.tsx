@@ -18,6 +18,8 @@ type S = {
   smsDelayMinutes: number;
   smsTemplateBn: string;
   followupEnabled: boolean;
+  confirmSms?: boolean;
+  vpnCheck?: boolean;
   followupMinCart: number;
   followupDelayHours: number;
   followupTemplateBn: string;
@@ -38,6 +40,8 @@ const KEYS: (keyof S)[] = [
   "smsDelayMinutes",
   "smsTemplateBn",
   "followupEnabled",
+  "confirmSms",
+  "vpnCheck",
   "followupMinCart",
   "followupDelayHours",
   "followupTemplateBn",
@@ -236,6 +240,20 @@ export default function Settings() {
               <Field label={tr("২য় SMS-এর লেখা (ঐচ্ছিক)", "2nd SMS text (optional)")} value={s.followupTemplateBn} onChange={(v) => up("followupTemplateBn", v)} multiline />
             </>
           ) : null}
+          <View style={styles.divider} />
+          <Row
+            title={tr("নতুন অর্ডারে নিশ্চিত করার SMS লিংক", "Confirm link SMS on new orders")}
+            sub={tr("কাস্টমার লিংকে চেপে নিশ্চিত বা বাতিল করবেন। প্রতি অর্ডারে একটা SMS খরচ।", "The buyer taps to confirm or cancel. One SMS per order.")}
+            value={s.confirmSms === true}
+            onChange={(v) => up("confirmSms", v)}
+          />
+          <View style={styles.divider} />
+          <Row
+            title={tr("VPN বা প্রক্সি দিয়ে অর্ডার এলে যাচাই", "Check orders placed through a VPN or proxy")}
+            sub={tr("এমন অর্ডারে কোড যাচাই বা অগ্রিম চাওয়া হবে", "Such orders get a code check or an advance")}
+            value={s.vpnCheck === true}
+            onChange={(v) => up("vpnCheck", v)}
+          />
         </Card>
 
         <Card style={{ gap: 10 }}>
