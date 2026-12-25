@@ -1,6 +1,12 @@
 import { connection } from "next/server";
 import { requireOwner } from "@/lib/auth";
-import { json, readJson, toErrorResponse } from "@/lib/http";
+import { hasFeature, storePlanLimits, UPGRADE_MESSAGE } from "@/lib/billing";
+import { HttpError, json, readJson, toErrorResponse } from "@/lib/http";
+
+/** Own domain is a Growth/Pro feature. Removing one stays open to every plan. */
+async function requireDomainFeature(store: Awaited<ReturnType<typeof requireOwner>>) {
+  if (!hasFeature(await storePlanLimits(store), "custom_domain")) throw new HttpError(402, UPGRADE_MESSAGE);
+}
 import { checkDomain, getDomain, removeDomain, saveDomain } from "@/lib/landing/domains";
 
 export async function GET() {
@@ -18,6 +24,7 @@ export async function PUT(request: Request) {
   await connection();
   try {
     const store = await requireOwner();
+    await requireDomainFeature(store);
     return json({ ok: true, domain: await saveDomain(store.id, (await readJson(request)) as never) });
   } catch (error) {
     return toErrorResponse(error);
@@ -29,6 +36,7 @@ export async function POST() {
   await connection();
   try {
     const store = await requireOwner();
+    await requireDomainFeature(store);
     return json({ ok: true, domain: await checkDomain(store) });
   } catch (error) {
     return toErrorResponse(error);

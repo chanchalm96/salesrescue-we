@@ -175,8 +175,8 @@ const EXTRAS = [
   {
     bn: "নিজের ডোমেইনে পেজ",
     en: "Pages on your own domain",
-    bnText: "order.myshop.com বা myshop.com, ক্রেতা ঠিকানায় আপনার দোকানের নামই দেখবে। তালা (https) নিজে থেকে বসে যায়।",
-    enText: "order.myshop.com or myshop.com, so buyers see your shop's name. The https lock is set up for you.",
+    bnText: "order.myshop.com বা myshop.com, ক্রেতা ঠিকানায় আপনার দোকানের নামই দেখবে। তালা (https) নিজে থেকে বসে যায় (গ্রোথ ও প্রো প্যাকেজে)।",
+    enText: "order.myshop.com or myshop.com, so buyers see your shop's name. The https lock is set up for you (Growth and Pro plans).",
   },
   {
     bn: "টিমের জন্য আলাদা লগইন",

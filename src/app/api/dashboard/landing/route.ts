@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { requireOwner } from "@/lib/auth";
+import { hasFeature, storePlanLimits } from "@/lib/billing";
 import { json, readJson, toErrorResponse } from "@/lib/http";
 import { getDomain } from "@/lib/landing/domains";
 import { createPage, listPages } from "@/lib/landing/pages";
@@ -10,7 +11,7 @@ export async function GET() {
   await connection();
   try {
     const store = await requireOwner();
-    const [pages, stock, domain] = await Promise.all([listPages(store.id), listStock(store.id).catch(() => []), getDomain(store.id).catch(() => null)]);
+    const [pages, stock, domain, limits] = await Promise.all([listPages(store.id), listStock(store.id).catch(() => []), getDomain(store.id).catch(() => null), storePlanLimits(store)]);
     return json({
       ok: true,
       storeSlug: store.slug,
@@ -19,6 +20,7 @@ export async function GET() {
       stock: stock.map((s) => ({ id: s.id, name: s.name, available: s.available })),
       site: siteSourceFor(store),
       domain,
+      domainAllowed: hasFeature(limits, "custom_domain"),
     });
   } catch (error) {
     return toErrorResponse(error);

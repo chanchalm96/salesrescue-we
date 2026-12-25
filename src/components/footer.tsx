@@ -23,6 +23,7 @@ export function Footer() {
       title: t("ফ্রি টুল ও লেখা", "Free tools"),
       links: [
         { href: "/fraud-check", label: t("কুরিয়ার ফ্রড চেকার", "Courier fraud checker") },
+        { href: "/tutorials", label: t("ভিডিও টিউটোরিয়াল", "Video tutorials") },
         { href: "/blog", label: t("ব্লগ", "Blog") },
         { href: "/#faq", label: t("সাধারণ প্রশ্ন", "FAQ") },
       ],

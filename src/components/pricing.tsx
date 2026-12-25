@@ -96,6 +96,7 @@ export function Pricing() {
                 <Bullet on>{t("নতুন বা ঝুঁকির নম্বরে SMS কোড দিয়ে যাচাই", "SMS code check for new or risky numbers")}</Bullet>
                 <Bullet on>{t("COD টাকার হিসাব, পেমেন্টের খাতা ও মাসের আসল লাভ", "COD money tracking, payout record and real monthly profit")}</Bullet>
                 <Bullet on>{t("Android অ্যাপ, নতুন অর্ডারে সাথে সাথে নোটিফিকেশন", "Android app with instant new-order notifications")}</Bullet>
+                <Bullet on>{t("রেডি ল্যান্ডিং পেজ, ১২টা ডিজাইন", "Ready landing pages, 12 designs")}</Bullet>
                 {FEATURE_ORDER.map((feature) => (
                   <Bullet key={feature} on={plan.features.includes(feature)}>
                     {bn ? FEATURE_LABELS[feature].bn : FEATURE_LABELS[feature].en}

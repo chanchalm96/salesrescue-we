@@ -50,6 +50,8 @@ type ListPayload = {
   stock: { id: string; name: string; available: number }[];
   site: "woo" | "shopify" | null;
   domain: Domain | null;
+  /** The plan includes the own-domain feature (Growth, Pro, trial). */
+  domainAllowed?: boolean;
 };
 
 type SiteProduct = { id: string; name: string; price: number; oldPrice: number; imageUrl: string; options: { label: string; variantId: string }[]; inStock: boolean };
@@ -299,7 +301,20 @@ function PageList({ data, onNew, onEdit, onChanged }: { data: ListPayload; onNew
         })}
       </div>
 
-      {data.pages.length ? <DomainCard pages={data.pages} initial={data.domain} onChanged={onChanged} /> : null}
+      {data.pages.length && (data.domainAllowed !== false || data.domain) ? <DomainCard pages={data.pages} initial={data.domain} onChanged={onChanged} /> : null}
+      {data.pages.length && data.domainAllowed === false && !data.domain ? (
+        <div className={`${panel} flex flex-wrap items-center justify-between gap-3 p-5`}>
+          <div>
+            <h3 className="text-base font-bold text-white">{tr("নিজের ডোমেইনে পেজ চালান", "Use your own domain")}</h3>
+            <p className="mt-1 text-sm text-white/60">
+              {tr("order.myshop.com-এর মতো নিজের ঠিকানায় পেজ চালানো গ্রোথ আর প্রো প্যাকেজে আছে।", "Running pages on your own address, like order.myshop.com, is part of the Growth and Pro plans.")}
+            </p>
+          </div>
+          <a href="/dashboard?tab=billing" className={primaryBtn}>
+            {tr("প্যাকেজ দেখুন", "See plans")}
+          </a>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -225,7 +225,7 @@ export const faqs = [
   },
   {
     q: "নিজের ডোমেইনে ল্যান্ডিং পেজ চালানো যায়?",
-    a: "হ্যাঁ। ডোমেইনের DNS-এ আমাদের দেখানো A রেকর্ডটা বসিয়ে প্যানেলে \"চেক করুন\" চাপলেই হয়। সাবডোমেইন (order.myshop.com) বা মূল ডোমেইন (myshop.com) দুটোই চলে, তালা (https) নিজে থেকে বসে যায়। ডোমেইনে শুধু আপনার ল্যান্ডিং পেজ খুলবে, প্যানেল নয়।",
+    a: "হ্যাঁ। ডোমেইনের DNS-এ আমাদের দেখানো A রেকর্ডটা বসিয়ে প্যানেলে \"চেক করুন\" চাপলেই হয়। এটা গ্রোথ আর প্রো প্যাকেজে আছে। সাবডোমেইন (order.myshop.com) বা মূল ডোমেইন (myshop.com) দুটোই চলে, তালা (https) নিজে থেকে বসে যায়। ডোমেইনে শুধু আপনার ল্যান্ডিং পেজ খুলবে, প্যানেল নয়।",
   },
   {
     q: "টিমের লোকদের আলাদা লগইন দেওয়া যায়?",
@@ -268,7 +268,7 @@ export const faqsEn = [
   },
   {
     q: "Can landing pages run on my own domain?",
-    a: "Yes. Add the A record we show to your domain's DNS and press Check in the panel. A subdomain (order.myshop.com) or the main domain (myshop.com) both work, and the https lock is set up for you. Only your landing pages open on that domain, never the panel.",
+    a: "Yes. Add the A record we show to your domain's DNS and press Check in the panel. This is part of the Growth and Pro plans. A subdomain (order.myshop.com) or the main domain (myshop.com) both work, and the https lock is set up for you. Only your landing pages open on that domain, never the panel.",
   },
   {
     q: "Can my team have their own logins?",

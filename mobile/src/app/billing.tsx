@@ -26,6 +26,8 @@ function featureLabel(f: string): string {
     checkout_monitor: ["চেকআউট ডাউন অ্যালার্ট", "Checkout down alert"],
     telegram_reports: ["সাপ্তাহিক Telegram রিপোর্ট", "Weekly Telegram report"],
     campaigns: ["পুরনো কাস্টমার ফেরানো ও রিভিউ SMS", "Win-back and review SMS"],
+    team: ["টিম: মডারেটর অ্যাকাউন্ট ও কাজের হিসাব", "Team: moderator logins and work report"],
+    custom_domain: ["ল্যান্ডিং পেজ নিজের ডোমেইনে", "Landing pages on your own domain"],
   };
   const row = table[f];
   return row ? tr(row[0], row[1]) : f;

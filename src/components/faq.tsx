@@ -47,6 +47,12 @@ export function Faq() {
             );
           })}
         </div>
+        <p className="mt-6 text-sm text-muted">
+          {t("আরও জানতে চান?", "Want to see more?")}{" "}
+          <a href="/tutorials" className="font-semibold text-emerald underline-offset-4 hover:underline">
+            {t("ভিডিওতে দেখুন কীভাবে কাজ করে →", "Watch how it works in short videos →")}
+          </a>
+        </p>
       </div>
     </section>
   );
