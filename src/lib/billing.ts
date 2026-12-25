@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { AdInfo } from "@/lib/ad-info";
+import { sendSiteEvent } from "@/lib/site-pixel";
 import { countPromoUse, findUsablePromo, promoDiscount } from "@/lib/promo";
 import { asBoolean, asNumber, asText, getSql, isUniqueViolation } from "@/lib/db";
 import { HttpError } from "@/lib/http";
@@ -431,8 +433,30 @@ export async function reviewPayment(id: string, action: "approve" | "reject", no
     );
     const code = asText(row.promo_code);
     if (code) await countPromoUse(code);
+    await tellPixelPaid(id);
   }
   return findPayment(id);
+}
+
+/** Our own pixel: a shop paid us (once per payment). Never throws. */
+async function tellPixelPaid(paymentId: string): Promise<void> {
+  try {
+    const rows = (await getSql().query(
+      `SELECT p.amount, p.months, s.id AS store_id, s.phone, s.email, s.signup_ad
+       FROM payments p JOIN stores s ON s.id = p.store_id WHERE p.id = $1`,
+      [paymentId],
+    )) as Record<string, unknown>[];
+    const r = rows[0];
+    if (!r) return;
+    await sendSiteEvent("Purchase", `pay-${paymentId}`, {
+      phone: asText(r.phone),
+      email: asText(r.email),
+      externalId: String(r.store_id),
+      ad: (r.signup_ad as AdInfo | null) ?? null,
+    }, { value: asNumber(r.amount, 0), content_type: "subscription", num_items: asNumber(r.months, 1) });
+  } catch (error) {
+    console.error("pixel paid", error);
+  }
 }
 
 /** Reads the limit and feature fields of a plan form; fields left out keep the current value. */

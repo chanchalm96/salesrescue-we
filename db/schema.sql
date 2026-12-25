@@ -847,3 +847,7 @@ ALTER TABLE leads ADD COLUMN IF NOT EXISTS return_state_at TIMESTAMPTZ;
 -- Google Sheet link: a secret CSV address the shop pastes into =IMPORTDATA(). NULL = off.
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS sheet_token TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS stores_sheet_token_idx ON stores (sheet_token) WHERE sheet_token IS NOT NULL;
+
+-- Which ad (utm/fbclid, _fbc/_fbp) brought a shop to SalesRescue itself, for our own ads report and Conversions API.
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS signup_ad JSONB;
+CREATE INDEX IF NOT EXISTS stores_created_idx ON stores (created_at);

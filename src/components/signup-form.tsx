@@ -8,6 +8,8 @@ import { api } from "@/lib/api-client";
 import { useSiteLocale } from "@/lib/site-prefs";
 import { textField } from "@/lib/ui";
 import { useState, type FormEvent } from "react";
+import { adClickForOrder } from "@/lib/ad-click";
+import { SITE_AD_KEY, trackSite } from "@/components/site-pixel";
 
 const platforms: { value: string; label: string; en?: string }[] = [
   { value: "woocommerce", label: "WooCommerce" },
@@ -33,10 +35,13 @@ export function SignupForm() {
     setError("");
     setPending(true);
     try {
+      const eventId = `reg${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
       await api("/api/auth/signup", {
         method: "POST",
-        body: JSON.stringify({ storeName, ownerName, email, phone, password, platform }),
+        body: JSON.stringify({ storeName, ownerName, email, phone, password, platform, eventId, ad: adClickForOrder(SITE_AD_KEY) }),
       });
+      // Tell our pixel too (same event id, so Facebook counts one sign-up); don't hold the page for long.
+      await Promise.race([trackSite("CompleteRegistration", eventId), new Promise((r) => setTimeout(r, 800))]);
       // A full page load: the client router can still hold "/dashboard → /login" from before
       // the login (e.g. right after a logout), which would leave this form stuck on "Logging in…".
       window.location.replace("/dashboard");

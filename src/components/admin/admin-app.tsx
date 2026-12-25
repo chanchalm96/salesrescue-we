@@ -8,6 +8,7 @@ import { courierLimitText, FEATURE_LABELS, FEATURE_ORDER, leadLimitText } from "
 import { useAdminT } from "@/components/admin/admin-i18n";
 import { CompactPreferences, DashboardPreferences } from "@/components/dashboard/preferences";
 import {
+  Megaphone,
   Bug,
   CheckCircle2,
   CreditCard,
@@ -129,6 +130,7 @@ const tabs = [
   { id: "payments", label: "পেমেন্ট", labelEn: "Payments", icon: CreditCard, group: "business", subtitle: "bKash/Nagad TrxID যাচাই করে অনুমোদন দিন", subtitleEn: "Check bKash/Nagad TrxIDs and approve" },
   { id: "reports", label: "রিপোর্ট", labelEn: "Reports", icon: Bug, group: "business", subtitle: "দোকান থেকে আসা সমস্যা আর প্রশ্ন, উত্তর দিন ও সমাধান করুন", subtitleEn: "Problems and questions from shops: reply and resolve" },
   { id: "plans", label: "প্যাকেজ", labelEn: "Plans", icon: Package, group: "business", subtitle: "মাসিক প্যাকেজের নাম, দাম আর বিবরণ", subtitleEn: "Monthly plan names, prices and details" },
+  { id: "ads", label: "বিজ্ঞাপন", labelEn: "Ads", icon: Megaphone, group: "business", subtitle: "কোন বিজ্ঞাপন থেকে কতজন দোকান খুলল আর কতজন টাকা দিল", subtitleEn: "Which ad brought how many shops, and how many paid" },
   { id: "tutorials", label: "টিউটোরিয়াল", labelEn: "Tutorials", icon: PlayCircle, group: "business", subtitle: "দোকানের প্যানেল আর অ্যাপে যে ভিডিওগুলো দেখায়", subtitleEn: "Videos shown in the shop panel and app" },
   { id: "audit", label: "অডিট লগ", labelEn: "Audit log", icon: ScrollText, group: "system", subtitle: "কে কখন কী করেছে, সব রেকর্ড", subtitleEn: "Who did what and when" },
   { id: "settings", label: "সেটিংস", labelEn: "Settings", icon: Settings, group: "system", subtitle: "পেমেন্ট নম্বর, পাসওয়ার্ড আর 2-ধাপের যাচাই", subtitleEn: "Payment numbers, password and two-step verification" },
@@ -317,6 +319,7 @@ export function AdminApp({ email }: { email: string }) {
           {tab === "reports" ? <ReportsPanel onOpenCount={setOpenReports} /> : null}
           {tab === "plans" ? <PlansPanel /> : null}
           {tab === "tutorials" ? <TutorialsPanel /> : null}
+          {tab === "ads" ? <AdsPanel /> : null}
           {tab === "audit" ? <AuditPanel /> : null}
           {tab === "settings" ? <SettingsPanel email={email} /> : null}
         </div>
@@ -976,6 +979,72 @@ function PlansPanel() {
 }
 
 type TutorialRow = { id: string; youtubeId: string; titleBn: string; titleEn: string; active: boolean };
+
+type AdsRow = { campaign: string; content: string; signups: number; trials: number; paid: number; revenue: number };
+
+function AdsPanel() {
+  const { t, num, taka } = useAdminT();
+  const [days, setDays] = useState(30);
+  const { data, error } = useLoad<{ rows: AdsRow[]; totals: AdsRow; pixelId: string; capiOn: boolean }>(`/api/super-admin/ads?days=${days}`);
+  if (!data) return <Loading error={error} />;
+  const rate = (r: AdsRow) => (r.signups ? `${num(Math.round((r.paid / r.signups) * 100))}%` : "—");
+  return (
+    <div className="grid gap-4">
+      <div className={`${panel} grid gap-2 p-4 text-sm`}>
+        <p className="font-semibold">
+          {data.pixelId ? t(`Pixel চালু: ${data.pixelId}`, `Pixel on: ${data.pixelId}`) : t("Pixel এখনো বসানো হয়নি (hPanel-এ SR_META_PIXEL_ID)", "Pixel not set yet (SR_META_PIXEL_ID in hPanel)")}
+          {" · "}
+          {data.capiOn ? t("সার্ভার থেকে পাঠানো (CAPI) চালু", "Conversions API on") : t("CAPI বন্ধ (SR_META_CAPI_TOKEN নেই)", "CAPI off (no SR_META_CAPI_TOKEN)")}
+        </p>
+        <p className="opacity-70">
+          {t(
+            "বিজ্ঞাপনের লিংকে utm_campaign আর utm_content দিন, যেমন salesrescue.com/start?utm_source=fb&utm_campaign={{campaign.name}}&utm_content={{ad.name}}। তাহলে এখানে প্রতিটা বিজ্ঞাপন আলাদা দেখাবে।",
+            "Put utm_campaign and utm_content in the ad link, e.g. salesrescue.com/start?utm_source=fb&utm_campaign={{campaign.name}}&utm_content={{ad.name}}, to see each ad here.",
+          )}
+        </p>
+      </div>
+      <div className="flex gap-2">
+        {[7, 30, 90].map((d) => (
+          <button key={d} type="button" onClick={() => setDays(d)} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${days === d ? "bg-[#10B981] text-white" : "bg-white/10"}`}>
+            {t(`${num(d)} দিন`, `${d} days`)}
+          </button>
+        ))}
+      </div>
+      <div className={`${panel} overflow-x-auto`}>
+        <table className="w-full min-w-[640px] text-left text-sm">
+          <thead className="opacity-70">
+            <tr>
+              <th className="p-3">{t("ক্যাম্পেইন", "Campaign")}</th>
+              <th className="p-3">{t("বিজ্ঞাপন", "Ad")}</th>
+              <th className="p-3 text-right">{t("দোকান খুলেছে", "Sign-ups")}</th>
+              <th className="p-3 text-right">{t("ট্রায়াল", "Trials")}</th>
+              <th className="p-3 text-right">{t("টাকা দিয়েছে", "Paid")}</th>
+              <th className="p-3 text-right">{t("হার", "Rate")}</th>
+              <th className="p-3 text-right">{t("আয়", "Revenue")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.length === 0 ? (
+              <tr><td className="p-3 opacity-70" colSpan={7}>{t("এই সময়ে নতুন দোকান নেই।", "No new shops in this period.")}</td></tr>
+            ) : null}
+            {[...data.rows, ...(data.rows.length > 1 ? [{ ...data.totals, campaign: t("মোট", "Total") }] : [])].map((r, i) => (
+              <tr key={`${r.campaign}-${r.content}-${i}`} className="border-t border-white/10">
+                <td className="p-3 font-semibold">{r.campaign}</td>
+                <td className="p-3 opacity-80">{r.content || "—"}</td>
+                <td className="p-3 text-right">{num(r.signups)}</td>
+                <td className="p-3 text-right">{num(r.trials)}</td>
+                <td className="p-3 text-right">{num(r.paid)}</td>
+                <td className="p-3 text-right">{rate(r)}</td>
+                <td className="p-3 text-right">{taka(r.revenue)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs opacity-60">{t("বিজ্ঞাপনের খরচ Facebook Ads Manager-এ দেখুন। খরচ ÷ এখানের \"টাকা দিয়েছে\" = একজন গ্রাহক পেতে কত খরচ।", "See ad spend in Facebook Ads Manager. Spend ÷ \"Paid\" here = cost per paying customer.")}</p>
+    </div>
+  );
+}
 
 function TutorialsPanel() {
   const { t, msg } = useAdminT();

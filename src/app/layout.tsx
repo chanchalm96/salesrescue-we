@@ -1,7 +1,8 @@
 import { installCaptureScript } from "@/components/dashboard/pref-keys";
+import { SitePixel } from "@/components/site-pixel";
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Bengali, Plus_Jakarta_Sans } from "next/font/google";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { SkipLink } from "@/components/skip-link";
 import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/seo";
 import { siteBootScript } from "@/lib/site-pref-keys";
@@ -72,6 +73,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: installCaptureScript }} />
         <SkipLink />
         {children}
+        <Suspense fallback={null}>
+          <SitePixel />
+        </Suspense>
       </body>
     </html>
   );

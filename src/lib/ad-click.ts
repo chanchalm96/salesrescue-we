@@ -9,7 +9,7 @@ const PARAMS = ["fbclid", "utm_source", "utm_medium", "utm_campaign", "utm_conte
 
 type Stored = Partial<Record<(typeof PARAMS)[number], string>> & { at?: number; url?: string };
 
-export function rememberAdClick(): void {
+export function rememberAdClick(key: string = KEY): void {
   try {
     const query = new URLSearchParams(window.location.search);
     if (!PARAMS.some((p) => query.get(p))) return;
@@ -18,7 +18,7 @@ export function rememberAdClick(): void {
       const value = query.get(p);
       if (value) saved[p] = value.slice(0, 300);
     }
-    window.localStorage.setItem(KEY, JSON.stringify(saved));
+    window.localStorage.setItem(key, JSON.stringify(saved));
   } catch {
     // storage blocked: the order still goes through
   }
@@ -29,10 +29,10 @@ function cookie(name: string): string | undefined {
   return hit ? decodeURIComponent(hit.slice(name.length + 1)) : undefined;
 }
 
-export function adClickForOrder(): Record<string, string> {
+export function adClickForOrder(key: string = KEY): Record<string, string> {
   const out: Record<string, string> = {};
   try {
-    const saved = JSON.parse(window.localStorage.getItem(KEY) || "{}") as Stored;
+    const saved = JSON.parse(window.localStorage.getItem(key) || "{}") as Stored;
     if (saved.at && Date.now() - saved.at < DAYS * 86400000) {
       for (const p of PARAMS) if (saved[p]) out[p] = saved[p] as string;
       if (saved.url) out.url = saved.url;
