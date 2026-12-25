@@ -839,3 +839,7 @@ ALTER TABLE leads ADD COLUMN IF NOT EXISTS buyer_reply TEXT;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS buyer_reply_note TEXT;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS buyer_reply_at TIMESTAMPTZ;
 CREATE UNIQUE INDEX IF NOT EXISTS leads_confirm_token_idx ON leads (confirm_token) WHERE confirm_token IS NOT NULL;
+
+-- Returned parcels: did the shop get it back? 'received' or 'lost' (lost/damaged ones don't go back into stock).
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS return_state TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS return_state_at TIMESTAMPTZ;

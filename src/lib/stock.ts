@@ -80,14 +80,14 @@ export async function listStock(storeId: string): Promise<StockItem[]> {
   if (!products.length) return [];
   const since = products.reduce((min, p) => (p.created_at < min ? p.created_at : min), products[0].created_at);
   const leads = (await sql.query(
-    `SELECT product_summary, courier_status, COALESCE(courier_booked_at, courier_status_at) AS booked_at
+    `SELECT product_summary, courier_status, return_state, COALESCE(courier_booked_at, courier_status_at) AS booked_at
        FROM leads
       WHERE store_id = $1 AND product_summary IS NOT NULL AND source IS DISTINCT FROM 'test'
         AND (courier_consignment_id IS NOT NULL OR courier_status = 'sent_elsewhere')
         AND COALESCE(courier_booked_at, courier_status_at) >= $2
       ORDER BY COALESCE(courier_booked_at, courier_status_at) DESC LIMIT 20000`,
     [storeId, since],
-  )) as { product_summary: string; courier_status: string | null; booked_at: string }[];
+  )) as { product_summary: string; courier_status: string | null; return_state: string | null; booked_at: string }[];
 
   const index: ProductKeys[] = products.map((p) => ({ id: p.id, keys: keysOf(p.name, p.aliases) }));
   const created = new Map(products.map((p) => [p.id, new Date(p.created_at).getTime()]));
@@ -98,7 +98,8 @@ export async function listStock(storeId: string): Promise<StockItem[]> {
     for (const item of orderItems(lead.product_summary)) {
       const id = matchProduct(item.name, index);
       if (!id || at < (created.get(id) ?? 0)) continue;
-      const target = lead.courier_status === "cancelled" ? returned : sold;
+      // A returned parcel goes back into stock, unless the shop marked it lost or damaged.
+      const target = lead.courier_status === "cancelled" && lead.return_state !== "lost" ? returned : sold;
       target.set(id, (target.get(id) ?? 0) + item.qty);
     }
   }
