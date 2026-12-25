@@ -119,6 +119,8 @@ export const LANDING_DESIGNS: LandingDesign[] = [
   { id: "subas", name: ["সুবাস", "Subas"], category: ["আতর, পারফিউম, বডি স্প্রে", "Attar, perfume, body spray"], primary: "#C9A24D", accent: "#E7D3A1" },
   { id: "ghorowa", name: ["ঘরোয়া", "Ghorowa"], category: ["রান্নাঘর, ঘরের জিনিস, ইলেকট্রিক", "Kitchen, home, appliances"], primary: "#0F766E", accent: "#F59E0B" },
   { id: "khushi", name: ["খুশি", "Khushi"], category: ["খেলনা, বাচ্চার জিনিস", "Toys, baby and kids"], primary: "#7C3AED", accent: "#FBBF24" },
+  { id: "olonkar", name: ["অলংকার", "Olonkar"], category: ["গয়না, ঝুমকা, চুড়ি, ঘড়ি", "Jewellery, earrings, bangles"], primary: "#7A1F2B", accent: "#C8A15A" },
+  { id: "nir", name: ["নীড়", "Nir"], category: ["বিছানার চাদর, পর্দা, ঘর সাজানো", "Bedsheets, curtains, home decor"], primary: "#3F4C8C", accent: "#E07A5F" },
 ];
 
 export const DESIGN_IDS = new Set(LANDING_DESIGNS.map((d) => d.id));

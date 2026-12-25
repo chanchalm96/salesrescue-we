@@ -16,6 +16,8 @@ const DEMO: Record<string, { product: string; price: number; oldPrice: number; b
   subas: { product: "উদ আতর", price: 690, oldPrice: 950, brand: "সুগন্ধি ঘর" },
   ghorowa: { product: "নন-স্টিক ফ্রাই প্যান", price: 1350, oldPrice: 1800, brand: "রান্নাঘর" },
   khushi: { product: "কাঠের শেপ সর্টার গাড়ি", price: 890, oldPrice: 1200, brand: "খেলাঘর" },
+  olonkar: { product: "গোল্ড প্লেটেড ঝুমকা", price: 590, oldPrice: 850, brand: "গয়নাবাক্স" },
+  nir: { product: "সুতি বিছানার চাদর সেট", price: 1650, oldPrice: 2200, brand: "আরামঘর" },
 };
 
 type Params = { params: Promise<{ design: string }> };

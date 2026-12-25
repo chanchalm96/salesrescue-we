@@ -5,6 +5,8 @@ import { VoltDesign } from "@/components/landing/designs/volt";
 import { BaharDesign } from "@/components/landing/designs/bahar";
 import { GhorowaDesign } from "@/components/landing/designs/ghorowa";
 import { KhushiDesign } from "@/components/landing/designs/khushi";
+import { NirDesign } from "@/components/landing/designs/nir";
+import { OlonkarDesign } from "@/components/landing/designs/olonkar";
 import { PholDesign } from "@/components/landing/designs/phol";
 import { RupDesign } from "@/components/landing/designs/rup";
 import { ShekorDesign } from "@/components/landing/designs/shekor";
@@ -25,6 +27,8 @@ const DESIGNS: Record<string, ComponentType<DesignProps>> = {
   subas: SubasDesign,
   ghorowa: GhorowaDesign,
   khushi: KhushiDesign,
+  olonkar: OlonkarDesign,
+  nir: NirDesign,
 };
 
 type Theme = Record<string, string>;
@@ -63,6 +67,12 @@ function theme(design: string, primary: string, accent: string): Theme {
   }
   if (design === "khushi") {
     return { ...base, "--lp-ink": "#2A2340", "--lp-line": "#EDE6F7", "--lp-muted": "#6A6380", "--lp-radius": "16px" };
+  }
+  if (design === "olonkar") {
+    return { ...base, "--lp-ink": "#2A1A1C", "--lp-line": "#E8DCCB", "--lp-muted": "#6E5C58", "--lp-radius": "3px" };
+  }
+  if (design === "nir") {
+    return { ...base, "--lp-btn": accent, "--lp-ink": "#1E2235", "--lp-line": "#E3E1DC", "--lp-muted": "#5E6273", "--lp-radius": "12px" };
   }
   if (design === "nakshi") {
     return { ...base, "--lp-ink": "#1F1A1C", "--lp-line": "#EAD9E1", "--lp-muted": "#6B5F64", "--lp-radius": "8px" };
