@@ -152,7 +152,7 @@ export type DashboardCopy = {
     unverified: string;
     ratio: (value: string) => string;
     history: (value: string) => string;
-    sources: { manual: string; paste: string; messenger: string; whatsapp: string; woocommerce: string; shopify: string; snippet: string; facebook: string; order: string; webhook: string; test: string; landing: string };
+    sources: { manual: string; paste: string; messenger: string; whatsapp: string; woocommerce: string; shopify: string; snippet: string; facebook: string; order: string; webhook: string; test: string; landing: string; extension: string };
     testBadge: string;
     deleteTest: string;
     deleting: string;
@@ -741,7 +741,7 @@ const bn: DashboardCopy = {
     unverified: "আনভেরিফায়েড",
     ratio: (value) => `রেশিও ${value}%`,
     history: (value) => `স্টোর হিস্ট্রি ${value}%`,
-    sources: { manual: "ম্যানুয়াল", paste: "মেসেজ থেকে", messenger: "Messenger", whatsapp: "WhatsApp", woocommerce: "WooCommerce", shopify: "Shopify", snippet: "ওয়েবসাইট", facebook: "ফেসবুক", order: "ফেসবুক", webhook: "ওয়েবহুক", test: "টেস্ট", landing: "ল্যান্ডিং পেজ" },
+    sources: { manual: "ম্যানুয়াল", paste: "মেসেজ থেকে", messenger: "Messenger", whatsapp: "WhatsApp", woocommerce: "WooCommerce", shopify: "Shopify", snippet: "ওয়েবসাইট", facebook: "ফেসবুক", order: "ফেসবুক", webhook: "ওয়েবহুক", test: "টেস্ট", landing: "ল্যান্ডিং পেজ", extension: "ক্রোম এক্সটেনশন" },
     testBadge: "টেস্ট",
     deleteTest: "টেস্ট লিড মুছুন",
     deleting: "মুছছি…",
@@ -1062,7 +1062,7 @@ const en: DashboardCopy = {
     unverified: "Unverified",
     ratio: (value) => `Ratio ${value}%`,
     history: (value) => `Store history ${value}%`,
-    sources: { manual: "Manual", paste: "From a message", messenger: "Messenger", whatsapp: "WhatsApp", woocommerce: "WooCommerce", shopify: "Shopify", snippet: "Website", facebook: "Facebook", order: "Facebook", webhook: "Webhook", test: "Test", landing: "Landing page" },
+    sources: { manual: "Manual", paste: "From a message", messenger: "Messenger", whatsapp: "WhatsApp", woocommerce: "WooCommerce", shopify: "Shopify", snippet: "Website", facebook: "Facebook", order: "Facebook", webhook: "Webhook", test: "Test", landing: "Landing page", extension: "Chrome extension" },
     testBadge: "Test",
     deleteTest: "Delete test lead",
     deleting: "Deleting…",

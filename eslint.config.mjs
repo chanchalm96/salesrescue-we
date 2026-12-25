@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The Chrome extension is plain browser scripts that share globals; checked by scripts/build-extension.sh.
+    "extension/**",
     // The React Native app has its own toolchain.
     "mobile/**",
   ]),

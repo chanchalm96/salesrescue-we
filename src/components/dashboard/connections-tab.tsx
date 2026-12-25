@@ -12,7 +12,7 @@ import { TEST_LEAD_PHONE } from "@/lib/test-lead";
 import type { SessionStore } from "@/lib/view-types";
 import { formatLeadWhen } from "@/lib/locale-format";
 import { INTEGRATIONS } from "@/lib/integrations";
-import { Check, CheckCircle2, ChevronDown, ClipboardPaste, Code2, Copy, Download, ExternalLink, Eye, EyeOff, Mail, MessageCircle, RefreshCw, Send, Share2, Trash2, UserCog } from "lucide-react";
+import { Check, CheckCircle2, ChevronDown, ClipboardPaste, Code2, Copy, Download, ExternalLink, Eye, EyeOff, Mail, MessageCircle, Puzzle, RefreshCw, Send, Share2, Trash2, UserCog } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
@@ -312,6 +312,8 @@ export function ConnectionsTab({
 
       <CourierCard onOpenLeads={onOpenLeads} />
 
+      <ExtensionCard keyBlock={keyBlock} />
+
       {has("woocommerce") ? (
         <>
           <PluginCard autoWcOrder={Boolean(store.autoWcOrder)} keyBlock={keyBlock} />
@@ -397,6 +399,46 @@ export function ConnectionsTab({
     </div>
   );
 }
+
+/** Chrome extension: a "চেক" button next to every number in Facebook, Messenger and Business Suite. */
+function ExtensionCard({ keyBlock }: { keyBlock: ReactNode }) {
+  const { tr } = useI18n();
+  const steps = [
+    tr("নিচের বোতাম চেপে zip ফাইল নামান, তারপর আনজিপ (Extract) করুন।", "Download the zip below and extract it."),
+    tr("Chrome-এ chrome://extensions খুলুন, উপরে ডানে \"Developer mode\" চালু করুন।", "Open chrome://extensions in Chrome and turn on \"Developer mode\" (top right)."),
+    tr("\"Load unpacked\" চেপে আনজিপ করা salesrescue-chrome ফোল্ডারটা বাছুন।", "Click \"Load unpacked\" and pick the extracted salesrescue-chrome folder."),
+    tr("উপরের SalesRescue আইকনে চেপে নিচের API কী বসান। এরপর Facebook-এ যেকোনো নম্বরের পাশে সবুজ \"চেক\" বোতাম দেখবেন।", "Click the SalesRescue icon and paste the API key below. Then every number on Facebook gets a green \"Check\" button."),
+  ];
+  return (
+    <section className={`${panel} p-5 sm:p-6`}>
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#10B981]/15 text-[#34D399]">
+          <Puzzle className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="text-lg font-semibold text-white">{tr("ক্রোম এক্সটেনশন: ইনবক্সেই কাস্টমার চেক", "Chrome extension: check buyers right in the inbox")}</h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-[#94A3B8]">
+            {tr(
+              "কম্পিউটারে Facebook, Messenger বা Business Suite-এ কাস্টমার নম্বর দিলে তার পাশে একটা \"চেক\" বোতাম আসবে। চাপলেই কুরিয়ার রেশিও আর SalesRescue নেটওয়ার্কের রেকর্ড দেখাবে, আর এক চাপে লিড সেভ করা যাবে। Meta-র অনুমোদন লাগে না।",
+              "On a computer, a \"Check\" button appears next to any buyer number in Facebook, Messenger or Business Suite. It shows the courier ratio and SalesRescue network record, and saves the lead in one tap. No Meta approval needed.",
+            )}
+          </p>
+        </div>
+      </div>
+      <Steps lines={steps} />
+      <div className="mt-4 grid gap-3">
+        <a className="glow-btn w-fit gap-1.5" href={`${EXTENSION_ZIP}?v=${EXTENSION_VER}`} download>
+          <Download className="h-4 w-4" aria-hidden="true" />
+          {tr("এক্সটেনশন নামান", "Download the extension")}
+        </a>
+        {keyBlock}
+      </div>
+    </section>
+  );
+}
+
+const EXTENSION_ZIP = "/downloads/salesrescue-chrome.zip";
+const EXTENSION_VER = "1.0.0";
 
 function HubCard({ step, title, body, children }: { step: string; title: string; body: string; children: ReactNode }) {
   return (

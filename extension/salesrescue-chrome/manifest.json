@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "SalesRescue: কাস্টমার চেক",
+  "short_name": "SalesRescue",
+  "version": "1.0.0",
+  "description": "Facebook, Messenger আর Business Suite-এ কাস্টমারের নম্বরে এক ক্লিকে কুরিয়ার রেশিও দেখুন, লিড সেভ করুন।",
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_popup": "popup.html", "default_icon": { "16": "icons/16.png", "48": "icons/48.png" } },
+  "options_page": "popup.html",
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage"],
+  "host_permissions": ["https://salesrescue.com/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://*.facebook.com/*", "https://*.messenger.com/*"],
+      "js": ["shared.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

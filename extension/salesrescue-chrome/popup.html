@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>SalesRescue</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><img src="icons/48.png" alt="" width="28" height="28"><b>SalesRescue</b></header>
+  <section id="keyBox">
+    <p class="hint">প্যানেলের <b>সেটিংস → সংযোগ</b> থেকে আপনার দোকানের API কী কপি করে এখানে বসান।</p>
+    <input id="key" placeholder="API কী" autocomplete="off" spellcheck="false">
+    <button id="saveKey" class="sr-btn">সেভ করুন</button>
+    <div id="keyMsg" class="sr-msg"></div>
+  </section>
+  <section id="checkBox" hidden>
+    <div class="keyline"><span id="shop">কী বসানো আছে</span><button id="changeKey" class="link">কী বদলান</button></div>
+    <form id="checkForm">
+      <input id="phone" placeholder="কাস্টমারের নম্বর, যেমন ০১৭১২৩৪৫৬৭৮" inputmode="tel" autocomplete="off">
+      <button class="sr-btn" type="submit">চেক করুন</button>
+    </form>
+    <div id="result"></div>
+    <p class="hint">Facebook, Messenger বা Business Suite-এ কোনো নম্বরের পাশে সবুজ <b>চেক</b> বোতাম দেখবেন; চাপলেই ফল দেখাবে।</p>
+  </section>
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
