@@ -780,3 +780,16 @@ CREATE TABLE IF NOT EXISTS landing_images (
 CREATE INDEX IF NOT EXISTS landing_images_store_idx ON landing_images (store_id);
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS landing_page_id UUID;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS landing_design TEXT;
+
+-- A shop's own domain for its landing pages (e.g. order.myshop.com). The domain's home page
+-- shows page_id; /<slug> shows the shop's other pages. Hostinger serves it as a parked domain.
+CREATE TABLE IF NOT EXISTS landing_domains (
+  store_id UUID PRIMARY KEY REFERENCES stores (id) ON DELETE CASCADE,
+  domain TEXT NOT NULL UNIQUE,
+  page_id UUID REFERENCES landing_pages (id) ON DELETE SET NULL,
+  -- waiting: DNS not pointed yet; requested: pointed, waiting for us to connect it; active: live.
+  status TEXT NOT NULL DEFAULT 'waiting',
+  note TEXT,
+  checked_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

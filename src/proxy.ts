@@ -39,8 +39,41 @@ function sameOrigin(request: NextRequest): boolean {
   }
 }
 
+// Hosts that are the SalesRescue app itself; any other host is a shop's own landing-page domain.
+const APP_HOST = /(^|\.)salesrescue\.com$|^localhost$|^127\.0\.0\.1$|^\[?::1\]?$|^0\.0\.0\.0$|hostingersite\.com$|hstgr\.(io|net)$/;
+const DOMAIN = /^([a-z0-9-]+\.)+[a-z]{2,24}$/;
+// On a shop domain only these pass through as they are; every other path shows the shop's pages.
+const SHOP_PASS = /^\/(_next\/|api\/public\/|landing-samples\/)|\.(ico|png|jpe?g|webp|svg|gif|woff2?)$/;
+
+/** The host the visitor typed, when it is a shop's domain (not ours). */
+function shopHost(request: NextRequest): string | null {
+  const raw = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().toLowerCase();
+  const host = raw.replace(/:\d+$/, "").replace(/^www\./, "");
+  if (!host || APP_HOST.test(host) || !DOMAIN.test(host)) return null;
+  // Any sign of our own host (e.g. Hostinger passing it in another header) means it is the app.
+  for (const h of publicHosts(request)) if (h.includes("salesrescue.com")) return null;
+  return host;
+}
+
+function shopDomain(request: NextRequest, host: string): NextResponse {
+  const { pathname } = request.nextUrl;
+  let response: NextResponse;
+  if (SHOP_PASS.test(pathname)) response = NextResponse.next();
+  else if (pathname.startsWith("/api/")) response = NextResponse.json({ ok: false }, { status: 404 });
+  else {
+    const url = request.nextUrl.clone();
+    url.pathname = `/d/${host}${pathname === "/" ? "" : pathname}`;
+    response = NextResponse.rewrite(url);
+  }
+  response.headers.set("x-sr-landing", "1");
+  return response;
+}
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const host = shopHost(request);
+  if (host) return shopDomain(request, host);
+  if (!pathname.startsWith("/super-admin") && !pathname.startsWith("/api/super-admin")) return NextResponse.next();
   const isApi = pathname.startsWith("/api/");
 
   // Cross-site form or script posts never reach admin actions.
@@ -61,5 +94,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/super-admin", "/super-admin/:path*", "/api/super-admin/:path*"],
+  // Every request, because a shop's domain can ask for any path; the checks above cost no database call.
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };

@@ -42,7 +42,15 @@ type Page = {
   updatedAt: string;
   stats?: Stats;
 };
-type ListPayload = { storeSlug: string; logoUrl: string | null; pages: Page[]; stock: { id: string; name: string; available: number }[]; site: "woo" | "shopify" | null };
+type Domain = { domain: string; pageId: string | null; status: "waiting" | "requested" | "active"; note: string | null; checkedAt: string | null; record: { type: string; name: string; value: string } };
+type ListPayload = {
+  storeSlug: string;
+  logoUrl: string | null;
+  pages: Page[];
+  stock: { id: string; name: string; available: number }[];
+  site: "woo" | "shopify" | null;
+  domain: Domain | null;
+};
 
 type SiteProduct = { id: string; name: string; price: number; oldPrice: number; imageUrl: string; options: { label: string; variantId: string }[]; inStock: boolean };
 
@@ -51,7 +59,8 @@ const primaryBtn =
 const label = "mb-1.5 block text-sm font-semibold text-white/80";
 const hint = "mt-1 text-xs text-white/60";
 
-function pageLink(storeSlug: string, slug: string) {
+function pageLink(storeSlug: string, slug: string, domain?: Domain | null) {
+  if (domain?.status === "active") return `https://${domain.domain}/${encodeURIComponent(slug)}`;
   return `${typeof window === "undefined" ? "" : window.location.origin}/p/${storeSlug}/${encodeURIComponent(slug)}`;
 }
 
@@ -200,7 +209,7 @@ function PageList({ data, onNew, onEdit, onChanged }: { data: ListPayload; onNew
 
       <div className="grid gap-4 lg:grid-cols-2">
         {data.pages.map((p) => {
-          const link = pageLink(data.storeSlug, p.slug);
+          const link = pageLink(data.storeSlug, p.slug, data.domain);
           const stats = p.stats ?? [];
           const totals = stats.reduce((a, s) => ({ views: a.views + s.views, orders: a.orders + s.orders, sales: a.sales + s.sales }), { views: 0, orders: 0, sales: 0 });
           const designName = (id: string) => tr(...(LANDING_DESIGNS.find((d) => d.id === id)?.name ?? ["", ""]));
@@ -266,7 +275,7 @@ function PageList({ data, onNew, onEdit, onChanged }: { data: ListPayload; onNew
                 <button type="button" className={primaryBtn} onClick={() => onEdit(p.id)}>
                   {tr("এডিট", "Edit")}
                 </button>
-                <a className={quietBtn} href={`${link}?preview=1`} target="_blank" rel="noopener noreferrer">
+                <a className={quietBtn} href={`${pageLink(data.storeSlug, p.slug)}?preview=1`} target="_blank" rel="noopener noreferrer">
                   <Eye className="mr-1.5 h-4 w-4" aria-hidden /> {tr("দেখুন", "View")}
                 </a>
                 <button type="button" className={quietBtn} disabled={busy === p.id} onClick={() => act(p.id, () => api(`/api/dashboard/landing/${p.id}`, { method: "POST" }))}>
@@ -289,6 +298,164 @@ function PageList({ data, onNew, onEdit, onChanged }: { data: ListPayload; onNew
           );
         })}
       </div>
+
+      {data.pages.length ? <DomainCard pages={data.pages} initial={data.domain} onChanged={onChanged} /> : null}
+    </div>
+  );
+}
+
+function DomainCard({ pages, initial, onChanged }: { pages: Page[]; initial: Domain | null; onChanged: () => void }) {
+  const { tr } = useI18n();
+  const [domain, setDomain] = useState<Domain | null>(initial);
+  const [text, setText] = useState(initial?.domain ?? "");
+  const [home, setHome] = useState(initial?.pageId ?? pages.find((p) => p.published)?.id ?? pages[0]?.id ?? "");
+  const [editing, setEditing] = useState(!initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState("");
+  const live = pages.filter((p) => p.published);
+  const pageName = (p: Page) => p.content.products[0]?.name || p.content.headline || p.slug;
+
+  async function run(method: "PUT" | "POST" | "DELETE", body?: unknown) {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<{ domain?: Domain }>("/api/dashboard/landing/domain", { method, body: body ? JSON.stringify(body) : undefined });
+      setDomain(result.domain ?? null);
+      if (method === "DELETE") setText("");
+      setEditing(method === "DELETE");
+      onChanged();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : tr("হয়নি।", "Failed."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function copy(value: string) {
+    void navigator.clipboard?.writeText(value);
+    setCopied(value);
+    setTimeout(() => setCopied(""), 1500);
+  }
+
+  const chip =
+    domain?.status === "active"
+      ? ["bg-[#10B981]/15 text-[#34D399]", tr("চালু", "Live")]
+      : domain?.status === "requested"
+        ? ["bg-[#F59E0B]/15 text-[#FBBF24]", tr("জোড়া হচ্ছে", "Connecting")]
+        : ["bg-white/10 text-white/60", tr("DNS-এর অপেক্ষায়", "Waiting for DNS")];
+
+  return (
+    <div className={`${panel} p-5`}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-base font-bold text-white">{tr("নিজের ডোমেইনে পেজ চালান", "Use your own domain")}</h3>
+          <p className="mt-1 text-sm text-white/60">
+            {tr("যেমন order.myshop.com — ক্রেতারা ঠিকানায় আপনার দোকানের নামই দেখবেন।", "Like order.myshop.com — buyers see your shop's name in the address.")}
+          </p>
+        </div>
+        {domain && !editing ? <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${chip[0]}`}>{chip[1]}</span> : null}
+      </div>
+
+      {editing ? (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className={label} htmlFor="lp-domain">{tr("ডোমেইন", "Domain")}</label>
+            <input id="lp-domain" className={darkField} value={text} onChange={(e) => setText(e.target.value)} placeholder="order.myshop.com" autoCapitalize="none" spellCheck={false} />
+            <p className={hint}>{tr("পুরো ডোমেইনও দিতে পারেন (myshop.com), তবে তখন সেখানে আর অন্য সাইট চলবে না।", "A whole domain (myshop.com) works too, but then nothing else can run on it.")}</p>
+          </div>
+          <div>
+            <label className={label} htmlFor="lp-home">{tr("ডোমেইন খুললে কোন পেজ দেখাবে", "Page shown on the domain")}</label>
+            <select id="lp-home" className={darkField} value={home} onChange={(e) => setHome(e.target.value)}>
+              {pages.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {pageName(p)}
+                  {p.published ? "" : ` (${tr("বন্ধ", "off")})`}
+                </option>
+              ))}
+            </select>
+            <p className={hint}>{tr("অন্য পেজগুলো ডোমেইন/পেজের-লিংক ঠিকানায় খুলবে।", "Other pages open at domain/page-link.")}</p>
+          </div>
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            <button type="button" className={primaryBtn} disabled={busy || !text.trim()} onClick={() => run("PUT", { domain: text, pageId: home })}>
+              {tr("সেভ করুন", "Save")}
+            </button>
+            {domain ? (
+              <button type="button" className={quietBtn} onClick={() => { setEditing(false); setText(domain.domain); }}>
+                {tr("বাতিল", "Cancel")}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : domain ? (
+        <div className="mt-4 space-y-3">
+          {domain.status === "active" ? (
+            <a href={`https://${domain.domain}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#34D399]">
+              https://{domain.domain} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            </a>
+          ) : domain.status === "requested" ? (
+            <p className="rounded-xl bg-[#F59E0B]/10 p-3 text-sm text-[#FDE68A]">
+              {tr(
+                "আপনার ডোমেইন ঠিকমতো আমাদের দিকে এসেছে। আমরা এটা জুড়ে দিচ্ছি, সাধারণত কয়েক ঘণ্টার মধ্যে হয়ে যায়। পরে \"চেক করুন\" চাপলে চালু দেখাবে।",
+                "Your domain points to us. We are connecting it, usually within a few hours. Press Check later to see it live.",
+              )}
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-white/70">
+                <b className="text-white">{domain.domain}</b> —{" "}
+                {tr("ডোমেইন যেখান থেকে কিনেছেন (যেমন Namecheap, GoDaddy, Hostinger) সেখানে DNS সেটিংসে এই রেকর্ডটা যোগ করুন:", "Add this record in your domain's DNS settings (where you bought it, e.g. Namecheap, GoDaddy):")}
+              </p>
+              <div className="grid gap-2 text-sm sm:grid-cols-3">
+                {[
+                  [tr("ধরন (Type)", "Type"), domain.record.type],
+                  [tr("নাম (Name/Host)", "Name"), domain.record.name],
+                  [tr("মান (Value)", "Value"), domain.record.value],
+                ].map(([k, v]) => (
+                  <button key={k} type="button" onClick={() => copy(v)} className="rounded-xl bg-white/[0.05] px-3 py-2.5 text-left">
+                    <span className="block text-[11px] text-white/50">{k}</span>
+                    <span className="block font-mono font-semibold text-white">{v}</span>
+                    <span className="block text-[10px] text-[#34D399]">{copied === v ? tr("কপি হয়েছে", "Copied") : tr("চাপলে কপি", "Tap to copy")}</span>
+                  </button>
+                ))}
+              </div>
+              <p className={hint}>
+                {tr(
+                  "ঐ নামে আগে থেকে অন্য A বা CNAME রেকর্ড থাকলে সেটা মুছে দিন। Cloudflare হলে কমলা মেঘ (Proxy) বন্ধ রাখুন। যোগ করার পর চালু হতে ৫ মিনিট থেকে কয়েক ঘণ্টা লাগতে পারে।",
+                  "Remove any other A or CNAME record with that name. On Cloudflare, turn the orange cloud (proxy) off. It can take 5 minutes to a few hours.",
+                )}
+              </p>
+              {domain.note === "dns" && domain.checkedAt ? (
+                <p className="rounded-xl bg-white/[0.05] p-3 text-sm text-white/70">
+                  {tr("এখনো আমাদের দিকে আসেনি। রেকর্ডটা ঠিকমতো বসিয়েছেন কিনা দেখে কিছুক্ষণ পর আবার চেক করুন।", "Not pointing to us yet. Check the record, then try again in a while.")}
+                </p>
+              ) : null}
+            </>
+          )}
+          {!live.length ? <p className="text-sm text-[#FCA5A5]">{tr("ডোমেইনে দেখানোর জন্য অন্তত একটা পেজ চালু করুন।", "Turn at least one page on to show it on the domain.")}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            {domain.status !== "active" ? (
+              <button type="button" className={primaryBtn} disabled={busy} onClick={() => run("POST")}>
+                <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} aria-hidden /> {tr("চেক করুন", "Check")}
+              </button>
+            ) : null}
+            <button type="button" className={quietBtn} onClick={() => setEditing(true)}>
+              {tr("বদলান", "Change")}
+            </button>
+            <button
+              type="button"
+              className={`${quietBtn} text-[#FCA5A5]`}
+              disabled={busy}
+              onClick={() => {
+                if (confirm(tr("ডোমেইনটা সরিয়ে দেবেন? পেজগুলো আগের SalesRescue লিংকে চলতে থাকবে।", "Remove the domain? Pages keep working on the SalesRescue link."))) void run("DELETE");
+              }}
+            >
+              {tr("সরান", "Remove")}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {error ? <p className="mt-3 text-sm text-[#FCA5A5]">{error}</p> : null}
     </div>
   );
 }

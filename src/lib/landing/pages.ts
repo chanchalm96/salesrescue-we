@@ -158,6 +158,26 @@ export async function findPublicPage(
   return rows[0] ? { store, page: toPage(rows[0]) } : null;
 }
 
+/** A shop's page on its own domain: by link, or the domain's home page (else the newest published page). */
+export async function findDomainPage(
+  storeId: string,
+  homePageId: string | null,
+  pageSlug: string | null,
+): Promise<{ store: StoreRecord; page: LandingPage } | null> {
+  const store = await findStoreById(storeId);
+  if (!store) return null;
+  const sql = getSql();
+  const rows = (
+    pageSlug
+      ? await sql.query(`SELECT * FROM landing_pages WHERE store_id = $1 AND slug = $2 AND published`, [storeId, decodeURIComponent(pageSlug).normalize("NFC")])
+      : await sql.query(
+          `SELECT * FROM landing_pages WHERE store_id = $1 AND published ORDER BY (id = $2) DESC, updated_at DESC LIMIT 1`,
+          [storeId, homePageId ?? "00000000-0000-0000-0000-000000000000"],
+        )
+  ) as Record<string, unknown>[];
+  return rows[0] ? { store, page: toPage(rows[0]) } : null;
+}
+
 export async function findPageById(pageId: string): Promise<{ store: StoreRecord; page: LandingPage } | null> {
   if (!UUID.test(pageId)) return null;
   const rows = (await getSql().query(`SELECT * FROM landing_pages WHERE id = $1`, [pageId])) as Record<string, unknown>[];

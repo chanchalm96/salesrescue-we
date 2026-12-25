@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { json, readJson, toErrorResponse } from "@/lib/http";
+import { getDomain } from "@/lib/landing/domains";
 import { createPage, listPages } from "@/lib/landing/pages";
 import { siteSourceFor } from "@/lib/landing/site-products";
 import { listStock } from "@/lib/stock";
@@ -9,7 +10,7 @@ export async function GET() {
   await connection();
   try {
     const store = await requireOwner();
-    const [pages, stock] = await Promise.all([listPages(store.id), listStock(store.id).catch(() => [])]);
+    const [pages, stock, domain] = await Promise.all([listPages(store.id), listStock(store.id).catch(() => []), getDomain(store.id).catch(() => null)]);
     return json({
       ok: true,
       storeSlug: store.slug,
@@ -17,6 +18,7 @@ export async function GET() {
       pages,
       stock: stock.map((s) => ({ id: s.id, name: s.name, available: s.available })),
       site: siteSourceFor(store),
+      domain,
     });
   } catch (error) {
     return toErrorResponse(error);
