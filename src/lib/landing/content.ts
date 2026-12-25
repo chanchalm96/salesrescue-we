@@ -19,9 +19,12 @@ export type LandingFeature = { title: string; text: string };
 export type LandingReview = { name: string; text: string; rating: number };
 export type LandingFaq = { q: string; a: string };
 export type LandingSpec = { label: string; value: string };
+/** A photo with a short heading and text beside it; designs alternate left/right. */
+export type LandingStory = { title: string; text: string; image: string };
 
 export const SECTION_KEYS = [
   "features",
+  "stories",
   "benefits",
   "comparison",
   "steps",
@@ -44,6 +47,8 @@ export type LandingContent = {
   highlight: string;
   subheadline: string;
   heroImage: string;
+  /** More photos shown with the main one (buyers tap to see each). */
+  heroPhotos: string[];
   badges: string[];
   cta: string;
   products: LandingProduct[];
@@ -51,6 +56,7 @@ export type LandingContent = {
   pick: "one" | "many";
   featuresTitle: string;
   features: LandingFeature[];
+  stories: LandingStory[];
   benefitsTitle: string;
   benefits: string[];
   benefitsImage: string;
@@ -98,8 +104,8 @@ export type LandingDesign = {
 /** The ready designs. Order is the order shown when a shop makes a page. */
 export const LANDING_DESIGNS: LandingDesign[] = [
   { id: "khati", name: ["খাঁটি", "Khati"], category: ["মধু, ঘি, আচার, খাবার", "Honey, ghee, pickles, food"], primary: "#1F5135", accent: "#D9911A" },
-  { id: "nakshi", name: ["নকশি", "Nakshi"], category: ["পাঞ্জাবি, শাড়ি, পোশাক", "Panjabi, saree, clothing"], primary: "#6E1E2B", accent: "#C9A04E" },
-  { id: "volt", name: ["ভোল্ট", "Volt"], category: ["গ্যাজেট, ইলেকট্রনিক্স", "Gadgets, electronics"], primary: "#111418", accent: "#B8F23A" },
+  { id: "nakshi", name: ["নকশি", "Nakshi"], category: ["থ্রি-পিস, শাড়ি, পাঞ্জাবি, পোশাক", "Three-piece, saree, clothing"], primary: "#B0145F", accent: "#F4B400" },
+  { id: "volt", name: ["ভোল্ট", "Volt"], category: ["গ্যাজেট, ইলেকট্রনিক্স, বিউটি", "Gadgets, electronics, beauty"], primary: "#1D4ED8", accent: "#F97316" },
 ];
 
 export const DESIGN_IDS = new Set(LANDING_DESIGNS.map((d) => d.id));
@@ -119,12 +125,14 @@ export function emptyContent(): LandingContent {
     highlight: "",
     subheadline: "",
     heroImage: "",
+    heroPhotos: [],
     badges: [],
     cta: "অর্ডার করতে চাই",
     products: [],
     pick: "one",
     featuresTitle: "কেন আমাদের পণ্য নেবেন?",
     features: [],
+    stories: [],
     benefitsTitle: "",
     benefits: [],
     benefitsImage: "",
@@ -177,9 +185,11 @@ function list<T>(value: unknown, max: number, map: (v: unknown) => T | null): T[
   return out;
 }
 const IMAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Ready-made sample photos that come with each design ("s:<name>" → /landing-samples/<name>.jpg). */
+const SAMPLE_ID = /^s:[a-z0-9-]{1,30}$/;
 function image(value: unknown): string {
   const s = str(value, 40);
-  return IMAGE_ID.test(s) ? s.toLowerCase() : "";
+  return IMAGE_ID.test(s) ? s.toLowerCase() : SAMPLE_ID.test(s) ? s : "";
 }
 function obj(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -218,6 +228,7 @@ export function cleanContent(raw: unknown): LandingContent {
     highlight: str(r.highlight, 80),
     subheadline: str(r.subheadline, 400),
     heroImage: image(r.heroImage),
+    heroPhotos: list(r.heroPhotos, 8, (v) => image(v) || null),
     badges: list(r.badges, 6, textLine(40)),
     cta: str(r.cta, 40) || base.cta,
     products,
@@ -227,6 +238,11 @@ export function cleanContent(raw: unknown): LandingContent {
       const f = obj(v);
       const title = str(f.title, 80);
       return title ? { title, text: str(f.text, 300) } : null;
+    }),
+    stories: list(r.stories, 6, (v) => {
+      const x = obj(v);
+      const title = str(x.title, 100);
+      return title ? { title, text: str(x.text, 500), image: image(x.image) } : null;
     }),
     benefitsTitle: str(r.benefitsTitle, 100),
     benefits: list(r.benefits, 14, textLine(160)),
@@ -284,7 +300,18 @@ export function youtubeId(url: string): string {
 }
 
 export function imageUrl(id: string): string {
-  return id ? `/api/public/landing-image/${id}` : "";
+  if (!id) return "";
+  return isSample(id) ? `/landing-samples/${id.slice(2)}.jpg` : `/api/public/landing-image/${id}`;
+}
+
+export function isSample(id: string): boolean {
+  return id.startsWith("s:");
+}
+
+/** Every picture on the page, to warn the shop while sample photos are still in use. */
+export function sampleCount(c: LandingContent): number {
+  const all = [c.heroImage, ...c.heroPhotos, c.benefitsImage, ...c.gallery, ...c.stories.map((s) => s.image), ...c.products.map((p) => p.image)];
+  return all.filter((id) => id && isSample(id)).length;
 }
 
 /**

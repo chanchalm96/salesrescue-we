@@ -6,8 +6,11 @@ import { api } from "@/lib/api-client";
 import {
   LANDING_DESIGNS,
   imageUrl,
+  isSample,
+  sampleCount,
   type LandingContent,
   type LandingProduct,
+  type LandingStory,
   type SectionKey,
 } from "@/lib/landing/content";
 import {
@@ -442,6 +445,37 @@ function Field({ title, value, onChange, placeholder, area, help, numeric }: { t
   );
 }
 
+function SampleTag() {
+  return <span className="absolute inset-x-0 bottom-0 rounded-b-lg bg-[#F59E0B] py-0.5 text-center text-[10px] font-bold text-black">নমুনা</span>;
+}
+
+/** Photo + heading + text blocks (shown side by side on the page). */
+function StoryList({ value, onChange }: { value: LandingStory[]; onChange: (v: LandingStory[]) => void }) {
+  const { tr } = useI18n();
+  const patch = (i: number, p: Partial<LandingStory>) => onChange(value.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  return (
+    <div className="space-y-3">
+      {value.map((st, i) => (
+        <div key={i} className="relative grid gap-3 rounded-xl border border-white/[0.08] p-3 pr-9 sm:grid-cols-[auto_1fr]">
+          <ImageField title={tr("ছবি", "Photo")} value={st.image} onChange={(v) => patch(i, { image: v })} />
+          <div className="space-y-2">
+            <input className={darkField} value={st.title} placeholder={tr("ছোট শিরোনাম", "Heading")} onChange={(e) => patch(i, { title: e.target.value })} />
+            <textarea className={`${darkField} min-h-[80px] py-2`} value={st.text} placeholder={tr("২-৩ লাইনে লিখুন", "Two or three lines")} onChange={(e) => patch(i, { text: e.target.value })} />
+          </div>
+          <button type="button" aria-label={tr("মুছুন", "Remove")} className="absolute right-2 top-2 text-white/40 hover:text-white" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ))}
+      {value.length < 6 ? (
+        <button type="button" className="text-sm font-semibold text-[#34D399]" onClick={() => onChange([...value, { title: "", text: "", image: "" }])}>
+          + {tr("আরেকটা যোগ করুন", "Add one")}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function ImageField({ title, value, onChange, help }: { title: string; value: string; onChange: (id: string) => void; help?: string }) {
   const { tr } = useI18n();
   const [busy, setBusy] = useState(false);
@@ -451,8 +485,11 @@ function ImageField({ title, value, onChange, help }: { title: string; value: st
       <span className={label}>{title}</span>
       <div className="flex items-center gap-3">
         {value ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={imageUrl(value)} alt="" className="h-20 w-20 rounded-lg object-cover" />
+          <span className="relative">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={imageUrl(value)} alt="" className="h-20 w-20 rounded-lg object-cover" />
+            {isSample(value) ? <SampleTag /> : null}
+          </span>
         ) : (
           <span className="grid h-20 w-20 place-items-center rounded-lg border border-dashed border-white/20 text-white/35">
             <ImagePlus className="h-6 w-6" aria-hidden />
@@ -505,6 +542,7 @@ function ImageList({ title, value, onChange, max, help }: { title: string; value
           <span key={id} className="relative">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={imageUrl(id)} alt="" className="h-20 w-20 rounded-lg object-cover" />
+            {isSample(id) ? <SampleTag /> : null}
             <button
               type="button"
               aria-label={tr("সরিয়ে দিন", "Remove")}
@@ -629,9 +667,10 @@ function PairList<T extends Record<string, string | number>>({
 }
 
 function Editor({ initial, storeSlug, stock, onBack }: { initial: Page; storeSlug: string; stock: ListPayload["stock"]; onBack: () => void }) {
-  const { tr } = useI18n();
+  const { tr, digits } = useI18n();
   const [page, setPage] = useState<Page>(initial);
   const [c, setC] = useState<LandingContent>(initial.content);
+  const samples = sampleCount(c);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -699,7 +738,15 @@ function Editor({ initial, storeSlug, stock, onBack }: { initial: Page; storeSlu
         <a className={quietBtn} href={`${link}?preview=1`} target="_blank" rel="noopener noreferrer">
           <ExternalLink className="mr-1.5 h-4 w-4" aria-hidden /> {tr("নতুন ট্যাবে", "Open")}
         </a>
-        <button type="button" className={quietBtn} disabled={saving} onClick={() => save({ published: !page.published })}>
+        <button
+          type="button"
+          className={quietBtn}
+          disabled={saving}
+          onClick={() => {
+            if (!page.published && samples > 0 && !confirm(tr("পেজে এখনো নমুনা ছবি আছে। নিজের পণ্যের ছবি না দিয়েই চালু করবেন?", "The page still has sample photos. Go live without your own photos?"))) return;
+            void save({ published: !page.published });
+          }}
+        >
           {page.published ? tr("পেজ বন্ধ করুন", "Turn off") : tr("পেজ চালু করুন", "Go live")}
         </button>
         <button type="button" className={primaryBtn} disabled={saving || !dirty} onClick={() => save()}>
@@ -707,6 +754,14 @@ function Editor({ initial, storeSlug, stock, onBack }: { initial: Page; storeSlu
         </button>
       </div>
       {error ? <p className="rounded-xl bg-[#7F1D1D]/40 p-3 text-sm text-[#FCA5A5]">{error}</p> : null}
+      {samples > 0 ? (
+        <p className="rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-3 text-sm text-[#FCD34D]">
+          {tr(
+            `পেজে এখনো ${digits(String(samples))}টা নমুনা ছবি আছে (“নমুনা” লেখা)। এগুলো শুধু দেখানোর জন্য — নিজের পণ্যের আসল ছবি দিন।`,
+            `The page still has ${samples} sample photo(s) (marked “নমুনা”). They're only examples — add your own product photos.`,
+          )}
+        </p>
+      ) : null}
       {!page.published ? (
         <p className="rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-3 text-sm text-[#FCD34D]">
           {tr("পেজটা এখনো বন্ধ — শুধু আপনি দেখছেন। লেখা আর ছবি ঠিক করে “পেজ চালু করুন” চাপুন।", "This page is off — only you can see it. Fix the text and photos, then press “Go live”.")}
@@ -799,6 +854,13 @@ function Editor({ initial, storeSlug, stock, onBack }: { initial: Page; storeSlu
               value={c.heroImage}
               onChange={(v) => set("heroImage", v)}
               help={tr("পরিষ্কার আলোতে তোলা পণ্যের আসল ছবি দিন। এই ছবিটাই ফেসবুকে লিংক শেয়ার করলে দেখাবে।", "Use a clear real photo. It's also shown when the link is shared on Facebook.")}
+            />
+            <ImageList
+              title={tr("আরও ছবি (সর্বোচ্চ ৮টা)", "More photos (up to 8)")}
+              value={c.heroPhotos}
+              onChange={(v) => set("heroPhotos", v)}
+              max={8}
+              help={tr("বিভিন্ন দিক থেকে, হাতে নিয়ে বা ব্যবহার করার ছবি দিন। ক্রেতা ছোট ছবিতে চাপ দিয়ে বড় করে দেখবে।", "Photos from other angles or in use. Buyers tap to see each one big.")}
             />
             <LineList title={tr("ভরসার ছোট লেখা (যেমন: ১০০% খাঁটি)", "Trust badges")} value={c.badges} onChange={(v) => set("badges", v)} max={6} />
             <div className="grid gap-3 sm:grid-cols-2">
@@ -911,6 +973,11 @@ function Editor({ initial, storeSlug, stock, onBack }: { initial: Page; storeSlu
             />
           </Section>
 
+          <Section title={tr("ছবি আর লেখা পাশাপাশি", "Photo and text blocks")} toggle={sec("stories")}>
+            <p className={hint}>{tr("পণ্যের এক একটা ভালো দিক ছবিসহ বুঝিয়ে বলুন। পেজে ছবি একবার বামে, একবার ডানে বসবে।", "Explain one good point per block with a photo. Photos alternate left and right.")}</p>
+            <StoryList value={c.stories} onChange={(v) => set("stories", v)} />
+          </Section>
+
           <Section title={tr("উপকারিতা", "Benefits")} toggle={sec("benefits")}>
             <Field title={tr("সেকশনের শিরোনাম", "Section title")} value={c.benefitsTitle} onChange={(v) => set("benefitsTitle", v)} />
             <LineList title={tr("উপকারিতার তালিকা", "List")} value={c.benefits} onChange={(v) => set("benefits", v)} max={14} />
@@ -964,7 +1031,13 @@ function Editor({ initial, storeSlug, stock, onBack }: { initial: Page; storeSlu
               )}
             </p>
             <Field title={tr("সেকশনের শিরোনাম", "Section title")} value={c.reviewsTitle} onChange={(v) => set("reviewsTitle", v)} />
-            <ImageList title={tr("মেসেজের স্ক্রিনশট", "Message screenshots")} value={c.reviewShots} onChange={(v) => set("reviewShots", v)} max={9} />
+            <ImageList
+              title={tr("মেসেজের স্ক্রিনশট", "Message screenshots")}
+              value={c.reviewShots}
+              onChange={(v) => set("reviewShots", v)}
+              max={9}
+              help={tr("Messenger, WhatsApp বা কমেন্টে ক্রেতারা যা লিখেছেন তার আসল স্ক্রিনশট দিন। ক্রেতারা আসল স্ক্রিনশটই বেশি বিশ্বাস করেন।", "Real screenshots of what buyers wrote on Messenger, WhatsApp or in comments. Buyers trust real ones most.")}
+            />
             <PairList
               title={tr("লেখা রিভিউ", "Written reviews")}
               value={c.reviews.map((r) => ({ ...r, rating: String(r.rating) }))}

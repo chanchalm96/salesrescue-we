@@ -1,6 +1,6 @@
 "use client";
 
-import { bnNum, taka } from "@/lib/landing/content";
+import { bnNum, imageUrl, taka } from "@/lib/landing/content";
 import { ShoppingCart } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -85,4 +85,36 @@ export function VisitorPin({ pageId, design }: { pageId: string; design: string 
     document.cookie = `lp_${pageId.slice(0, 8)}=${design}; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
   }, [pageId, design]);
   return null;
+}
+
+/** The main photo with small ones under it; tapping a small one shows it big, the way shop pages usually work. */
+export function PhotoGallery({ ids, alt, frameClass, thumbClass }: { ids: string[]; alt: string; frameClass?: string; thumbClass?: string }) {
+  const photos = ids.filter(Boolean);
+  const [at, setAt] = useState(0);
+  if (!photos.length) return null;
+  const current = photos[Math.min(at, photos.length - 1)];
+  return (
+    <div>
+      <div className={`overflow-hidden ${frameClass ?? ""}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={imageUrl(current)} alt={alt} className="aspect-square w-full object-cover" decoding="async" fetchPriority="high" />
+      </div>
+      {photos.length > 1 ? (
+        <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1">
+          {photos.map((id, i) => (
+            <button
+              type="button"
+              key={`${id}-${i}`}
+              onClick={() => setAt(i)}
+              aria-label={`ছবি ${bnNum(i + 1)}`}
+              className={`shrink-0 overflow-hidden border-2 transition ${i === at ? "border-[var(--lp-p)]" : "border-transparent opacity-75 hover:opacity-100"} ${thumbClass ?? "rounded-lg"}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={imageUrl(id)} alt="" className="h-16 w-16 object-cover sm:h-20 sm:w-20" loading="lazy" />
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }

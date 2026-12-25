@@ -108,3 +108,61 @@ export function lowestPrice(content: LandingContent): { price: number; oldPrice:
   const p = ps.reduce((a, b) => (b.price < a.price ? b : a));
   return { price: p.price, oldPrice: p.oldPrice };
 }
+
+/** All photos for the top of the page: the main one first, then the extra ones. */
+export function heroPhotos(content: LandingContent): string[] {
+  return [content.heroImage, ...content.heroPhotos].filter(Boolean);
+}
+
+/**
+ * Screenshots of real buyer messages, side by side and swiped on phones. In the shop's preview an
+ * empty list shows where they go; buyers never see an empty box.
+ */
+export function ReviewShots({ content, preview, cardClass }: { content: LandingContent; preview: boolean; cardClass?: string }) {
+  const shots = content.reviewShots;
+  if (!shots.length) {
+    if (!preview) return null;
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center gap-2 rounded-xl border-2 border-dashed border-current/30 p-6 text-center text-sm opacity-80">
+        <ImagePlus className="h-8 w-8" aria-hidden />
+        <p className="font-semibold">এখানে ক্রেতাদের আসল রিভিউর স্ক্রিনশট দিন</p>
+        <p>Messenger বা কমেন্টে ক্রেতারা যা লিখেছেন, তার স্ক্রিনশট। এডিটরের “রিভিউ” অংশ থেকে দিন।</p>
+      </div>
+    );
+  }
+  return (
+    <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 md:mx-0 md:flex-wrap md:justify-center md:overflow-visible md:px-0">
+      {shots.map((id) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={id}
+          src={imageUrl(id)}
+          alt="ক্রেতার মেসেজ"
+          loading="lazy"
+          className={`w-[72%] shrink-0 snap-center rounded-xl object-contain sm:w-[45%] md:w-[30%] ${cardClass ?? "bg-white shadow-md"}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Photo + heading + text blocks, the photo switching sides each time. */
+export function Stories({ content, preview, titleClass, textClass, imageClass, button }: { content: LandingContent; preview: boolean; titleClass: string; textClass: string; imageClass: string; button?: ReactNode }) {
+  if (!content.stories.length) return null;
+  return (
+    <div className="space-y-12 md:space-y-16">
+      {content.stories.map((s, i) => (
+        <div key={i} className="grid items-center gap-6 md:grid-cols-2 md:gap-12">
+          <div className={i % 2 ? "md:order-2" : ""}>
+            <Pic id={s.image} alt={s.title} preview={preview} className={`aspect-[4/3] w-full object-cover ${imageClass}`} />
+          </div>
+          <div>
+            <h3 className={titleClass}>{s.title}</h3>
+            {s.text ? <p className={textClass}>{s.text}</p> : null}
+            {button}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

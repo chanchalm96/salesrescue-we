@@ -223,10 +223,9 @@ export function OrderBox({
   const showAdvance = risk?.needsTrx || risk?.code === "advance_required";
 
   return (
-    <form onSubmit={submit} onFocusCapture={onStart} className="grid gap-5 text-[var(--lp-ink)] md:grid-cols-[1.05fr_1fr]">
-      <div className="space-y-4">
-        <fieldset className="space-y-2.5">
-          <legend className="mb-2 text-[17px] font-bold">{products.length > 1 ? (content.pick === "many" ? t("পণ্য বেছে নিন (একাধিক নেওয়া যাবে)") : t("পণ্য বেছে নিন")) : t("আপনার অর্ডার")}</legend>
+    <form onSubmit={submit} onFocusCapture={onStart} className="grid gap-5 text-[var(--lp-ink)] md:grid-cols-2 md:gap-x-8">
+      <fieldset className="space-y-2.5 md:col-span-2">
+          <legend className="mb-2 text-[17px] font-bold">{products.length > 1 ? (content.pick === "many" ? t("পণ্য বেছে নিন (একাধিক নেওয়া যাবে)") : t("পণ্য বেছে নিন")) : t("পণ্য")}</legend>
           {products.map((p) => {
             const pick = picks[p.id];
             const left = stock[p.id];
@@ -288,43 +287,7 @@ export function OrderBox({
               </div>
             );
           })}
-        </fieldset>
-
-        <div className="rounded-[var(--lp-radius,10px)] border border-[var(--lp-line)] bg-[var(--lp-card)] p-4 text-[15px]">
-          <p className="mb-2 font-bold">{t("ডেলিভারি এলাকা")}</p>
-          <div className="grid grid-cols-2 gap-2">
-            {(["inside", "outside"] as const).map((a) => (
-              <label
-                key={a}
-                className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2.5 ${area === a ? "border-[var(--lp-p)] bg-[color-mix(in_srgb,var(--lp-p)_6%,var(--lp-card))]" : "border-[var(--lp-line)]"}`}
-              >
-                <input type="radio" name="area" checked={area === a} onChange={() => setArea(a)} className="accent-[var(--lp-p)]" />
-                <span className="leading-tight">
-                  {a === "inside" ? t("ঢাকার ভেতরে") : t("ঢাকার বাইরে")}
-                  <span className="block text-xs text-[var(--lp-muted)]">{free ? t("ফ্রি ডেলিভারি") : taka(a === "inside" ? content.deliveryInside : content.deliveryOutside)}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-          <dl className="mt-4 space-y-1.5">
-            <div className="flex justify-between">
-              <dt className="text-[var(--lp-muted)]">{t("পণ্যের দাম")}</dt>
-              <dd>{taka(subtotal)}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-[var(--lp-muted)]">{t("ডেলিভারি চার্জ")}</dt>
-              <dd>{free ? t("ফ্রি") : taka(delivery)}</dd>
-            </div>
-            <div className="flex justify-between border-t border-[var(--lp-line)] pt-2 text-lg font-bold">
-              <dt>{t("মোট")}</dt>
-              <dd className="text-[var(--lp-p)]">{taka(total)}</dd>
-            </div>
-          </dl>
-          {content.freeDeliveryFrom > 0 && !free ? (
-            <p className="mt-2 text-xs text-[var(--lp-muted)]">{taka(content.freeDeliveryFrom)} বা বেশি কিনলে ডেলিভারি ফ্রি</p>
-          ) : null}
-        </div>
-      </div>
+      </fieldset>
 
       <div className="space-y-3">
         <p className="text-[17px] font-bold">{t("আপনার তথ্য দিন")}</p>
@@ -365,6 +328,44 @@ export function OrderBox({
           <input className={field} value={note} onChange={(e) => setNote(e.target.value)} placeholder="যেমন: বিকেলে ডেলিভারি দিলে ভালো হয়" />
         </label>
 
+      </div>
+
+      <div className="space-y-3 md:self-start">
+        <p className="text-[17px] font-bold">{t("আপনার অর্ডার")}</p>
+        <div className="rounded-[var(--lp-radius,10px)] border border-[var(--lp-line)] bg-[var(--lp-card)] p-4 text-[15px]">
+          <p className="mb-2 font-bold">{t("ডেলিভারি এলাকা")}</p>
+          <div className="grid grid-cols-2 gap-2">
+            {(["inside", "outside"] as const).map((a) => (
+              <label
+                key={a}
+                className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2.5 ${area === a ? "border-[var(--lp-p)] bg-[color-mix(in_srgb,var(--lp-p)_6%,var(--lp-card))]" : "border-[var(--lp-line)]"}`}
+              >
+                <input type="radio" name="area" checked={area === a} onChange={() => setArea(a)} className="accent-[var(--lp-p)]" />
+                <span className="leading-tight">
+                  {a === "inside" ? t("ঢাকার ভেতরে") : t("ঢাকার বাইরে")}
+                  <span className="block text-xs text-[var(--lp-muted)]">{free ? t("ফ্রি ডেলিভারি") : taka(a === "inside" ? content.deliveryInside : content.deliveryOutside)}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <dl className="mt-4 space-y-1.5">
+            <div className="flex justify-between">
+              <dt className="text-[var(--lp-muted)]">{t("পণ্যের দাম")}</dt>
+              <dd>{taka(subtotal)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-[var(--lp-muted)]">{t("ডেলিভারি চার্জ")}</dt>
+              <dd>{free ? t("ফ্রি") : taka(delivery)}</dd>
+            </div>
+            <div className="flex justify-between border-t border-[var(--lp-line)] pt-2 text-lg font-bold">
+              <dt>{t("মোট")}</dt>
+              <dd className="text-[var(--lp-p)]">{taka(total)}</dd>
+            </div>
+          </dl>
+          {content.freeDeliveryFrom > 0 && !free ? (
+            <p className="mt-2 text-xs text-[var(--lp-muted)]">{taka(content.freeDeliveryFrom)} বা বেশি কিনলে ডেলিভারি ফ্রি</p>
+          ) : null}
+        </div>
         {risk?.code === "blocked" ? <p className="rounded-md bg-[#FEE2E2] p-3 text-sm text-[#991B1B]">{risk.message}</p> : null}
 
         {showAdvance ? (
