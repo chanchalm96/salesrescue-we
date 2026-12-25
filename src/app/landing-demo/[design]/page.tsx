@@ -11,8 +11,6 @@ const DEMO: Record<string, { product: string; price: number; oldPrice: number; b
   volt: { product: "ওয়্যারলেস ইয়ারবাডস", price: 1290, oldPrice: 1990, brand: "টেকবক্স" },
 };
 
-export const dynamicParams = false;
-
 type Params = { params: Promise<{ design: string }> };
 
 export function generateStaticParams() {
