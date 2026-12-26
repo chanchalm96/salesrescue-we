@@ -12,7 +12,7 @@ export function Faq() {
   const half = Math.ceil(faqs.length / 2);
 
   return (
-    <section id="faq" className="scroll-mt-24 px-4 pb-16 sm:px-6 sm:pb-8">
+    <section id="faq" className="scroll-mt-24 px-4 pb-12 sm:px-6 sm:pb-8">
       <div className="mx-auto w-full max-w-6xl">
         <SectionHeading title={t("সাধারণ প্রশ্ন", "Frequently asked questions")} />
         <div className="mt-8 grid gap-x-12 lg:grid-cols-2">

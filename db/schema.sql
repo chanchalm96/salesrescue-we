@@ -649,10 +649,33 @@ CREATE TABLE IF NOT EXISTS place_names (
   PRIMARY KEY (name_key, district, thana_key)
 );
 
--- Mini plan: a cheap entry plan for shops with under 10 orders a day. Created once (by name).
+-- Mini plan: was a cheap entry plan; since plans v3 (below) Starter took its place and Mini is no
+-- longer sold. Created once (by name), switched off.
 INSERT INTO plans (name, price_monthly, description, sort_order, is_active, is_popular, lead_limit, courier_checks_day, features)
-SELECT 'মিনি', 490, 'দিনে ১০টার কম অর্ডারের দোকানের জন্য', 0, true, false, 300, 20, ARRAY['followup']
+SELECT 'মিনি', 490, 'দিনে ১০টার কম অর্ডারের দোকানের জন্য', 0, false, false, 300, 20, ARRAY['followup']
 WHERE NOT EXISTS (SELECT 1 FROM plans WHERE name = 'মিনি');
+
+-- Plans v3 (Dec 2026): three plans, Starter ৳490 / Growth ৳1,490 / Pro ৳2,990; Mini stops being sold.
+-- Guarded by a marker so it runs once; later price edits from Super Admin are kept.
+WITH go AS (
+  SELECT 1 AS one WHERE NOT EXISTS (SELECT 1 FROM platform_settings WHERE key = 'plans_v3')
+), starter AS (
+  UPDATE plans SET price_monthly = 490, description = 'নতুন ও দিনে ১০টার কম অর্ডারের দোকানের জন্য', sort_order = 1,
+    lead_limit = 300, courier_checks_day = 20, features = ARRAY['followup', 'loss_report', 'telegram_reports']
+  WHERE name = 'স্টার্টার' AND NOT is_trial AND EXISTS (SELECT 1 FROM go) RETURNING id
+), growth AS (
+  UPDATE plans SET price_monthly = 1490, description = 'দিনে ১০–১০০ অর্ডারের দোকানের জন্য'
+  WHERE name = 'গ্রোথ' AND NOT is_trial AND EXISTS (SELECT 1 FROM go) RETURNING id
+), pro AS (
+  UPDATE plans SET price_monthly = 2990
+  WHERE name = 'প্রো' AND NOT is_trial AND EXISTS (SELECT 1 FROM go) RETURNING id
+), mini AS (
+  UPDATE plans SET is_active = false
+  WHERE name = 'মিনি' AND NOT is_trial AND EXISTS (SELECT 1 FROM go) RETURNING id
+)
+INSERT INTO platform_settings (key, value)
+SELECT 'plans_v3', 'done' FROM go
+ON CONFLICT (key) DO NOTHING;
 
 -- Team: moderators the owner adds. They log in with their phone and a password the owner sets,
 -- and see only the order pages. Removing one keeps the row (removed_at) so reports stay right.

@@ -53,7 +53,7 @@ const STEPS = [
 export function OrderLoop() {
   const t = useT();
   return (
-    <section id="loop" aria-labelledby="loop-title" className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-20">
+    <section id="loop" aria-labelledby="loop-title" className="scroll-mt-24 px-4 py-12 sm:px-6 sm:py-16">
       <div className="mx-auto w-full max-w-6xl">
         <SectionHeading titleId="loop-title" title={t("অর্ডার আসা থেকে টাকা হাতে পাওয়া পর্যন্ত, এক জায়গায়", "From order to cash in hand, in one place")}>
           <p>

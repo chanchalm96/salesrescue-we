@@ -24,7 +24,7 @@ export function Calculator() {
 
   return (
     <section id="calculator" className="scroll-mt-24 bg-[#041510] text-ivory">
-      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:items-start">
+      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:items-start">
         <div className="lg:sticky lg:top-28">
         <SectionHeading tone="dark" title={t("COD রিটার্ন লস ক্যালকুলেটর", "COD return loss calculator")}>
           <p>

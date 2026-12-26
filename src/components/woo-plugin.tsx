@@ -25,7 +25,7 @@ const STEPS = [
 export function WooPlugin() {
   const t = useT();
   return (
-    <section id="woocommerce" className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24">
+    <section id="woocommerce" className="scroll-mt-24 px-4 py-12 sm:px-6 sm:py-16">
       <div className="mx-auto grid w-full max-w-6xl items-center gap-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
         <div>
           <p className="text-sm font-semibold text-[#7F54B3]">{t("WooCommerce শপের জন্য", "For WooCommerce shops")}</p>

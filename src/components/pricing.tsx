@@ -13,7 +13,7 @@ export function Pricing() {
   const [yearly, setYearly] = useState(false);
   const [compare, setCompare] = useState(false);
   return (
-    <section id="pricing" className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24">
+    <section id="pricing" className="scroll-mt-24 px-4 py-12 sm:px-6 sm:py-16">
       <div className="mx-auto w-full max-w-6xl">
         <SectionHeading title={t("প্রাইসিং", "Pricing")}>
           <p>
@@ -59,7 +59,7 @@ export function Pricing() {
           </div>
         </div>
 
-        <div className="mt-8 grid items-stretch gap-6 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-8 grid items-stretch gap-6 lg:grid-cols-3">
           {HOMEPAGE_PLANS.map((plan, index) => (
             <article
               key={plan.key}
@@ -132,7 +132,7 @@ export function Pricing() {
           </button>
           {compare ? (
             <div className="-mx-6 mt-4 overflow-x-auto px-6 sm:-mx-7 sm:px-7">
-              <table className="w-full min-w-[560px] text-left text-sm">
+              <table className="w-full min-w-[480px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-line">
                     <th className="py-3 pr-3 font-semibold text-muted">{t("সুবিধা", "Feature")}</th>

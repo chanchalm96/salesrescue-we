@@ -16,7 +16,7 @@ const sampleCouriers = sampleProfile.ok ? sampleProfile.profile.couriers : [];
 export function FeatureBento() {
   const t = useT();
   return (
-    <section id="features" className="scroll-mt-24 bg-[#F6F4EE] px-4 py-16 sm:px-6 sm:py-24">
+    <section id="features" className="scroll-mt-24 bg-[#F6F4EE] px-4 py-12 sm:px-6 sm:py-16">
       <div className="mx-auto w-full max-w-6xl">
         <SectionHeading
           title={t("এক ড্যাশবোর্ডে পাঁচটা কাজ", "Five jobs, one dashboard")}

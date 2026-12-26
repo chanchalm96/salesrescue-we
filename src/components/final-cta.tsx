@@ -8,7 +8,7 @@ import { Clock, Mail, MessageCircle } from "lucide-react";
 export function FinalCta() {
   const t = useT();
   return (
-    <section id="support" className="scroll-mt-24 bg-[#041510] px-4 py-16 text-ivory sm:px-6 sm:py-24">
+    <section id="support" className="scroll-mt-24 bg-[#041510] px-4 py-12 text-ivory sm:px-6 sm:py-20">
       <div className="mx-auto w-full max-w-4xl text-center">
         <h2 className="text-[1.8rem] font-semibold leading-snug tracking-tight text-balance text-white sm:text-[2.6rem]">
           {t("আজই নিজের স্টোরে চালু করে দেখুন", "Try it on your own store today")}

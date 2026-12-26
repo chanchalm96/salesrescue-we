@@ -105,7 +105,7 @@ function MarkIcon({ mark }: { mark: Mark }) {
 export function ComparisonMatrix() {
   const t = useT();
   return (
-    <section id="why-one" className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24" aria-labelledby="why-one-title">
+    <section id="why-one" className="scroll-mt-24 px-4 py-12 sm:px-6 sm:py-16" aria-labelledby="why-one-title">
       <div className="mx-auto w-full max-w-6xl">
         <SectionHeading
           titleId="why-one-title"

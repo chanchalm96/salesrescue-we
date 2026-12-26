@@ -18,7 +18,7 @@ const POINTS = [
 export function LandingShowcase() {
   const t = useT();
   return (
-    <section id="landing" className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24">
+    <section id="landing" className="scroll-mt-24 px-4 py-12 sm:px-6 sm:py-16">
       <div className="mx-auto w-full max-w-6xl">
         <p className="text-sm font-semibold text-emerald">{t("ওয়েবসাইট ছাড়াই অর্ডার পেজ", "Order pages without a website")}</p>
         <div className="mt-2">

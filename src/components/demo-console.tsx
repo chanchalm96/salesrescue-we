@@ -37,7 +37,7 @@ export function DemoConsole() {
 
   return (
     <section id="demo" className="scroll-mt-24 bg-[#F6F4EE]">
-      <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+      <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
         <SectionHeading
           title={t("ড্যাশবোর্ডটা নিজে চালিয়ে দেখুন", "Click through the dashboard yourself")}
         >
