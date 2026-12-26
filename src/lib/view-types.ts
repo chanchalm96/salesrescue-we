@@ -99,6 +99,7 @@ export type LeadView = {
   supplierCost?: number | null;
   otpVerified?: boolean;
   fromVpn?: boolean;
+  hasIp?: boolean;
   buyerReply?: string | null;
   buyerReplyNote?: string | null;
   buyerReplyAt?: string | null;
@@ -160,6 +161,7 @@ export type StoreSettings = {
   redAction: "advance" | "full" | "block";
   otpRisky?: boolean;
   vpnCheck?: boolean;
+  duplicateWindowMinutes?: number;
   confirmSms?: boolean;
   bkashNumber: string;
   nagadNumber: string;

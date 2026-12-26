@@ -257,7 +257,7 @@ export function OrderForm({ store }: { store: PublicStore }) {
           {risk.courier.successRatio === null ? t(" — এখনো যাচাই করা রেশিও নেই।", " — no verified ratio yet.") : ` — ${risk.courier.successRatio}%`}
         </p>
       ) : null}
-      {risk?.duplicateWarning ? <p className="text-sm leading-6 text-amber">{t("এই নম্বর থেকে গত ৩০ মিনিটে আরেকটি লিড এসেছে।", "Another lead came from this number in the last 30 minutes.")}</p> : null}
+      {risk?.duplicateWarning ? <p className="text-sm leading-6 text-amber">{t("এই নম্বর থেকে কিছুক্ষণ আগে আরেকটি লিড এসেছে।", "Another lead came from this number a short while ago.")}</p> : null}
       {showAdvance ? (
         <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#E2136E] to-[#F6921E] p-4 text-white shadow-[0_16px_40px_rgba(226,19,110,0.28)]">
           <p className="text-xs font-semibold tracking-wide text-white/80">{t("আংশিক COD", "Partial COD")}</p>

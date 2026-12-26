@@ -23,26 +23,33 @@ export type RiskEvaluation = PartialCodDecision & {
   network: NetworkScore;
 };
 
-async function isBlacklisted(storeId: string, phone: string): Promise<boolean> {
+/** IP blocks expire: many mobile buyers in Bangladesh share one carrier IP. */
+const IP_BLOCK_DAYS = 7;
+
+async function isBlacklisted(storeId: string, phone: string, ipHash?: string): Promise<boolean> {
   const sql = getSql();
   const rows = await sql.query(
-    `SELECT id FROM blacklist WHERE store_id = $1 AND phone_normalized = $2 LIMIT 1`,
-    [storeId, phone],
+    `SELECT id FROM blacklist
+     WHERE store_id = $1
+       AND (phone_normalized = $2
+         OR ($3::text IS NOT NULL AND ip_hash = $3 AND created_at > now() - ($4::int * interval '1 day')))
+     LIMIT 1`,
+    [storeId, phone, ipHash ?? null, IP_BLOCK_DAYS],
   );
   return Array.isArray(rows) && rows.length > 0;
 }
 
-async function hasRecentDuplicate(storeId: string, phone: string, excludeLeadId?: string): Promise<boolean> {
+async function hasRecentDuplicate(storeId: string, phone: string, windowMinutes: number, excludeLeadId?: string): Promise<boolean> {
   const sql = getSql();
   const rows = await sql.query(
     `SELECT id
      FROM leads
      WHERE store_id = $1
        AND phone_normalized = $2
-       AND created_at >= now() - interval '30 minutes'
+       AND created_at >= now() - ($4::int * interval '1 minute')
        AND ($3::uuid IS NULL OR id <> $3::uuid)
      LIMIT 1`,
-    [storeId, phone, excludeLeadId ?? null],
+    [storeId, phone, excludeLeadId ?? null, Math.min(Math.max(windowMinutes || 30, 5), 1440)],
   );
   return Array.isArray(rows) && rows.length > 0;
 }
@@ -121,9 +128,11 @@ export async function evaluateOrderRisk(input: {
   excludeLeadId?: string;
   /** Order total, when known; lets a very risky number be asked to pay the whole order first. */
   orderTotal?: number | null;
+  /** Hashed buyer IP, when the order came straight from the buyer's browser. */
+  ipHash?: string;
 }): Promise<RiskEvaluation> {
   const { store, phoneNormalized, isDhaka, excludeLeadId } = input;
-  if (await isBlacklisted(store.id, phoneNormalized)) {
+  if (await isBlacklisted(store.id, phoneNormalized, input.ipHash)) {
     const decision = decidePartialCod({
       blacklisted: true,
       partialCodEnabled: store.partialCodEnabled,
@@ -150,7 +159,7 @@ export async function evaluateOrderRisk(input: {
   }
 
   const [duplicateWarning, courier, network] = await Promise.all([
-    hasRecentDuplicate(store.id, phoneNormalized, excludeLeadId),
+    hasRecentDuplicate(store.id, phoneNormalized, store.duplicateWindowMinutes, excludeLeadId),
     resolveCourier(store, phoneNormalized, excludeLeadId),
     safeNetworkScore(phoneNormalized),
   ]);

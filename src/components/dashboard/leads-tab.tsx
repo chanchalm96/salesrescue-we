@@ -180,6 +180,7 @@ export function LeadsTab({
   const [shipLead, setShipLead] = useState<LeadView | null>(null);
   /** "Close" and "Blacklist" ask once on the card first, so a stray tap changes nothing. */
   const [confirmAction, setConfirmAction] = useState<{ id: string; kind: "close" | "blacklist" } | null>(null);
+  const [blockIp, setBlockIp] = useState(false);
   const closeShip = useCallback(() => setShipLead(null), []);
   const [moneyLead, setMoneyLead] = useState<LeadView | null>(null);
   const closeMoney = useCallback(() => setMoneyLead(null), []);
@@ -1014,6 +1015,20 @@ export function LeadsTab({
                       ? tr("তালিকা থেকে সরে যাবে, কোনো SMS যাবে না। পরে \"বন্ধ\" থেকে আবার খোলা যাবে।", "It leaves the list and gets no SMS. You can reopen it from \"Closed\".")
                       : tr("এই নম্বরের লিড ব্লক হবে আর পরের অর্ডারও আটকে যাবে। ভুল হলে ঝুঁকি পেজের ব্ল্যাকলিস্ট থেকে সরানো যাবে।", "This lead is blocked and later orders from this number are stopped too. You can remove it from the blacklist on the Risk page.")}
                   </p>
+                  {confirmAction.kind === "blacklist" && lead.hasIp ? (
+                    <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/10 bg-black/10 p-2.5">
+                      <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#EF4444]" checked={blockIp} onChange={(event) => setBlockIp(event.target.checked)} />
+                      <span>
+                        <span className="block font-semibold text-white">{tr("এই অর্ডারের ইন্টারনেট (IP)-ও ৭ দিন ব্লক করুন", "Also block this order's internet address (IP) for 7 days")}</span>
+                        <span className="block text-xs leading-5 text-[#94A3B8]">
+                          {tr(
+                            "অন্য নম্বর দিয়ে একই জায়গা থেকে আবার ভুয়া অর্ডার দিলেও আটকাবে। মোবাইল ইন্টারনেটে অনেকে একই IP শেয়ার করে, তাই ৭ দিন পর এটা নিজে থেকে উঠে যায়।",
+                            "Stops fake orders sent again from the same place with another number. Many mobile users share one IP, so this lifts by itself after 7 days.",
+                          )}
+                        </span>
+                      </span>
+                    </label>
+                  ) : null}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
@@ -1025,7 +1040,9 @@ export function LeadsTab({
                       onClick={() => {
                         const kind = confirmAction.kind;
                         setConfirmAction(null);
-                        void act(lead.id, kind === "close" ? { status: "closed" } : { blacklist: true });
+                        const withIp = blockIp && Boolean(lead.hasIp);
+                        setBlockIp(false);
+                        void act(lead.id, kind === "close" ? { status: "closed" } : { blacklist: true, blockIp: withIp });
                       }}
                     >
                       {confirmAction.kind === "close" ? tr("হ্যাঁ, বন্ধ করুন", "Yes, close") : tr("হ্যাঁ, ব্ল্যাকলিস্ট করুন", "Yes, blacklist")}

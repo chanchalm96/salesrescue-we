@@ -879,3 +879,12 @@ CREATE INDEX IF NOT EXISTS stores_created_idx ON stores (created_at);
 -- different unit for one product (products.unit, empty = the shop's default).
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS stock_unit TEXT;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS unit TEXT;
+
+-- IP block: order-page, landing-page and checkout leads keep the buyer's IP (hashed, never the IP
+-- itself). Blacklisting a lead can also block that IP; the IP part lasts 7 days, because many
+-- mobile buyers share one carrier IP (src/lib/risk-engine.ts).
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS ip_hash TEXT;
+ALTER TABLE blacklist ADD COLUMN IF NOT EXISTS ip_hash TEXT;
+CREATE INDEX IF NOT EXISTS blacklist_store_ip_idx ON blacklist (store_id, ip_hash) WHERE ip_hash IS NOT NULL;
+-- How far back an earlier order from the same number counts as a repeat order (minutes).
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS duplicate_window_minutes INT NOT NULL DEFAULT 30;

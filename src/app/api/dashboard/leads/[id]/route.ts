@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { OWNER_ONLY_MESSAGE, requireStore } from "@/lib/auth";
 import { assignLead } from "@/lib/team";
-import { getSql, isUniqueViolation } from "@/lib/db";
+import { getSql } from "@/lib/db";
 import { HttpError, json, optionalText, readJson, textField, toErrorResponse } from "@/lib/http";
 import {
   CALL_STATUSES,
@@ -38,14 +38,15 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       const phone = lead.phoneNormalized ? normalizeBdPhone(lead.phoneNormalized) : null;
       if (!phone?.ok) throw new HttpError(400, "এই লিডে সঠিক ফোন নম্বর নেই।");
       const sql = getSql();
-      try {
-        await sql.query(
-          `INSERT INTO blacklist (store_id, phone_normalized, reason) VALUES ($1, $2, $3)`,
-          [store.id, phone.phone, textField(body.reason, 200) || "ড্যাশবোর্ড থেকে যোগ করা"],
-        );
-      } catch (error) {
-        if (!isUniqueViolation(error)) throw error;
-      }
+      // "Block the IP too" copies the order's hashed IP onto the entry; the IP part lasts 7 days.
+      await sql.query(
+        `INSERT INTO blacklist (store_id, phone_normalized, reason, ip_hash)
+         SELECT $1, $2, $3, CASE WHEN $4::boolean THEN l.ip_hash END FROM leads l WHERE l.store_id = $1 AND l.id = $5
+         ON CONFLICT (store_id, phone_normalized) DO UPDATE
+           SET ip_hash = COALESCE(EXCLUDED.ip_hash, blacklist.ip_hash),
+               created_at = CASE WHEN EXCLUDED.ip_hash IS NOT NULL THEN now() ELSE blacklist.created_at END`,
+        [store.id, phone.phone, textField(body.reason, 200) || "ড্যাশবোর্ড থেকে যোগ করা", body.blockIp === true, id],
+      );
       const updated = await updateLeadStatus(store.id, id, "blocked");
       return json({ ok: true, lead: updated });
     }

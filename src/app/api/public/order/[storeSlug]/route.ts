@@ -6,6 +6,7 @@ import { findIncompleteLead, upsertLead } from "@/lib/leads";
 import { evaluateOrderRisk } from "@/lib/risk-engine";
 import { findStoreBySlug } from "@/lib/stores";
 import { requestClientIp } from "@/lib/courier-access";
+import { buyerIpHash } from "@/lib/buyer-ip";
 import { adInfoFromRequest, saveAdInfo } from "@/lib/ad-info";
 import { buyerOnVpn, markLeadFromVpn, smsReady } from "@/lib/vpn-check";
 import { markLeadOtpVerified, otpApplies, recentlyVerified, sendOrderOtp, verifyOrderOtp } from "@/lib/order-otp";
@@ -24,15 +25,17 @@ export async function POST(request: Request, context: { params: Promise<{ storeS
     if (draft.cartValue <= 0) throw new HttpError(400, "পণ্যের দাম দিন।");
 
     const existing = await findIncompleteLead(store.id, draft.phoneNormalized);
+    const ipHash = buyerIpHash(requestClientIp(request));
     const risk = await evaluateOrderRisk({
       store,
       phoneNormalized: draft.phoneNormalized,
       isDhaka: draft.isDhaka,
       excludeLeadId: existing?.id,
       orderTotal: draft.cartValue,
+      ipHash,
     });
     const savedWith = (status: typeof draft.status, trx: string | null) =>
-      upsertLead(store, { ...draft, status, advanceTrxId: trx }, { existingId: existing?.id, risk });
+      upsertLead(store, { ...draft, status, advanceTrxId: trx }, { existingId: existing?.id, risk, ipHash });
     if (risk.codDecision === "blocked") {
       const saved = await savedWith("blocked", null);
       return json({ ok: false, code: "blocked", message: BLOCKED_CUSTOMER_MESSAGE, leadId: saved.lead.id }, 403);

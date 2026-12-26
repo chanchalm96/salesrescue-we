@@ -2,6 +2,7 @@ import "server-only";
 
 import { isOriginAllowed, parseAllowedDomains } from "@/lib/allowed-domains";
 import { hashIp, requestClientIp } from "@/lib/courier-access";
+import { buyerIpHash } from "@/lib/buyer-ip";
 import { getSql } from "@/lib/db";
 import { draftFromBody } from "@/lib/draft";
 import { HttpError, textField } from "@/lib/http";
@@ -13,7 +14,7 @@ export async function saveCaptureLead(
   store: StoreRecord,
   body: Record<string, unknown>,
   source: string,
-  options?: { existingId?: string },
+  options?: { existingId?: string; ipHash?: string },
 ): Promise<{ lead: LeadRecord; risk: RiskEvaluation }> {
   const draft = draftFromBody(body, source, "incomplete");
   if (source === "test") draft.smsStatus = "skipped";
@@ -27,6 +28,7 @@ export async function saveCaptureLead(
         phoneNormalized: draft.phoneNormalized,
         isDhaka: draft.isDhaka,
         excludeLeadId: placed.id,
+        ipHash: options?.ipHash,
       });
       return { lead: placed, risk };
     }
@@ -75,7 +77,7 @@ export async function ingestCapture(body: Record<string, unknown>, request?: Req
   }
   let source = textField(body.source, 40) || "snippet";
   if (source === "test") source = "snippet";
-  const saved = await saveCaptureLead(store, body, source);
+  const saved = await saveCaptureLead(store, body, source, { ipHash: request ? buyerIpHash(requestClientIp(request)) : undefined });
   return { store, ...saved };
 }
 
@@ -91,6 +93,6 @@ export async function ingestPluginCapture(
 ): Promise<{ store: StoreRecord; lead: LeadRecord; risk: RiskEvaluation }> {
   const buyerIp = textField(body.buyerIp, 60).replace(/[^0-9a-fA-F:.]/g, "") || undefined;
   await checkCaptureRate(store, request, buyerIp);
-  const saved = await saveCaptureLead(store, body, "snippet");
+  const saved = await saveCaptureLead(store, body, "snippet", { ipHash: buyerIpHash(buyerIp) });
   return { store, ...saved };
 }

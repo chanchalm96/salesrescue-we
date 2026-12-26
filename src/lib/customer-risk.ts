@@ -22,7 +22,7 @@ export function customerRiskView(store: StoreRecord, risk: RiskEvaluation) {
       : `এই অর্ডার কনফার্ম করতে ডেলিভারি অগ্রিম ৳${risk.advanceRequired} লাগবে।`;
   }
   if (risk.duplicateWarning) {
-    message = `${message} এই নম্বর থেকে গত ৩০ মিনিটে আরেকটি লিড এসেছে।`;
+    message = `${message} এই নম্বর থেকে কিছুক্ষণ আগে আরেকটি লিড এসেছে।`;
   }
   return {
     ok: true as const,

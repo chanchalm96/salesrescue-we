@@ -227,6 +227,36 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
           </span>
           <input className="mt-1 h-5 w-5 shrink-0 accent-[#10B981]" type="checkbox" checked={Boolean(settings.vpnCheck)} onChange={(event) => update("vpnCheck", event.target.checked)} />
         </label>
+        <div className="rounded-2xl border border-white/10 p-4">
+          <span className="block text-sm font-semibold text-white">{tr("একই নম্বরে আবার অর্ডার এলে সতর্ক করুন", "Warn when the same number orders again")}</span>
+          <span className="mt-0.5 block text-xs leading-5 text-[#94A3B8]">
+            {tr(
+              "এই সময়ের মধ্যে একই নম্বর থেকে আরেকটা অর্ডার এলে লিডে \"বারবার অর্ডার\" সতর্কতা দেখাবে, যাতে ডাবল পার্সেল না যায়। অর্ডার আটকায় না।",
+              "If the same number orders again within this time, the lead shows a repeat-order warning so you don't ship twice. Orders are never stopped.",
+            )}
+          </span>
+          <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={tr("সময়", "Time")}>
+            {[
+              [30, tr("৩০ মিনিট", "30 minutes")],
+              [360, tr("৬ ঘণ্টা", "6 hours")],
+              [1440, tr("২৪ ঘণ্টা", "24 hours")],
+            ].map(([value, label]) => {
+              const active = (settings.duplicateWindowMinutes ?? 30) === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => update("duplicateWindowMinutes", value as number)}
+                  className={`min-h-10 rounded-full border px-4 text-sm font-semibold ${active ? "border-[#10B981] bg-[#10B981]/15 text-[#6EE7B7]" : "border-white/10 bg-white/5 text-[#CBD5E1]"}`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={copy.bkash}>
             <input className={darkField} value={settings.bkashNumber} onChange={(event) => update("bkashNumber", event.target.value)} />

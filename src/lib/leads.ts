@@ -1,5 +1,6 @@
 import "server-only";
 
+import { rememberLeadIp } from "@/lib/buyer-ip";
 import { asNumber, asObject, asText, getSql } from "@/lib/db";
 import { announceNewLead } from "@/lib/push";
 import { sendConfirmSms } from "@/lib/buyer-reply";
@@ -86,6 +87,8 @@ export type LeadRecord = {
   otpVerified: boolean;
   /** The order came through a VPN or proxy (only checked when the shop turned it on). */
   fromVpn: boolean;
+  /** The buyer's IP is known (hashed), so it can be blocked too. */
+  hasIp: boolean;
   /** What the buyer answered by SMS link or on the tracking page (see buyer-reply.ts). */
   buyerReply: string | null;
   buyerReplyNote: string | null;
@@ -169,6 +172,7 @@ export function mapLead(row: Record<string, unknown>): LeadRecord {
     supplierCost: row.supplier_cost === null || row.supplier_cost === undefined ? null : asNumber(row.supplier_cost, 0),
     otpVerified: row.otp_verified === true,
     fromVpn: row.from_vpn === true,
+    hasIp: row.has_ip === true,
     buyerReply: (row.buyer_reply as string | null) ?? null,
     buyerReplyNote: (row.buyer_reply_note as string | null) ?? null,
     buyerReplyAt: row.buyer_reply_at ? new Date(String(row.buyer_reply_at)).toISOString() : null,
@@ -194,7 +198,7 @@ const LEAD_RETURNING = `
   cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id, external_status,
   call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at, assigned_member_id,
   cart_items, shipping_cost, wc_order_state, wc_order_number, wc_order_error,
-  courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_cod, courier_error, track_token, otp_verified, from_vpn, buyer_reply, buyer_reply_note, buyer_reply_at,
+  courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_cod, courier_error, track_token, otp_verified, from_vpn, (ip_hash IS NOT NULL) AS has_ip, buyer_reply, buyer_reply_note, buyer_reply_at,
   courier_charge, supplier_cost
 `;
 
@@ -275,7 +279,7 @@ function smsStatusFor(status: LeadStatus, explicit?: string): string {
 export async function upsertLead(
   store: StoreRecord,
   draft: LeadDraft,
-  options?: { existingId?: string; risk?: RiskEvaluation },
+  options?: { existingId?: string; risk?: RiskEvaluation; ipHash?: string },
 ): Promise<{ lead: LeadRecord; risk: RiskEvaluation }> {
   const existing = options?.existingId ? null : await findIncompleteLead(store.id, draft.phoneNormalized);
   const excludeId = options?.existingId ?? existing?.id;
@@ -286,6 +290,7 @@ export async function upsertLead(
       phoneNormalized: draft.phoneNormalized,
       isDhaka: draft.isDhaka,
       excludeLeadId: excludeId,
+      ipHash: options?.ipHash,
     }));
   const status: LeadStatus = risk.codDecision === "blocked" ? "blocked" : draft.status;
   const summary = JSON.stringify({
@@ -365,6 +370,7 @@ export async function upsertLead(
   if (lead.status === "ordered") void sendConfirmSms(lead.storeId, lead.id);
       if (lead.status === "ordered") void sendConfirmSms(lead.storeId, lead.id);
     }
+    await rememberLeadIp(store.id, lead.id, options?.ipHash).catch(() => undefined);
     return { lead, risk };
   }
 
@@ -412,6 +418,7 @@ export async function upsertLead(
     lead = (await findLead(store.id, lead.id)) ?? lead;
   }
   announceNewLead(lead);
+  await rememberLeadIp(store.id, lead.id, options?.ipHash).catch(() => undefined);
   return { lead, risk };
 }
 

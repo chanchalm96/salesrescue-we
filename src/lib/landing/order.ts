@@ -12,6 +12,7 @@ import { evaluateOrderRisk } from "@/lib/risk-engine";
 import type { StoreRecord } from "@/lib/stores";
 import { requestWooOrder, wooOrderBlocker } from "@/lib/woo-orders";
 import { buyerOnVpn, markLeadFromVpn, smsReady } from "@/lib/vpn-check";
+import { buyerIpHash } from "@/lib/buyer-ip";
 import { saveAdInfo, type AdInfo } from "@/lib/ad-info";
 import { after } from "next/server";
 
@@ -126,15 +127,17 @@ export async function placeLandingOrder(store: StoreRecord, page: LandingPage, b
   const note = textField(body.note, 300);
 
   const existing = await findIncompleteLead(store.id, draft.phoneNormalized);
+  const ipHash = buyerIpHash(opts.ip);
   const risk = await evaluateOrderRisk({
     store,
     phoneNormalized: draft.phoneNormalized,
     isDhaka: draft.isDhaka,
     excludeLeadId: existing?.id,
     orderTotal: draft.cartValue,
+    ipHash,
   });
   const savedWith = async (status: typeof draft.status, trx: string | null) => {
-    const saved = await upsertLead(store, { ...draft, status, advanceTrxId: trx }, { existingId: existing?.id, risk });
+    const saved = await upsertLead(store, { ...draft, status, advanceTrxId: trx }, { existingId: existing?.id, risk, ipHash });
     await tagLead(saved.lead.id, page.id, design, note);
     return saved;
   };
