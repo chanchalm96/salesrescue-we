@@ -4,7 +4,7 @@ Tags: abandoned cart, cash on delivery, fraud, courier, bangladesh
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.2.1
+Stable tag: 2.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,7 +26,7 @@ SalesRescue for WooCommerce connects your shop to [SalesRescue](https://salesres
 
 If SalesRescue can't be reached for any reason, checkout works as normal. Your sales never stop.
 
-The plugin is in English and Bangla. It switches to Bangla when your WordPress language is Bangla.
+The plugin is in English. Bangla and other languages come from translate.wordpress.org.
 
 **You need a SalesRescue account.** The plugin is free; SalesRescue is a paid service with a free trial. Sign up at [salesrescue.com](https://salesrescue.com/signup).
 
@@ -78,6 +78,12 @@ Data is sent over HTTPS only to salesrescue.com and is used only to run the feat
 3. A risky number is asked for an advance payment at checkout.
 
 == Changelog ==
+
+= 2.3.0 =
+* Security: the checkout page no longer contains your API key. The typed checkout details go to your own site, which passes them to SalesRescue from the server.
+* Styles and scripts are now loaded the WordPress way, only on the SalesRescue page and the orders list.
+* Setup reminders show only on the Dashboard and Plugins pages.
+* Translations now come from translate.wordpress.org.
 
 = 2.2.1 =
 * Orders from a SalesRescue landing page that uses your WooCommerce products now keep the page's own offer price in the WooCommerce order.

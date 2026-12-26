@@ -1,7 +1,7 @@
-/* SalesRescue for WooCommerce: sends the checkout's phone, name, address and cart to SalesRescue so an abandoned checkout can be followed up. */
+/* SalesRescue for WooCommerce: sends the checkout's phone, name and address to this site, which passes them on to SalesRescue (the API key stays on the server) so an abandoned checkout can be followed up. */
 (() => {
   var cfg = window.SalesRescueConfig || {};
-  if (!cfg.origin || !cfg.apiKey) return;
+  if (!cfg.endpoint || !cfg.nonce) return;
   var timer = 0;
   var lastPhone = "";
   function banglaToAscii(value) {
@@ -86,15 +86,11 @@
       }
     }
     return {
-      apiKey: cfg.apiKey,
-      source: "snippet",
       phone: phoneInput,
       customerName: firstValue(["name", "নাম"], "input"),
       address: firstValue(["address", "ঠিকানা"], "input, textarea"),
       productSummary: document.title || "",
-      cartValue: cartTotal(),
-      items: window.SalesRescue && window.SalesRescue.items ? window.SalesRescue.items : undefined,
-      shipping: window.SalesRescue && Number(window.SalesRescue.shipping) > 0 ? Number(window.SalesRescue.shipping) : 0
+      cartValue: cartTotal()
     };
   }
   function send(beacon) {
@@ -102,19 +98,14 @@
     var phone = banglaToAscii(body.phone);
     if (!phone || phone === lastPhone && !beacon) return;
     lastPhone = phone;
-    var json = JSON.stringify(body);
-    var url = cfg.origin + "/api/capture";
+    var form = new FormData();
+    form.append("action", "salesrescue_capture");
+    form.append("nonce", cfg.nonce);
+    for (var k in body) if (Object.prototype.hasOwnProperty.call(body, k)) form.append(k, String(body[k]));
     if (beacon && navigator.sendBeacon) {
-      try { navigator.sendBeacon(url, new Blob([json], { type: "text/plain;charset=UTF-8" })); return; } catch (e) {}
+      try { if (navigator.sendBeacon(cfg.endpoint, form)) return; } catch (e) {}
     }
-    fetch(url, {
-      method: "POST",
-      mode: "cors",
-      credentials: "omit",
-      headers: { "Content-Type": "text/plain;charset=UTF-8" },
-      body: json,
-      keepalive: true
-    }).catch(function () {});
+    fetch(cfg.endpoint, { method: "POST", credentials: "same-origin", body: form, keepalive: true }).catch(function () {});
   }
   function schedule() {
     window.clearTimeout(timer);

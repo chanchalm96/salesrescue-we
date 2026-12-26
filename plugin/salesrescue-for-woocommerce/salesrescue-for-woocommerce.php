@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       SalesRescue for WooCommerce
  * Description:       Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync in one plugin. Just add your API key.
- * Version:           2.2.1
+ * Version:           2.3.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -11,7 +11,6 @@
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       salesrescue-for-woocommerce
- * Domain Path:       /languages
  * WC requires at least: 7.0
  * WC tested up to:   10.4
  */
@@ -20,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SRFW_VERSION', '2.2.1' );
+define( 'SRFW_VERSION', '2.3.0' );
 define( 'SRFW_FILE', __FILE__ );
 if ( ! defined( 'SRFW_API_BASE' ) ) {
 	define( 'SRFW_API_BASE', 'https://salesrescue.com' );
@@ -37,6 +36,27 @@ add_action(
 );
 
 final class SalesRescue_For_WooCommerce {
+	const ADMIN_CSS = '.sr-wrap .sr-lead{font-size:14px;max-width:720px}
+		.sr-card{background:#fff;border:1px solid #dcdcde;border-left-width:4px;border-radius:6px;padding:4px 18px 14px;margin:14px 0;max-width:760px}
+		.sr-card h2{margin:12px 0 6px}
+		.sr-card.sr-ok{border-left-color:#10b981}.sr-card.sr-bad{border-left-color:#d63638}.sr-card.sr-idle{border-left-color:#dba617}
+		.column-salesrescue{width:120px}
+		.sr-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;line-height:18px;white-space:nowrap}
+		.sr-low{background:#d1fae5;color:#065f46}.sr-medium{background:#fef3c7;color:#92400e}.sr-high{background:#fee2e2;color:#991b1b}.sr-none{background:#f0f0f1;color:#50575e}
+		.sr-sub{display:block;color:#646970;font-size:11px;margin-top:2px}
+		.sr-wrap .form-table{max-width:1180px}
+		.sr-wrap .sr-cell{position:relative}
+		.sr-guide{background:#f6f7f7;border:1px solid #e0e0e0;border-radius:8px;padding:10px 14px;margin-top:10px;max-width:520px}
+		.sr-guide-title{margin:0 0 4px!important;font-weight:600;color:#1d2327}
+		.sr-guide-title .dashicons{color:#dba617;font-size:18px;width:18px;height:18px;vertical-align:-3px}
+		.sr-guide ol{margin:4px 0 4px 18px;color:#50575e;font-size:13px}
+		.sr-guide li{margin:2px 0}
+		.sr-guide .button{margin-top:6px}
+		@media (min-width:1100px){
+		.sr-wrap .sr-cell{display:grid;grid-template-columns:minmax(0,1fr) 380px;column-gap:28px;align-items:start}
+		.sr-wrap .sr-cell>.sr-guide{grid-column:2;grid-row:1 / span 6;margin-top:0}
+		}';
+
 	const OPTION       = 'salesrescue_settings';
 	const STATUS       = 'salesrescue_status';
 	const META_RISK    = '_salesrescue_risk';
@@ -61,12 +81,6 @@ final class SalesRescue_For_WooCommerce {
 
 	private function __construct() {
 		add_action( 'plugins_loaded', array( $this, 'boot' ) );
-		add_action( 'init', array( $this, 'load_textdomain' ) );
-	}
-
-	/** Bundled Bangla translation (translate.wordpress.org language packs take over when available). */
-	public function load_textdomain() {
-		load_plugin_textdomain( 'salesrescue-for-woocommerce', false, dirname( plugin_basename( SRFW_FILE ) ) . '/languages' );
 	}
 
 	public function boot() {
@@ -84,6 +98,8 @@ final class SalesRescue_For_WooCommerce {
 
 		// 1. Abandoned checkout capture.
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_capture' ) );
+		add_action( 'wp_ajax_salesrescue_capture', array( $this, 'ajax_capture' ) );
+		add_action( 'wp_ajax_nopriv_salesrescue_capture', array( $this, 'ajax_capture' ) );
 
 		// 2. Risk check, fake order block and partial COD at checkout (classic + block checkout).
 		add_action( 'woocommerce_after_checkout_validation', array( $this, 'classic_checkout_validation' ), 20, 2 );
@@ -101,8 +117,8 @@ final class SalesRescue_For_WooCommerce {
 		add_action( 'manage_shop_order_posts_custom_column', array( $this, 'render_column_legacy' ), 20, 2 );
 		add_filter( 'manage_woocommerce_page_wc-orders_columns', array( $this, 'add_column' ), 20 );
 		add_action( 'manage_woocommerce_page_wc-orders_custom_column', array( $this, 'render_column_hpos' ), 20, 2 );
-		add_action( 'admin_head', array( $this, 'admin_css' ) );
-		add_action( 'admin_footer', array( $this, 'live_column_script' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'admin_css' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'live_column_script' ) );
 		add_action( 'wp_ajax_salesrescue_live', array( $this, 'live_column_ajax' ) );
 
 		// 5. Orders SalesRescue asks for (a lead confirmed on a call): pushed to us, or picked up every 5 minutes.
@@ -207,8 +223,9 @@ final class SalesRescue_For_WooCommerce {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
 			return;
 		}
+		// Only on the Dashboard and Plugins screens, never across the whole admin.
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( $screen && false !== strpos( (string) $screen->id, 'salesrescue' ) ) {
+		if ( ! $screen || ! in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) ) {
 			return;
 		}
 		if ( ! class_exists( 'WooCommerce' ) ) {
@@ -363,29 +380,15 @@ final class SalesRescue_For_WooCommerce {
 		<?php
 	}
 
+	/** Styles for the settings page and the orders list column, only on those screens. */
 	public function admin_css() {
-		echo '<style>
-		.sr-wrap .sr-lead{font-size:14px;max-width:720px}
-		.sr-card{background:#fff;border:1px solid #dcdcde;border-left-width:4px;border-radius:6px;padding:4px 18px 14px;margin:14px 0;max-width:760px}
-		.sr-card h2{margin:12px 0 6px}
-		.sr-card.sr-ok{border-left-color:#10b981}.sr-card.sr-bad{border-left-color:#d63638}.sr-card.sr-idle{border-left-color:#dba617}
-		.column-salesrescue{width:120px}
-		.sr-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;line-height:18px;white-space:nowrap}
-		.sr-low{background:#d1fae5;color:#065f46}.sr-medium{background:#fef3c7;color:#92400e}.sr-high{background:#fee2e2;color:#991b1b}.sr-none{background:#f0f0f1;color:#50575e}
-		.sr-sub{display:block;color:#646970;font-size:11px;margin-top:2px}
-		.sr-wrap .form-table{max-width:1180px}
-		.sr-wrap .sr-cell{position:relative}
-		.sr-guide{background:#f6f7f7;border:1px solid #e0e0e0;border-radius:8px;padding:10px 14px;margin-top:10px;max-width:520px}
-		.sr-guide-title{margin:0 0 4px!important;font-weight:600;color:#1d2327}
-		.sr-guide-title .dashicons{color:#dba617;font-size:18px;width:18px;height:18px;vertical-align:-3px}
-		.sr-guide ol{margin:4px 0 4px 18px;color:#50575e;font-size:13px}
-		.sr-guide li{margin:2px 0}
-		.sr-guide .button{margin-top:6px}
-		@media (min-width:1100px){
-		.sr-wrap .sr-cell{display:grid;grid-template-columns:minmax(0,1fr) 380px;column-gap:28px;align-items:start}
-		.sr-wrap .sr-cell>.sr-guide{grid-column:2;grid-row:1 / span 6;margin-top:0}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || ( false === strpos( (string) $screen->id, 'salesrescue' ) && ! self::on_orders_screen() ) ) {
+			return;
 		}
-		</style>';
+		wp_register_style( 'salesrescue-admin', false, array(), SRFW_VERSION );
+		wp_enqueue_style( 'salesrescue-admin' );
+		wp_add_inline_style( 'salesrescue-admin', self::ADMIN_CSS );
 	}
 
 	/* ------------------------------------------------------------------ API */
@@ -447,9 +450,10 @@ final class SalesRescue_For_WooCommerce {
 			}
 		}
 		wp_enqueue_script( 'salesrescue-capture', plugins_url( 'assets/capture.js', SRFW_FILE ), array(), SRFW_VERSION, array( 'in_footer' => true, 'strategy' => 'defer' ) );
+		// The API key stays on the server: the page sends the checkout to this site, which relays it.
 		$config = array(
-			'origin' => rtrim( SRFW_API_BASE, '/' ),
-			'apiKey' => self::key(),
+			'endpoint' => admin_url( 'admin-ajax.php' ),
+			'nonce'    => wp_create_nonce( 'salesrescue_capture' ),
 		);
 		$inline = 'window.SalesRescueConfig=' . wp_json_encode( $config ) . ';';
 		$cart   = self::cart_for_capture();
@@ -457,6 +461,62 @@ final class SalesRescue_For_WooCommerce {
 			$inline .= 'window.SalesRescue=' . wp_json_encode( $cart ) . ';';
 		}
 		wp_add_inline_script( 'salesrescue-capture', $inline, 'before' );
+	}
+
+	/**
+	 * Receives the checkout fields typed so far (from assets/capture.js on this site) and relays them
+	 * to SalesRescue from the server, with the API key in a header. Open to visitors like any checkout
+	 * form, so it checks the page nonce and limits how often one visitor can send.
+	 */
+	public function ajax_capture() {
+		if ( ! self::on( 'capture' ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		if ( ! check_ajax_referer( 'salesrescue_capture', 'nonce', false ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		$ip       = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$rate_key = 'srfw_cap_' . md5( $ip );
+		$count    = (int) get_transient( $rate_key );
+		if ( $count >= 60 ) {
+			wp_send_json_error( null, 429 );
+		}
+		set_transient( $rate_key, $count + 1, 10 * MINUTE_IN_SECONDS );
+
+		$phone = isset( $_POST['phone'] ) ? sanitize_text_field( wp_unslash( $_POST['phone'] ) ) : '';
+		if ( '' === self::normalize_phone( $phone ) ) {
+			wp_send_json_error( null, 400 );
+		}
+		$payload = array(
+			'source'         => 'snippet',
+			'phone'          => $phone,
+			'customerName'   => isset( $_POST['customerName'] ) ? sanitize_text_field( wp_unslash( $_POST['customerName'] ) ) : '',
+			'address'        => isset( $_POST['address'] ) ? sanitize_textarea_field( wp_unslash( $_POST['address'] ) ) : '',
+			'productSummary' => isset( $_POST['productSummary'] ) ? sanitize_text_field( wp_unslash( $_POST['productSummary'] ) ) : '',
+			'cartValue'      => isset( $_POST['cartValue'] ) ? absint( $_POST['cartValue'] ) : 0,
+			'buyerIp'        => $ip,
+		);
+		// The cart comes from this site's own session, not from the browser.
+		$cart = self::cart_for_capture();
+		if ( $cart ) {
+			$payload['items']     = $cart['items'];
+			$payload['shipping']  = $cart['shipping'];
+			$payload['cartValue'] = (int) round( $cart['cartValue'] );
+		}
+		self::api( 'capture', $payload, 5, false );
+		wp_send_json_success();
+	}
+
+	/** A Bangladeshi mobile number as 01XXXXXXXXX (Bangla digits and +880 accepted), or ''. */
+	private static function normalize_phone( $value ) {
+		$digits = strtr( (string) $value, array( '০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9' ) );
+		$digits = preg_replace( '/\D/', '', $digits );
+		if ( 0 === strpos( $digits, '880' ) ) {
+			$digits = '0' . substr( $digits, 3 );
+		} elseif ( 10 === strlen( $digits ) && '1' === $digits[0] ) {
+			$digits = '0' . $digits;
+		}
+		return preg_match( '/^01[3-9]\d{8}$/', $digits ) ? $digits : '';
 	}
 
 	/** The cart lines, so a confirmed lead can later become the same WooCommerce order. */
@@ -895,7 +955,9 @@ final class SalesRescue_For_WooCommerce {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'rest_order' ),
-				// Authenticated below by an HMAC signature made with this shop's API key.
+				// Only SalesRescue's server can call this: each request must carry an HMAC signature made with this
+				// shop's API key, which is kept in the site's options and never sent to visitors' browsers (see
+				// ajax_capture). Requests without a valid, fresh signature are refused in rest_order().
 				'permission_callback' => '__return_true',
 			)
 		);
@@ -1230,18 +1292,20 @@ final class SalesRescue_For_WooCommerce {
 		if ( '' === self::key() || ! self::on_orders_screen() ) {
 			return;
 		}
-		$nonce = wp_create_nonce( 'salesrescue_live' );
-		?>
-		<script>
-		(function(){var els=document.querySelectorAll('.sr-live[data-order]');if(!els.length)return;
-		var ids=[];els.forEach(function(e){ids.push(e.getAttribute('data-order'));});
-		var body=new URLSearchParams();body.append('action','salesrescue_live');body.append('nonce',<?php echo wp_json_encode( $nonce ); ?>);
-		ids.forEach(function(id){body.append('ids[]',id);});
-		fetch(<?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>,{method:'POST',credentials:'same-origin',body:body})
-		.then(function(r){return r.json();}).then(function(res){if(!res||!res.success)return;var map=res.data||{};
-		els.forEach(function(e){var html=map[e.getAttribute('data-order')];if(html)e.innerHTML=html;});}).catch(function(){});})();
-		</script>
-		<?php
+		$config = array(
+			'url'   => admin_url( 'admin-ajax.php' ),
+			'nonce' => wp_create_nonce( 'salesrescue_live' ),
+		);
+		$js     = 'window.SalesRescueLive=' . wp_json_encode( $config ) . ';'
+			. '(function(){function run(){var c=window.SalesRescueLive;var els=document.querySelectorAll(".sr-live[data-order]");if(!els.length)return;'
+			. 'var body=new URLSearchParams();body.append("action","salesrescue_live");body.append("nonce",c.nonce);'
+			. 'els.forEach(function(e){body.append("ids[]",e.getAttribute("data-order"));});'
+			. 'fetch(c.url,{method:"POST",credentials:"same-origin",body:body}).then(function(r){return r.json();}).then(function(res){if(!res||!res.success)return;var map=res.data||{};'
+			. 'els.forEach(function(e){var html=map[e.getAttribute("data-order")];if(html)e.innerHTML=html;});}).catch(function(){});}'
+			. 'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",run);}else{run();}})();';
+		wp_register_script( 'salesrescue-live', false, array(), SRFW_VERSION, true );
+		wp_enqueue_script( 'salesrescue-live' );
+		wp_add_inline_script( 'salesrescue-live', $js );
 	}
 
 	public function live_column_ajax() {
@@ -1307,7 +1371,8 @@ add_action(
 			add_action(
 				'admin_notices',
 				function () {
-					if ( ! current_user_can( 'activate_plugins' ) ) {
+					$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+					if ( ! current_user_can( 'activate_plugins' ) || ! $screen || ! in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) ) {
 						return;
 					}
 					echo '<div class="notice notice-warning"><p>' . esc_html__( 'SalesRescue: the old SalesRescue plugin is still active. Deactivate and delete it from Plugins. Your settings and API key stay as they are.', 'salesrescue-for-woocommerce' ) . '</p></div>';

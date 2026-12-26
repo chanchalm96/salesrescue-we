@@ -39,7 +39,7 @@ export async function saveCaptureLead(
 const CAPTURES_PER_IP_HOUR = 600;
 
 /** Stops one visitor (or a script) from flooding a shop with fake leads. */
-async function checkCaptureRate(store: StoreRecord, request: Request): Promise<void> {
+async function checkCaptureRate(store: StoreRecord, request: Request, buyerIp?: string): Promise<void> {
   const hour = new Date().toISOString().slice(0, 13);
   const sql = getSql();
   const rows = await sql.query(
@@ -49,7 +49,7 @@ async function checkCaptureRate(store: StoreRecord, request: Request): Promise<v
      DO UPDATE SET count = public_rate_limits.count + 1
      WHERE public_rate_limits.count < $3
      RETURNING count`,
-    [hashIp(requestClientIp(request)), `cap:${store.id}:${hour}`, CAPTURES_PER_IP_HOUR],
+    [hashIp(buyerIp || requestClientIp(request)), `cap:${store.id}:${hour}`, CAPTURES_PER_IP_HOUR],
   );
   if (!Array.isArray(rows) || rows.length === 0) {
     throw new HttpError(429, "অনেক বেশি অনুরোধ। কিছুক্ষণ পরে আবার চেষ্টা করুন।");
@@ -76,5 +76,21 @@ export async function ingestCapture(body: Record<string, unknown>, request?: Req
   let source = textField(body.source, 40) || "snippet";
   if (source === "test") source = "snippet";
   const saved = await saveCaptureLead(store, body, source);
+  return { store, ...saved };
+}
+
+/**
+ * The WooCommerce plugin (2.3+) sends the checkout from the shop's own server, so the API key
+ * never reaches the buyer's browser. The store is already known from the key header; the buyer's
+ * IP comes from the plugin for the flood limit.
+ */
+export async function ingestPluginCapture(
+  store: StoreRecord,
+  body: Record<string, unknown>,
+  request: Request,
+): Promise<{ store: StoreRecord; lead: LeadRecord; risk: RiskEvaluation }> {
+  const buyerIp = textField(body.buyerIp, 60).replace(/[^0-9a-fA-F:.]/g, "") || undefined;
+  await checkCaptureRate(store, request, buyerIp);
+  const saved = await saveCaptureLead(store, body, "snippet");
   return { store, ...saved };
 }

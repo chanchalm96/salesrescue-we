@@ -1,4 +1,4 @@
-"""Builds the plugin's Bangla .po/.mo from plugin/salesrescue-for-woocommerce/languages/bn_BD.json.
+"""Builds the plugin's Bangla .po/.mo in plugin/translations (not shipped in the plugin: import them on translate.wordpress.org).
 
 The JSON maps each English string in the plugin to its Bangla text. Run after changing strings.
 """
@@ -6,9 +6,11 @@ import json, re, struct, sys
 from pathlib import Path
 
 ROOT = Path("plugin/salesrescue-for-woocommerce")
+# Kept outside the plugin: wordpress.org serves translations itself.
+OUT = Path("plugin/translations")
 DOMAIN = "salesrescue-for-woocommerce"
 src = (ROOT / f"{DOMAIN}.php").read_text(encoding="utf-8")
-pairs = json.loads((ROOT / "languages" / "bn_BD.json").read_text(encoding="utf-8"))
+pairs = json.loads((OUT / "salesrescue-for-woocommerce-bn_BD.json").read_text(encoding="utf-8"))
 
 def php_unescape(text):
     return text.replace("\\'", "'").replace("\\\\", "\\")
@@ -34,7 +36,7 @@ header = (
 po = ['msgid ""', 'msgstr ""'] + [f'"{po_escape(line)}\\n"' for line in header.strip().split("\n")] + [""]
 for en in sorted(table):
     po += [f'msgid "{po_escape(en)}"', f'msgstr "{po_escape(table[en])}"', ""]
-(ROOT / "languages" / f"{DOMAIN}-bn_BD.po").write_text("\n".join(po), encoding="utf-8")
+(OUT / f"{DOMAIN}-bn_BD.po").write_text("\n".join(po), encoding="utf-8")
 
 entries = [("", header)] + sorted(table.items())
 ids = [e[0].encode() for e in entries]
@@ -51,5 +53,5 @@ for b in strs:
     str_tab.append((len(b), data_start + len(blob))); blob += b + b"\0"
 out = struct.pack("<7I", 0x950412DE, 0, n, o_ids, o_strs, 0, 0)
 out += b"".join(struct.pack("<2I", *t) for t in id_tab) + b"".join(struct.pack("<2I", *t) for t in str_tab) + blob
-(ROOT / "languages" / f"{DOMAIN}-bn_BD.mo").write_bytes(out)
-print(f"{len(table)} strings -> languages/{DOMAIN}-bn_BD.po/.mo")
+(OUT / f"{DOMAIN}-bn_BD.mo").write_bytes(out)
+print(f"{len(table)} strings -> plugin/translations/{DOMAIN}-bn_BD.po/.mo")
