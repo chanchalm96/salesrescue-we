@@ -449,7 +449,6 @@ export function CourierBulkBar({ refreshKey, onBooked }: { refreshKey: number; o
   const { tr, count, message } = useI18n();
   const [waiting, setWaiting] = useState(0);
   const [provider, setProvider] = useState<string | null>(null);
-  const [unprinted, setUnprinted] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<{ booked: number; failed: BulkResult[]; remaining: number } | null>(null);
@@ -462,9 +461,6 @@ export function CourierBulkBar({ refreshKey, onBooked }: { refreshKey: number; o
         setWaiting(data.connected ? data.waiting : 0);
         setProvider(data.provider);
       })
-      .catch(() => undefined);
-    api<{ unprinted: number }>("/api/dashboard/labels", { signal: controller.signal })
-      .then((data) => setUnprinted(data.unprinted))
       .catch(() => undefined);
     return () => controller.abort();
   }, [refreshKey]);
@@ -484,30 +480,8 @@ export function CourierBulkBar({ refreshKey, onBooked }: { refreshKey: number; o
     }
   }
 
-  const labelsLink =
-    unprinted > 0 ? (
-      <a
-        href="/dashboard/labels"
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/15 px-4 text-sm font-semibold text-white hover:bg-white/5"
-      >
-        <Printer className="h-4 w-4" aria-hidden="true" />
-        {tr(`${count(unprinted)}টা লেবেল প্রিন্ট বাকি`, `Print ${unprinted} ${unprinted === 1 ? "label" : "labels"}`)}
-      </a>
-    ) : null;
-  if (!waiting && !result) {
-    if (!labelsLink) return null;
-    return (
-      <section className={`${panel} flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between`}>
-        <p className="flex items-center gap-2 text-sm font-semibold text-white">
-          <Printer className="h-4 w-4 shrink-0 text-[#5EEAD4]" aria-hidden="true" />
-          {tr("বুক করা পার্সেলের লেবেল প্রিন্ট করে প্যাকেটে লাগান", "Print labels for booked parcels and stick them on")}
-        </p>
-        {labelsLink}
-      </section>
-    );
-  }
+  // Not every shop prints labels, so there is no reminder: each lead has its own "label" button.
+  if (!waiting && !result) return null;
   return (
     <section className={`${panel} p-4`} style={{ borderColor: `${courierColor(provider)}66` }}>
       {waiting > 0 ? (
@@ -527,7 +501,6 @@ export function CourierBulkBar({ refreshKey, onBooked }: { refreshKey: number; o
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
-              {labelsLink}
               <button type="button" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white" style={{ background: courierColor(provider) }} onClick={() => setConfirming(true)}>
                 <Truck className="h-4 w-4" aria-hidden="true" />
                 {tr(`সব ${courierLabel(provider)}-এ পাঠান`, `Send all to ${courierLabel(provider)}`)}
@@ -552,7 +525,12 @@ export function CourierBulkBar({ refreshKey, onBooked }: { refreshKey: number; o
             </p>
           ) : null}
           {result.remaining > 0 ? <p className="text-[#94A3B8]">{tr("আরও লিড বাকি আছে, আবার চাপুন।", "More are waiting; press again.")}</p> : null}
-          {!waiting && labelsLink ? <div className="mt-2">{labelsLink}</div> : null}
+          {result.booked > 0 ? (
+            <a href="/dashboard/labels" target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-[#5EEAD4] underline-offset-2 hover:underline">
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              {tr("লেবেল প্রিন্ট করতে চাইলে সবগুলো একসাথে", "Print all their labels, if you use them")}
+            </a>
+          ) : null}
         </div>
       ) : null}
       {error ? (
