@@ -180,6 +180,21 @@ function RiderForm({ view, onEditPlace, onDone, onError }: { view: View; onEditP
   );
 }
 
+/**
+ * Thana search that forgives spelling (Netrakona / Netrokona, Mymensingh / Moymonsingh): letters
+ * first, then consonants only.
+ */
+function findStations(stations: Station[], query: string): Station[] {
+  const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]/g, "");
+  const bones = (text: string) => plain(text).replace(/[aeiouy]/g, "").replace(/(.)\1+/g, "$1");
+  const pq = plain(query);
+  if (!pq) return stations;
+  const direct = stations.filter((item) => plain(`${item.name}${item.district}`).includes(pq));
+  if (direct.length) return direct;
+  const bq = bones(query);
+  return bq.length >= 2 ? stations.filter((item) => bones(`${item.name} ${item.district}`).includes(bq)) : [];
+}
+
 function PlaceForm({ place, onCancel, onSaved }: { place: Place | null; onCancel: () => void; onSaved: (view: View) => void }) {
   const { tr, message } = useI18n();
   const [address, setAddress] = useState(place?.address ?? "");
@@ -198,14 +213,22 @@ function PlaceForm({ place, onCancel, onSaved }: { place: Place | null; onCancel
     return () => controller.abort();
   }, []);
 
-  const matches = useMemo(() => {
-    if (!stations) return [];
-    const q = search.trim().toLowerCase();
-    const list = q ? stations.filter((item) => `${item.name} ${item.district}`.toLowerCase().includes(q)) : stations;
+  const { matches, noMatch } = useMemo(() => {
+    if (!stations) return { matches: [] as Station[], noMatch: false };
+    const found = findStations(stations, search);
+    const empty = Boolean(search.trim()) && !found.length;
+    const list = empty ? stations : found;
     const chosen = stations.find((item) => item.id === stationId);
-    const top = list.slice(0, 60);
-    return chosen && !top.some((item) => item.id === chosen.id) ? [chosen, ...top] : top;
+    const top = list.slice(0, 80);
+    return { matches: chosen && !top.some((item) => item.id === chosen.id) ? [chosen, ...top] : top, noMatch: empty };
   }, [stations, search, stationId]);
+
+  function onSearch(value: string) {
+    setSearch(value);
+    // One clear match: pick it, so typing the thana is enough.
+    const found = stations && value.trim() ? findStations(stations, value) : [];
+    if (found.length === 1) setStationId(found[0].id);
+  }
 
   async function save() {
     setPending(true);
@@ -240,7 +263,13 @@ function PlaceForm({ place, onCancel, onSaved }: { place: Place | null; onCancel
         </label>
         <div className="grid gap-1 text-sm font-semibold text-white">
           <span>{tr("থানা", "Police station (thana)")}</span>
-          <input className={darkField} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={stations ? tr("খুঁজুন: যেমন Mirpur", "Search: e.g. Mirpur") : tr("তালিকা আসছে…", "Loading…")} aria-label={tr("থানা খুঁজুন", "Search police station")} />
+          <input className={darkField} value={search} onChange={(event) => onSearch(event.target.value)} placeholder={stations ? tr("খুঁজুন: যেমন Mirpur", "Search: e.g. Mirpur") : tr("তালিকা আসছে…", "Loading…")} aria-label={tr("থানা খুঁজুন", "Search police station")} />
+          {stations && !stations.length ? (
+            <span className="text-xs font-normal leading-5 text-[#FBBF24]">{tr("Steadfast থেকে থানার তালিকা আসেনি। একটু পরে আবার খুলুন।", "Steadfast sent no police station list. Try again in a moment.")}</span>
+          ) : null}
+          {noMatch ? (
+            <span className="text-xs font-normal leading-5 text-[#FBBF24]">{tr("এই নামে থানা পাওয়া যায়নি। বানান একটু বদলে দেখুন, অথবা নিচের তালিকা থেকে বাছাই করুন।", "No police station by that name. Try another spelling or pick from the list below.")}</span>
+          ) : null}
           <select className={darkField} value={stationId || ""} onChange={(event) => setStationId(Number(event.target.value))} aria-label={tr("থানা বাছাই করুন", "Choose police station")}>
             <option value="">{tr("থানা বাছাই করুন", "Choose a police station")}</option>
             {matches.map((item) => (
