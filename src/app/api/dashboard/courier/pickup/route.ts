@@ -29,6 +29,7 @@ export async function POST(request: Request) {
         address: textField(body.address, 300),
         phone: textField(body.phone, 20),
         stationId: intField(body.stationId, 0, 0, 1_000_000),
+        addressId: intField(body.addressId, 0, 0, 2_000_000_000),
       });
     } else if (action === "request") {
       const note = textField(body.note, 200).trim() || null;

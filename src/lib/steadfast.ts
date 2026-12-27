@@ -144,13 +144,14 @@ export async function steadfastPoliceStations(keys: SteadfastKeys): Promise<Stea
   return list;
 }
 
-export type SteadfastPickupInput = { policeStationId: number; address: string; phone: string; quantity: number; note?: string | null };
+export type SteadfastPickupInput = { addressId: number; policeStationId: number; address: string; phone: string; quantity: number; note?: string | null };
 
 /** Asks Steadfast to send a rider to collect parcels. Returns Steadfast's pickup request id. */
 export async function steadfastPickupRequest(keys: SteadfastKeys, input: SteadfastPickupInput): Promise<string> {
   const data = await call(keys, "/create_pickup_request", {
     method: "POST",
     body: {
+      address_id: input.addressId,
       police_station_id: input.policeStationId,
       address: input.address.slice(0, 250),
       contact_number: input.phone,

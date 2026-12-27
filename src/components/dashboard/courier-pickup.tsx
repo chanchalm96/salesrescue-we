@@ -6,7 +6,7 @@ import { api } from "@/lib/api-client";
 import { Bike, Check, MapPin, PackageCheck, Pencil, Printer, Store } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-type Place = { address: string; phone: string; stationId: number; stationName: string; district: string };
+type Place = { address: string; phone: string; stationId: number; stationName: string; district: string; addressId: number | null };
 type Parcel = { id: string; name: string | null; phone: string | null; consignmentId: string; cod: number | null; labelPrinted: boolean };
 type Pickup = { id: string; ref: string | null; quantity: number; createdAt: string };
 type View = { provider: string | null; supported: boolean; place: Place | null; today: Parcel[]; pickupsToday: Pickup[] };
@@ -139,7 +139,11 @@ function RiderForm({ view, onEditPlace, onDone, onError }: { view: View; onEditP
             {place.address}
             <span className="block text-xs text-[#94A3B8]">
               {place.stationName}, {place.district} · {place.phone}
+              {place.addressId ? ` · ${tr("আইডি", "ID")} ${place.addressId}` : null}
             </span>
+            {!place.addressId ? (
+              <span className="mt-1 block text-xs font-semibold text-[#FBBF24]">{tr("Steadfast পিকআপ ঠিকানার আইডি বসানো নেই। \"বদলান\" চেপে বসিয়ে দিন।", "Steadfast pickup address ID is missing. Tap \"Change\" to add it.")}</span>
+            ) : null}
           </span>
         </p>
         <button type="button" className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#5EEAD4]" onClick={onEditPlace}>
@@ -200,6 +204,7 @@ function PlaceForm({ place, onCancel, onSaved }: { place: Place | null; onCancel
   const [address, setAddress] = useState(place?.address ?? "");
   const [phone, setPhone] = useState(place?.phone ?? "");
   const [stationId, setStationId] = useState(place?.stationId ?? 0);
+  const [addressId, setAddressId] = useState(place?.addressId ? String(place.addressId) : "");
   const [search, setSearch] = useState("");
   const [stations, setStations] = useState<Station[] | null>(null);
   const [pending, setPending] = useState(false);
@@ -234,7 +239,7 @@ function PlaceForm({ place, onCancel, onSaved }: { place: Place | null; onCancel
     setPending(true);
     setError("");
     try {
-      const next = await api<View>("/api/dashboard/courier/pickup", { method: "POST", body: JSON.stringify({ action: "place", address, phone, stationId }) });
+      const next = await api<View>("/api/dashboard/courier/pickup", { method: "POST", body: JSON.stringify({ action: "place", address, phone, stationId, addressId: Number(addressId) || 0 }) });
       onSaved(next);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "সেভ করা যায়নি।");
@@ -280,9 +285,19 @@ function PlaceForm({ place, onCancel, onSaved }: { place: Place | null; onCancel
           </select>
         </div>
       </div>
+      <label className="grid gap-1 text-sm font-semibold text-white">
+        {tr("Steadfast পিকআপ ঠিকানার আইডি", "Steadfast pickup address ID")}
+        <input className={`${darkField} font-numeric sm:max-w-xs`} inputMode="numeric" maxLength={10} value={addressId} onChange={(event) => setAddressId(event.target.value.replace(/[^\d]/g, ""))} placeholder={tr("যেমন: 12345", "e.g. 12345")} />
+        <span className="text-xs font-normal leading-5 text-[#94A3B8]">
+          {tr(
+            "Steadfast এখন রাইডার ডাকতে এই নম্বর চায়। Steadfast প্যানেলে লগইন করে পিকআপ ঠিকানার (Pickup Address) তালিকায় আপনার ঠিকানার আইডি নম্বরটা দেখুন। না পেলে Steadfast সাপোর্টে জিজ্ঞেস করুন।",
+            "Steadfast now needs this number to send a rider. Log in to the Steadfast panel and find your address's ID in the Pickup Address list. If you can't find it, ask Steadfast support.",
+          )}
+        </span>
+      </label>
       {error ? <p className="text-sm text-[#FCA5A5]">{message(error)}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={primaryBtn} style={{ background: STEADFAST }} disabled={pending || !stationId}>
+        <button type="submit" className={primaryBtn} style={{ background: STEADFAST }} disabled={pending || !stationId || !Number(addressId)}>
           {pending ? tr("সেভ হচ্ছে…", "Saving…") : tr("সেভ করুন", "Save")}
         </button>
         <button type="button" className={ghostBtn} onClick={onCancel}>

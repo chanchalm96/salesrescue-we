@@ -355,6 +355,7 @@ const errorEn: Record<string, string> = {
   "রাইডার যে নম্বরে কল দেবে, সেটা ঠিক নেই। ১১ সংখ্যার মোবাইল নম্বর দিন।": "The number for the rider isn't valid. Enter an 11-digit mobile number.",
   "থানা বাছাই করুন।": "Choose a police station.",
   "আগে পিকআপের ঠিকানা, থানা আর ফোন নম্বর সেভ করুন।": "Save the pickup address, police station and phone number first.",
+  "Steadfast এখন পিকআপ ঠিকানার আইডি চায়। \"বদলান\" চেপে Steadfast প্যানেলের পিকআপ ঠিকানার আইডি নম্বরটা বসিয়ে সেভ করুন।": "Steadfast now needs the pickup address ID. Tap \"Change\", enter the pickup address ID from your Steadfast panel and save.",
   "এইমাত্র রাইডার ডাকা হয়েছে। এক মিনিট পরে আবার চেষ্টা করুন।": "A rider was just called. Try again in a minute.",
   "আজ একবার রাইডার ডাকা হয়েছে। আবার ডাকলে আরেকজন রাইডার আসতে পারে।": "A rider was already called today. Calling again may bring a second rider.",
   "কয়টা পার্সেল, সংখ্যাটা দিন (১–৫০০)।": "Enter how many parcels (1–500).",

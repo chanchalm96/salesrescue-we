@@ -7,7 +7,8 @@ import { normalizeBdPhone } from "@/lib/phone";
 import { SteadfastError, steadfastPickupRequest, steadfastPoliceStations, type SteadfastStation } from "@/lib/steadfast";
 
 /** Where the Steadfast rider comes to collect parcels: saved once, used for every pickup. */
-export type PickupPlace = { address: string; phone: string; stationId: number; stationName: string; district: string };
+/** addressId: the pickup address ID from the Steadfast panel, which Steadfast now requires. */
+export type PickupPlace = { address: string; phone: string; stationId: number; stationName: string; district: string; addressId: number | null };
 export type PickupRecord = { id: string; ref: string | null; quantity: number; createdAt: string };
 export type TodayParcel = { id: string; name: string | null; phone: string | null; consignmentId: string; cod: number | null; labelPrinted: boolean };
 
@@ -31,7 +32,15 @@ function asPlace(raw: unknown): PickupPlace | null {
   const address = String(value.address ?? "").trim();
   const phone = String(value.phone ?? "").trim();
   if (!address || !phone || !Number.isInteger(stationId) || stationId <= 0) return null;
-  return { address, phone, stationId, stationName: String(value.stationName ?? ""), district: String(value.district ?? "") };
+  const addressId = Number(value.addressId);
+  return {
+    address,
+    phone,
+    stationId,
+    stationName: String(value.stationName ?? ""),
+    district: String(value.district ?? ""),
+    addressId: Number.isInteger(addressId) && addressId > 0 ? addressId : null,
+  };
 }
 
 export async function pickupView(storeId: string): Promise<PickupView> {
@@ -90,6 +99,9 @@ async function steadfastKeys(storeId: string) {
   return courier.keys;
 }
 
+export const STEADFAST_ADDRESS_ID_HELP =
+  "Steadfast এখন পিকআপ ঠিকানার আইডি চায়। \"বদলান\" চেপে Steadfast প্যানেলের পিকআপ ঠিকানার আইডি নম্বরটা বসিয়ে সেভ করুন।";
+
 function courierFailure(error: unknown): never {
   if (error instanceof SteadfastError) throw new HttpError(error.auth ? 400 : 502, error.message);
   throw error;
@@ -104,7 +116,7 @@ export async function pickupStations(storeId: string): Promise<SteadfastStation[
   }
 }
 
-export async function savePickupPlace(storeId: string, input: { address: string; phone: string; stationId: number }): Promise<PickupPlace> {
+export async function savePickupPlace(storeId: string, input: { address: string; phone: string; stationId: number; addressId: number }): Promise<PickupPlace> {
   const address = input.address.replace(/\s+/g, " ").trim();
   if (address.length < 8) throw new HttpError(400, "পিকআপের পুরো ঠিকানা দিন (বাসা/দোকান, রাস্তা, এলাকা)।");
   const phone = normalizeBdPhone(input.phone);
@@ -112,7 +124,15 @@ export async function savePickupPlace(storeId: string, input: { address: string;
   const stations = await pickupStations(storeId);
   const station = stations.find((item) => item.id === input.stationId);
   if (!station) throw new HttpError(400, "থানা বাছাই করুন।");
-  const place: PickupPlace = { address: address.slice(0, 250), phone: phone.phone, stationId: station.id, stationName: station.name, district: station.district };
+  if (!Number.isInteger(input.addressId) || input.addressId <= 0) throw new HttpError(400, STEADFAST_ADDRESS_ID_HELP);
+  const place: PickupPlace = {
+    address: address.slice(0, 250),
+    phone: phone.phone,
+    stationId: station.id,
+    stationName: station.name,
+    district: station.district,
+    addressId: input.addressId,
+  };
   await getSql().query(`UPDATE stores SET courier_pickup = $2::jsonb WHERE id = $1`, [storeId, JSON.stringify(place)]);
   return place;
 }
@@ -133,6 +153,7 @@ export async function requestPickup(storeId: string, input: { quantity: number; 
   )) as Record<string, unknown>[];
   const place = asPlace(rows[0]?.courier_pickup);
   if (!place) throw new HttpError(400, "আগে পিকআপের ঠিকানা, থানা আর ফোন নম্বর সেভ করুন।");
+  if (!place.addressId) throw new HttpError(400, STEADFAST_ADDRESS_ID_HELP);
   if (Number(rows[0]?.recent ?? 0) > 0) throw new HttpError(429, "এইমাত্র রাইডার ডাকা হয়েছে। এক মিনিট পরে আবার চেষ্টা করুন।");
   if (Number(rows[0]?.today ?? 0) > 0 && !input.again) {
     throw new HttpError(409, "আজ একবার রাইডার ডাকা হয়েছে। আবার ডাকলে আরেকজন রাইডার আসতে পারে।");
@@ -141,8 +162,9 @@ export async function requestPickup(storeId: string, input: { quantity: number; 
   if (!Number.isFinite(quantity) || quantity < 1 || quantity > 500) throw new HttpError(400, "কয়টা পার্সেল, সংখ্যাটা দিন (১–৫০০)।");
   let ref = "";
   try {
-    ref = await steadfastPickupRequest(keys, { policeStationId: place.stationId, address: place.address, phone: place.phone, quantity, note: input.note });
+    ref = await steadfastPickupRequest(keys, { addressId: place.addressId, policeStationId: place.stationId, address: place.address, phone: place.phone, quantity, note: input.note });
   } catch (error) {
+    if (error instanceof SteadfastError && /address id/i.test(error.message)) throw new HttpError(400, STEADFAST_ADDRESS_ID_HELP);
     courierFailure(error);
   }
   await sql.query(`INSERT INTO courier_pickups (store_id, provider, courier_ref, quantity, address, note) VALUES ($1, 'steadfast', $2, $3, $4, $5)`, [
