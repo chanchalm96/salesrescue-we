@@ -72,13 +72,17 @@ export function CourierPickupBar({ refreshKey }: { refreshKey: number }) {
           onSaved={(next) => {
             setView(next);
             setMode("rider");
+            setError("");
           }}
         />
       ) : null}
       {mode === "rider" && view.place ? (
         <RiderForm
           view={view}
-          onEditPlace={() => setMode("place")}
+          onEditPlace={() => {
+            setMode("place");
+            setError("");
+          }}
           onDone={(next) => {
             setView(next);
             setMode("");
