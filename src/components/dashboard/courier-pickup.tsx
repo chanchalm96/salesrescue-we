@@ -3,7 +3,7 @@
 import { useI18n } from "@/components/dashboard/prefs";
 import { darkField, panel } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
-import { Bike, Check, MapPin, PackageCheck, Pencil, Printer, Store } from "lucide-react";
+import { Bike, Check, ExternalLink, MapPin, PackageCheck, Pencil, Printer, Store } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 type Place = { address: string; phone: string; stationId: number; stationName: string; district: string; addressId: number | null };
@@ -20,7 +20,7 @@ const ghostBtn = "inline-flex min-h-11 items-center justify-center gap-1.5 round
 export function CourierPickupBar({ refreshKey }: { refreshKey: number }) {
   const { tr, count, message } = useI18n();
   const [view, setView] = useState<View | null>(null);
-  const [mode, setMode] = useState<"" | "rider" | "place" | "drop">("");
+  const [mode, setMode] = useState<"" | "rider" | "place" | "drop" | "link">("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -54,7 +54,7 @@ export function CourierPickupBar({ refreshKey }: { refreshKey: number }) {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={primaryBtn} style={{ background: STEADFAST }} onClick={() => setMode(mode === "rider" || mode === "place" ? "" : view.place ? "rider" : "place")}>
+          <button type="button" className={primaryBtn} style={{ background: STEADFAST }} onClick={() => setMode(mode === "rider" || mode === "place" || mode === "link" ? "" : view.place?.addressId ? "rider" : "link")}>
             <Bike className="h-4 w-4" aria-hidden="true" />
             {last ? tr("আবার রাইডার ডাকুন", "Call a rider again") : tr("রাইডার ডাকুন", "Call a rider")}
           </button>
@@ -65,10 +65,19 @@ export function CourierPickupBar({ refreshKey }: { refreshKey: number }) {
         </div>
       </div>
 
+      {mode === "link" ? (
+        <SteadfastLink
+          parcels={view.today.length}
+          onUseApi={() => {
+            setMode("place");
+            setError("");
+          }}
+        />
+      ) : null}
       {mode === "place" ? (
         <PlaceForm
           place={view.place}
-          onCancel={() => setMode(view.place ? "rider" : "")}
+          onCancel={() => setMode(view.place?.addressId ? "rider" : "link")}
           onSaved={(next) => {
             setView(next);
             setMode("rider");
@@ -201,6 +210,38 @@ function findStations(stations: Station[], query: string): Station[] {
   if (direct.length) return direct;
   const bq = bones(query);
   return bq.length >= 2 ? stations.filter((item) => bones(`${item.name} ${item.district}`).includes(bq)) : [];
+}
+
+/** Steadfast's own "request pickup" page; the merchant is logged in there and the address is already saved. */
+const STEADFAST_PICKUP_PAGE = "https://steadfast.com.bd/user/pickup-request";
+
+/**
+ * Steadfast's API needs the ID of a pickup address saved in the Steadfast panel, and offers no way to
+ * read it. So by default the rider is called on Steadfast's own page: one tap, nothing to fill in.
+ */
+function SteadfastLink({ parcels, onUseApi }: { parcels: number; onUseApi: () => void }) {
+  const { tr, count } = useI18n();
+  return (
+    <div className="mt-4 grid gap-3 border-t border-white/10 pt-4 text-sm">
+      <p className="leading-6 text-[#CBD5E1]">
+        {tr(
+          `Steadfast-এর পাতায় "Request pickup" চাপলেই রাইডার আসবে। আপনার ঠিকানা Steadfast-এ আগে থেকেই সেভ আছে, তাই এখানে কিছু বসাতে হবে না।${parcels ? ` আজকের পার্সেল: ${count(parcels)}টা।` : ""}`,
+          `Tap "Request pickup" on Steadfast's page and a rider comes. Your address is already saved with Steadfast, so there is nothing to fill in here.${parcels ? ` Today's parcels: ${parcels}.` : ""}`,
+        )}
+      </p>
+      <a href={STEADFAST_PICKUP_PAGE} target="_blank" rel="noopener noreferrer" className={`${primaryBtn} w-fit`} style={{ background: STEADFAST }}>
+        <Bike className="h-4 w-4" aria-hidden="true" />
+        {tr("Steadfast-এ রাইডার ডাকুন", "Call a rider on Steadfast")}
+        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+      </a>
+      <p className="text-xs leading-5 text-[#94A3B8]">
+        {tr("Steadfast-এ লগইন করা না থাকলে আগে লগইন পাতা আসবে। ", "If you are not logged in to Steadfast, its login page comes first. ")}
+        <button type="button" className="font-semibold text-[#5EEAD4] underline-offset-2 hover:underline" onClick={onUseApi}>
+          {tr("Steadfast পিকআপ ঠিকানার আইডি জানা থাকলে এখান থেকেই ডাকুন", "Know your Steadfast pickup address ID? Call from here instead")}
+        </button>
+      </p>
+    </div>
+  );
 }
 
 function PlaceForm({ place, onCancel, onSaved }: { place: Place | null; onCancel: () => void; onSaved: (view: View) => void }) {
