@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { audit } from "@/lib/audit";
 import { requireStore } from "@/lib/auth";
-import { pickupStations, pickupView, requestPickup, savePickupPlace } from "@/lib/courier-pickup";
+import { notePickupOutside, pickupStations, pickupView, requestPickup, savePickupPlace } from "@/lib/courier-pickup";
 import { HttpError, intField, json, readJson, textField, toErrorResponse } from "@/lib/http";
 
 /** Today's booked parcels, the saved pickup place and today's rider requests; ?stations=1 lists thanas. */
@@ -42,6 +42,8 @@ export async function POST(request: Request) {
         targetId: store.id,
         details: { quantity: body.quantity },
       }).catch(() => undefined);
+    } else if (action === "outside") {
+      await notePickupOutside(store.id, intField(body.quantity, 1, 1, 500));
     } else {
       throw new HttpError(400, "অনুরোধটি বোঝা যায়নি।");
     }

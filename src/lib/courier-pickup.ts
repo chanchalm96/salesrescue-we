@@ -10,7 +10,7 @@ import { SteadfastError, steadfastPickupRequest, steadfastPoliceStations, type S
 /** addressId: the pickup address ID from the Steadfast panel, which Steadfast now requires. */
 export type PickupPlace = { address: string; phone: string; stationId: number; stationName: string; district: string; addressId: number | null };
 export type PickupRecord = { id: string; ref: string | null; quantity: number; createdAt: string };
-export type TodayParcel = { id: string; name: string | null; phone: string | null; consignmentId: string; cod: number | null; labelPrinted: boolean };
+export type TodayParcel = { id: string; name: string | null; phone: string | null; consignmentId: string; cod: number | null; labelPrinted: boolean; bookedAt: string };
 
 export type PickupView = {
   ok: true;
@@ -51,7 +51,7 @@ export async function pickupView(storeId: string): Promise<PickupView> {
     sql.query(`SELECT courier_pickup FROM stores WHERE id = $1`, [storeId]) as Promise<Record<string, unknown>[]>,
     provider
       ? (sql.query(
-          `SELECT id, customer_name, COALESCE(phone_normalized, phone_raw) AS phone, courier_consignment_id, courier_cod, label_printed_at
+          `SELECT id, customer_name, COALESCE(phone_normalized, phone_raw) AS phone, courier_consignment_id, courier_cod, label_printed_at, courier_booked_at
            FROM leads
            WHERE store_id = $1 AND courier_provider = $2 AND courier_consignment_id IS NOT NULL
              AND (courier_booked_at AT TIME ZONE 'Asia/Dhaka')::date = ${TODAY_SQL}
@@ -81,6 +81,7 @@ export async function pickupView(storeId: string): Promise<PickupView> {
       consignmentId: String(row.courier_consignment_id),
       cod: row.courier_cod === null || row.courier_cod === undefined ? null : Number(row.courier_cod),
       labelPrinted: Boolean(row.label_printed_at),
+      bookedAt: new Date(String(row.courier_booked_at)).toISOString(),
     })),
     pickupsToday: pickupRows.map((row) => ({
       id: String(row.id),
@@ -137,6 +138,20 @@ export async function savePickupPlace(storeId: string, input: { address: string;
   };
   await getSql().query(`UPDATE stores SET courier_pickup = $2::jsonb WHERE id = $1`, [storeId, JSON.stringify(place)]);
   return place;
+}
+
+/**
+ * The shop called the rider on Steadfast's own page: note it, so the bar knows today's parcels are
+ * taken care of and steps aside until new ones are booked.
+ */
+export async function notePickupOutside(storeId: string, quantity: number): Promise<void> {
+  await getSql().query(
+    `INSERT INTO courier_pickups (store_id, provider, courier_ref, quantity, address, note)
+     SELECT $1, 'steadfast', NULL, $2, COALESCE(courier_pickup->>'address', ''), 'Steadfast-এর পাতা থেকে'
+       FROM stores
+      WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM courier_pickups WHERE store_id = $1 AND created_at > now() - interval '1 minute')`,
+    [storeId, Math.min(Math.max(Math.round(quantity) || 1, 1), 500)],
+  );
 }
 
 /**

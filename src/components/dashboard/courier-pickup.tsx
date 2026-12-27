@@ -3,11 +3,11 @@
 import { useI18n } from "@/components/dashboard/prefs";
 import { darkField, panel } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
-import { Bike, Check, ExternalLink, MapPin, PackageCheck, Pencil, Printer, Store } from "lucide-react";
+import { Bike, Check, ExternalLink, MapPin, PackageCheck, Pencil, Printer, Store, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 type Place = { address: string; phone: string; stationId: number; stationName: string; district: string; addressId: number | null };
-type Parcel = { id: string; name: string | null; phone: string | null; consignmentId: string; cod: number | null; labelPrinted: boolean };
+type Parcel = { id: string; name: string | null; phone: string | null; consignmentId: string; cod: number | null; labelPrinted: boolean; bookedAt: string };
 type Pickup = { id: string; ref: string | null; quantity: number; createdAt: string };
 type View = { provider: string | null; supported: boolean; place: Place | null; today: Parcel[]; pickupsToday: Pickup[] };
 type Station = { id: number; name: string; district: string };
@@ -16,12 +16,27 @@ const STEADFAST = "#0F9D8A";
 const primaryBtn = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white disabled:opacity-60";
 const ghostBtn = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/15 px-4 text-sm font-semibold text-white hover:bg-white/5 disabled:opacity-60";
 
+const HIDE_KEY = "sr-pickup-hidden";
+const dhakaDate = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+
+/** When the shop closed the bar today (it stays closed until new parcels are booked). */
+function readHidden(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const at = window.localStorage.getItem(HIDE_KEY);
+    return at && dhakaDate(new Date(at)) === dhakaDate(new Date()) ? at : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Under the leads bulk bar: call a Steadfast rider for today's parcels, or drop them at a point. */
 export function CourierPickupBar({ refreshKey }: { refreshKey: number }) {
   const { tr, count, message } = useI18n();
   const [view, setView] = useState<View | null>(null);
   const [mode, setMode] = useState<"" | "rider" | "place" | "drop" | "link">("");
   const [error, setError] = useState("");
+  const [hiddenAt, setHiddenAt] = useState<string | null>(readHidden);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -33,6 +48,31 @@ export function CourierPickupBar({ refreshKey }: { refreshKey: number }) {
 
   if (!view?.supported || (!view.today.length && !view.pickupsToday.length && !mode)) return null;
   const last = view.pickupsToday[0];
+  // Once the rider is called (or the bar is closed), it steps aside until new parcels are booked.
+  const since = [last?.createdAt, hiddenAt].filter(Boolean).sort().pop() ?? null;
+  const fresh = since ? view.today.filter((p) => p.bookedAt > since) : view.today;
+  if (!mode && since && !fresh.length) return null;
+
+  function close() {
+    const at = new Date().toISOString();
+    try {
+      window.localStorage.setItem(HIDE_KEY, at);
+    } catch {
+      // Private mode: it just stays closed until the page reloads.
+    }
+    setHiddenAt(at);
+    setMode("");
+    setError("");
+  }
+
+  async function calledOnSteadfast() {
+    try {
+      setView(await api<View>("/api/dashboard/courier/pickup", { method: "POST", body: JSON.stringify({ action: "outside", quantity: Math.max(fresh.length, 1) }) }));
+      setMode("");
+    } catch {
+      close();
+    }
+  }
   const time = (iso: string) =>
     new Date(iso).toLocaleTimeString(tr("bn-BD", "en-GB"), { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Dhaka" });
 
@@ -42,7 +82,9 @@ export function CourierPickupBar({ refreshKey }: { refreshKey: number }) {
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-semibold text-white">
             <PackageCheck className="h-4 w-4 shrink-0 text-[#5EEAD4]" aria-hidden="true" />
-            {tr(`আজ Steadfast-এ ${count(view.today.length)}টা পার্সেল বুক হয়েছে`, `${view.today.length} ${view.today.length === 1 ? "parcel" : "parcels"} booked with Steadfast today`)}
+            {since
+              ? tr(`আরও ${count(fresh.length)}টা নতুন পার্সেল বুক হয়েছে`, `${fresh.length} more ${fresh.length === 1 ? "parcel" : "parcels"} booked`)
+              : tr(`আজ Steadfast-এ ${count(view.today.length)}টা পার্সেল বুক হয়েছে`, `${view.today.length} ${view.today.length === 1 ? "parcel" : "parcels"} booked with Steadfast today`)}
           </p>
           {last ? (
             <p className="mt-1 flex items-center gap-1.5 text-xs text-[#34D399]">
@@ -62,12 +104,22 @@ export function CourierPickupBar({ refreshKey }: { refreshKey: number }) {
             <Store className="h-4 w-4" aria-hidden="true" />
             {tr("নিজে পয়েন্টে দেব", "I'll drop them off")}
           </button>
+          <button
+            type="button"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#94A3B8] hover:bg-white/5 hover:text-white"
+            onClick={close}
+            aria-label={tr("আজকের জন্য বন্ধ করুন", "Close for today")}
+            title={tr("বন্ধ করুন, নতুন পার্সেল বুক হলে আবার আসবে", "Close; it comes back when new parcels are booked")}
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       </div>
 
       {mode === "link" ? (
         <SteadfastLink
-          parcels={view.today.length}
+          parcels={fresh.length}
+          onOpened={() => void calledOnSteadfast()}
           onUseApi={() => {
             setMode("place");
             setError("");
@@ -219,7 +271,7 @@ const STEADFAST_PICKUP_PAGE = "https://steadfast.com.bd/user/pickup-request";
  * Steadfast's API needs the ID of a pickup address saved in the Steadfast panel, and offers no way to
  * read it. So by default the rider is called on Steadfast's own page: one tap, nothing to fill in.
  */
-function SteadfastLink({ parcels, onUseApi }: { parcels: number; onUseApi: () => void }) {
+function SteadfastLink({ parcels, onOpened, onUseApi }: { parcels: number; onOpened: () => void; onUseApi: () => void }) {
   const { tr, count } = useI18n();
   return (
     <div className="mt-4 grid gap-3 border-t border-white/10 pt-4 text-sm">
@@ -229,7 +281,7 @@ function SteadfastLink({ parcels, onUseApi }: { parcels: number; onUseApi: () =>
           `Tap "Request pickup" on Steadfast's page and a rider comes. Your address is already saved with Steadfast, so there is nothing to fill in here.${parcels ? ` Today's parcels: ${parcels}.` : ""}`,
         )}
       </p>
-      <a href={STEADFAST_PICKUP_PAGE} target="_blank" rel="noopener noreferrer" className={`${primaryBtn} w-fit`} style={{ background: STEADFAST }}>
+      <a href={STEADFAST_PICKUP_PAGE} target="_blank" rel="noopener noreferrer" className={`${primaryBtn} w-fit`} style={{ background: STEADFAST }} onClick={onOpened}>
         <Bike className="h-4 w-4" aria-hidden="true" />
         {tr("Steadfast-এ রাইডার ডাকুন", "Call a rider on Steadfast")}
         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
