@@ -19,7 +19,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 
 type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked" | "closed" | "delivery_issue";
 
-const ISSUE_STATUSES = new Set(["hold", "cancelled_approval_pending", "unknown_approval_pending", "unknown"]);
+const ISSUE_STATUSES = new Set(["hold", "cancelled_approval_pending", "unknown_approval_pending", "unknown", "exceptional"]);
 
 const accent: Record<string, string> = {
   incomplete: "border-l-[#D97706]",

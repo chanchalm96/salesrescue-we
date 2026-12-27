@@ -16,6 +16,7 @@ function stageOf(status: string | null): { stage: Stage; issue: "none" | "hold" 
     case "partial_delivered_approval_pending":
       return { stage: 2, issue: "none" };
     case "hold":
+    case "exceptional":
     case "unknown":
     case "unknown_approval_pending":
       return { stage: 1, issue: "hold" };

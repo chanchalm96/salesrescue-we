@@ -888,3 +888,8 @@ ALTER TABLE blacklist ADD COLUMN IF NOT EXISTS ip_hash TEXT;
 CREATE INDEX IF NOT EXISTS blacklist_store_ip_idx ON blacklist (store_id, ip_hash) WHERE ip_hash IS NOT NULL;
 -- How far back an earlier order from the same number counts as a repeat order (minutes).
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS duplicate_window_minutes INT NOT NULL DEFAULT 30;
+
+-- Steadfast return progress for a parcel that did not fully arrive (from /status_with_return_status_by_cid):
+-- e.g. cancelled_return_rider_assigned, cancelled_return_received. Checked at most every few hours.
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_return_status TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_return_at TIMESTAMPTZ;

@@ -19,7 +19,7 @@ import type { DailyActivityPoint, Funnel30d, PeakHours } from "@/lib/view-types"
 
 /** "closed": the owner set it aside (a test, a customer who said no). Hidden from "All", gets no SMS. */
 /** Courier statuses where the rider couldn't deliver yet (kept in step with parcel-notify). */
-export const DELIVERY_ISSUE_IN = "('hold', 'cancelled_approval_pending', 'unknown_approval_pending', 'unknown')";
+export const DELIVERY_ISSUE_IN = "('hold', 'cancelled_approval_pending', 'unknown_approval_pending', 'unknown', 'exceptional')";
 
 export const LEAD_STATUSES = ["incomplete", "recovered", "ordered", "blocked", "closed"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
@@ -79,6 +79,8 @@ export type LeadRecord = {
   courierTrackingCode: string | null;
   trackToken: string | null;
   courierStatus: string | null;
+  /** Steadfast only, for a parcel that didn't fully arrive: how far back it has got (e.g. cancelled_return_received). */
+  courierReturnStatus: string | null;
   courierCod: number | null;
   /** The courier's charge for this parcel, when known (from the courier or typed by the shop). */
   courierCharge: number | null;
@@ -167,6 +169,7 @@ export function mapLead(row: Record<string, unknown>): LeadRecord {
     courierTrackingCode: asText(row.courier_tracking_code),
     trackToken: asText(row.track_token),
     courierStatus: asText(row.courier_status),
+    courierReturnStatus: asText(row.courier_return_status),
     courierCod: row.courier_cod === null || row.courier_cod === undefined ? null : asNumber(row.courier_cod, 0),
     courierCharge: row.courier_charge === null || row.courier_charge === undefined ? null : asNumber(row.courier_charge, 0),
     supplierCost: row.supplier_cost === null || row.supplier_cost === undefined ? null : asNumber(row.supplier_cost, 0),
@@ -198,7 +201,7 @@ const LEAD_RETURNING = `
   cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id, external_status,
   call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at, assigned_member_id,
   cart_items, shipping_cost, wc_order_state, wc_order_number, wc_order_error,
-  courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_cod, courier_error, track_token, otp_verified, from_vpn, (ip_hash IS NOT NULL) AS has_ip, buyer_reply, buyer_reply_note, buyer_reply_at,
+  courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_return_status, courier_cod, courier_error, track_token, otp_verified, from_vpn, (ip_hash IS NOT NULL) AS has_ip, buyer_reply, buyer_reply_note, buyer_reply_at,
   courier_charge, supplier_cost
 `;
 
@@ -929,7 +932,7 @@ export async function parcelNewsSince(storeId: string, since: string, limit = 30
             COUNT(*) FILTER (WHERE courier_status NOT IN ('delivered', 'partial_delivered')) OVER () AS alerts
        FROM leads
       WHERE store_id = $1 AND courier_consignment_id IS NOT NULL AND courier_status_at > $2
-        AND courier_status IN ('delivered', 'partial_delivered', 'cancelled', 'hold', 'cancelled_approval_pending', 'unknown_approval_pending', 'unknown')
+        AND courier_status IN ('delivered', 'partial_delivered', 'cancelled', 'hold', 'cancelled_approval_pending', 'unknown_approval_pending', 'unknown', 'exceptional')
       ORDER BY courier_status_at DESC
       LIMIT $3`,
     [storeId, sinceDate.toISOString(), Math.min(Math.max(Math.round(limit) || 30, 1), 30)],

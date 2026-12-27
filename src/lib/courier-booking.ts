@@ -35,6 +35,7 @@ import {
   SteadfastError,
   steadfastBalance,
   steadfastCreateOrder,
+  steadfastReturnStatus,
   steadfastStatus,
   type SteadfastKeys,
 } from "@/lib/steadfast";
@@ -614,6 +615,7 @@ const STATUS_PUSH: Record<string, string> = {
   partial_delivered: "আংশিক ডেলিভারি হয়েছে",
   cancelled: "পার্সেল ফেরত/বাতিল হয়েছে",
   hold: "পার্সেল হোল্ডে আছে",
+  exceptional: "পার্সেল হারিয়েছে বা নষ্ট হয়েছে, কুরিয়ারের সাপোর্টে কথা বলুন",
 };
 
 /** Saves a new courier status for a parcel; tells the shop's devices when it reaches an end. */
@@ -714,6 +716,42 @@ export async function refreshCourierStatuses(storeId: string): Promise<number> {
     try {
       const status = await parcelStatus(courier, cid);
       if (status && (await applyCourierStatus(storeId, cid, status))) changed += 1;
+    } catch (error) {
+      if (isCourierError(error) && error.auth) return changed;
+    }
+  }
+  if (courier.provider === "steadfast" && courier.keys) changed += await refreshSteadfastReturns(storeId, courier.keys);
+  return changed;
+}
+
+/**
+ * Steadfast says how far a returned (or partly delivered) parcel has got on its way back: being
+ * readied, with a rider, or back with the shop. Each such parcel is asked about every 6 hours until
+ * it is back, for 45 days.
+ */
+async function refreshSteadfastReturns(storeId: string, keys: SteadfastKeys): Promise<number> {
+  const rows = (await getSql().query(
+    `SELECT courier_consignment_id, courier_return_status FROM leads
+     WHERE store_id = $1 AND courier_provider = 'steadfast' AND courier_consignment_id IS NOT NULL
+       AND courier_status IN ('cancelled', 'partial_delivered')
+       AND COALESCE(courier_return_status, '') NOT LIKE '%\\_return\\_received'
+       AND courier_booked_at >= now() - interval '45 days'
+       AND (courier_return_at IS NULL OR courier_return_at < now() - interval '6 hours')
+     ORDER BY courier_return_at ASC NULLS FIRST
+     LIMIT 10`,
+    [storeId],
+  )) as Record<string, unknown>[];
+  let changed = 0;
+  for (const row of rows) {
+    const cid = String(row.courier_consignment_id);
+    try {
+      const status = await steadfastReturnStatus(keys, cid);
+      const progress = status && status.includes("_return_") ? status : null;
+      await getSql().query(
+        `UPDATE leads SET courier_return_status = COALESCE($3, courier_return_status), courier_return_at = now() WHERE store_id = $1 AND courier_consignment_id = $2`,
+        [storeId, cid, progress],
+      );
+      if (progress && progress !== row.courier_return_status) changed += 1;
     } catch (error) {
       if (isCourierError(error) && error.auth) break;
     }

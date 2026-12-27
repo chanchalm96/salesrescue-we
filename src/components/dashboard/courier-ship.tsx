@@ -29,9 +29,33 @@ const AMBER = "bg-[#F59E0B]/15 text-[#FBBF24]";
 const TEAL = "bg-[#0F9D8A]/20 text-[#5EEAD4]";
 
 /** The chip on a lead for its parcel's courier status. */
-export function courierStatusBadge(status: string | null | undefined, tr: Tr, provider?: string | null): { label: string; className: string } {
+export function courierStatusBadge(
+  status: string | null | undefined,
+  tr: Tr,
+  provider?: string | null,
+  returnStatus?: string | null,
+): { label: string; className: string } {
   const c = courierLabel(provider);
   const label = (bn: string, en: string) => tr(bn.replace(/^Steadfast/, c), en.replace(/Steadfast/, c));
+  // Steadfast tells how far a returned parcel has got; the end matters most: is it back with the shop?
+  if (status === "cancelled" || status === "partial_delivered") {
+    const partly = status === "partial_delivered";
+    if (returnStatus?.endsWith("_return_received")) {
+      return {
+        label: partly ? label("Steadfast: আংশিক ডেলিভারি, বাকিটা ফেরত পেয়েছেন", "Steadfast: partly delivered, rest is back") : label("Steadfast: পার্সেল ফেরত পৌঁছেছে", "Steadfast: parcel is back"),
+        className: partly ? AMBER : RED,
+      };
+    }
+    if (partly && returnStatus?.includes("_return_")) {
+      return { label: label("Steadfast: আংশিক ডেলিভারি, বাকিটা ফেরত আসছে", "Steadfast: partly delivered, rest coming back"), className: AMBER };
+    }
+    if (returnStatus?.endsWith("_return_rider_assigned")) {
+      return { label: label("Steadfast: রাইডার ফেরত আনছে", "Steadfast: rider bringing it back"), className: RED };
+    }
+    if (returnStatus?.endsWith("_return_proccessing") || returnStatus?.endsWith("_return_processing")) {
+      return { label: label("Steadfast: ফেরতের জন্য তৈরি হচ্ছে", "Steadfast: being readied for return"), className: RED };
+    }
+  }
   switch (status ?? "") {
     case "booking":
       return { label: tr("কুরিয়ারে যাচ্ছে…", "Booking…"), className: TEAL };
@@ -56,6 +80,8 @@ export function courierStatusBadge(status: string | null | undefined, tr: Tr, pr
       return { label: label("Steadfast: ফেরত আসছে, কল করুন", "Steadfast: returning, call"), className: RED };
     case "cancelled":
       return { label: label("Steadfast: ফেরত/বাতিল", "Steadfast: returned"), className: RED };
+    case "exceptional":
+      return { label: label("Steadfast: হারিয়েছে বা নষ্ট, সাপোর্টে কথা বলুন", "Steadfast: lost or damaged, contact support"), className: RED };
     default:
       return { label: label("Steadfast-এ পাঠানো", "Sent to Steadfast"), className: TEAL };
   }
@@ -599,7 +625,7 @@ export function CourierChip({ lead }: { lead: LeadView }) {
 function CourierChipInner({ lead }: { lead: LeadView }) {
   const { tr } = useI18n();
   if (lead.courierConsignmentId || lead.courierStatus === "booking" || lead.courierStatus === "sent_elsewhere") {
-    const badge = courierStatusBadge(lead.courierStatus, tr, lead.courierProvider);
+    const badge = courierStatusBadge(lead.courierStatus, tr, lead.courierProvider, lead.courierReturnStatus);
     const inner = (
       <>
         <Truck className="h-3.5 w-3.5" aria-hidden="true" />

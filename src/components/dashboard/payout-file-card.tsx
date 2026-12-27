@@ -3,10 +3,11 @@
 import { useI18n } from "@/components/dashboard/prefs";
 import { panel, quietBtn } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
-import { FileSpreadsheet } from "lucide-react";
-import { useRef, useState } from "react";
+import { FileSpreadsheet, Wallet } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 type Match = { leadId: string; code: string; customer: string | null; status: string | null; expected: number; collected: number | null; charge: number | null; net: number | null; diff: number | null; settled: boolean };
+type Payout = { id: string; amount: number; method: string; status: string; createdAt: string | null; paidAt: string | null; matched: boolean };
 type Check = { rows: number; matched: Match[]; unknown: string[]; columns: { collected: string | null; charge: string | null }; fileNet: number; expected: number; shortCount: number };
 
 function toBase64(file: File): Promise<string> {
@@ -28,12 +29,48 @@ export function PayoutFileCard({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  /** Steadfast only: its payouts, read straight from the API, so no file is needed. */
+  const [payouts, setPayouts] = useState<Payout[] | null>(null);
+  const [payoutId, setPayoutId] = useState("");
+  const [payoutError, setPayoutError] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    api<{ connected: boolean; payouts: Payout[] }>("/api/dashboard/money/steadfast-payouts")
+      .then((res) => {
+        if (alive) setPayouts(res.connected ? res.payouts : null);
+      })
+      .catch((e) => {
+        if (alive) setPayoutError(e instanceof Error ? e.message : "");
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function checkPayout(id: string) {
+    setError("");
+    setDone("");
+    setCheck(null);
+    setFile("");
+    setPayoutId(id);
+    setBusy(true);
+    try {
+      const res = await api<{ check: Check }>("/api/dashboard/money/steadfast-payouts", { method: "POST", body: JSON.stringify({ payoutId: id }) });
+      setCheck(res.check);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : tr("পেমেন্টটা মেলানো যায়নি।", "Couldn't check the payout."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function pick(f: File | undefined) {
     if (!f) return;
     setError("");
     setDone("");
     setCheck(null);
+    setPayoutId("");
     setBusy(true);
     try {
       const b64 = await toBase64(f);
@@ -53,10 +90,16 @@ export function PayoutFileCard({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError("");
     try {
-      const res = await api<{ settled: { parcels: number; received: number } }>("/api/dashboard/money/payout-file", {
-        method: "POST",
-        body: JSON.stringify({ file, confirm: true, note: name.slice(0, 100) }),
-      });
+      const res = payoutId
+        ? await api<{ settled: { parcels: number; received: number } }>("/api/dashboard/money/steadfast-payouts", {
+            method: "POST",
+            body: JSON.stringify({ payoutId, confirm: true }),
+          })
+        : await api<{ settled: { parcels: number; received: number } }>("/api/dashboard/money/payout-file", {
+            method: "POST",
+            body: JSON.stringify({ file, confirm: true, note: name.slice(0, 100) }),
+          });
+      if (payoutId) setPayouts((list) => list?.map((p) => (p.id === payoutId ? { ...p, matched: true } : p)) ?? list);
       setDone(tr(`${count(res.settled.parcels)}টা পার্সেলের ${taka(res.settled.received)} পেয়েছি হিসেবে চিহ্ন দেওয়া হলো।`, `Marked ${res.settled.parcels} parcels (${taka(res.settled.received)}) as paid.`));
       setCheck(null);
       onDone();
@@ -77,7 +120,7 @@ export function PayoutFileCard({ onDone }: { onDone: () => void }) {
           <FileSpreadsheet className="h-5 w-5" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <h2 className="font-semibold text-white">{tr("কুরিয়ারের পেমেন্ট ফাইল মেলান", "Check the courier's payment file")}</h2>
+          <h2 className="font-semibold text-white">{tr("কুরিয়ারের পেমেন্ট মেলান", "Check the courier's payouts")}</h2>
           <p className="mt-1 text-xs leading-5 text-[#94A3B8]">
             {tr(
               "কুরিয়ার প্যানেল থেকে পেমেন্টের (ইনভয়েস) ফাইলটা নামিয়ে এখানে দিন, CSV বা Excel। প্রতিটা পার্সেলের টাকা আপনার হিসাবের সাথে মিলিয়ে দেখাবে কোনটায় কম এসেছে, তারপর এক চাপে সবগুলো \"টাকা পেয়েছি\" হবে।",
@@ -86,6 +129,38 @@ export function PayoutFileCard({ onDone }: { onDone: () => void }) {
           </p>
         </div>
       </div>
+      {payouts ? (
+        <div className="mt-4 rounded-xl border border-white/10 p-3">
+          <p className="flex items-center gap-2 text-sm font-semibold text-white">
+            <Wallet className="h-4 w-4 text-[#34D399]" aria-hidden="true" />
+            {tr("Steadfast-এর পেমেন্ট, ফাইল ছাড়াই", "Steadfast payouts, no file needed")}
+          </p>
+          {payouts.length ? (
+            <div className="mt-2 grid gap-1.5">
+              {payouts.slice(0, 5).map((p) => (
+                <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#E2E8F0]">
+                  <span className="font-numeric">
+                    {p.id} · {taka(p.amount)}
+                    {p.paidAt || p.createdAt ? ` · ${String(p.paidAt || p.createdAt).slice(0, 10)}` : ""}
+                    {p.method ? ` · ${p.method}` : ""}
+                  </span>
+                  {p.matched ? (
+                    <span className="text-[#34D399]">{tr("মেলানো হয়েছে", "Matched")}</span>
+                  ) : (
+                    <button type="button" className={quietBtn} disabled={busy} onClick={() => void checkPayout(p.id)}>
+                      {busy && payoutId === p.id && !check ? tr("মেলানো হচ্ছে…", "Checking…") : tr("মিলিয়ে দেখুন", "Check")}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-[#94A3B8]">{tr("Steadfast এখনো কোনো পেমেন্ট দেয়নি।", "Steadfast hasn't made a payout yet.")}</p>
+          )}
+        </div>
+      ) : payoutError ? (
+        <p className="mt-3 text-xs text-[#FBBF24]">{payoutError}</p>
+      ) : null}
       <input ref={input} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
       <button type="button" className={`${quietBtn} mt-3`} disabled={busy} onClick={() => input.current?.click()}>
         {busy && !check ? tr("মেলানো হচ্ছে…", "Checking…") : tr("ফাইল বাছুন", "Choose file")}
@@ -100,7 +175,7 @@ export function PayoutFileCard({ onDone }: { onDone: () => void }) {
               <p className="mt-1 font-semibold text-white">{tr(`${count(check.matched.length)}টা পার্সেল`, `${check.matched.length} parcels`)}</p>
             </div>
             <div className="rounded-xl border border-white/10 px-2 py-3">
-              <p className="text-xs text-[#94A3B8]">{tr("ফাইলে পাওনা", "File says")}</p>
+              <p className="text-xs text-[#94A3B8]">{payoutId ? tr("Steadfast বলছে", "Steadfast says") : tr("ফাইলে পাওনা", "File says")}</p>
               <p className="mt-1 font-semibold text-white">{taka(check.fileNet)}</p>
             </div>
             <div className="rounded-xl border border-white/10 px-2 py-3">

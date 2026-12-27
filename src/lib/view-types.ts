@@ -94,6 +94,7 @@ export type LeadView = {
   courierTrackingCode?: string | null;
   trackToken?: string | null;
   courierStatus?: string | null;
+  courierReturnStatus?: string | null;
   courierCod?: number | null;
   courierCharge?: number | null;
   supplierCost?: number | null;

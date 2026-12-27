@@ -71,8 +71,9 @@ export async function checkPayoutFile(storeId: string, table: string[][]): Promi
   }
   const header = table[headerAt].map((h) => h.toLowerCase());
   const colCollected = pickColumn(header, [/collect/, /cod/, /cash/, /আদায়|কালেক্ট/, /amount/, /টাকা/], [/charge|fee|return|chg|invoice amount/]);
-  const colCharge = pickColumn(header, [/delivery\s*(charge|fee)/, /charge/, /fee/, /চার্জ/], [/cod\s*charge/]);
-  const colCodFee = pickColumn(header, [/cod\s*(charge|fee)/]);
+  // Headers come as "Delivery Charge" in files and "delivery_charge" from the courier's API.
+  const colCharge = pickColumn(header, [/delivery[\s_]*(charge|fee)/, /charge/, /fee/, /চার্জ/], [/cod[\s_]*(charge|fee)/]);
+  const colCodFee = pickColumn(header, [/cod[\s_]*(charge|fee)/]);
 
   const matched: PayoutMatch[] = [];
   const seen = new Set<string>();
