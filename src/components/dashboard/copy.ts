@@ -354,6 +354,7 @@ const errorEn: Record<string, string> = {
   "পিকআপের পুরো ঠিকানা দিন (বাসা/দোকান, রাস্তা, এলাকা)।": "Enter the full pickup address (house/shop, road, area).",
   "রাইডার যে নম্বরে কল দেবে, সেটা ঠিক নেই। ১১ সংখ্যার মোবাইল নম্বর দিন।": "The number for the rider isn't valid. Enter an 11-digit mobile number.",
   "থানা বাছাই করুন।": "Choose a police station.",
+  "এই ঠিকানায় আগের রাইডার রিকোয়েস্ট এখনো চালু আছে, রাইডার আসবে। নতুন করে ডাকার দরকার নেই।": "A rider request for this address is still open, so a rider is on the way. No need to call again.",
   "আগে পিকআপের ঠিকানা, থানা আর ফোন নম্বর সেভ করুন।": "Save the pickup address, police station and phone number first.",
   "Steadfast এখন পিকআপ ঠিকানার আইডি চায়। \"বদলান\" চেপে Steadfast প্যানেলের পিকআপ ঠিকানার আইডি নম্বরটা বসিয়ে সেভ করুন।": "Steadfast now needs the pickup address ID. Tap \"Change\", enter the pickup address ID from your Steadfast panel and save.",
   "এইমাত্র রাইডার ডাকা হয়েছে। এক মিনিট পরে আবার চেষ্টা করুন।": "A rider was just called. Try again in a minute.",

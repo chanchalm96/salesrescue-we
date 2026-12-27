@@ -99,6 +99,8 @@ async function steadfastKeys(storeId: string) {
   return courier.keys;
 }
 
+export const PICKUP_EXISTS_MESSAGE = "এই ঠিকানায় আগের রাইডার রিকোয়েস্ট এখনো চালু আছে, রাইডার আসবে। নতুন করে ডাকার দরকার নেই।";
+
 export const STEADFAST_ADDRESS_ID_HELP =
   "Steadfast এখন পিকআপ ঠিকানার আইডি চায়। \"বদলান\" চেপে Steadfast প্যানেলের পিকআপ ঠিকানার আইডি নম্বরটা বসিয়ে সেভ করুন।";
 
@@ -165,6 +167,10 @@ export async function requestPickup(storeId: string, input: { quantity: number; 
     ref = await steadfastPickupRequest(keys, { addressId: place.addressId, policeStationId: place.stationId, address: place.address, phone: place.phone, quantity, note: input.note });
   } catch (error) {
     if (error instanceof SteadfastError && /address id/i.test(error.message)) throw new HttpError(400, STEADFAST_ADDRESS_ID_HELP);
+    // Steadfast already has an open request for this address: the rider is coming, no second one.
+    if (error instanceof SteadfastError && (error.code === "PICKUP_REQUEST_EXISTS" || error.httpStatus === 409)) {
+      throw new HttpError(409, PICKUP_EXISTS_MESSAGE);
+    }
     courierFailure(error);
   }
   await sql.query(`INSERT INTO courier_pickups (store_id, provider, courier_ref, quantity, address, note) VALUES ($1, 'steadfast', $2, $3, $4, $5)`, [

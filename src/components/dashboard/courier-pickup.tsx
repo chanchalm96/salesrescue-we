@@ -290,8 +290,8 @@ function PlaceForm({ place, onCancel, onSaved }: { place: Place | null; onCancel
         <input className={`${darkField} font-numeric sm:max-w-xs`} inputMode="numeric" maxLength={10} value={addressId} onChange={(event) => setAddressId(event.target.value.replace(/[^\d]/g, ""))} placeholder={tr("যেমন: 12345", "e.g. 12345")} />
         <span className="text-xs font-normal leading-5 text-[#94A3B8]">
           {tr(
-            "Steadfast এখন রাইডার ডাকতে এই নম্বর চায়। Steadfast প্যানেলে লগইন করে পিকআপ ঠিকানার (Pickup Address) তালিকায় আপনার ঠিকানার আইডি নম্বরটা দেখুন। না পেলে Steadfast সাপোর্টে জিজ্ঞেস করুন।",
-            "Steadfast now needs this number to send a rider. Log in to the Steadfast panel and find your address's ID in the Pickup Address list. If you can't find it, ask Steadfast support.",
+            "Steadfast এখন রাইডার ডাকতে এই নম্বর চায়। Steadfast প্যানেলে লগইন করে Pickup Addresses পাতায় যে ঠিকানা থেকে পার্সেল দেবেন, তার আইডি নম্বরটা বসান।",
+            "Steadfast now needs this number to send a rider. Log in to the Steadfast panel, open the Pickup Addresses page and enter the ID of the address the rider should collect from.",
           )}
         </span>
       </label>

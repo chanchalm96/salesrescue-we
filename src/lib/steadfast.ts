@@ -24,10 +24,15 @@ export type SteadfastConsignment = { consignmentId: string; trackingCode: string
 export class SteadfastError extends Error {
   /** True when Steadfast refused the keys, so the shop should re-enter them. */
   auth: boolean;
-  constructor(message: string, auth = false) {
+  /** HTTP status and Steadfast's own error code, when it sent one (e.g. PICKUP_REQUEST_EXISTS). */
+  httpStatus: number;
+  code: string;
+  constructor(message: string, auth = false, httpStatus = 0, code = "") {
     super(message);
     this.name = "SteadfastError";
     this.auth = auth;
+    this.httpStatus = httpStatus;
+    this.code = code;
   }
 }
 
@@ -74,7 +79,8 @@ async function call(keys: SteadfastKeys, path: string, init?: { method?: string;
   const status = Number(data.status ?? response.status);
   if (!response.ok || (status && (status < 200 || status >= 300))) {
     const text = errorText(data);
-    throw new SteadfastError(text ? `Steadfast: ${text}` : `Steadfast অর্ডার নেয়নি (কোড ${response.status})।`);
+    const code = /PICKUP_REQUEST_EXISTS/.test(JSON.stringify(data)) ? "PICKUP_REQUEST_EXISTS" : String(data.code ?? "");
+    throw new SteadfastError(text ? `Steadfast: ${text}` : `Steadfast অর্ডার নেয়নি (কোড ${response.status})।`, false, response.status, code);
   }
   return data;
 }
