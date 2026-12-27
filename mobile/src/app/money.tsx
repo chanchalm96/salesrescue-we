@@ -256,6 +256,8 @@ export default function MoneyScreen() {
           ))}
         </Card>
 
+        <SteadfastPayouts onSettled={() => void load()} />
+
         {/* Month profit */}
         <Card style={{ gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -348,6 +350,88 @@ export default function MoneyScreen() {
         ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+type SfPayout = { id: string; amount: number; method: string; createdAt: string | null; paidAt: string | null; matched: boolean };
+type SfCheck = { matched: { settled: boolean; diff: number | null }[]; unknown: string[]; fileNet: number; expected: number; shortCount: number };
+
+/** Steadfast's own payouts: check one against the orders and mark its parcels paid, no file needed. */
+function SteadfastPayouts({ onSettled }: { onSettled: () => void }) {
+  const [payouts, setPayouts] = useState<SfPayout[] | null>(null);
+  const [busy, setBusy] = useState("");
+
+  useFocusEffect(
+    useCallback(() => {
+      api<{ connected: boolean; payouts: SfPayout[] }>("/api/dashboard/money/steadfast-payouts")
+        .then((d) => setPayouts(d.connected ? d.payouts : null))
+        .catch(() => setPayouts(null));
+    }, []),
+  );
+
+  async function check(id: string) {
+    setBusy(id);
+    try {
+      const { check: c } = await api<{ check: SfCheck }>("/api/dashboard/money/steadfast-payouts", { body: { payoutId: id } });
+      const open = c.matched.filter((m) => !m.settled).length;
+      const lines = [
+        tr(`মিলেছে ${bn(c.matched.length)}টা পার্সেল।`, `${c.matched.length} parcels matched.`),
+        tr(`Steadfast দিয়েছে ${taka(c.fileNet)}, আপনার হিসাবে ${taka(c.expected)}।`, `Steadfast paid ${taka(c.fileNet)}, your numbers say ${taka(c.expected)}.`),
+        c.shortCount ? tr(`${bn(c.shortCount)}টা পার্সেলে টাকা কম এসেছে, ওয়েব প্যানেলে বিস্তারিত দেখুন।`, `${c.shortCount} parcels came short; see details on the web panel.`) : "",
+        c.unknown.length ? tr(`${bn(c.unknown.length)}টা পার্সেল আপনার অর্ডারে পাওয়া যায়নি।`, `${c.unknown.length} parcels weren't found in your orders.`) : "",
+      ].filter(Boolean);
+      if (!open) {
+        Alert.alert(tr("সব আগেই মেলানো", "All matched already"), lines.join("\n"));
+        return;
+      }
+      Alert.alert(tr("পেমেন্ট মেলানো হলো", "Payout checked"), lines.join("\n"), [
+        { text: tr("থাক", "Not now"), style: "cancel" },
+        {
+          text: tr(`${bn(open)}টা "টাকা পেয়েছি" করুন`, `Mark ${open} paid`),
+          onPress: async () => {
+            try {
+              const r = await api<{ settled: { parcels: number; received: number } }>("/api/dashboard/money/steadfast-payouts", { body: { payoutId: id, confirm: true } });
+              setPayouts((list) => list?.map((p) => (p.id === id ? { ...p, matched: true } : p)) ?? list);
+              Alert.alert(tr("হয়ে গেছে", "Done"), tr(`${bn(r.settled.parcels)}টা পার্সেলের ${taka(r.settled.received)} পেয়েছি হিসেবে চিহ্ন দেওয়া হলো।`, `Marked ${r.settled.parcels} parcels (${taka(r.settled.received)}) as paid.`));
+              onSettled();
+            } catch (e) {
+              Alert.alert(tr("চিহ্ন দেওয়া যায়নি", "Couldn't mark them"), errorText(e));
+            }
+          },
+        },
+      ]);
+    } catch (e) {
+      Alert.alert(tr("মেলানো যায়নি", "Couldn't check"), errorText(e));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  if (!payouts) return null;
+  return (
+    <Card style={{ gap: 10 }}>
+      <Text style={styles.section}>{tr("Steadfast-এর পেমেন্ট মেলান", "Check Steadfast payouts")}</Text>
+      <Text style={styles.muted}>{tr("Steadfast যে টাকা পাঠিয়েছে, প্রতিটা পার্সেল আপনার হিসাবের সাথে মিলিয়ে দেখুন। ফাইল লাগবে না।", "Check each Steadfast payout against your orders. No file needed.")}</Text>
+      {payouts.length ? (
+        payouts.slice(0, 5).map((p) => (
+          <View key={p.id} style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: "700", color: colors.text, fontSize: 15 }}>{taka(p.amount)}</Text>
+              <Text style={styles.muted}>{[`#${p.id}`, (p.paidAt || p.createdAt || "").slice(0, 10), p.method].filter(Boolean).join(" · ")}</Text>
+            </View>
+            {p.matched ? (
+              <Text style={{ color: colors.green, fontWeight: "700" }}>{tr("মেলানো হয়েছে", "Matched")}</Text>
+            ) : (
+              <Pressable hitSlop={8} disabled={Boolean(busy)} onPress={() => void check(p.id)}>
+                <Text style={{ color: colors.brand, fontWeight: "700" }}>{busy === p.id ? tr("মেলানো হচ্ছে…", "Checking…") : tr("মিলিয়ে দেখুন", "Check")}</Text>
+              </Pressable>
+            )}
+          </View>
+        ))
+      ) : (
+        <Text style={styles.muted}>{tr("Steadfast এখনো কোনো পেমেন্ট দেয়নি।", "Steadfast hasn't made a payout yet.")}</Text>
+      )}
+    </Card>
   );
 }
 

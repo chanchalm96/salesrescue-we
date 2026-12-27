@@ -41,6 +41,7 @@ export type Lead = {
   courierConsignmentId?: string | null;
   courierTrackingCode?: string | null;
   courierStatus?: string | null;
+  courierReturnStatus?: string | null;
   courierCod?: number | null;
   courierCharge?: number | null;
   supplierCost?: number | null;
@@ -149,9 +150,25 @@ export function courierTrackUrl(code: string, provider: string | null | undefine
   return `https://steadfast.com.bd/t/${encodeURIComponent(code)}`;
 }
 
-export function courierLabel(status: string | null | undefined, provider?: string | null): { text: string; tone: "green" | "amber" | "red" | "blue" } {
+export function courierLabel(
+  status: string | null | undefined,
+  provider?: string | null,
+  returnStatus?: string | null,
+): { text: string; tone: "green" | "amber" | "red" | "blue" } {
   const c = courierName(provider);
   const tr = (bn: string, en: string) => trBase(bn.replace(/^Steadfast/, c), en.replace(/Steadfast/, c));
+  // Steadfast tells how far a returned parcel has got on its way back to the shop.
+  if ((status === "cancelled" || status === "partial_delivered") && returnStatus?.includes("_return_")) {
+    const partly = status === "partial_delivered";
+    if (returnStatus.endsWith("_return_received")) {
+      return partly
+        ? { text: tr("আংশিক ডেলিভারি, বাকিটা ফেরত পেয়েছেন", "Partly delivered, rest is back"), tone: "amber" }
+        : { text: tr("পার্সেল ফেরত পৌঁছেছে", "Parcel is back"), tone: "red" };
+    }
+    if (partly) return { text: tr("আংশিক ডেলিভারি, বাকিটা ফেরত আসছে", "Partly delivered, rest coming back"), tone: "amber" };
+    if (returnStatus.endsWith("_return_rider_assigned")) return { text: tr("রাইডার ফেরত আনছে", "Rider bringing it back"), tone: "red" };
+    return { text: tr("ফেরতের জন্য তৈরি হচ্ছে", "Being readied for return"), tone: "red" };
+  }
   switch (status) {
     case "sent_elsewhere":
       return { text: tr("আগেই কুরিয়ারে পাঠানো", "Already sent to courier"), tone: "blue" };
@@ -174,6 +191,8 @@ export function courierLabel(status: string | null | undefined, provider?: strin
       return { text: tr("ফেরত আসছে, কল করুন", "Coming back, call them"), tone: "red" };
     case "cancelled":
       return { text: tr("ফেরত/বাতিল", "Returned/cancelled"), tone: "red" };
+    case "exceptional":
+      return { text: tr("হারিয়েছে বা নষ্ট, সাপোর্টে কথা বলুন", "Lost or damaged, contact support"), tone: "red" };
     default:
       return { text: tr("Steadfast-এ পাঠানো", "Sent to Steadfast"), tone: "blue" };
   }

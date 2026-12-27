@@ -1,5 +1,6 @@
-import { useCallback, useState } from "react";
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import * as SecureStore from "expo-secure-store";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { Button, Card, Chip } from "@/components/ui";
@@ -11,8 +12,8 @@ import { tr } from "@/lib/prefs";
 import { colors, themed } from "@/lib/theme";
 
 type Status = { connected: boolean; waiting: number };
-type Place = { address: string; phone: string; stationId: number; stationName: string; district: string };
-type TodayParcel = { id: string; name: string | null; phone: string | null; consignmentId: string; cod: number | null; labelPrinted: boolean };
+type Place = { address: string; phone: string; stationId: number; stationName: string; district: string; addressId?: number | null };
+type TodayParcel = { id: string; name: string | null; phone: string | null; consignmentId: string; cod: number | null; labelPrinted: boolean; bookedAt?: string };
 type PickupView = { supported: boolean; place: Place | null; today: TodayParcel[]; pickupsToday: { id: string; quantity: number; createdAt: string }[] };
 type Station = { id: number; name: string; district: string };
 type BulkResult = { id: string; ok: boolean; error?: string };
@@ -26,7 +27,7 @@ export default function Parcels() {
   const [size, setSize] = useState<LabelSize>("a4");
   const [result, setResult] = useState<{ booked: number; failed: BulkResult[]; remaining: number } | null>(null);
   const [pickup, setPickup] = useState<PickupView | null>(null);
-  const [pickupMode, setPickupMode] = useState<"" | "rider" | "place" | "drop">("");
+  const [pickupMode, setPickupMode] = useState<PickupMode>("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -187,35 +188,104 @@ export default function Parcels() {
   );
 }
 
-function PickupCard({ view, mode, setMode, onChange }: { view: PickupView; mode: string; setMode: (m: "" | "rider" | "place" | "drop") => void; onChange: (v: PickupView) => void }) {
+type PickupMode = "" | "rider" | "place" | "drop" | "link";
+
+/** Steadfast's own "request pickup" page: the shop is logged in there and the address is saved already. */
+const STEADFAST_PICKUP_PAGE = "https://steadfast.com.bd/user/pickup-request";
+const HIDE_KEY = "sr_pickup_hidden";
+const dhakaDate = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+
+function PickupCard({ view, mode, setMode, onChange }: { view: PickupView; mode: PickupMode; setMode: (m: PickupMode) => void; onChange: (v: PickupView) => void }) {
   const last = view.pickupsToday[0];
   const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" });
-  return (
-    <Card style={{ gap: 10 }}>
-      <Text style={styles.section}>{tr("আজকের পার্সেল Steadfast-কে দিন", "Hand today's parcels to Steadfast")}</Text>
-      <Text style={styles.muted}>{tr(`আজ ${bn(view.today.length)}টা পার্সেল বুক হয়েছে।`, `${view.today.length} parcels booked today.`)}</Text>
-      {last ? (
+  const [hiddenAt, setHiddenAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    SecureStore.getItemAsync(HIDE_KEY)
+      .then((at) => setHiddenAt(at && dhakaDate(new Date(at)) === dhakaDate(new Date()) ? at : null))
+      .catch(() => undefined);
+  }, []);
+
+  // Once the rider is called (or the card is closed) it steps aside until new parcels are booked.
+  const since = [last?.createdAt, hiddenAt].filter(Boolean).sort().pop() ?? null;
+  const fresh = since ? view.today.filter((p) => (p.bookedAt ?? "") > since) : view.today;
+  const resting = !mode && Boolean(since) && !fresh.length;
+
+  function close() {
+    const at = new Date().toISOString();
+    SecureStore.setItemAsync(HIDE_KEY, at).catch(() => undefined);
+    setHiddenAt(at);
+    setMode("");
+  }
+
+  async function openSteadfast() {
+    await Linking.openURL(STEADFAST_PICKUP_PAGE).catch(() => undefined);
+    try {
+      onChange(await api<PickupView>("/api/dashboard/courier/pickup", { body: { action: "outside", quantity: Math.max(fresh.length, 1) } }));
+      setMode("");
+    } catch {
+      close();
+    }
+  }
+
+  if (resting) {
+    return last ? (
+      <Card>
         <Text style={{ color: colors.green, fontWeight: "700" }}>
           {tr(`✓ আজ ${bn(time(last.createdAt))}-এ রাইডার ডাকা হয়েছে (${bn(last.quantity)}টা)`, `✓ Rider called today at ${time(last.createdAt)} (${last.quantity})`)}
         </Text>
-      ) : null}
+      </Card>
+    ) : null;
+  }
+  return (
+    <Card style={{ gap: 10 }}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={styles.section}>{tr("আজকের পার্সেল Steadfast-কে দিন", "Hand today's parcels to Steadfast")}</Text>
+          <Text style={styles.muted}>
+            {since
+              ? tr(`আরও ${bn(fresh.length)}টা নতুন পার্সেল বুক হয়েছে।`, `${fresh.length} more parcels booked.`)
+              : tr(`আজ ${bn(view.today.length)}টা পার্সেল বুক হয়েছে।`, `${view.today.length} parcels booked today.`)}
+          </Text>
+        </View>
+        <Pressable hitSlop={10} onPress={close} accessibilityLabel={tr("আজকের জন্য বন্ধ করুন", "Close for today")}>
+          <Ionicons name="close" size={22} color={colors.muted} />
+        </Pressable>
+      </View>
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-        <Chip label={tr("রাইডার ডাকুন", "Call a rider")} active={mode === "rider" || mode === "place"} onPress={() => setMode(mode === "rider" || mode === "place" ? "" : view.place ? "rider" : "place")} />
+        <Chip
+          label={tr("রাইডার ডাকুন", "Call a rider")}
+          active={mode === "rider" || mode === "place" || mode === "link"}
+          onPress={() => setMode(mode === "rider" || mode === "place" || mode === "link" ? "" : view.place?.addressId ? "rider" : "link")}
+        />
         <Chip label={tr("নিজে পয়েন্টে দেব", "I'll drop them off")} active={mode === "drop"} onPress={() => setMode(mode === "drop" ? "" : "drop")} />
       </View>
-      {mode === "place" ? <PlaceForm place={view.place} onSaved={(v) => { onChange(v); setMode("rider"); }} onCancel={() => setMode(view.place ? "rider" : "")} /> : null}
+      {mode === "link" ? (
+        <View style={{ gap: 8 }}>
+          <Text style={styles.muted}>
+            {tr(
+              `Steadfast-এর পাতায় "Request pickup" চাপলেই রাইডার আসবে। আপনার ঠিকানা Steadfast-এ আগে থেকেই সেভ আছে, তাই এখানে কিছু বসাতে হবে না। পার্সেল: ${bn(Math.max(fresh.length, 1))}টা।`,
+              `Tap "Request pickup" on Steadfast's page and a rider comes. Your address is already saved with Steadfast. Parcels: ${Math.max(fresh.length, 1)}.`,
+            )}
+          </Text>
+          <Button label={tr("Steadfast-এ রাইডার ডাকুন", "Call a rider on Steadfast")} icon="bicycle" onPress={() => void openSteadfast()} />
+          <Text style={{ color: colors.brand, fontWeight: "700", fontSize: 13 }} onPress={() => setMode("place")}>
+            {tr("Steadfast পিকআপ ঠিকানার আইডি জানা থাকলে এখান থেকেই ডাকুন", "Know your Steadfast pickup address ID? Call from here")}
+          </Text>
+        </View>
+      ) : null}
+      {mode === "place" ? <PlaceForm place={view.place} onSaved={(v) => { onChange(v); setMode("rider"); }} onCancel={() => setMode(view.place?.addressId ? "rider" : "link")} /> : null}
       {mode === "rider" && view.place ? <RiderForm view={view} onEdit={() => setMode("place")} onDone={(v) => { onChange(v); setMode(""); }} /> : null}
       {mode === "drop" ? (
         <View style={{ gap: 6 }}>
           <Text style={styles.muted}>
-            {tr("লেবেল লাগানো পার্সেলগুলো কাছের যেকোনো Steadfast পয়েন্ট বা হাবে দিয়ে আসুন। বুকিং আগেই হয়ে আছে। জমা দেওয়ার সময় আইডিগুলো মিলিয়ে নিন।", "Take the labelled parcels to any nearby Steadfast point or hub. They're booked already. Match the IDs when you hand them over.")}
+            {tr("পার্সেলগুলো কাছের যেকোনো Steadfast পয়েন্ট বা হাবে দিয়ে আসুন। বুকিং আগেই হয়ে আছে। জমা দেওয়ার সময় আইডিগুলো মিলিয়ে নিন।", "Take the parcels to any nearby Steadfast point or hub. They're booked already. Match the IDs when you hand them over.")}
           </Text>
           {view.today.map((p) => (
             <View key={p.id} style={styles.row}>
               <Text style={{ width: 96, fontWeight: "700", color: colors.text }}>{p.consignmentId}</Text>
               <Text style={{ flex: 1, color: colors.muted }} numberOfLines={1}>
                 {p.name || p.phone || "—"}
-                {!p.labelPrinted ? <Text style={{ color: colors.amber }}>{tr(" · লেবেল বাকি", " · label not printed")}</Text> : null}
               </Text>
             </View>
           ))}
@@ -276,6 +346,7 @@ function PlaceForm({ place, onSaved, onCancel }: { place: Place | null; onSaved:
   const [address, setAddress] = useState(place?.address ?? "");
   const [phone, setPhone] = useState(place?.phone ?? "");
   const [stationId, setStationId] = useState(place?.stationId ?? 0);
+  const [addressId, setAddressId] = useState(place?.addressId ? String(place.addressId) : "");
   const [search, setSearch] = useState("");
   const [stations, setStations] = useState<Station[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -290,12 +361,12 @@ function PlaceForm({ place, onSaved, onCancel }: { place: Place | null; onSaved:
 
   const chosen = stations?.find((s) => s.id === stationId) ?? null;
   const q = search.trim().toLowerCase();
-  const matches = q && stations ? stations.filter((s) => `${s.name} ${s.district}`.toLowerCase().includes(q)).slice(0, 8) : [];
+  const matches = q && stations ? findStations(stations, q).slice(0, 8) : [];
 
   async function save() {
     setBusy(true);
     try {
-      onSaved(await api<PickupView>("/api/dashboard/courier/pickup", { body: { action: "place", address: address.trim(), phone: phone.trim(), stationId } }));
+      onSaved(await api<PickupView>("/api/dashboard/courier/pickup", { body: { action: "place", address: address.trim(), phone: phone.trim(), stationId, addressId: Number(addressId || 0) } }));
     } catch (e) {
       Alert.alert(tr("সেভ হয়নি", "Not saved"), errorText(e));
     } finally {
@@ -313,6 +384,9 @@ function PlaceForm({ place, onSaved, onCancel }: { place: Place | null; onSaved:
       <Text style={styles.label}>{tr("থানা", "Police station (thana)")}</Text>
       {chosen ? <Text style={{ color: colors.green, fontWeight: "700" }}>{`✓ ${chosen.name}, ${chosen.district}`}</Text> : null}
       <TextInput value={search} onChangeText={setSearch} placeholder={stations ? tr("থানার নাম লিখে খুঁজুন (যেমন Mirpur)", "Type to search (e.g. Mirpur)") : tr("তালিকা আসছে…", "Loading…")} placeholderTextColor={colors.placeholder} style={styles.input} />
+      {q && stations && !matches.length ? (
+        <Text style={styles.small}>{tr("এই নামে থানা পাওয়া যায়নি। অন্যভাবে লিখে দেখুন, যেমন জেলার নাম।", "No thana by that name. Try another spelling or the district name.")}</Text>
+      ) : null}
       {matches.map((s) => (
         <Text
           key={s.id}
@@ -325,10 +399,25 @@ function PlaceForm({ place, onSaved, onCancel }: { place: Place | null; onSaved:
           {`${s.name} · ${s.district}`}
         </Text>
       ))}
-      <Button label={tr("সেভ করুন", "Save")} loading={busy} disabled={!stationId || !address.trim() || !phone.trim()} onPress={() => void save()} />
+      <Text style={styles.label}>{tr("Steadfast পিকআপ ঠিকানার আইডি", "Steadfast pickup address ID")}</Text>
+      <TextInput value={addressId} onChangeText={(v) => setAddressId(v.replace(/[^0-9]/g, "").slice(0, 10))} keyboardType="numeric" placeholder={tr("যেমন 42", "e.g. 42")} placeholderTextColor={colors.placeholder} style={styles.input} />
+      <Text style={styles.small}>{tr("Steadfast প্যানেলে Pickup Addresses পাতায় আপনার ঠিকানার যে আইডি নম্বর, সেটা।", "The ID of your address on the Pickup Addresses page in the Steadfast panel.")}</Text>
+      <Button label={tr("সেভ করুন", "Save")} loading={busy} disabled={!stationId || !address.trim() || !phone.trim() || !Number(addressId)} onPress={() => void save()} />
       <Button label={tr("বাতিল", "Cancel")} tone="outline" onPress={onCancel} />
     </View>
   );
+}
+
+/** Thana search that forgives spelling: letters first, then the consonants alone (Netrakona = Netrokona). */
+function findStations(stations: Station[], query: string): Station[] {
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]/g, "");
+  const skeleton = (v: string) => norm(v).replace(/[aeiouy]/g, "").replace(/(.)\1+/g, "$1");
+  const q = norm(query);
+  if (!q) return [];
+  const direct = stations.filter((s) => norm(`${s.name}${s.district}`).includes(q));
+  if (direct.length) return direct;
+  const k = skeleton(query);
+  return k.length >= 2 ? stations.filter((s) => skeleton(s.name).includes(k) || skeleton(s.district).includes(k)) : [];
 }
 
 const styles = themed(() =>

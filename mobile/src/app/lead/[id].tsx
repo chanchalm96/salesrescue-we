@@ -343,7 +343,7 @@ export default function LeadDetail() {
           <Text style={styles.section}>{tr("কুরিয়ার", "Courier")}</Text>
           {lead.courierConsignmentId || lead.courierStatus === "sent_elsewhere" ? (
             <>
-              <Badge label={courierLabel(lead.courierStatus, lead.courierProvider).text} tone={courierLabel(lead.courierStatus, lead.courierProvider).tone} />
+              <Badge label={courierLabel(lead.courierStatus, lead.courierProvider, lead.courierReturnStatus).text} tone={courierLabel(lead.courierStatus, lead.courierProvider, lead.courierReturnStatus).tone} />
               {lead.courierConsignmentId ? <Info icon="cube" text={tr(`কনসাইনমেন্ট ${lead.courierConsignmentId}`, `Consignment ${lead.courierConsignmentId}`)} /> : null}
               {lead.courierCod ? (
                 <Info
