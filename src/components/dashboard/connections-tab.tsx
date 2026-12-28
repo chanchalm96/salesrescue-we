@@ -566,8 +566,8 @@ function PluginCard({ keyBlock, autoWcOrder }: { keyBlock: ReactNode; autoWcOrde
           <h2 className="mt-1 text-lg font-semibold text-white">{tr("SalesRescue WordPress plugin", "SalesRescue WordPress plugin")}</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-[#94A3B8]">
             {tr(
-              "একটা plugin-এই সব: অসম্পূর্ণ অর্ডার ধরা, অর্ডারের আগে কুরিয়ার রিস্ক চেক, ব্লকলিস্ট, ঝুঁকির নম্বরে অগ্রিম TrxID, আর প্রতিটা অর্ডার সিঙ্ক। নিচের ধাপ ১ ও ৩ আলাদা করে করতে হবে না।",
-              "One plugin does it all: abandoned checkout capture, courier risk check before the order, block list, advance TrxID for risky numbers, and order sync. You can skip steps 1 and 3 below.",
+              "একটা plugin-এই সব: অসম্পূর্ণ অর্ডার ধরা, অর্ডারের আগে কুরিয়ার রিস্ক চেক, ব্লকলিস্ট, ঝুঁকির নম্বরে অগ্রিম TrxID, আর প্রতিটা অর্ডার সিঙ্ক।",
+              "One plugin does it all: abandoned checkout capture, courier risk check before the order, block list, advance TrxID for risky numbers, and order sync.",
             )}
           </p>
         </div>
