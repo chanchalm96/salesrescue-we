@@ -71,12 +71,6 @@ Delivery history from Steadfast, Pathao, RedX, Paperfly and other Bangladeshi co
 
 Data is sent over HTTPS only to salesrescue.com and is used only to run the features you turned on. See the [Privacy Policy](https://salesrescue.com/privacy).
 
-== Screenshots ==
-
-1. Settings page with a step-by-step guide beside each option.
-2. SalesRescue risk column in the WooCommerce orders list.
-3. A risky number is asked for an advance payment at checkout.
-
 == Changelog ==
 
 = 2.3.0 =
