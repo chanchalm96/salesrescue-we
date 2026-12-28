@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { Badge, Button, Card, Chip } from "@/components/ui";
@@ -65,6 +65,25 @@ export default function LeadDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { store } = useSession();
   const [lead, setLead] = useState<Lead | undefined>(() => cachedLead(id));
+  // Opened from a notification or the bell: the lead may not be in the loaded list, so fetch it.
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+    api<{ lead: Lead }>(`/api/dashboard/leads/${id}`)
+      .then((d) => {
+        if (!alive) return;
+        setLead(d.lead);
+        updateCachedLead(d.lead);
+        setNote((current) => current || d.lead.callNote || "");
+      })
+      .catch(() => {
+        if (alive) setMissing(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [id]);
   const [history, setHistory] = useState<History | null>(null);
   /** Active moderators, for "Given to" (owner) or "With" (moderator). */
   const [team, setTeam] = useState<{ id: string; name: string; active?: boolean }[]>([]);
@@ -128,6 +147,14 @@ export default function LeadDetail() {
     }
   }
 
+  if (!lead && !missing) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <Stack.Screen options={{ title: tr("অর্ডার", "Order") }} />
+        <ActivityIndicator color={colors.brand} />
+      </View>
+    );
+  }
   if (!lead) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>

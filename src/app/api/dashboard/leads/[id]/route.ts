@@ -17,10 +17,27 @@ import { normalizeBdPhone } from "@/lib/phone";
 import { requestWooOrder, wooOrderBlocker } from "@/lib/woo-orders";
 import { bookLeadCourier, courierBlocker, markSentElsewhere } from "@/lib/courier-booking";
 import { parcelPrefs } from "@/lib/parcel-notify";
+import { addressNeedsDetail } from "@/lib/place-suggest";
 
 function assertId(id: string) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
     throw new HttpError(404, "লিড পাওয়া যায়নি।");
+  }
+}
+
+/** One lead, e.g. opened from a notification when it isn't in the loaded list. */
+export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+  await connection();
+  try {
+    const store = await requireStore();
+    const { id } = await context.params;
+    assertId(id);
+    const lead = await findLead(store.id, id);
+    if (!lead) throw new HttpError(404, "লিড পাওয়া যায়নি।");
+    const addressIncomplete = !lead.courierConsignmentId && lead.status !== "closed" && lead.status !== "blocked" && addressNeedsDetail(lead.address);
+    return json({ ok: true, lead: { ...lead, addressIncomplete } });
+  } catch (error) {
+    return toErrorResponse(error);
   }
 }
 
