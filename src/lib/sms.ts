@@ -45,6 +45,7 @@ async function loadPending(storeId?: string): Promise<PendingSms[]> {
        AND ${leadWithinLimitSql("l", "s")}
        AND l.sms_status = 'pending'
        AND l.source IS DISTINCT FROM 'test'
+       AND l.call_status IS DISTINCT FROM 'fake'
        AND l.created_at <= now() - (GREATEST(s.sms_delay_minutes, 0) * interval '1 minute')
        AND ($1::uuid IS NULL OR l.store_id = $1::uuid)
      ORDER BY l.created_at ASC
@@ -93,6 +94,7 @@ async function loadFollowups(storeId?: string): Promise<PendingSms[]> {
        AND l.sms_status = 'sent'
        AND l.followup_status = 'pending'
        AND l.source IS DISTINCT FROM 'test'
+       AND l.call_status IS DISTINCT FROM 'fake'
        AND l.cart_value > 0
        AND l.cart_value >= s.followup_min_cart
        AND l.sms_sent_at <= now() - (GREATEST(s.followup_delay_hours, 1) * interval '1 hour')

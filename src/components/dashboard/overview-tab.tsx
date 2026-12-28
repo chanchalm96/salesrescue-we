@@ -338,7 +338,8 @@ function heatClass(count: number, max: number): string {
 function LossCard({ loss, onLeads, onSettings }: { loss: LossBreakdown; onLeads: () => void; onSettings: () => void }) {
   const { locale, count, taka } = useI18n();
   const bn = locale === "bn";
-  const fakeCount = loss.duplicateCount + loss.blockedCount;
+  const marked = loss.fakeCount ?? 0;
+  const fakeCount = loss.duplicateCount + loss.blockedCount + marked;
   const rows = [
     {
       key: "abandoned",
@@ -347,7 +348,7 @@ function LossCard({ loss, onLeads, onSettings }: { loss: LossBreakdown; onLeads:
       amount: loss.abandonedValue,
       detail: bn
         ? `${count(loss.abandonedCount)}টা অর্ডার শেষ হয়নি${loss.abandonedUnpriced > 0 ? `, এর মধ্যে ${count(loss.abandonedUnpriced)}টার দাম জানা নেই` : ""}`
-        : `${count(loss.abandonedCount)} orders not finished${loss.abandonedUnpriced > 0 ? `, ${count(loss.abandonedUnpriced)} without a known price` : ""}`,
+        : `${count(loss.abandonedCount)} ${loss.abandonedCount === 1 ? "order" : "orders"} not finished${loss.abandonedUnpriced > 0 ? `, ${count(loss.abandonedUnpriced)} without a known price` : ""}`,
       action: { label: bn ? "লিড দেখুন" : "See leads", onClick: onLeads },
     },
     {
@@ -356,8 +357,8 @@ function LossCard({ loss, onLeads, onSettings }: { loss: LossBreakdown; onLeads:
       label: bn ? "ফেক / ডুপ্লিকেট অর্ডার" : "Fake / duplicate orders",
       amount: fakeCount * loss.avgReturnCost,
       detail: bn
-        ? `${count(loss.blockedCount)}টা ব্লক, ${count(loss.duplicateCount)}টা ডুপ্লিকেট · প্রতি রিটার্নে ${taka(loss.avgReturnCost)}`
-        : `${count(loss.blockedCount)} blocked, ${count(loss.duplicateCount)} duplicate · ${taka(loss.avgReturnCost)} per return`,
+        ? `${count(loss.blockedCount)}টা ব্লক, ${count(loss.duplicateCount)}টা ডুপ্লিকেট${marked ? `, ${count(marked)}টা আপনি ফেক চিহ্নিত করেছেন` : ""} · প্রতি রিটার্নে ${taka(loss.avgReturnCost)}`
+        : `${count(loss.blockedCount)} blocked, ${count(loss.duplicateCount)} duplicate${marked ? `, ${marked} marked fake by you` : ""} · ${taka(loss.avgReturnCost)} per return`,
       action: null,
     },
     {

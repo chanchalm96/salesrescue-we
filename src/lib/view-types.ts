@@ -222,6 +222,8 @@ export type LossBreakdown = {
   abandonedUnpriced: number;
   recoveredValue: number;
   duplicateCount: number;
+  /** Leads the shop marked fake after calling. */
+  fakeCount?: number;
   blockedCount: number;
   highRiskCodCount: number;
   avgReturnCost: number;

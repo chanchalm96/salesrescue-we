@@ -646,7 +646,7 @@ export async function overviewStats(storeId: string, days: number | null): Promi
   const rows = await sql.query(
     `SELECT
        COUNT(*)::int AS leads,
-       COUNT(*) FILTER (WHERE status = 'incomplete')::int AS incomplete,
+       COUNT(*) FILTER (WHERE status = 'incomplete' AND call_status IS DISTINCT FROM 'fake')::int AS incomplete,
        COUNT(*) FILTER (WHERE status = 'recovered')::int AS recovered,
        COALESCE(SUM(cart_value) FILTER (WHERE status = 'recovered' AND ${NOT_CANCELLED_SQL}), 0)::int AS recovered_value,
        COUNT(*) FILTER (WHERE status = 'ordered')::int AS ordered,
@@ -788,6 +788,8 @@ export type LossBreakdown = {
   abandonedUnpriced: number;
   recoveredValue: number;
   duplicateCount: number;
+  /** Leads the shop marked fake after calling. */
+  fakeCount?: number;
   blockedCount: number;
   highRiskCodCount: number;
   avgReturnCost: number;
@@ -798,12 +800,14 @@ export async function lossBreakdown30d(storeId: string, avgReturnCost: number): 
   const sql = getSql();
   const rows = await sql.query(
     `SELECT
-       COUNT(*) FILTER (WHERE status = 'incomplete')::int AS abandoned_count,
-       COALESCE(SUM(cart_value) FILTER (WHERE status = 'incomplete'), 0)::int AS abandoned_value,
-       COUNT(*) FILTER (WHERE status = 'incomplete' AND cart_value <= 0)::int AS abandoned_unpriced,
+       -- A lead the shop marked fake after a call is not a lost sale: it moves to the fake row.
+       COUNT(*) FILTER (WHERE status = 'incomplete' AND call_status IS DISTINCT FROM 'fake')::int AS abandoned_count,
+       COALESCE(SUM(cart_value) FILTER (WHERE status = 'incomplete' AND call_status IS DISTINCT FROM 'fake'), 0)::int AS abandoned_value,
+       COUNT(*) FILTER (WHERE status = 'incomplete' AND call_status IS DISTINCT FROM 'fake' AND cart_value <= 0)::int AS abandoned_unpriced,
+       COUNT(*) FILTER (WHERE status <> 'blocked' AND call_status = 'fake')::int AS fake_count,
        COALESCE(SUM(cart_value) FILTER (WHERE status = 'recovered' AND ${NOT_CANCELLED_SQL}), 0)::int AS recovered_value,
        COUNT(*) FILTER (
-         WHERE status <> 'blocked' AND COALESCE((courier_summary->>'duplicateWarning')::boolean, false)
+         WHERE status <> 'blocked' AND call_status IS DISTINCT FROM 'fake' AND COALESCE((courier_summary->>'duplicateWarning')::boolean, false)
        )::int AS duplicate_count,
        COUNT(*) FILTER (WHERE status = 'blocked')::int AS blocked_count,
        COUNT(*) FILTER (WHERE status <> 'blocked' AND risk_level = 'high' AND cod_decision = 'full_cod')::int AS high_risk_cod
@@ -820,6 +824,7 @@ export async function lossBreakdown30d(storeId: string, avgReturnCost: number): 
     abandonedUnpriced: asNumber(row.abandoned_unpriced, 0),
     recoveredValue: asNumber(row.recovered_value, 0),
     duplicateCount: asNumber(row.duplicate_count, 0),
+    fakeCount: asNumber(row.fake_count, 0),
     blockedCount: asNumber(row.blocked_count, 0),
     highRiskCodCount: asNumber(row.high_risk_cod, 0),
     avgReturnCost: Math.max(0, avgReturnCost),
