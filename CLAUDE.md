@@ -32,9 +32,11 @@ checks, courier booking, and COD money tracking. Customers are small shop owners
   English for server error strings goes in the `errorEn` map in `src/components/dashboard/copy.ts`.
 - Public site uses `useT()` from `src/lib/site-prefs.ts`; dark theme is keyed on
   `html[data-site-theme]`.
-- `plugin/salesrescue-for-woocommerce/` — WooCommerce plugin 2.x (submitted to wordpress.org,
-  slug `salesrescue-for-woocommerce`). `plugin/salesrescue-woocommerce/` is the old 1.x plugin.
-  Build zips with `npm run plugin:zip`.
+- `plugin/salesrescue-for-woocommerce/` — WooCommerce plugin 2.x, live on wordpress.org
+  (slug `salesrescue-for-woocommerce`, SVN user `salesrescue`; banner, icon and screenshots in
+  `plugin/wporg-assets/`). `plugin/salesrescue-woocommerce/` is the old 1.x plugin.
+  Build zips with `npm run plugin:zip`. A new release: bump the version in the plugin header,
+  `SRFW_VERSION` and readme "Stable tag", then copy to SVN `trunk/` and a new `tags/<version>/`.
 - `android/` — Android TWA app (APK served from `/downloads`). Its keystore and keystore
   properties must never be committed or printed.
 
@@ -101,5 +103,5 @@ checks, courier booking, and COD money tracking. Customers are small shop owners
 - Next: Meta App Review for Messenger permissions, then remove the "শীঘ্রই"
   (soon) labels for Messenger, then **Phase E**: AI sales assistant for Messenger and comments
   (needs an AI API key from the owner).
-- After wordpress.org approves the plugin: SVN upload with banner (1544×500), icon (256×256)
-  and screenshots; then add the order-page OTP check to the plugin checkout.
+- wordpress.org: plugin 2.3.0 is live (approved and uploaded 28 Dec 2026, with banner, icon and
+  3 screenshots). Its checkout already has the SMS-code (OTP) step for risky numbers.
