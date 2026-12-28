@@ -412,11 +412,11 @@ export default function Connections() {
             <Text style={styles.muted}>
               {pluginOn
                 ? tr("প্লাগইন যুক্ত আছে। অসম্পূর্ণ চেকআউট আর অর্ডার নিজে থেকে আসছে।", "The plugin is connected. Incomplete checkouts and orders arrive by themselves.")
-                : tr("WordPress → Plugins → Add New → Upload করে প্লাগইন বসান, তারপর প্লাগইনের সেটিংসে নিচের key দিন।", "Install the plugin via WordPress → Plugins → Add New → Upload, then enter the key below in its settings.")}
+                : tr("WordPress → Plugins → Add New-এ \"SalesRescue\" লিখে খুঁজুন, Install Now → Activate চাপুন। তারপর WooCommerce → SalesRescue-এ নিচের key দিয়ে Save চাপুন।", "In WordPress go to Plugins → Add New, search \"SalesRescue\" and click Install Now → Activate. Then paste the key below in WooCommerce → SalesRescue and click Save.")}
             </Text>
             <CopyRow label={tr("আপনার API key", "Your API key")} value={apiKeyValue} secret />
             {!pluginOn ? (
-              <Button label={tr("প্লাগইন ডাউনলোড লিংক কপি", "Copy plugin download link")} icon="download" tone="outline" small onPress={() => void copy(`${SITE}/downloads/salesrescue-for-woocommerce.zip`, tr("প্লাগইনের লিংক, কম্পিউটারে খুলুন", "Plugin link, open it on a computer"))} />
+              <Button label={tr("wordpress.org-এ প্লাগইন দেখুন", "See the plugin on wordpress.org")} icon="open-outline" tone="outline" small onPress={() => void Linking.openURL("https://wordpress.org/plugins/salesrescue-for-woocommerce/")} />
             ) : null}
           </Card>
         ) : null}

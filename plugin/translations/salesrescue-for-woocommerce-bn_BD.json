@@ -35,7 +35,6 @@
  "Courier success %1$d%% (total %2$d, delivered %3$d, cancelled %4$d)": "কুরিয়ার সাকসেস %1$d%% (মোট %2$d, ডেলিভারি %3$d, বাতিল %4$d)",
  "Customers who ordered get no recovery SMS, and your reports stay correct.": "যারা অর্ডার করেছে তারা রিকভারি SMS পায় না, আর রিপোর্ট ঠিক থাকে।",
  "Delivery charge": "ডেলিভারি চার্জ",
- "Download it from Connections in your panel to update.": "প্যানেলের কানেকশন হাব থেকে ডাউনলোড করে আপডেট করুন।",
  "Every new order is sent to your panel.": "প্রতিটা নতুন অর্ডার প্যানেলে চলে যায়।",
  "Free trial": "ফ্রি ট্রায়াল",
  "Full amount in advance:": "পুরো টাকা অগ্রিম:",
@@ -116,5 +115,6 @@
  "Which one to pick": "কোনটা বেছে নেবেন",
  "Within seconds it shows in your panel under Leads & orders.": "কয়েক সেকেন্ডে প্যানেলের লিড ও অর্ডার-এ চলে আসে।",
  "e.g. 9A7B6C5D4E": "যেমন: 9A7B6C5D4E",
- "risk: ": "রিস্ক: "
+ "risk: ": "রিস্ক: ",
+ "Go to Plugins and click “update now” under SalesRescue.": "Plugins পাতায় গিয়ে SalesRescue-এর নিচে “update now” চাপুন।"
 }

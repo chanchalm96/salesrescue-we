@@ -115,9 +115,6 @@ msgstr "যারা অর্ডার করেছে তারা রিক�
 msgid "Delivery charge"
 msgstr "ডেলিভারি চার্জ"
 
-msgid "Download it from Connections in your panel to update."
-msgstr "প্যানেলের কানেকশন হাব থেকে ডাউনলোড করে আপডেট করুন।"
-
 msgid "Every new order is sent to your panel."
 msgstr "প্রতিটা নতুন অর্ডার প্যানেলে চলে যায়।"
 
@@ -126,6 +123,9 @@ msgstr "ফ্রি ট্রায়াল"
 
 msgid "Full amount in advance:"
 msgstr "পুরো টাকা অগ্রিম:"
+
+msgid "Go to Plugins and click “update now” under SalesRescue."
+msgstr "Plugins পাতায় গিয়ে SalesRescue-এর নিচে “update now” চাপুন।"
 
 msgid "Growth"
 msgstr "গ্রোথ"

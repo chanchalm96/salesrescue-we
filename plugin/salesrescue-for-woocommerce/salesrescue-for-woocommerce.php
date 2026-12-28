@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       SalesRescue for WooCommerce
  * Description:       Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync in one plugin. Just add your API key.
- * Version:           2.3.0
+ * Version:           2.3.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SRFW_VERSION', '2.3.0' );
+define( 'SRFW_VERSION', '2.3.1' );
 define( 'SRFW_FILE', __FILE__ );
 if ( ! defined( 'SRFW_API_BASE' ) ) {
 	define( 'SRFW_API_BASE', 'https://salesrescue.com' );
@@ -295,7 +295,7 @@ final class SalesRescue_For_WooCommerce {
 						· <?php echo esc_html( sprintf( /* translators: %s: how long ago, e.g. 5 mins */ __( 'Last checked %s ago', 'salesrescue-for-woocommerce' ), human_time_diff( (int) $status['checked'] ) ) ); ?>
 					</p>
 					<?php if ( ! empty( $status['latest'] ) && version_compare( $status['latest'], SRFW_VERSION, '>' ) ) : ?>
-						<p><strong><?php echo esc_html( sprintf( /* translators: %s: plugin version number */ __( 'Version %s is available.', 'salesrescue-for-woocommerce' ), $status['latest'] ) ); ?></strong> <?php echo esc_html( __( 'Download it from Connections in your panel to update.', 'salesrescue-for-woocommerce' ) ); ?></p>
+						<p><strong><?php echo esc_html( sprintf( /* translators: %s: plugin version number */ __( 'Version %s is available.', 'salesrescue-for-woocommerce' ), $status['latest'] ) ); ?></strong> <a href="<?php echo esc_url( admin_url( 'plugins.php' ) ); ?>"><?php echo esc_html( __( 'Go to Plugins and click “update now” under SalesRescue.', 'salesrescue-for-woocommerce' ) ); ?></a></p>
 					<?php endif; ?>
 				<?php else : ?>
 					<h2>✗ <?php echo esc_html( __( 'Not connected', 'salesrescue-for-woocommerce' ) ); ?></h2>

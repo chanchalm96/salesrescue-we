@@ -4,7 +4,7 @@ Tags: abandoned cart, cash on delivery, fraud, courier, bangladesh
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.3.0
+Stable tag: 2.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,9 @@ Data is sent over HTTPS only to salesrescue.com and is used only to run the feat
 
 == Changelog ==
 
+= 2.3.1 =
+* Updates now come from wordpress.org: when a new version is out, click “update now” on the Plugins page. Your API key and settings stay.
+
 = 2.3.0 =
 * Security: the checkout page no longer contains your API key. The typed checkout details go to your own site, which passes them to SalesRescue from the server.
 * Styles and scripts are now loaded the WordPress way, only on the SalesRescue page and the orders list.
@@ -112,6 +115,9 @@ Data is sent over HTTPS only to salesrescue.com and is used only to run the feat
 * Create the WooCommerce order from a lead the customer confirmed on a call.
 
 == Upgrade Notice ==
+
+= 2.3.1 =
+Future updates come straight from wordpress.org with one click.
 
 = 2.0.0 =
 Published on WordPress.org. If you used the older SalesRescue download, this replaces it and keeps your settings.
