@@ -49,7 +49,8 @@ export function Navbar() {
           </Link>
 
           <nav className="mx-auto hidden items-center xl:flex" aria-label={t("প্রধান", "Main")}>
-            {navLinks.map((link) => (
+            {/* The blog stays in the phone menu and the footer, so the bar keeps room to breathe. */}
+            {navLinks.filter((link) => link.href !== "/blog").map((link) => (
               <a key={link.href} href={go(link.href)} className={`sr-pill-link ${dark ? "is-dark" : ""}`}>
                 {t(link.label, link.en)}
               </a>
@@ -57,7 +58,7 @@ export function Navbar() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2 xl:ml-0">
-            <div className="hidden items-center gap-2 md:flex">
+            <div className="hidden items-center gap-2 md:flex xl:hidden">
               <PrefToggles dark={dark} />
             </div>
             <QuickToggles dark={dark} />
@@ -102,7 +103,7 @@ export function Navbar() {
   );
 }
 
-/** Phones: one tap flips the theme, one tap flips the language. */
+/** Phones and wide screens: one tap flips the theme, one tap flips the language. */
 function QuickToggles({ dark }: { dark: boolean }) {
   const t = useT();
   const theme = useSiteTheme();
@@ -110,7 +111,7 @@ function QuickToggles({ dark }: { dark: boolean }) {
   const nextTheme = theme === "dark" ? "light" : "dark";
 
   return (
-    <div className="flex items-center gap-1.5 md:hidden">
+    <div className="flex items-center gap-1.5 md:hidden xl:flex">
       <button
         type="button"
         className={`sr-icon-btn ${dark ? "is-dark" : ""}`}
