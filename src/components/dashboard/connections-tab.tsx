@@ -510,6 +510,18 @@ function CopyBlock({
   );
 }
 
+const PLUGIN_WPORG_URL = "https://wordpress.org/plugins/salesrescue-for-woocommerce/";
+
+/** True when version a is older than b (2.2.1 < 2.3.0). */
+function olderVersion(a: string, b: string) {
+  const x = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] || 0) - (y[i] || 0);
+    if (d) return d < 0;
+  }
+  return false;
+}
+
 type PluginStatus = { latest: string; download: string; version: string | null; seenAt: string | null };
 
 /** The easy path for WooCommerce shops: one plugin does the snippet, risk check and order sync. */
@@ -540,12 +552,12 @@ function PluginCard({ keyBlock, autoWcOrder }: { keyBlock: ReactNode; autoWcOrde
     return () => controller.abort();
   }, []);
   const connected = Boolean(status?.seenAt);
-  const outdated = Boolean(status?.version && status.latest && status.version !== status.latest);
+  const outdated = Boolean(status?.version && status.latest && olderVersion(status.version, status.latest));
   const steps = [
-    tr("নিচের বোতাম চেপে plugin ডাউনলোড করুন (zip ফাইল, খুলবেন না)।", "Download the plugin below (a zip file; don't unzip it)."),
-    tr("WordPress → Plugins → Add New → Upload Plugin → zip বেছে Install → Activate।", "WordPress → Plugins → Add New → Upload Plugin → pick the zip → Install → Activate."),
+    tr("WordPress → Plugins → Add New-এ গিয়ে খোঁজার ঘরে \"SalesRescue\" লিখুন। \"SalesRescue for WooCommerce\" এলে Install Now → Activate চাপুন।", "In WordPress go to Plugins → Add New and search \"SalesRescue\". On \"SalesRescue for WooCommerce\" click Install Now → Activate."),
     tr("WordPress-এ WooCommerce → SalesRescue মেনুতে যান। নিচের আপনার API key-র পাশে \"কপি\" চেপে সেখানে পেস্ট করুন, তারপর Save চাপুন। সংযোগ নিজে থেকেই পরীক্ষা হবে।", "In WordPress go to WooCommerce → SalesRescue. Click \"Copy\" next to your API key below, paste it there and click Save. The connection is checked automatically."),
   ];
+
   return (
     <section className={`${panel} border-[#7F54B3]/40 p-5 sm:p-6`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -572,7 +584,7 @@ function PluginCard({ keyBlock, autoWcOrder }: { keyBlock: ReactNode; autoWcOrde
       </div>
       {outdated ? (
         <p className="mt-3 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 py-2 text-sm text-[#FBBF24]">
-          {tr(`নতুন ভার্সন ${status?.latest} এসেছে। ডাউনলোড করে Plugins → Add New → Upload দিয়ে Activate করুন। পুরোনোটা নিজে থেকেই বন্ধ হয়ে যাবে, API key আর সব সেটিং থেকে যাবে। পরে চাইলে পুরোনোটা Delete করতে পারেন।`, `Version ${status?.latest} is out. Download it, then Plugins → Add New → Upload and Activate. The old one turns itself off and your API key and settings stay. You can delete the old one afterwards.`)}
+          {tr(`নতুন ভার্সন ${status?.latest} এসেছে। WordPress → Plugins পাতায় SalesRescue-এর নিচে "update now" চাপুন। API key আর সব সেটিং থেকে যাবে।`, `Version ${status?.latest} is out. In WordPress → Plugins, click "update now" under SalesRescue. Your API key and settings stay.`)}
         </p>
       ) : null}
       <ol className="mt-4 grid list-decimal gap-1.5 pl-5 text-sm leading-6 text-[#CBD5E1]">
@@ -597,15 +609,21 @@ function PluginCard({ keyBlock, autoWcOrder }: { keyBlock: ReactNode; autoWcOrde
           </span>
         </label>
       </div>
-      <a
-        className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#7F54B3] px-5 text-sm font-semibold text-white hover:bg-[#8F64C3]"
-        href={status?.download ?? "/downloads/salesrescue-for-woocommerce.zip"}
-        download
-      >
-        <Download className="h-4 w-4" aria-hidden="true" />
-        {tr("Plugin ডাউনলোড করুন", "Download plugin")}
-        {status?.latest ? <span className="font-normal opacity-80">v{status.latest}</span> : null}
-      </a>
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <a
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#7F54B3] px-5 text-sm font-semibold text-white hover:bg-[#8F64C3]"
+          href={PLUGIN_WPORG_URL}
+          target="_blank"
+          rel="noopener"
+        >
+          {tr("wordpress.org-এ plugin দেখুন ↗", "See the plugin on wordpress.org ↗")}
+          {status?.latest ? <span className="font-normal opacity-80">v{status.latest}</span> : null}
+        </a>
+        <a className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#C4B5FD] underline-offset-4 hover:underline" href={status?.download ?? "/downloads/salesrescue-for-woocommerce.zip"} download>
+          <Download className="h-4 w-4" aria-hidden="true" />
+          {tr("অথবা zip ডাউনলোড করুন", "Or download the zip")}
+        </a>
+      </div>
     </section>
   );
 }

@@ -16,8 +16,8 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { bn: "ফ্রি অ্যাকাউন্ট খুলুন, কানেকশন হাব থেকে plugin নামান।", en: "Open a free account and download the plugin from Connections." },
-  { bn: "WordPress → Plugins → Upload Plugin → Activate।", en: "WordPress → Plugins → Upload Plugin → Activate." },
+  { bn: "WordPress → Plugins → Add New-এ \"SalesRescue\" লিখে খুঁজুন, Install → Activate চাপুন।", en: "In WordPress go to Plugins → Add New, search \"SalesRescue\", then Install → Activate." },
+  { bn: "ফ্রি অ্যাকাউন্ট খুলে কানেকশন হাব থেকে API key কপি করুন।", en: "Open a free account and copy your API key from Connections." },
   { bn: "API key পেস্ট করে Save চাপুন। সংযোগ নিজে থেকেই পরীক্ষা হয়।", en: "Paste your API key and click Save. The connection is checked for you." },
 ];
 
@@ -53,11 +53,11 @@ export function WooPlugin() {
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <a href="/signup" className={primaryBtn}>
-              {t("ফ্রি অ্যাকাউন্ট খুলে plugin নিন", "Get the plugin with a free account")}
+              {t("ফ্রি অ্যাকাউন্ট খুলুন", "Open a free account")}
             </a>
-            <a href="/downloads/salesrescue-for-woocommerce.zip" download className={`${secondaryBtn} gap-2`}>
+            <a href="https://wordpress.org/plugins/salesrescue-for-woocommerce/" target="_blank" rel="noopener" className={`${secondaryBtn} gap-2`}>
               <Download className="h-4 w-4" aria-hidden="true" />
-              {t("Plugin ডাউনলোড", "Download plugin")}
+              {t("wordpress.org থেকে নিন", "Get it on wordpress.org")}
             </a>
           </div>
           <p className="mt-4 flex items-start gap-2 text-sm leading-6 text-muted">
