@@ -42,7 +42,9 @@ function courierRatio(summary: Record<string, unknown>): number | null {
 function tally(leads: LeadView[]): Record<FilterId, number> {
   const counts: Record<FilterId, number> = { "": leads.length, incomplete: 0, recovered: 0, ordered: 0, blocked: 0, closed: 0, delivery_issue: 0 };
   for (const lead of leads) {
-    if (lead.status === "incomplete" || lead.status === "recovered" || lead.status === "ordered" || lead.status === "blocked") {
+    if (lead.status === "incomplete" && lead.callStatus === "fake") {
+      // Marked fake after a call: not an open lead any more.
+    } else if (lead.status === "incomplete" || lead.status === "recovered" || lead.status === "ordered" || lead.status === "blocked") {
       counts[lead.status] += 1;
     }
     if (lead.courierStatus && ISSUE_STATUSES.has(lead.courierStatus)) counts.delivery_issue += 1;
@@ -780,9 +782,13 @@ export function LeadsTab({
                       {tr("নম্বর যাচাই", "Number verified")}
                     </span>
                   ) : null}
-                  <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${statusStyle[lead.status] ?? "bg-white/10 text-white"}`}>
-                    {statusLabel[lead.status] ?? lead.status}
-                  </span>
+                  {lead.status === "incomplete" && lead.callStatus === "fake" ? (
+                    <span className="inline-flex min-h-7 items-center rounded-full bg-[#EF4444]/15 px-2.5 text-xs font-semibold text-[#FCA5A5]">{tr("ফেক", "Fake")}</span>
+                  ) : (
+                    <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${statusStyle[lead.status] ?? "bg-white/10 text-white"}`}>
+                      {statusLabel[lead.status] ?? lead.status}
+                    </span>
+                  )}
                   <button
                     type="button"
                     className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold underline-offset-2 hover:underline ${risk.className}`}

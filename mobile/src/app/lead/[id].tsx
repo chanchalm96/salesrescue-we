@@ -185,7 +185,11 @@ export default function LeadDetail() {
             <Text style={styles.name}>{lead.customerName || tr("নাম নেই", "No name")}</Text>
             <Text style={styles.muted}>{prettyPhone(phone)}</Text>
           </View>
-          <Badge label={STATUS_LABEL[lead.status] ?? lead.status} tone={lead.status === "blocked" ? "red" : lead.status === "closed" ? "gray" : lead.status === "incomplete" ? "amber" : "green"} />
+          {lead.status === "incomplete" && lead.callStatus === "fake" ? (
+            <Badge label={CALL_LABEL.fake} tone="red" />
+          ) : (
+            <Badge label={STATUS_LABEL[lead.status] ?? lead.status} tone={lead.status === "blocked" ? "red" : lead.status === "closed" ? "gray" : lead.status === "incomplete" ? "amber" : "green"} />
+          )}
         </View>
         <Pressable onPress={() => router.push({ pathname: "/courier-record", params: { id: lead.id } })} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
         <View style={styles.stats}>

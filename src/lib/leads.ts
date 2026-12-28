@@ -435,7 +435,8 @@ function leadFilterSql(assigneeParam: number): string {
        AND (${a}::text IS NULL
          OR (${a} = 'none' AND assigned_member_id IS NULL)
          OR assigned_member_id::text = ${a})
-       AND (($2::text IS NULL AND status <> 'closed') OR status = $2
+       -- A lead marked fake after a call is no longer an open (incomplete) lead.
+       AND (($2::text IS NULL AND status <> 'closed') OR (status = $2 AND NOT ($2 = 'incomplete' AND call_status = 'fake'))
          OR ($2 = 'delivery_issue' AND courier_status IN ${DELIVERY_ISSUE_IN}))
        AND (
          $3::text IS NULL

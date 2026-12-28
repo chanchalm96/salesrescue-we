@@ -24,7 +24,8 @@ const STATUS_FILTERS = [
 /** Same counting as the web panel's status filters. */
 function tallyStatus(list: Lead[]): Record<string, number> {
   const out: Record<string, number> = { "": list.length, incomplete: 0, recovered: 0, ordered: 0, blocked: 0 };
-  for (const l of list) if (l.status in out && l.status !== "") out[l.status] += 1;
+  // A lead marked fake after a call is no longer an open (incomplete) one.
+  for (const l of list) if (l.status in out && l.status !== "" && !(l.status === "incomplete" && l.callStatus === "fake")) out[l.status] += 1;
   return out;
 }
 
