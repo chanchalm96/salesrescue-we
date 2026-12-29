@@ -3,7 +3,17 @@ import { UNVERIFIED_LABEL } from "@/lib/courier";
 import type { StoreRecord } from "@/lib/stores";
 
 export const BLOCKED_CUSTOMER_MESSAGE =
-  "দুঃখিত, এই নম্বরে এই মুহূর্তে অর্ডার নেওয়া যাচ্ছে না। অন্য নম্বর দিয়ে চেষ্টা করুন।";
+  "দুঃখিত, এই নম্বরে অনলাইনে অর্ডার নেওয়া যাচ্ছে না। অর্ডার করতে আমাদের সাথে সরাসরি যোগাযোগ করুন।";
+
+/**
+ * Why an advance is asked, in words a real buyer won't take as an insult: no ratio number (that would
+ * show anyone's history to whoever types their number) and no hint to try another number.
+ */
+export function advanceReason(amount: number, fullPrepay: boolean): string {
+  return fullPrepay
+    ? `এই নম্বরে আগের অনেক পার্সেল ডেলিভারি নেওয়া হয়নি, তাই অর্ডারটি নিশ্চিত করতে পুরো ৳${amount} অগ্রিম নিচ্ছি।`
+    : `এই নম্বরে আগের কিছু পার্সেল ডেলিভারি নেওয়া হয়নি, তাই অর্ডারটি নিশ্চিত করতে ডেলিভারি চার্জ ৳${amount} অগ্রিম নিচ্ছি। এই টাকা মোট দাম থেকে বাদ যাবে, বাকিটা পণ্য হাতে পেয়ে দেবেন।`;
+}
 
 export function customerRiskView(store: StoreRecord, risk: RiskEvaluation) {
   if (risk.blacklisted || risk.codDecision === "blocked") {
@@ -17,9 +27,7 @@ export function customerRiskView(store: StoreRecord, risk: RiskEvaluation) {
   const needsTrx = risk.codDecision === "partial_cod" && Boolean(store.bkashNumber || store.nagadNumber);
   let message = "এই নম্বরে সম্পূর্ণ ক্যাশ অন ডেলিভারি (COD) প্রযোজ্য।";
   if (risk.codDecision === "partial_cod") {
-    message = risk.fullPrepay
-      ? `এই অর্ডার কনফার্ম করতে পুরো ৳${risk.advanceRequired} অগ্রিম দিতে হবে।`
-      : `এই অর্ডার কনফার্ম করতে ডেলিভারি অগ্রিম ৳${risk.advanceRequired} লাগবে।`;
+    message = advanceReason(risk.advanceRequired, Boolean(risk.fullPrepay));
   }
   if (risk.duplicateWarning) {
     message = `${message} এই নম্বর থেকে কিছুক্ষণ আগে আরেকটি লিড এসেছে।`;
@@ -35,6 +43,7 @@ export function customerRiskView(store: StoreRecord, risk: RiskEvaluation) {
     needsTrx,
     bkashNumber: store.bkashNumber,
     nagadNumber: store.nagadNumber,
+    payMode: store.payMode,
     message,
     courier: {
       source: risk.courier.source,

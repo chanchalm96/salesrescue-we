@@ -263,7 +263,14 @@ export function OrderForm({ store }: { store: PublicStore }) {
           <p className="text-xs font-semibold tracking-wide text-white/80">{t("আংশিক COD", "Partial COD")}</p>
           <p className="mt-1 text-sm font-medium">{risk?.fullPrepay ? t("পুরো টাকা অগ্রিম", "Full amount in advance") : t("ডেলিভারি অগ্রিম", "Delivery advance")}</p>
           <p className="mt-1 font-numeric text-4xl font-semibold tabular-nums">{formatTaka(risk?.advanceRequired || advance)}</p>
-          <p className="mt-2 text-sm leading-6 text-white/90">{t("bKash বা Nagad-এ পাঠিয়ে TrxID দিন।", "Send via bKash or Nagad, then enter the TrxID.")}</p>
+          <p className="mt-2 text-sm leading-6 text-white/90">
+            {risk?.fullPrepay
+              ? t("এই নম্বরে আগের অনেক পার্সেল ডেলিভারি নেওয়া হয়নি, তাই অর্ডারটি নিশ্চিত করতে পুরো টাকা অগ্রিম নিচ্ছি।", "Several earlier parcels to this number were not received, so we take the full amount in advance to confirm the order.")
+              : t("এই নম্বরে আগের কিছু পার্সেল ডেলিভারি নেওয়া হয়নি, তাই ডেলিভারি চার্জ অগ্রিম নিচ্ছি। এই টাকা মোট দাম থেকে বাদ যাবে, বাকিটা পণ্য হাতে পেয়ে দেবেন।", "Some earlier parcels to this number were not received, so we take the delivery charge in advance. It is taken off the total; pay the rest when you get the product.")}{" "}
+            {store.payMode === "payment"
+              ? t("bKash বা Nagad অ্যাপের Payment অপশন দিয়ে পাঠিয়ে TrxID দিন।", "Send it with the Payment option in the bKash or Nagad app, then enter the TrxID.")
+              : t("bKash বা Nagad অ্যাপের Send Money অপশন দিয়ে পাঠিয়ে TrxID দিন।", "Send it with the Send Money option in the bKash or Nagad app, then enter the TrxID.")}
+          </p>
           <div className="mt-3 grid gap-2">
             {store.bkashNumber ? (
               <div className="rounded-xl bg-white px-3 py-2 text-[#9D0C4A]">

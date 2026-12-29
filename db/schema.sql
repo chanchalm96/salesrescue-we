@@ -842,6 +842,8 @@ CREATE INDEX IF NOT EXISTS stores_account_group_idx ON stores (account_group) WH
 
 -- VPN/proxy check on order pages (off by default; src/lib/vpn-check.ts).
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS vpn_check BOOLEAN NOT NULL DEFAULT false;
+-- How buyers pay the advance to the shop's bKash/Nagad: 'send_money' (personal number, default) or 'payment' (merchant).
+ALTER TABLE stores ADD COLUMN IF NOT EXISTS pay_mode TEXT;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS from_vpn BOOLEAN NOT NULL DEFAULT false;
 
 -- Facebook Conversions API with the shop's own pixel (src/lib/fb-capi.ts) and the ad click behind each order (src/lib/ad-info.ts).

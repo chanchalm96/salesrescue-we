@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { BLOCKED_CUSTOMER_MESSAGE, customerRiskView } from "@/lib/customer-risk";
+import { BLOCKED_CUSTOMER_MESSAGE, advanceReason, customerRiskView } from "@/lib/customer-risk";
 import { json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { normalizeBdPhone } from "@/lib/phone";
 import { currentCheckoutLeadId, isDhakaAddress, requirePluginStore, reservePluginRiskCheck, storeActive } from "@/lib/plugin";
@@ -43,6 +43,7 @@ export async function POST(request: Request) {
       decision: advance ? "advance" : "allow",
       reason: advance ? "risk" : "ok",
       message: view.message,
+      advanceText: advance ? advanceReason(view.advanceRequired, Boolean(view.fullPrepay)) : "",
       riskLevel: view.riskLevel,
       riskScore: view.riskScore,
       advanceRequired: advance ? view.advanceRequired : 0,
@@ -50,6 +51,7 @@ export async function POST(request: Request) {
       duplicateWarning: view.duplicateWarning,
       bkashNumber: view.bkashNumber,
       nagadNumber: view.nagadNumber,
+      payMode: view.payMode,
       isDhaka,
       otpRequired,
       courier: view.courier,

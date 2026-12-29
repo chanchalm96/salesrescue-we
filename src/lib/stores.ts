@@ -48,6 +48,8 @@ export type StoreRecord = {
   confirmSms: boolean;
   bkashNumber: string | null;
   nagadNumber: string | null;
+  /** How buyers send the advance: "send_money" to a personal number or "payment" to a merchant number. */
+  payMode: PayMode;
   smsProvider: string;
   smsApiKey: string | null;
   smsSenderId: string | null;
@@ -92,10 +94,17 @@ export type StoreRecord = {
   createdAt: string;
 };
 
+export type PayMode = "send_money" | "payment";
+
+/** The menu name in the bKash/Nagad app the buyer uses for this shop. */
+export function payModeLabel(mode: PayMode | null | undefined): string {
+  return mode === "payment" ? "Payment" : "Send Money";
+}
+
 const STORE_COLUMNS = `
   id, name, slug, owner_name, email, password_hash, phone, platform, api_key,
   partial_cod_enabled, risk_threshold, dhaka_advance, outside_dhaka_advance, red_threshold, red_action, otp_risky, vpn_check, duplicate_window_minutes, confirm_sms,
-  bkash_number, nagad_number, sms_provider, sms_api_key, sms_sender_id,
+  bkash_number, nagad_number, pay_mode, sms_provider, sms_api_key, sms_sender_id,
   sms_delay_minutes, sms_template_bn, courier_api_provider, courier_api_key,
   telegram_bot_token, telegram_chat_id, avg_return_cost,
   followup_enabled, followup_min_cart, followup_delay_hours, followup_template_bn,
@@ -149,6 +158,7 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     confirmSms: asBoolean(row.confirm_sms, false),
     bkashNumber: asText(row.bkash_number),
     nagadNumber: asText(row.nagad_number),
+    payMode: row.pay_mode === "payment" ? "payment" : "send_money",
     smsProvider: String(row.sms_provider ?? "none"),
     smsApiKey: asText(row.sms_api_key),
     smsSenderId: asText(row.sms_sender_id),
@@ -198,6 +208,7 @@ export function publicStore(store: StoreRecord) {
     outsideDhakaAdvance: store.outsideDhakaAdvance,
     bkashNumber: store.bkashNumber,
     nagadNumber: store.nagadNumber,
+    payMode: store.payMode,
   };
 }
 
@@ -256,6 +267,7 @@ export function settingsStore(store: StoreRecord) {
     confirmSms: store.confirmSms,
     bkashNumber: store.bkashNumber ?? "",
     nagadNumber: store.nagadNumber ?? "",
+    payMode: store.payMode,
     smsProvider: store.smsProvider,
     smsApiKey: store.smsApiKey ?? "",
     smsSenderId: store.smsSenderId ?? "",
@@ -357,6 +369,7 @@ const SETTINGS_COLUMNS = {
   confirm_sms: "confirm_sms",
   bkash_number: "bkash_number",
   nagad_number: "nagad_number",
+  pay_mode: "pay_mode",
   sms_provider: "sms_provider",
   sms_api_key: "sms_api_key",
   sms_sender_id: "sms_sender_id",

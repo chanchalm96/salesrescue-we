@@ -265,6 +265,12 @@ export function SettingsTab({ focus = null, jump = 0 }: { focus?: "cod" | "teleg
             <input className={darkField} value={settings.nagadNumber} onChange={(event) => update("nagadNumber", event.target.value)} />
           </Field>
         </div>
+        <Field label={tr("ক্রেতা অগ্রিম পাঠাবেন কীভাবে", "How buyers send the advance")}>
+          <select className={darkField} value={settings.payMode ?? "send_money"} onChange={(event) => update("payMode", event.target.value as "send_money" | "payment")}>
+            <option value="send_money">{tr("Send Money (পার্সোনাল নম্বর)", "Send Money (personal number)")}</option>
+            <option value="payment">{tr("Payment (মার্চেন্ট নম্বর)", "Payment (merchant number)")}</option>
+          </select>
+        </Field>
       </Section>
 
       <Section id="settings-courier" icon={<Truck className="h-5 w-5" aria-hidden="true" />} title={copy.courierTitle} subtitle={copy.courierSub}>

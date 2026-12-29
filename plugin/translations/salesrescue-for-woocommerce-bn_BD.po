@@ -70,6 +70,9 @@ msgstr "গত ৩০ মিনিটে এই নম্বর থেকে আ
 msgid "At checkout that number sees a polite message and can't order."
 msgstr "চেকআউটে সেই নম্বর একটা ভদ্র মেসেজ দেখবে আর অর্ডার করতে পারবে না।"
 
+msgid "Bangla (recommended)"
+msgstr "বাংলা (পরামর্শ)"
+
 msgid "Block listed numbers"
 msgstr "ব্লকলিস্টের নম্বর আটকানো"
 
@@ -84,6 +87,9 @@ msgstr "শুধু ক্যাশ অন ডেলিভারি অর্�
 
 msgid "Catches abandoned checkouts, stops fake and risky COD orders, and sends every order to your SalesRescue panel."
 msgstr "অসম্পূর্ণ অর্ডার ধরে, ফেক আর ঝুঁকির COD অর্ডার আটকায়, প্রতিটা অর্ডার আপনার SalesRescue প্যানেলে পাঠায়।"
+
+msgid "Checkout messages for buyers"
+msgstr "ক্রেতার চেকআউট বার্তা"
 
 msgid "Checkout page only (recommended)"
 msgstr "শুধু চেকআউট পেজ (সুপারিশকৃত)"
@@ -277,8 +283,8 @@ msgstr "এখনই সেটআপ করুন →"
 msgid "Settings"
 msgstr "সেটিংস"
 
-msgid "Sorry, we can’t take an order from this number right now. Please try another number."
-msgstr "দুঃখিত, এই নম্বরে এই মুহূর্তে অর্ডার নেওয়া যাচ্ছে না। অন্য নম্বর দিয়ে চেষ্টা করুন।"
+msgid "Sorry, we can’t take an online order from this number. Please contact us directly to order."
+msgstr "দুঃখিত, এই নম্বরে অনলাইনে অর্ডার নেওয়া যাচ্ছে না। অর্ডার করতে আমাদের সাথে সরাসরি যোগাযোগ করুন।"
 
 msgid "Standard"
 msgstr "স্ট্যান্ডার্ড"
@@ -301,6 +307,9 @@ msgstr "কানেকশন হাবের API key। এটা গোপন 
 msgid "The TrxID is saved in the order note. Check it in your bKash/Nagad app before shipping."
 msgstr "TrxID অর্ডার নোটে সেভ থাকে। পাঠানোর আগে আপনার bKash/Nagad অ্যাপে মিলিয়ে নিন।"
 
+msgid "The advance, SMS code and blocked-number messages your buyers see at checkout. Bangla works best for buyers in Bangladesh, even on an English site."
+msgstr "চেকআউটে ক্রেতা অগ্রিম, SMS কোড আর আটকানো নম্বরের যে বার্তা দেখেন। সাইট ইংরেজিতে হলেও বাংলাদেশের ক্রেতাদের জন্য বাংলাই সবচেয়ে ভালো।"
+
 msgid "The customer clicks Place order."
 msgstr "কাস্টমার Place order চাপে।"
 
@@ -310,17 +319,20 @@ msgstr "কাস্টমার টাকা পাঠিয়ে TrxID লি
 msgid "The result appears in the order note and in the SalesRescue column of the Orders list."
 msgstr "ফল অর্ডার নোটে আর Orders তালিকার SalesRescue কলামে দেখায়।"
 
+msgid "The site's language"
+msgstr "সাইটের ভাষা"
+
 msgid "This API key is not correct. Copy it again from Connections in your panel."
 msgstr "API key সঠিক নয়। প্যানেলের কানেকশন হাব থেকে আবার কপি করুন।"
 
 msgid "This plugin needs WooCommerce."
 msgstr "এই plugin চালাতে WooCommerce লাগবে।"
 
-msgid "To confirm this order, please pay the full ৳%1$d in advance (%2$s, Send Money). Then enter the TrxID in the “Advance payment TrxID” box below and place the order again."
-msgstr "এই অর্ডার কনফার্ম করতে পুরো ৳%1$d অগ্রিম পাঠাতে হবে (%2$s, Send Money)। টাকা পাঠিয়ে নিচের “অগ্রিম পেমেন্টের TrxID” ঘরে TrxID লিখে আবার অর্ডার করুন।"
+msgid "To confirm this order, please pay the full ৳%1$d in advance (%2$s, %3$s). Then enter the TrxID in the “Advance payment TrxID” box below and place the order again."
+msgstr "এই অর্ডার কনফার্ম করতে পুরো ৳%1$d অগ্রিম পাঠাতে হবে (%2$s, %3$s)। টাকা পাঠিয়ে নিচের “অগ্রিম পেমেন্টের TrxID” ঘরে TrxID লিখে আবার অর্ডার করুন।"
 
-msgid "To confirm this order, please send the delivery charge of ৳%1$d in advance (%2$s, Send Money). Then enter the TrxID in the “Advance payment TrxID” box below and place the order again."
-msgstr "এই অর্ডার কনফার্ম করতে ডেলিভারি চার্জ ৳%1$d অগ্রিম পাঠাতে হবে (%2$s, Send Money)। টাকা পাঠিয়ে নিচের “অগ্রিম পেমেন্টের TrxID” ঘরে TrxID লিখে আবার অর্ডার করুন।"
+msgid "To confirm this order, please send the delivery charge of ৳%1$d in advance (%2$s, %3$s). Then enter the TrxID in the “Advance payment TrxID” box below and place the order again."
+msgstr "এই অর্ডার কনফার্ম করতে ডেলিভারি চার্জ ৳%1$d অগ্রিম পাঠাতে হবে (%2$s, %3$s)। টাকা পাঠিয়ে নিচের “অগ্রিম পেমেন্টের TrxID” ঘরে TrxID লিখে আবার অর্ডার করুন।"
 
 msgid "Trial"
 msgstr "ট্রায়াল"

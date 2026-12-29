@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       SalesRescue for WooCommerce
  * Description:       Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync in one plugin. Just add your API key.
- * Version:           2.3.1
+ * Version:           2.4.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SRFW_VERSION', '2.3.1' );
+define( 'SRFW_VERSION', '2.4.0' );
 define( 'SRFW_FILE', __FILE__ );
 if ( ! defined( 'SRFW_API_BASE' ) ) {
 	define( 'SRFW_API_BASE', 'https://salesrescue.com' );
@@ -144,6 +144,7 @@ final class SalesRescue_For_WooCommerce {
 			'advance'        => 'yes',
 			'hold_risky'     => 'yes',
 			'order_sync'     => 'yes',
+			'buyer_lang'     => 'bn',
 		);
 	}
 
@@ -155,6 +156,19 @@ final class SalesRescue_For_WooCommerce {
 	private static function on( $key ) {
 		$settings = self::settings();
 		return 'yes' === $settings[ $key ] && '' !== $settings['api_key'];
+	}
+
+	/**
+	 * Text the buyer sees at checkout. Bangladeshi buyers read Bangla best, so by default it is Bangla
+	 * even on an English site; the shop can switch to the site's language in the settings.
+	 */
+	private static function bt( $text, $bangla ) {
+		return 'site' === self::settings()['buyer_lang'] ? $text : $bangla;
+	}
+
+	/** The bKash/Nagad app menu the buyer uses: Send Money (personal number) or Payment (merchant). */
+	private static function pay_label( $data ) {
+		return ( isset( $data['payMode'] ) && 'payment' === $data['payMode'] ) ? 'Payment' : 'Send Money';
 	}
 
 	/** Plan names come from the panel in Bangla; show them in the site's language. */
@@ -201,6 +215,7 @@ final class SalesRescue_For_WooCommerce {
 			$out[ $flag ] = ! empty( $input[ $flag ] ) ? 'yes' : 'no';
 		}
 		$out['capture_scope'] = ( isset( $input['capture_scope'] ) && 'all' === $input['capture_scope'] ) ? 'all' : 'checkout';
+		$out['buyer_lang']    = ( isset( $input['buyer_lang'] ) && 'site' === $input['buyer_lang'] ) ? 'site' : 'bn';
 		$old = self::settings();
 		if ( $old['api_key'] !== $out['api_key'] ) {
 			delete_option( self::STATUS );
@@ -329,6 +344,14 @@ final class SalesRescue_For_WooCommerce {
 							<label><input type="radio" name="<?php echo esc_attr( self::OPTION ); ?>[capture_scope]" value="checkout" <?php checked( $s['capture_scope'], 'checkout' ); ?> /> <?php echo esc_html( __( 'Checkout page only (recommended)', 'salesrescue-for-woocommerce' ) ); ?></label><br />
 							<label><input type="radio" name="<?php echo esc_attr( self::OPTION ); ?>[capture_scope]" value="all" <?php checked( $s['capture_scope'], 'all' ); ?> /> <?php echo esc_html( __( 'All pages (if a landing page has an order form)', 'salesrescue-for-woocommerce' ) ); ?></label>
 							<?php $this->guide( __( 'Which one to pick', 'salesrescue-for-woocommerce' ), array( __( 'Checkout page only: best for most WooCommerce shops.', 'salesrescue-for-woocommerce' ), __( 'All pages: pick this if you take orders from a landing page form (Elementor, etc.).', 'salesrescue-for-woocommerce' ) ) ); ?>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php echo esc_html( __( 'Checkout messages for buyers', 'salesrescue-for-woocommerce' ) ); ?></th>
+						<td class="sr-cell">
+							<label><input type="radio" name="<?php echo esc_attr( self::OPTION ); ?>[buyer_lang]" value="bn" <?php checked( $s['buyer_lang'], 'bn' ); ?> /> <?php echo esc_html( __( 'Bangla (recommended)', 'salesrescue-for-woocommerce' ) ); ?></label><br />
+							<label><input type="radio" name="<?php echo esc_attr( self::OPTION ); ?>[buyer_lang]" value="site" <?php checked( $s['buyer_lang'], 'site' ); ?> /> <?php echo esc_html( __( 'The site\'s language', 'salesrescue-for-woocommerce' ) ); ?></label>
+							<p class="description"><?php echo esc_html( __( 'The advance, SMS code and blocked-number messages your buyers see at checkout. Bangla works best for buyers in Bangladesh, even on an English site.', 'salesrescue-for-woocommerce' ) ); ?></p>
 						</td>
 					</tr>
 					<?php
@@ -611,6 +634,8 @@ final class SalesRescue_For_WooCommerce {
 
 	private static function advance_message( $data ) {
 		$amount  = isset( $data['advanceRequired'] ) ? (int) $data['advanceRequired'] : 0;
+		$full    = ! empty( $data['fullPrepay'] );
+		$mode    = self::pay_label( $data );
 		$numbers = array();
 		if ( ! empty( $data['bkashNumber'] ) ) {
 			$numbers[] = 'bKash: ' . $data['bkashNumber'];
@@ -618,17 +643,34 @@ final class SalesRescue_For_WooCommerce {
 		if ( ! empty( $data['nagadNumber'] ) ) {
 			$numbers[] = 'Nagad: ' . $data['nagadNumber'];
 		}
-		if ( ! empty( $data['fullPrepay'] ) ) {
+		$numbers = implode( ', ', $numbers );
+		if ( 'site' !== self::settings()['buyer_lang'] ) {
+			// The reason comes from SalesRescue, so its wording can improve without a plugin update.
+			$reason = ! empty( $data['advanceText'] ) ? (string) $data['advanceText'] : ( $full
+				? sprintf( 'এই নম্বরে আগের অনেক পার্সেল ডেলিভারি নেওয়া হয়নি, তাই অর্ডারটি নিশ্চিত করতে পুরো ৳%d অগ্রিম নিচ্ছি।', $amount )
+				: sprintf( 'এই নম্বরে আগের কিছু পার্সেল ডেলিভারি নেওয়া হয়নি, তাই অর্ডারটি নিশ্চিত করতে ডেলিভারি চার্জ ৳%d অগ্রিম নিচ্ছি। এই টাকা মোট দাম থেকে বাদ যাবে, বাকিটা পণ্য হাতে পেয়ে দেবেন।', $amount ) );
+			$to = array();
+			if ( ! empty( $data['bkashNumber'] ) ) {
+				$to[] = 'bKash ' . $data['bkashNumber'];
+			}
+			if ( ! empty( $data['nagadNumber'] ) ) {
+				$to[] = 'Nagad ' . $data['nagadNumber'];
+			}
+			return $reason . ' ' . sprintf( 'টাকা পাঠান (%1$s): %2$s। তারপর TrxID নিচের “অগ্রিম পেমেন্টের TrxID” ঘরে লিখে আবার অর্ডার করুন।', $mode, implode( ' বা ', $to ) );
+		}
+		if ( $full ) {
 			return sprintf(
-				/* translators: 1: amount in taka, 2: bKash/Nagad numbers */ __( 'To confirm this order, please pay the full ৳%1$d in advance (%2$s, Send Money). Then enter the TrxID in the “Advance payment TrxID” box below and place the order again.', 'salesrescue-for-woocommerce' ),
+				/* translators: 1: amount in taka, 2: bKash/Nagad numbers, 3: app menu, Send Money or Payment */ __( 'To confirm this order, please pay the full ৳%1$d in advance (%2$s, %3$s). Then enter the TrxID in the “Advance payment TrxID” box below and place the order again.', 'salesrescue-for-woocommerce' ),
 				$amount,
-				implode( ', ', $numbers )
+				$numbers,
+				$mode
 			);
 		}
 		return sprintf(
-			/* translators: 1: amount in taka, 2: bKash/Nagad numbers */ __( 'To confirm this order, please send the delivery charge of ৳%1$d in advance (%2$s, Send Money). Then enter the TrxID in the “Advance payment TrxID” box below and place the order again.', 'salesrescue-for-woocommerce' ),
+			/* translators: 1: amount in taka, 2: bKash/Nagad numbers, 3: app menu, Send Money or Payment */ __( 'To confirm this order, please send the delivery charge of ৳%1$d in advance (%2$s, %3$s). Then enter the TrxID in the “Advance payment TrxID” box below and place the order again.', 'salesrescue-for-woocommerce' ),
 			$amount,
-			implode( ', ', $numbers )
+			$numbers,
+			$mode
 		);
 	}
 
@@ -645,7 +687,10 @@ final class SalesRescue_For_WooCommerce {
 		$data     = $this->risk_for( $phone, $state, $city, $address );
 		$decision = isset( $data['decision'] ) ? $data['decision'] : 'allow';
 		if ( 'block' === $decision && 'yes' === self::settings()['block'] ) {
-			return __( 'Sorry, we can’t take an order from this number right now. Please try another number.', 'salesrescue-for-woocommerce' );
+			return self::bt(
+				__( 'Sorry, we can’t take an online order from this number. Please contact us directly to order.', 'salesrescue-for-woocommerce' ),
+				! empty( $data['message'] ) ? (string) $data['message'] : 'দুঃখিত, এই নম্বরে অনলাইনে অর্ডার নেওয়া যাচ্ছে না। অর্ডার করতে আমাদের সাথে সরাসরি যোগাযোগ করুন।'
+			);
 		}
 		if ( 'advance' === $decision && 'yes' === self::settings()['advance'] && '' === self::clean_trx( $trx ) ) {
 			if ( function_exists( 'WC' ) && WC()->session ) {
@@ -680,8 +725,8 @@ final class SalesRescue_For_WooCommerce {
 				$session->set( 'salesrescue_need_otp', array( 'phone' => $phone, 'at' => time() ) );
 			}
 			return ! empty( $answer['sent'] )
-				? __( 'We sent a 6-digit code to your mobile by SMS. Enter it in the “SMS code” box below and place the order again.', 'salesrescue-for-woocommerce' )
-				: __( 'A code was sent a moment ago. Check your SMS and enter the code in the “SMS code” box below.', 'salesrescue-for-woocommerce' );
+				? self::bt( __( 'We sent a 6-digit code to your mobile by SMS. Enter it in the “SMS code” box below and place the order again.', 'salesrescue-for-woocommerce' ), 'আপনার মোবাইলে SMS-এ ৬ সংখ্যার একটা কোড পাঠিয়েছি। কোডটি নিচের “SMS কোড” ঘরে লিখে আবার অর্ডার করুন।' )
+				: self::bt( __( 'A code was sent a moment ago. Check your SMS and enter the code in the “SMS code” box below.', 'salesrescue-for-woocommerce' ), 'কিছুক্ষণ আগে একটা কোড পাঠানো হয়েছে। SMS দেখে কোডটি নিচের “SMS কোড” ঘরে লিখুন।' );
 		}
 		$answer = self::api( 'otp', array( 'phone' => $phone, 'code' => $code ), 8 );
 		if ( ! empty( $answer['ok'] ) ) {
@@ -734,14 +779,14 @@ final class SalesRescue_For_WooCommerce {
 		$value = isset( $_POST[ self::FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ self::FIELD ] ) ) : '';
 		?>
 		<div class="salesrescue-advance" style="border:1px solid #f59e0b;background:#fffbeb;border-radius:8px;padding:12px 14px;margin:0 0 14px">
-			<p style="margin:0 0 8px;font-weight:600"><?php echo esc_html( ! empty( $data['fullPrepay'] ) ? __( 'Full amount in advance:', 'salesrescue-for-woocommerce' ) : __( 'Advance delivery charge:', 'salesrescue-for-woocommerce' ) ); ?> ৳<?php echo (int) $data['advanceRequired']; ?></p>
+			<p style="margin:0 0 8px;font-weight:600"><?php echo esc_html( ! empty( $data['fullPrepay'] ) ? self::bt( __( 'Full amount in advance:', 'salesrescue-for-woocommerce' ), 'পুরো টাকা অগ্রিম:' ) : self::bt( __( 'Advance delivery charge:', 'salesrescue-for-woocommerce' ), 'ডেলিভারি চার্জ অগ্রিম:' ) ); ?> ৳<?php echo (int) $data['advanceRequired']; ?></p>
 			<p style="margin:0 0 8px;font-size:14px">
 				<?php if ( ! empty( $data['bkashNumber'] ) ) : ?>bKash: <strong><?php echo esc_html( $data['bkashNumber'] ); ?></strong><?php endif; ?>
 				<?php if ( ! empty( $data['nagadNumber'] ) ) : ?> &nbsp; Nagad: <strong><?php echo esc_html( $data['nagadNumber'] ); ?></strong><?php endif; ?>
-				(Send Money)
+				(<?php echo esc_html( self::pay_label( $data ) ); ?>)
 			</p>
-			<label for="salesrescue_trx" style="display:block;font-size:14px;margin-bottom:4px"><?php echo esc_html( __( 'Advance payment TrxID', 'salesrescue-for-woocommerce' ) ); ?> <abbr class="required" title="required">*</abbr></label>
-			<input type="text" class="input-text" name="<?php echo esc_attr( self::FIELD ); ?>" id="salesrescue_trx" value="<?php echo esc_attr( $value ); ?>" placeholder="<?php echo esc_attr( __( 'e.g. 9A7B6C5D4E', 'salesrescue-for-woocommerce' ) ); ?>" autocomplete="off" style="width:100%" />
+			<label for="salesrescue_trx" style="display:block;font-size:14px;margin-bottom:4px"><?php echo esc_html( self::bt( __( 'Advance payment TrxID', 'salesrescue-for-woocommerce' ), 'অগ্রিম পেমেন্টের TrxID' ) ); ?> <abbr class="required" title="required">*</abbr></label>
+			<input type="text" class="input-text" name="<?php echo esc_attr( self::FIELD ); ?>" id="salesrescue_trx" value="<?php echo esc_attr( $value ); ?>" placeholder="<?php echo esc_attr( self::bt( __( 'e.g. 9A7B6C5D4E', 'salesrescue-for-woocommerce' ), 'যেমন 9A7B6C5D4E' ) ); ?>" autocomplete="off" style="width:100%" />
 		</div>
 		<?php
 	}
@@ -754,9 +799,9 @@ final class SalesRescue_For_WooCommerce {
 		}
 		?>
 		<div class="salesrescue-otp" style="border:1px solid #10b981;background:#ecfdf5;border-radius:8px;padding:12px 14px;margin:0 0 14px">
-			<label for="salesrescue_otp" style="display:block;font-weight:600;margin-bottom:6px"><?php echo esc_html( __( 'SMS code', 'salesrescue-for-woocommerce' ) ); ?> <abbr class="required" title="required">*</abbr></label>
-			<input type="text" class="input-text" name="<?php echo esc_attr( self::OTP_FIELD ); ?>" id="salesrescue_otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="<?php echo esc_attr( __( '6 digits', 'salesrescue-for-woocommerce' ) ); ?>" style="width:100%;letter-spacing:4px" />
-			<p style="margin:6px 0 0;font-size:13px"><?php echo esc_html( __( 'We sent this code to your mobile number to confirm the order is really yours.', 'salesrescue-for-woocommerce' ) ); ?></p>
+			<label for="salesrescue_otp" style="display:block;font-weight:600;margin-bottom:6px"><?php echo esc_html( self::bt( __( 'SMS code', 'salesrescue-for-woocommerce' ), 'SMS কোড' ) ); ?> <abbr class="required" title="required">*</abbr></label>
+			<input type="text" class="input-text" name="<?php echo esc_attr( self::OTP_FIELD ); ?>" id="salesrescue_otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="<?php echo esc_attr( self::bt( __( '6 digits', 'salesrescue-for-woocommerce' ), '৬ সংখ্যা' ) ); ?>" style="width:100%;letter-spacing:4px" />
+			<p style="margin:6px 0 0;font-size:13px"><?php echo esc_html( self::bt( __( 'We sent this code to your mobile number to confirm the order is really yours.', 'salesrescue-for-woocommerce' ), 'অর্ডারটি সত্যিই আপনার কিনা নিশ্চিত হতে আপনার মোবাইল নম্বরে এই কোড পাঠানো হয়েছে।' ) ); ?></p>
 		</div>
 		<?php
 	}
@@ -782,7 +827,7 @@ final class SalesRescue_For_WooCommerce {
 			woocommerce_register_additional_checkout_field(
 				array(
 					'id'       => self::BLOCK_OTP,
-					'label'    => __( 'SMS code (only if asked)', 'salesrescue-for-woocommerce' ),
+					'label'    => self::bt( __( 'SMS code (only if asked)', 'salesrescue-for-woocommerce' ), 'SMS কোড (চাইলে তবেই দিন)' ),
 					'location' => 'order',
 					'type'     => 'text',
 					'required' => false,
@@ -798,7 +843,7 @@ final class SalesRescue_For_WooCommerce {
 			woocommerce_register_additional_checkout_field(
 				array(
 					'id'       => self::BLOCK_FIELD,
-					'label'    => __( 'Advance payment TrxID (only if asked)', 'salesrescue-for-woocommerce' ),
+					'label'    => self::bt( __( 'Advance payment TrxID (only if asked)', 'salesrescue-for-woocommerce' ), 'অগ্রিম পেমেন্টের TrxID (চাইলে তবেই দিন)' ),
 					'location' => 'order',
 					'type'     => 'text',
 					'required' => false,

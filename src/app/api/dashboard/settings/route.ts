@@ -107,6 +107,7 @@ export async function PATCH(request: Request) {
       patch.red_action = action;
     }
     if ("bkashNumber" in body) patch.bkash_number = optionalText(body.bkashNumber, 30);
+    if ("payMode" in body) patch.pay_mode = body.payMode === "payment" ? "payment" : "send_money";
     if ("nagadNumber" in body) patch.nagad_number = optionalText(body.nagadNumber, 30);
     if ("smsProvider" in body) {
       const provider = textField(body.smsProvider, 40);

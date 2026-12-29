@@ -17,6 +17,7 @@ type Risk = {
   fullPrepay?: boolean;
   bkashNumber?: string | null;
   nagadNumber?: string | null;
+  payMode?: "send_money" | "payment";
   leadId?: string;
 };
 
@@ -392,9 +393,14 @@ export function OrderBox({
               {risk?.fullPrepay ? `অর্ডার কনফার্ম করতে পুরো ${taka(risk?.advanceRequired ?? 0)} অগ্রিম দিন` : `অর্ডার কনফার্ম করতে ডেলিভারি চার্জ ${taka(risk?.advanceRequired ?? 0)} অগ্রিম দিন`}
             </p>
             <p className="mt-1">
-              {risk?.bkashNumber ? `বিকাশ (সেন্ড মানি): ${risk.bkashNumber}` : ""}
+              {risk?.fullPrepay
+                ? "এই নম্বরে আগের অনেক পার্সেল ডেলিভারি নেওয়া হয়নি, তাই পুরো টাকা অগ্রিম নিচ্ছি।"
+                : "এই নম্বরে আগের কিছু পার্সেল ডেলিভারি নেওয়া হয়নি, তাই ডেলিভারি চার্জ অগ্রিম নিচ্ছি। এই টাকা মোট দাম থেকে বাদ যাবে, বাকিটা পণ্য হাতে পেয়ে দেবেন।"}
+            </p>
+            <p className="mt-1">
+              {risk?.bkashNumber ? `বিকাশ (${risk?.payMode === "payment" ? "Payment" : "Send Money"}): ${risk.bkashNumber}` : ""}
               {risk?.bkashNumber && risk?.nagadNumber ? " · " : ""}
-              {risk?.nagadNumber ? `নগদ: ${risk.nagadNumber}` : ""}
+              {risk?.nagadNumber ? `নগদ (${risk?.payMode === "payment" ? "Payment" : "Send Money"}): ${risk.nagadNumber}` : ""}
             </p>
             <input className={`${field} mt-2 bg-white`} value={trx} onChange={(e) => setTrx(e.target.value)} placeholder="টাকা পাঠানোর পর TrxID লিখুন" />
           </div>

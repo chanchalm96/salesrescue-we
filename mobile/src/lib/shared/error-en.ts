@@ -72,6 +72,7 @@ export const errorEn: Record<string, string> = {
   "দৈনিক অর্ডার সংখ্যা দিন।": "Enter your daily order count.",
   "bKash/Nagad এর সঠিক TrxID দিন।": "Enter a valid bKash/Nagad TrxID.",
   "দুঃখিত, এই নম্বরে এই মুহূর্তে অর্ডার নেওয়া যাচ্ছে না। অন্য নম্বর দিয়ে চেষ্টা করুন।": "Sorry, orders can't be taken from this number right now. Please try another number.",
+  "দুঃখিত, এই নম্বরে অনলাইনে অর্ডার নেওয়া যাচ্ছে না। অর্ডার করতে আমাদের সাথে সরাসরি যোগাযোগ করুন।": "Sorry, we can't take an online order from this number. Please contact us directly to order.",
   "ঝুঁকিপূর্ণ অর্ডার: কনফার্ম করতে ৳৭০ (ঢাকা) বা ৳১৩০ (ঢাকার বাইরে) bKash/Nagad ডেলিভারি চার্জ অগ্রিম প্রয়োজন": "Risky order: a ৳70 (Dhaka) or ৳130 (outside Dhaka) bKash/Nagad delivery advance is needed to confirm",
   "রিস্ক চেক করা যায়নি।": "Couldn't run the risk check.",
   "অর্ডার সেভ করা যায়নি।": "Couldn't save the order.",

@@ -50,6 +50,7 @@ export type PublicStore = {
   outsideDhakaAdvance: number;
   bkashNumber: string | null;
   nagadNumber: string | null;
+  payMode?: "send_money" | "payment";
 };
 
 export type LeadView = {
@@ -162,6 +163,7 @@ export type StoreSettings = {
   redAction: "advance" | "full" | "block";
   otpRisky?: boolean;
   vpnCheck?: boolean;
+  payMode?: "send_money" | "payment";
   duplicateWindowMinutes?: number;
   confirmSms?: boolean;
   bkashNumber: string;
