@@ -895,3 +895,8 @@ ALTER TABLE stores ADD COLUMN IF NOT EXISTS duplicate_window_minutes INT NOT NUL
 -- e.g. cancelled_return_rider_assigned, cancelled_return_received. Checked at most every few hours.
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_return_status TEXT;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_return_at TIMESTAMPTZ;
+
+-- When a lead first shows in the shop panel. An unfinished website checkout (source 'snippet') stays
+-- hidden for 10 minutes so the shop isn't alerted while the buyer is still filling the form.
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS shown_at TIMESTAMPTZ DEFAULT now();
+CREATE INDEX IF NOT EXISTS leads_unshown_idx ON leads (created_at) WHERE shown_at IS NULL;

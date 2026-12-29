@@ -338,6 +338,7 @@ export async function upsertLead(
            WHEN sms_status = 'pending' THEN 'skipped'
            ELSE sms_status
          END,
+         shown_at = COALESCE(shown_at, CASE WHEN $11 <> 'incomplete' THEN now() END),
          updated_at = now()
        WHERE id = $1 AND store_id = $19
        RETURNING ${LEAD_RETURNING}`,
@@ -382,12 +383,12 @@ export async function upsertLead(
        store_id, source, customer_name, phone_raw, phone_normalized, address, district,
        is_dhaka, product_summary, cart_value, status, risk_score, risk_level,
        courier_summary, cod_decision, advance_required, advance_trx_id, sms_status, external_order_id,
-       cart_items, shipping_cost
+       cart_items, shipping_cost, shown_at
      ) VALUES (
        $1, $2, $3, $4, $5, $6, $7,
        $8, $9, $10, $11, $12, $13,
        $14::jsonb, $15, $16, $17, $18, $19,
-       $20::jsonb, $21
+       $20::jsonb, $21, CASE WHEN $2 = 'snippet' AND $11 = 'incomplete' THEN NULL ELSE now() END
      )
      RETURNING ${LEAD_RETURNING}`,
     [
@@ -420,7 +421,12 @@ export async function upsertLead(
     await autoAssignLead(store.id, lead.id);
     lead = (await findLead(store.id, lead.id)) ?? lead;
   }
-  announceNewLead(lead);
+  if (lead.source === "snippet" && lead.status === "incomplete") {
+    // The buyer may still be filling the checkout: show it (and alert) only if they haven't ordered in 10 minutes.
+    scheduleQuietReveal(store.id, lead.id);
+  } else {
+    announceNewLead(lead);
+  }
   await rememberLeadIp(store.id, lead.id, options?.ipHash).catch(() => undefined);
   return { lead, risk };
 }
@@ -432,6 +438,7 @@ export async function upsertLead(
 function leadFilterSql(assigneeParam: number): string {
   const a = `$${assigneeParam}`;
   return `store_id = $1
+       AND (shown_at IS NOT NULL OR status <> 'incomplete')
        AND (${a}::text IS NULL
          OR (${a} = 'none' AND assigned_member_id IS NULL)
          OR assigned_member_id::text = ${a})
@@ -656,6 +663,7 @@ export async function overviewStats(storeId: string, days: number | null): Promi
        COUNT(*) FILTER (WHERE sms_status = 'sent')::int AS sms_sent
      FROM leads
      WHERE store_id = $1
+       AND (shown_at IS NOT NULL OR status <> 'incomplete')
        AND ($2::int IS NULL OR created_at >= now() - make_interval(days => $2::int))`,
     [storeId, days],
   );
@@ -765,7 +773,10 @@ export async function markRecoveredByPhone(store: StoreRecord, input: {
     [store.id, input.phoneNormalized, input.externalOrderId, input.cartValue],
   );
   const updated = Array.isArray(rows) ? rows.length : 0;
-  if (updated > 0) return { updated, created: false };
+  if (updated > 0) {
+    await revealQuietLeads(store.id).catch(() => 0);
+    return { updated, created: false };
+  }
   await upsertLead(store, {
     source: "webhook",
     customerName: null,
@@ -902,11 +913,11 @@ export async function newLeadsSince(storeId: string, since: string | null, limit
   const sinceDate = since ? new Date(since) : null;
   if (!sinceDate || Number.isNaN(sinceDate.getTime())) return { now, leads: [], total: 0 };
   const rows = await sql.query(
-    `SELECT id, customer_name, phone_raw, phone_normalized, status, product_summary, cart_value, source, created_at,
+    `SELECT id, customer_name, phone_raw, phone_normalized, status, product_summary, cart_value, source, shown_at AS created_at,
             COUNT(*) OVER () AS total
        FROM leads
-      WHERE store_id = $1 AND created_at > $2 AND created_at <= $3
-      ORDER BY created_at DESC
+      WHERE store_id = $1 AND shown_at > $2 AND shown_at <= $3
+      ORDER BY shown_at DESC
       LIMIT $4`,
     [storeId, sinceDate.toISOString(), now, Math.min(Math.max(Math.round(limit) || 5, 1), 30)],
   );
@@ -953,4 +964,37 @@ export async function parcelNewsSince(storeId: string, since: string, limit = 30
     at: row.courier_status_at ? new Date(String(row.courier_status_at)).toISOString() : "",
   }));
   return { parcels, alerts: rows.length ? Number(rows[0].alerts) || 0 : 0 };
+}
+
+/** How long an unfinished website checkout stays out of the panel, so nobody calls a buyer mid-checkout. */
+export const QUIET_MINUTES = 10;
+
+/**
+ * Shows hidden website checkouts that became an order, or are now 10+ minutes old and still not
+ * ordered, and sends the one alert for each ("new order" or "incomplete order"). The UPDATE claims each lead once, so running it from
+ * the timer, the panel poll and the cron at the same time never alerts twice.
+ */
+export async function revealQuietLeads(storeId?: string): Promise<number> {
+  const rows = (await getSql().query(
+    `UPDATE leads SET shown_at = now()
+      WHERE shown_at IS NULL
+        AND ($1::uuid IS NULL OR store_id = $1)
+        AND (status <> 'incomplete' OR created_at <= now() - ($2::int * interval '1 minute'))
+      RETURNING ${LEAD_RETURNING}`,
+    [storeId ?? null, QUIET_MINUTES],
+  )) as Record<string, unknown>[];
+  // A checkout that turned into an order while hidden gets its first alert now, as "new order".
+  for (const row of rows) announceNewLead(mapLead(row));
+  return rows.length;
+}
+
+const quietTimers = new Set<string>();
+
+function scheduleQuietReveal(storeId: string, leadId: string): void {
+  if (quietTimers.has(leadId)) return;
+  quietTimers.add(leadId);
+  setTimeout(() => {
+    quietTimers.delete(leadId);
+    void revealQuietLeads(storeId).catch(() => undefined);
+  }, QUIET_MINUTES * 60_000 + 15_000);
 }

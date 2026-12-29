@@ -2,7 +2,7 @@ import { dhakaFromText } from "@/lib/message-parse";
 import { storeIsServed } from "@/lib/billing";
 import { getSql } from "@/lib/db";
 import { HttpError, textField } from "@/lib/http";
-import { PLACED_STATUS_SQL, upsertLead, type LeadDraft } from "@/lib/leads";
+import { PLACED_STATUS_SQL, revealQuietLeads, upsertLead, type LeadDraft } from "@/lib/leads";
 import { findStoreByApiKey, type StoreRecord } from "@/lib/stores";
 import { dhakaTodayKey } from "@/lib/overview-series";
 
@@ -119,7 +119,10 @@ export async function syncPluginOrder(
        WHERE id = $2::uuid AND store_id = $1 RETURNING id`,
       [store.id, order.leadId, orderId, status],
     ).catch(() => []);
-    if (linked.length) return { action: "recovered", leadId: order.leadId };
+    if (linked.length) {
+      await revealQuietLeads(store.id).catch(() => 0);
+      return { action: "recovered", leadId: order.leadId };
+    }
   }
 
   const recovered = await sql.query(
@@ -150,6 +153,8 @@ export async function syncPluginOrder(
        WHERE store_id = $1 AND phone_normalized = $2 AND status = 'incomplete' AND created_at >= now() - interval '7 days'`,
       [store.id, draft.phoneNormalized],
     );
+    // A checkout still hidden from the panel shows now, with a "new order" alert.
+    await revealQuietLeads(store.id).catch(() => 0);
     return { action: "recovered", leadId: String((recovered[0] as { id: string }).id) };
   }
 

@@ -4,6 +4,7 @@ import { isCronRequest, json, toErrorResponse } from "@/lib/http";
 import { runAccountReminders } from "@/lib/email-reminders";
 import { pruneMessenger } from "@/lib/messenger";
 import { processRecoverySms } from "@/lib/sms";
+import { revealQuietLeads } from "@/lib/leads";
 
 export async function POST(request: Request) {
   await connection();
@@ -14,6 +15,7 @@ export async function POST(request: Request) {
       const store = await requireStore();
       storeId = store.id;
     }
+    await revealQuietLeads(storeId).catch((error) => console.error("reveal", error));
     const result = await processRecoverySms(storeId);
     if (cron) {
       await pruneMessenger();
