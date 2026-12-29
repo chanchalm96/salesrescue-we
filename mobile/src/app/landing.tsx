@@ -4,6 +4,7 @@ import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { Button, Card, EmptyState } from "@/components/ui";
+import { LandingDomainCard, type LandingDomain } from "@/components/landing-domain";
 import { api, errorText, SITE } from "@/lib/api";
 import { bn, taka } from "@/lib/format";
 import { colors, themed } from "@/lib/theme";
@@ -19,8 +20,7 @@ type Page = {
   content: { headline: string; products: { name: string; price: number }[] };
   stats: Stat[];
 };
-type Domain = { domain: string; pageId: string | null; status: string };
-type Payload = { storeSlug: string; pages: Page[]; domain: Domain | null };
+type Payload = { storeSlug: string; pages: Page[]; domain: LandingDomain | null; domainAllowed?: boolean };
 
 /** The shop's landing pages: how each is doing (last 30 days), its link, on/off, and make or edit one. */
 export default function LandingScreen() {
@@ -111,6 +111,9 @@ export default function LandingScreen() {
           </Card>
         );
       })}
+      {data && data.pages.length ? (
+        <LandingDomainCard key={data.domain ? `${data.domain.domain}:${data.domain.status}` : "none"} pages={data.pages} initial={data.domain} allowed={data.domainAllowed !== false} onChanged={() => void load()} />
+      ) : null}
     </ScrollView>
   );
 }
