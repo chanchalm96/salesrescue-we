@@ -56,3 +56,14 @@ export function customerRiskView(store: StoreRecord, risk: RiskEvaluation) {
     },
   };
 }
+
+/**
+ * What a buyer's browser may see. The courier ratio and score stay with the shop: anyone can type
+ * any number on an order page, so showing them would expose other people's delivery history.
+ */
+export function buyerRiskView<T extends { courier?: unknown; riskScore?: unknown }>(view: T): Omit<T, "courier" | "riskScore"> {
+  const { courier, riskScore, ...rest } = view;
+  void courier;
+  void riskScore;
+  return rest;
+}

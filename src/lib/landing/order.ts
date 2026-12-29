@@ -1,6 +1,6 @@
 import "server-only";
 
-import { BLOCKED_CUSTOMER_MESSAGE, customerRiskView } from "@/lib/customer-risk";
+import { BLOCKED_CUSTOMER_MESSAGE, buyerRiskView, customerRiskView } from "@/lib/customer-risk";
 import { assertTrx, draftFromBody } from "@/lib/draft";
 import { getSql } from "@/lib/db";
 import { HttpError, textField } from "@/lib/http";
@@ -113,7 +113,7 @@ export async function checkLandingBuyer(store: StoreRecord, page: LandingPage, b
   }
   const saved = await upsertLead(store, draftFor(body, basket, "incomplete"));
   await tagLead(saved.lead.id, page.id, pickDesign(page, body), "");
-  const view = customerRiskView(store, saved.risk);
+  const view = buyerRiskView(customerRiskView(store, saved.risk));
   return { status: view.ok ? 200 : 403, body: { ...view, leadId: saved.lead.id } };
 }
 
@@ -149,7 +149,7 @@ export async function placeLandingOrder(store: StoreRecord, page: LandingPage, b
     const trx = textField(body.advanceTrxId ?? body.trxId, 40);
     if (!trx) {
       await savedWith("incomplete", null);
-      return { status: 422, body: { ...customerRiskView(store, risk), code: "advance_required" } };
+      return { status: 422, body: { ...buyerRiskView(customerRiskView(store, risk)), code: "advance_required" } };
     }
     assertTrx(trx);
     draft.advanceTrxId = trx;
@@ -193,7 +193,7 @@ export async function placeLandingOrder(store: StoreRecord, page: LandingPage, b
   return {
     status: 200,
     body: {
-      ...customerRiskView(store, saved.risk),
+      ...buyerRiskView(customerRiskView(store, saved.risk)),
       ok: true,
       leadId: saved.lead.id,
       total: basket.total,

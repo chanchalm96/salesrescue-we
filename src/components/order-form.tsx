@@ -1,7 +1,7 @@
 "use client";
 
 import { AddressHelp } from "@/components/address-help";
-import { localizeCourierLabel, translateMessage } from "@/components/dashboard/copy";
+import { translateMessage } from "@/components/dashboard/copy";
 import { api } from "@/lib/api-client";
 import { useSiteLocale } from "@/lib/site-prefs";
 import { formatTaka } from "@/lib/format";
@@ -20,16 +20,8 @@ function trustPill(risk: CustomerRisk | null, checking: boolean, t: T): { label:
   if (checking) return { label: t("যাচাই হচ্ছে…", "Checking…"), className: "bg-[#F3F1EA] text-muted" };
   if (!risk) return null;
   if (risk.code === "blocked") return { label: t("ব্লকড", "Blocked"), className: "bg-[#FDECEC] text-danger" };
-  const source = risk.courier?.source;
-  const ratio = risk.courier?.successRatio;
-  if (source === "bdcourier" && typeof ratio === "number") {
-    const tone = ratio >= 80 ? "bg-[#E7F6EF] text-[#065F46]" : ratio >= 50 ? "bg-[#FBF3E4] text-[#92400E]" : "bg-[#FDECEC] text-danger";
-    return { label: t(`ট্রাস্ট ${ratio}%`, `Trust ${ratio}%`), className: tone };
-  }
-  if (source === "store_history" && typeof ratio === "number") {
-    return { label: t(`স্টোর হিস্ট্রি ${ratio}%`, `Store history ${ratio}%`), className: "bg-[#F3F1EA] text-ink" };
-  }
-  return { label: t("আনভেরিফায়েড", "Unverified"), className: "bg-[#F3F1EA] text-muted" };
+  // The buyer never sees a ratio or trust score; that stays in the shop panel.
+  return null;
 }
 
 export function OrderForm({ store }: { store: PublicStore }) {
@@ -251,12 +243,6 @@ export function OrderForm({ store }: { store: PublicStore }) {
       </label>
 
       {risk?.code === "blocked" ? <p className="rounded-2xl border border-[#F0C9C9] bg-[#FDECEC] px-3 py-2 text-sm leading-6 text-danger">{translateMessage(risk.message ?? "", locale)}</p> : null}
-      {risk && risk.code !== "blocked" && risk.courier ? (
-        <p className="rounded-xl bg-ivory px-3 py-2 text-sm leading-6 text-ink">
-          {localizeCourierLabel(risk.courier.label, locale)}
-          {risk.courier.successRatio === null ? t(" — এখনো যাচাই করা রেশিও নেই।", " — no verified ratio yet.") : ` — ${risk.courier.successRatio}%`}
-        </p>
-      ) : null}
       {risk?.duplicateWarning ? <p className="text-sm leading-6 text-amber">{t("এই নম্বর থেকে কিছুক্ষণ আগে আরেকটি লিড এসেছে।", "Another lead came from this number a short while ago.")}</p> : null}
       {showAdvance ? (
         <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#E2136E] to-[#F6921E] p-4 text-white shadow-[0_16px_40px_rgba(226,19,110,0.28)]">

@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { ingestCapture } from "@/lib/capture";
-import { customerRiskView } from "@/lib/customer-risk";
+import { buyerRiskView, customerRiskView } from "@/lib/customer-risk";
 import { corsJson, readJson, toErrorResponse } from "@/lib/http";
 
 export function OPTIONS() {
@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   try {
     const saved = await ingestCapture(await readJson(request), request);
     return corsJson({
-      ...customerRiskView(saved.store, saved.risk),
+      ...buyerRiskView(customerRiskView(saved.store, saved.risk)),
       leadId: saved.lead.id,
       status: saved.lead.status,
     });

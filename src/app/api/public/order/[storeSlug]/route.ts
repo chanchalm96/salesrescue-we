@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { BLOCKED_CUSTOMER_MESSAGE, customerRiskView } from "@/lib/customer-risk";
+import { BLOCKED_CUSTOMER_MESSAGE, buyerRiskView, customerRiskView } from "@/lib/customer-risk";
 import { assertTrx, draftFromBody } from "@/lib/draft";
 import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import { findIncompleteLead, upsertLead } from "@/lib/leads";
@@ -44,7 +44,7 @@ export async function POST(request: Request, context: { params: Promise<{ storeS
       const trx = textField(body.advanceTrxId ?? body.trxId, 40);
       if (!trx) {
         await savedWith("incomplete", null);
-        return json({ ...customerRiskView(store, risk), code: "advance_required" }, 422);
+        return json({ ...buyerRiskView(customerRiskView(store, risk)), code: "advance_required" }, 422);
       }
       assertTrx(trx);
       draft.advanceTrxId = trx;
@@ -81,7 +81,7 @@ export async function POST(request: Request, context: { params: Promise<{ storeS
     if (vpn) await markLeadFromVpn(store.id, saved.lead.id).catch(() => undefined);
     await saveAdInfo(store.id, saved.lead.id, adInfoFromRequest(body, request)).catch(() => undefined);
     return json({
-      ...customerRiskView(store, saved.risk),
+      ...buyerRiskView(customerRiskView(store, saved.risk)),
       ok: true,
       leadId: saved.lead.id,
       status: saved.lead.status,

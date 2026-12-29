@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { customerRiskView } from "@/lib/customer-risk";
+import { buyerRiskView, customerRiskView } from "@/lib/customer-risk";
 import { draftFromBody } from "@/lib/draft";
 import { corsJson, HttpError, json, readJson, toErrorResponse } from "@/lib/http";
 import { upsertLead } from "@/lib/leads";
@@ -18,7 +18,7 @@ export async function POST(request: Request, context: { params: Promise<{ storeS
     const body = await readJson(request);
     const draft = draftFromBody(body, "facebook", "incomplete");
     const saved = await upsertLead(store, draft);
-    const view = customerRiskView(store, saved.risk);
+    const view = buyerRiskView(customerRiskView(store, saved.risk));
     if (!view.ok) return json({ ...view, leadId: saved.lead.id }, 403);
     return json({ ...view, leadId: saved.lead.id });
   } catch (error) {
