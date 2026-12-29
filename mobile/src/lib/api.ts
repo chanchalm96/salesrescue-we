@@ -44,7 +44,14 @@ export async function api<T = Record<string, unknown>>(
   }
   if (!response.ok || data.ok === false) {
     if (response.status === 401 && !path.startsWith("/api/auth/")) onUnauthorized?.();
-    const message = typeof data.error === "string" ? data.error : "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।";
+    const message =
+      typeof data.error === "string"
+        ? data.error
+        : response.status === 429
+          ? "অল্প সময়ে অনেকবার চেষ্টা হয়েছে। এক মিনিট পর আবার চেষ্টা করুন।"
+          : response.status >= 500
+            ? "সার্ভার এই মুহূর্তে ব্যস্ত বা আপডেট হচ্ছে। এক মিনিট পর আবার চেষ্টা করুন।"
+            : "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।";
     throw new ApiError(response.status, message);
   }
   return data as T;
@@ -72,4 +79,6 @@ const FALLBACK_EN: Record<string, string> = {
   "ইন্টারনেট সংযোগ নেই। আবার চেষ্টা করুন।": "No internet connection. Please try again.",
   "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।": "Something went wrong. Please try again.",
   "কিছু একটা সমস্যা হয়েছে।": "Something went wrong.",
+  "অল্প সময়ে অনেকবার চেষ্টা হয়েছে। এক মিনিট পর আবার চেষ্টা করুন।": "Too many tries in a short time. Please try again in a minute.",
+  "সার্ভার এই মুহূর্তে ব্যস্ত বা আপডেট হচ্ছে। এক মিনিট পর আবার চেষ্টা করুন।": "The server is busy or updating right now. Please try again in a minute.",
 };

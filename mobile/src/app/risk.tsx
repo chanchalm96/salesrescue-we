@@ -18,6 +18,7 @@ type RiskSettings = {
   otpRisky: boolean;
   bkashNumber: string;
   nagadNumber: string;
+  payMode: "send_money" | "payment";
   smsProvider?: string;
 };
 
@@ -163,6 +164,11 @@ export default function RiskScreen() {
             {settings.otpRisky && settings.smsProvider === "none" ? <Text style={styles.warn}>{tr("কাজ করতে হলে সেটিংসে SMS গেটওয়ে যুক্ত করুন।", "Add an SMS gateway in Settings for this to work.")}</Text> : null}
             <TextField label={tr("bKash নম্বর", "bKash number")} value={settings.bkashNumber} onChange={(v) => update("bkashNumber", v)} />
             <TextField label={tr("Nagad নম্বর", "Nagad number")} value={settings.nagadNumber} onChange={(v) => update("nagadNumber", v)} />
+            <Text style={styles.label}>{tr("ক্রেতা অগ্রিম পাঠাবেন কীভাবে", "How buyers send the advance")}</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <Chip label={tr("Send Money (পার্সোনাল নম্বর)", "Send Money (personal)")} active={settings.payMode !== "payment"} onPress={() => update("payMode", "send_money")} />
+              <Chip label={tr("Payment (মার্চেন্ট নম্বর)", "Payment (merchant)")} active={settings.payMode === "payment"} onPress={() => update("payMode", "payment")} />
+            </View>
             <Button label={dirty ? tr("সেভ করুন", "Save") : tr("সব সেভ করা আছে", "All saved")} icon="checkmark" onPress={save} loading={busy === "save"} disabled={!dirty} />
           </Card>
         ) : null}
@@ -201,6 +207,7 @@ function pick(s: RiskSettings) {
     otpRisky: Boolean(s.otpRisky),
     bkashNumber: s.bkashNumber ?? "",
     nagadNumber: s.nagadNumber ?? "",
+    payMode: s.payMode === "payment" ? "payment" : "send_money",
   };
 }
 
