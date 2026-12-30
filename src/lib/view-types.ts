@@ -79,6 +79,7 @@ export type LeadView = {
   callStatus: string;
   callNote: string | null;
   calledAt: string | null;
+  callTries?: number;
   callbackAt: string | null;
   attemptCount: number;
   /** The team member this order is given to, if any. */

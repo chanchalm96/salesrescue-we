@@ -900,3 +900,6 @@ ALTER TABLE leads ADD COLUMN IF NOT EXISTS courier_return_at TIMESTAMPTZ;
 -- hidden for 10 minutes so the shop isn't alerted while the buyer is still filling the form.
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS shown_at TIMESTAMPTZ DEFAULT now();
 CREATE INDEX IF NOT EXISTS leads_unshown_idx ON leads (created_at) WHERE shown_at IS NULL;
+
+-- How many times the shop called this buyer ("ধরেনি · ২ বার"). Older leads count as 1 once they have a call status.
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS call_tries INT NOT NULL DEFAULT 0;

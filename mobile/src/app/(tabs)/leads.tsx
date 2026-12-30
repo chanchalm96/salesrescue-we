@@ -83,6 +83,9 @@ function whatsappNumber(phone: string | null): string {
 export default function LeadsScreen() {
   const params = useLocalSearchParams<{ call?: string; risk?: string; status?: string }>();
   const [call, setCall] = useState(params.call ?? "");
+  // Under "ধরেনি": only orders called 1, 2 or 3+ times (0 = all).
+  const [tries, setTries] = useState(0);
+  const [tryCounts, setTryCounts] = useState<Record<string, number>>({});
   const [risk, setRisk] = useState(params.risk === "1");
   const [status, setStatus] = useState(params.status ?? "");
   const [query, setQuery] = useState("");
@@ -120,6 +123,7 @@ export default function LeadsScreen() {
       else {
         const search = new URLSearchParams();
         if (call) search.set("call", call);
+        if (call === "no_answer" && tries) search.set("tries", String(tries));
         if (status) search.set("status", status);
         if (query.trim()) search.set("q", query.trim());
         if (assignee) search.set("assignee", assignee);
@@ -132,7 +136,7 @@ export default function LeadsScreen() {
       if (assignee) allSearch.set("assignee", assignee);
       const allPath = allSearch.toString() ? `/api/dashboard/leads?${allSearch.toString()}` : "/api/dashboard/leads";
       const [data, all] = await Promise.all([
-        api<{ leads: Lead[]; callCounts?: Record<string, number> }>(path),
+        api<{ leads: Lead[]; callCounts?: Record<string, number>; tryCounts?: Record<string, number> }>(path),
         filtered ? api<{ leads: Lead[] }>(allPath).catch(() => null) : Promise.resolve(null),
       ]);
       if (id !== requestId.current) return;
@@ -143,13 +147,14 @@ export default function LeadsScreen() {
       rememberLeads(data.leads);
       setLeads(data.leads);
       if (data.callCounts) setCounts(data.callCounts);
+      setTryCounts(data.tryCounts ?? {});
       setError("");
     } catch (e) {
       if (id === requestId.current) setError(errorText(e));
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [call, risk, status, query, assignee]);
+  }, [call, tries, risk, status, query, assignee]);
 
   useFocusEffect(
     useCallback(() => {
@@ -167,6 +172,7 @@ export default function LeadsScreen() {
     setRisk(false);
     setStatus("");
     setCall(id);
+    setTries(0);
     setLoading(true);
   }
 
@@ -267,11 +273,15 @@ export default function LeadsScreen() {
               <Pressable
                 key={a.id}
                 disabled={busyId === item.id}
-                onPress={() => void setCallStatus(item, active ? "pending" : a.id)}
+                // "ধরেনি" again counts another unanswered call; the others switch off when tapped again.
+                onPress={() => void setCallStatus(item, active && a.id !== "no_answer" ? "pending" : a.id)}
                 style={[styles.callBtn, active && styles.callBtnActive]}
               >
                 <Ionicons name={a.icon} size={16} color={active ? "#fff" : colors.text} />
-                <Text style={[styles.callText, active && { color: "#fff" }]}>{a.label}</Text>
+                <Text style={[styles.callText, active && { color: "#fff" }]}>
+                  {a.label}
+                  {active && a.id === "no_answer" && (item.callTries ?? 0) >= 1 ? ` · ${bn(item.callTries ?? 0)}` : ""}
+                </Text>
               </Pressable>
             );
           })}
@@ -343,6 +353,16 @@ export default function LeadsScreen() {
               onPress={() => pickCall(call === f.id ? "" : f.id)}
             />
           ))}
+          {call === "no_answer" && !risk
+            ? [1, 2, 3].map((n) => (
+                <Chip
+                  key={`tries-${n}`}
+                  label={`${n === 3 ? tr("৩+ বার", "3+ times") : tr(`${bn(n)} বার`, n === 1 ? "Once" : "Twice")} ${bn(tryCounts[String(n)] ?? 0)}`}
+                  active={tries === n}
+                  onPress={() => { setTries(tries === n ? 0 : n); setLoading(true); }}
+                />
+              ))
+            : null}
           <Chip label={tr("ঝুঁকিপূর্ণ", "Risky")} active={risk} onPress={() => { setRisk(true); setCall(""); setStatus(""); setLoading(true); }} />
         </ScrollView>
       </View>

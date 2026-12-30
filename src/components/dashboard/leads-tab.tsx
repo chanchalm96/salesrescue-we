@@ -52,15 +52,16 @@ function tally(leads: LeadView[]): Record<FilterId, number> {
   return counts;
 }
 
-type LeadListResponse = { leads: LeadView[]; callCounts?: Record<string, number>; dueCallbacks?: number; closedCount?: number };
+type LeadListResponse = { leads: LeadView[]; callCounts?: Record<string, number>; dueCallbacks?: number; closedCount?: number; tryCounts?: Record<string, number> };
 
-async function fetchLeadBundle(status: string, query: string, call: string, signal?: AbortSignal, assignee = "") {
+async function fetchLeadBundle(status: string, query: string, call: string, signal?: AbortSignal, assignee = "", tries = 0) {
   const queryText = query.trim();
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (queryText) params.set("q", queryText);
   if (call) params.set("call", call);
   if (assignee) params.set("assignee", assignee);
+  if (call === "no_answer" && tries) params.set("tries", String(tries));
   const countParams = new URLSearchParams();
   if (queryText) countParams.set("q", queryText);
   if (assignee) countParams.set("assignee", assignee);
@@ -76,7 +77,7 @@ async function fetchLeadBundle(status: string, query: string, call: string, sign
     counts[status] = Math.max(counts[status], list.leads.length);
   }
   if (!call && status === "delivery_issue") counts.delivery_issue = Math.max(counts.delivery_issue, list.leads.length);
-  return { leads: list.leads, counts, callCounts: list.callCounts ?? {}, dueCallbacks: list.dueCallbacks ?? 0 };
+  return { leads: list.leads, counts, callCounts: list.callCounts ?? {}, dueCallbacks: list.dueCallbacks ?? 0, tryCounts: list.tryCounts ?? {} };
 }
 
 /** Worth calling first: still open, not risky, and a big cart, repeat visits or an earlier order. */
@@ -170,6 +171,9 @@ export function LeadsTab({
   const [waMenu, setWaMenu] = useState("");
   const [call, setCall] = useState<(typeof CALL_FILTERS)[number]>("");
   const [callCounts, setCallCounts] = useState<Record<string, number>>({});
+  // Under "ধরেনি": only leads called 1, 2 or 3+ times (0 = all).
+  const [tries, setTries] = useState(0);
+  const [tryCounts, setTryCounts] = useState<Record<string, number>>({});
   const [dueCallbacks, setDueCallbacks] = useState(0);
   const [sort, setSort] = useState<"newest" | "priority">("newest");
   const [now, setNow] = useState(() => Date.now());
@@ -289,10 +293,11 @@ export function LeadsTab({
     setLoading(true);
     setError("");
     try {
-      const data = await fetchLeadBundle(nextStatus, nextQuery, call, undefined, assignee);
+      const data = await fetchLeadBundle(nextStatus, nextQuery, call, undefined, assignee, tries);
       setLeads(data.leads);
       setCounts(data.counts);
       setCallCounts(data.callCounts);
+      setTryCounts(data.tryCounts);
       setDueCallbacks(data.dueCallbacks);
       onChanged?.();
     } catch (caught) {
@@ -305,11 +310,12 @@ export function LeadsTab({
   useEffect(() => {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      fetchLeadBundle(status, query, call, controller.signal, assignee)
+      fetchLeadBundle(status, query, call, controller.signal, assignee, tries)
         .then((data) => {
           setLeads(data.leads);
           setCounts(data.counts);
           setCallCounts(data.callCounts);
+      setTryCounts(data.tryCounts);
           setDueCallbacks(data.dueCallbacks);
           setError("");
         })
@@ -325,7 +331,7 @@ export function LeadsTab({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [status, query, call, assignee]);
+  }, [status, query, call, assignee, tries]);
 
   // New leads arrived while the panel was open: refresh quietly, unless the owner is
   // in the middle of something, then offer a bar instead of moving the list under them.
@@ -342,15 +348,16 @@ export function LeadsTab({
       setWaiting((value) => value + added);
       return;
     }
-    fetchLeadBundle(status, query, call, undefined, assignee)
+    fetchLeadBundle(status, query, call, undefined, assignee, tries)
       .then((data) => {
         setLeads(data.leads);
         setCounts(data.counts);
         setCallCounts(data.callCounts);
+      setTryCounts(data.tryCounts);
         setDueCallbacks(data.dueCallbacks);
       })
       .catch(() => undefined);
-  }, [liveTick, status, query, call, assignee, wooLead, courierLead, shipLead, profilePhone, manualOpen, waMenu]);
+  }, [liveTick, status, query, call, assignee, tries, wooLead, courierLead, shipLead, profilePhone, manualOpen, waMenu]);
 
   async function act(id: string, body: Record<string, unknown>) {
     setNotice("");
@@ -570,6 +577,7 @@ export function LeadsTab({
                 onClick={() => {
                   setLoading(true);
                   setCall(id);
+                  setTries(0);
                 }}
               >
                 {label}
@@ -577,6 +585,25 @@ export function LeadsTab({
               </button>
             );
           })}
+          {call === "no_answer"
+            ? ([1, 2, 3] as const).map((n) => (
+                <button
+                  key={`tries-${n}`}
+                  type="button"
+                  aria-pressed={tries === n}
+                  className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${
+                    tries === n ? "bg-[#F59E0B]/20 text-[#FBBF24]" : "border border-dashed border-white/15 text-[#94A3B8] hover:text-white"
+                  }`}
+                  onClick={() => {
+                    setLoading(true);
+                    setTries(tries === n ? 0 : n);
+                  }}
+                >
+                  {n === 3 ? tr("৩+ বার", "3+ times") : tr(`${count(n)} বার`, n === 1 ? "Once" : "Twice")}
+                  <span className="font-numeric tabular-nums opacity-70">{count(tryCounts[String(n)] ?? 0)}</span>
+                </button>
+              ))
+            : null}
         </div>
         <div className="flex shrink-0 items-center gap-1 self-start rounded-full border border-white/10 p-1 sm:self-auto" role="group" aria-label={tr("সাজানো", "Sort")}>
           {(["newest", "priority"] as const).map((id) => (
@@ -728,7 +755,7 @@ export function LeadsTab({
                   ) : null}
                   {lead.attemptCount >= 2 ? (
                     <span className="inline-flex min-h-7 items-center rounded-full bg-[#A78BFA]/15 px-2.5 text-xs font-semibold text-[#C4B5FD]">
-                      {tr(`${count(lead.attemptCount)} বার চেষ্টা`, `${lead.attemptCount} visits`)}
+                      {tr(`${count(lead.attemptCount)} বার চেকআউটে এসেছেন`, `${lead.attemptCount} visits`)}
                     </span>
                   ) : null}
                   {lead.priorOrders >= 1 ? (
@@ -804,7 +831,10 @@ export function LeadsTab({
                 <span className="text-[#94A3B8]"> · </span>
                 <span className="font-numeric font-semibold tabular-nums">{taka(lead.cartValue)}</span>
               </p>
-              <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{summaryLabel}</p>
+              {/* "লাইভ কুরিয়ার রেশিও N%" only repeats the badge at the top. */}
+              {/^লাইভ কুরিয়ার রেশিও \d+%$/.test(String(lead.courierSummary.label ?? "")) ? null : (
+                <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{summaryLabel}</p>
+              )}
               <p className="text-xs leading-5 text-[#94A3B8]">
                 {lead.addressIncomplete ? (
                   <span
@@ -962,7 +992,8 @@ export function LeadsTab({
                         : tr("Woo-তে অর্ডার বানান", "Create Woo order")}
                   </button>
                 ) : null}
-                {!wooCancelled && lead.status !== "closed" ? (
+                {/* Already an order: "recovered" / "order confirmed" would only muddle the numbers. */}
+                {!wooCancelled && lead.status !== "closed" && lead.status !== "ordered" && lead.status !== "recovered" ? (
                   <>
                     <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white" onClick={() => void act(lead.id, { status: "recovered" })}>
                       {copy.markRecovered}
@@ -1144,7 +1175,7 @@ function isCallbackDue(lead: LeadView, now: number): boolean {
 }
 
 function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) => void }) {
-  const { tr, message, locale } = useI18n();
+  const { tr, message, locale, count } = useI18n();
   const date = (iso: string) => formatLeadWhen(iso, locale);
   const [noteOpen, setNoteOpen] = useState(Boolean(lead.callNote));
   const [note, setNote] = useState(lead.callNote ?? "");
@@ -1187,12 +1218,17 @@ function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) 
               className={`inline-flex min-h-8 items-center rounded-full px-3 text-xs font-semibold disabled:opacity-60 ${
                 active ? option.on : "border border-white/10 text-[#94A3B8] hover:text-white"
               }`}
+              title={option.id === "no_answer" && active ? tr("আবার ফোন করে পাননি? আবার চাপুন, গুনতি বাড়বে।", "Called again and no answer? Press again to count it.") : undefined}
               onClick={() => {
                 if (option.id === "callback") setPickOpen((open) => !open);
-                else if (!active) void save({ callStatus: option.id }, option.id);
+                // "ধরেনি" again means another call that wasn't picked up: count it.
+                else if (!active || option.id === "no_answer") void save({ callStatus: option.id }, option.id);
               }}
             >
               {tr(option.bn, option.en)}
+              {active && option.id === "no_answer" && (lead.callTries ?? 0) >= 1 ? (
+                <span className="ml-1 font-numeric tabular-nums">· {tr(`${count(lead.callTries ?? 0)} বার`, `${lead.callTries}×`)}</span>
+              ) : null}
             </button>
           );
         })}
@@ -1206,6 +1242,11 @@ function CallBox({ lead, onSaved }: { lead: LeadView; onSaved: (lead: LeadView) 
           {lead.callNote ? tr("নোট", "Note") : tr("নোট লিখুন", "Add note")}
         </button>
       </div>
+      {(lead.callTries ?? 0) >= 1 && lead.calledAt ? (
+        <p className="mt-1.5 text-xs text-[#94A3B8]">
+          {tr(`মোট ${count(lead.callTries ?? 0)} বার কল`, `${lead.callTries} call${(lead.callTries ?? 0) > 1 ? "s" : ""}`)} · {tr("শেষ কল", "last")}: {date(lead.calledAt)}
+        </p>
+      ) : null}
       {pickOpen ? (
         <div className="mt-2 rounded-xl border border-[#38BDF8]/30 bg-[#38BDF8]/5 p-2.5">
           <p className="text-xs font-semibold text-[#7DD3FC]">{tr("কখন আবার কল করবেন?", "When should you call back?")}</p>

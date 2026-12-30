@@ -9,6 +9,7 @@ import {
   closedLeadCount, dueCallbackCount,
   LEAD_STATUSES,
   listLeads,
+  noAnswerTries,
   listRiskyLeads,
   upsertLead,
   type CallStatus,
@@ -34,18 +35,22 @@ export async function GET(request: Request) {
     const who = textField(url.searchParams.get("assignee"), 40);
     const assignee =
       who === "me" ? store.memberId : who === "none" ? "none" : /^[0-9a-f-]{36}$/i.test(who) ? who : null;
-    const [leads, callCounts, dueCallbacks, closedCount] = await Promise.all([
-      listLeads(store.id, status || null, query, call || null, assignee),
+    // tries: under "ধরেনি", only leads called this many times (3 means 3 or more).
+    const triesRaw = Number(url.searchParams.get("tries"));
+    const tries = call === "no_answer" && [1, 2, 3].includes(triesRaw) ? triesRaw : null;
+    const [leads, callCounts, dueCallbacks, closedCount, tryCounts] = await Promise.all([
+      listLeads(store.id, status || null, query, call || null, assignee, tries),
       callStatusCounts(store.id, status || null, query, assignee),
       dueCallbackCount(store.id),
       closedLeadCount(store.id),
+      call === "no_answer" ? noAnswerTries(store.id, status || null, query, assignee) : Promise.resolve({}),
     ]);
     // Flag short addresses on orders that aren't with a courier yet, so the shop asks for the thana on the call.
     const flagged = leads.map((lead) => ({
       ...lead,
       addressIncomplete: !lead.courierConsignmentId && lead.status !== "closed" && lead.status !== "blocked" && addressNeedsDetail(lead.address),
     }));
-    return json({ ok: true, leads: flagged, callCounts, dueCallbacks, closedCount });
+    return json({ ok: true, leads: flagged, callCounts, dueCallbacks, closedCount, tryCounts });
   } catch (error) {
     return toErrorResponse(error);
   }

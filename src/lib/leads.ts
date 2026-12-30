@@ -68,6 +68,7 @@ export type LeadRecord = {
   callStatus: string;
   callNote: string | null;
   calledAt: string | null;
+  callTries: number;
   callbackAt: string | null;
   cartItems: CartItem[];
   shippingCost: number;
@@ -158,6 +159,7 @@ export function mapLead(row: Record<string, unknown>): LeadRecord {
     callStatus: String(row.call_status ?? "pending"),
     callNote: asText(row.call_note),
     calledAt: row.called_at ? new Date(String(row.called_at)).toISOString() : null,
+    callTries: asNumber(row.call_tries, 0),
     callbackAt: row.callback_at ? new Date(String(row.callback_at)).toISOString() : null,
     cartItems: readCartItems(row.cart_items),
     shippingCost: asNumber(row.shipping_cost, 0),
@@ -195,11 +197,14 @@ function leadFrom(rows: unknown): LeadRecord | null {
   return mapLead(first as Record<string, unknown>);
 }
 
+/** Calls made to this buyer; a lead from before the count started shows 1 once it has a call status. */
+const CALL_TRIES_SQL = `GREATEST(call_tries, CASE WHEN call_status <> 'pending' THEN 1 ELSE 0 END)`;
+
 const LEAD_RETURNING = `
   id, store_id, source, customer_name, phone_raw, phone_normalized, address, district,
   is_dhaka, product_summary, cart_value, status, risk_score, risk_level, courier_summary,
   cod_decision, advance_required, advance_trx_id, sms_status, sms_sent_at, external_order_id, external_status,
-  call_status, call_note, called_at, callback_at, attempt_count, created_at, updated_at, assigned_member_id,
+  call_status, call_note, called_at, callback_at, ${CALL_TRIES_SQL} AS call_tries, attempt_count, created_at, updated_at, assigned_member_id,
   cart_items, shipping_cost, wc_order_state, wc_order_number, wc_order_error,
   courier_provider, courier_consignment_id, courier_tracking_code, courier_status, courier_return_status, courier_cod, courier_error, track_token, otp_verified, from_vpn, (ip_hash IS NOT NULL) AS has_ip, buyer_reply, buyer_reply_note, buyer_reply_at,
   courier_charge, supplier_cost
@@ -455,6 +460,24 @@ function leadFilterSql(assigneeParam: number): string {
 }
 
 /** How many leads in the current status/search sit in each call status, for the filter chips. */
+/** Unanswered leads in the current status/search by how many times they were called: 1, 2, 3 or more. */
+export async function noAnswerTries(
+  storeId: string,
+  status: string | null,
+  query: string,
+  assignee: string | null = null,
+): Promise<Record<string, number>> {
+  const needle = query.replace(/[%_]/g, "").trim();
+  const rows = (await getSql().query(
+    `SELECT LEAST(${CALL_TRIES_SQL}, 3) AS tries, count(*)::int AS n FROM leads
+      WHERE call_status = 'no_answer' AND ${leadFilterSql(4)} GROUP BY 1`,
+    [storeId, status, needle || null, assignee],
+  )) as { tries: number; n: number }[];
+  const out: Record<string, number> = {};
+  for (const row of rows) out[String(row.tries)] = Number(row.n) || 0;
+  return out;
+}
+
 export async function callStatusCounts(
   storeId: string,
   status: string | null,
@@ -498,6 +521,7 @@ export async function listLeads(
   query: string,
   callStatus: string | null = null,
   assignee: string | null = null,
+  tries: number | null = null,
 ): Promise<LeadRecord[]> {
   const sql = getSql();
   const needle = query.replace(/[%_]/g, "").trim();
@@ -512,9 +536,10 @@ export async function listLeads(
      FROM leads
      WHERE ($4::text IS NULL OR call_status = $4)
        AND ${leadFilterSql(5)}
+       AND ($6::int IS NULL OR (CASE WHEN $6::int >= 3 THEN ${CALL_TRIES_SQL} >= 3 ELSE ${CALL_TRIES_SQL} = $6::int END))
      ORDER BY created_at DESC
      LIMIT 100`,
-    [storeId, status, needle || null, callStatus, assignee],
+    [storeId, status, needle || null, callStatus, assignee, tries],
   );
   return (Array.isArray(rows) ? rows : []).map((row) => mapLead(row as Record<string, unknown>));
 }
@@ -605,7 +630,15 @@ export async function updateLeadCall(
   // callback_at: set when given; cleared when the call status moves away from "callback".
   const rows = await sql.query(
     `UPDATE leads
-     SET call_status = COALESCE($3, call_status),
+     SET call_tries = CASE
+           -- One more call: a new result, unless it only corrects the last one within 2 minutes.
+           -- Pressing "ধরেনি" again always counts, as that is another call.
+           WHEN $3::text IS NULL OR $3::text = 'pending' THEN call_tries
+           WHEN called_at IS NULL OR called_at < now() - interval '2 minutes' OR $3::text = call_status
+             THEN ${CALL_TRIES_SQL} + 1
+           ELSE GREATEST(${CALL_TRIES_SQL}, 1)
+         END,
+         call_status = COALESCE($3, call_status),
          call_note = CASE WHEN $4::boolean THEN $5 ELSE call_note END,
          called_at = CASE WHEN $3 IS NOT NULL AND $3 <> 'pending' THEN now() ELSE called_at END,
          called_by_member_id = CASE WHEN $3 IS NOT NULL AND $3 <> 'pending' THEN $8::uuid ELSE called_by_member_id END,

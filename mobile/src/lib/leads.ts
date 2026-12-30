@@ -25,6 +25,8 @@ export type Lead = {
   callStatus: string;
   callNote: string | null;
   calledAt: string | null;
+  /** How many times the shop called this buyer. */
+  callTries?: number;
   callbackAt: string | null;
   attemptCount: number;
   /** The team member this order is given to, if any. */

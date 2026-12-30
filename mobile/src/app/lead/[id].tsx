@@ -326,10 +326,11 @@ export default function LeadDetail() {
           {CALL_ORDER.map((s) => (
             <Chip
               key={s}
-              label={CALL_LABEL[s]}
+              label={s === "no_answer" && lead.callStatus === s && (lead.callTries ?? 0) >= 1 ? `${CALL_LABEL[s]} · ${tr(`${bn(lead.callTries ?? 0)} বার`, `${lead.callTries}×`)}` : CALL_LABEL[s]}
               active={lead.callStatus === s}
               onPress={() => {
-                if (busy || lead.callStatus === s) return;
+                // "ধরেনি" again is another call that wasn't picked up: it is counted.
+                if (busy || (lead.callStatus === s && s !== "no_answer")) return;
                 if (s === "fake") {
                   Alert.alert(tr("ফেক অর্ডার?", "Fake order?"), tr("এই অর্ডারটা ফেক হিসেবে চিহ্নিত হবে।", "This order will be marked as fake."), [
                     { text: tr("না", "No"), style: "cancel" },
@@ -340,7 +341,13 @@ export default function LeadDetail() {
             />
           ))}
         </View>
-        {lead.attemptCount > 0 ? <Text style={styles.muted}>{tr(`${bn(lead.attemptCount)} বার কল করা হয়েছে`, lead.attemptCount === 1 ? "Called once" : `Called ${lead.attemptCount} times`)}</Text> : null}
+        {(lead.callTries ?? 0) > 0 ? (
+          <Text style={styles.muted}>
+            {tr(`মোট ${bn(lead.callTries ?? 0)} বার কল করা হয়েছে`, lead.callTries === 1 ? "Called once" : `Called ${lead.callTries} times`)}
+            {lead.callStatus === "no_answer" ? tr(" · আবার ফোন করে না পেলে \"ধরেনি\" আবার চাপুন", " · Tap \"No answer\" again after another try") : ""}
+          </Text>
+        ) : null}
+        {lead.attemptCount >= 2 ? <Text style={styles.muted}>{tr(`ক্রেতা ${bn(lead.attemptCount)} বার চেকআউটে এসেছেন`, `The buyer came to checkout ${lead.attemptCount} times`)}</Text> : null}
         <Text style={styles.label}>{tr("আবার কল করবেন কখন?", "When to call again?")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {callbackChoices().map((c) => (
