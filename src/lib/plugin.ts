@@ -7,7 +7,7 @@ import { findStoreByApiKey, type StoreRecord } from "@/lib/stores";
 import { dhakaTodayKey } from "@/lib/overview-series";
 
 /** Version of the WordPress plugin zip served from the dashboard. */
-export const PLUGIN_VERSION = "2.4.0";
+export const PLUGIN_VERSION = "2.4.1";
 export const PLUGIN_ZIP_PATH = "/downloads/salesrescue-for-woocommerce.zip";
 
 /** Risk checks one shop's plugin may run in an hour (each checkout submit is one). */
@@ -86,6 +86,8 @@ export type PluginOrder = {
   draft: LeadDraft;
   /** Set when SalesRescue asked the plugin to create this order from a lead. */
   leadId?: string | null;
+  /** The shop edited the order (address, name…) without changing its status: update a known lead only. */
+  editOnly?: boolean;
 };
 
 /**
@@ -101,13 +103,20 @@ export async function syncPluginOrder(
   const { draft, status, orderId } = order;
   if (IGNORED_ORDER_STATUSES.has(status)) return { action: "ignored" };
 
+  // The shop may fix the buyer's name or address in WooCommerce: copy it onto the lead, as long as
+  // no parcel was booked yet (a booked parcel keeps the address the courier already has).
   const known = await sql.query(
     `UPDATE leads SET external_status = $3, updated_at = now(),
-       advance_trx_id = COALESCE(advance_trx_id, $4)
+       advance_trx_id = COALESCE(advance_trx_id, $4),
+       customer_name = CASE WHEN courier_consignment_id IS NULL AND $5::text IS NOT NULL THEN $5 ELSE customer_name END,
+       address = CASE WHEN courier_consignment_id IS NULL AND $6::text IS NOT NULL THEN $6 ELSE address END,
+       district = CASE WHEN courier_consignment_id IS NULL AND $6::text IS NOT NULL THEN COALESCE($7, district) ELSE district END,
+       is_dhaka = CASE WHEN courier_consignment_id IS NULL AND $6::text IS NOT NULL THEN $8 ELSE is_dhaka END
      WHERE store_id = $1 AND external_order_id = $2 RETURNING id`,
-    [store.id, orderId, status, draft.advanceTrxId],
+    [store.id, orderId, status, draft.advanceTrxId, draft.customerName, draft.address, draft.district, draft.isDhaka],
   );
   if (known.length) return { action: "status", leadId: String((known[0] as { id: string }).id) };
+  if (order.editOnly) return { action: "ignored" };
   if (!ACTIVE_ORDER_STATUSES.has(status)) return { action: "ignored" };
 
   if (order.leadId) {

@@ -4,7 +4,7 @@ Tags: abandoned cart, cash on delivery, fraud, courier, bangladesh
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.4.0
+Stable tag: 2.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,9 @@ Data is sent over HTTPS only to salesrescue.com and is used only to run the feat
 
 == Changelog ==
 
+= 2.4.1 =
+* When you fix a buyer's name or address in a WooCommerce order, SalesRescue now updates the same order automatically (until a parcel is booked).
+
 = 2.4.0 =
 * Checkout messages for buyers (advance, SMS code, blocked number) are now in Bangla by default, even on an English site. You can switch back to the site's language in the settings.
 * The advance message says why it is asked and that the advance is taken off the total, without showing the buyer's delivery ratio.
@@ -121,6 +124,9 @@ Data is sent over HTTPS only to salesrescue.com and is used only to run the feat
 * Create the WooCommerce order from a lead the customer confirmed on a call.
 
 == Upgrade Notice ==
+
+= 2.4.1 =
+Name and address changes in WooCommerce orders now reach SalesRescue automatically.
 
 = 2.4.0 =
 Buyers now see checkout messages in Bangla, with the reason for an advance.

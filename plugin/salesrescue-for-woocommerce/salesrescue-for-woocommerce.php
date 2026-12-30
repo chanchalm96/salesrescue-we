@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       SalesRescue for WooCommerce
  * Description:       Abandoned checkout recovery, courier risk check, fake order blocking, partial COD and order sync in one plugin. Just add your API key.
- * Version:           2.4.0
+ * Version:           2.4.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SRFW_VERSION', '2.4.0' );
+define( 'SRFW_VERSION', '2.4.1' );
 define( 'SRFW_FILE', __FILE__ );
 if ( ! defined( 'SRFW_API_BASE' ) ) {
 	define( 'SRFW_API_BASE', 'https://salesrescue.com' );
@@ -62,6 +62,7 @@ final class SalesRescue_For_WooCommerce {
 	const META_RISK    = '_salesrescue_risk';
 	const META_TRX     = '_salesrescue_advance_trx';
 	const META_LEAD    = '_salesrescue_lead_id';
+	const META_ADDR    = '_salesrescue_address_sig';
 	const CRON_HOOK    = 'salesrescue_pull_orders';
 	const FIELD        = 'salesrescue_trx';
 	const BLOCK_FIELD  = 'salesrescue/advance-trx';
@@ -111,6 +112,7 @@ final class SalesRescue_For_WooCommerce {
 
 		// 3. Order sync: placed, completed, cancelled, returned…
 		add_action( 'woocommerce_order_status_changed', array( $this, 'order_status_changed' ), 20, 4 );
+		add_action( 'woocommerce_update_order', array( $this, 'order_edited' ), 20, 2 );
 
 		// 4. Risk badge in the orders list.
 		add_filter( 'manage_edit-shop_order_columns', array( $this, 'add_column' ), 20 );
@@ -977,6 +979,58 @@ final class SalesRescue_For_WooCommerce {
 				'products'      => implode( ', ', $items ),
 				'advanceTrxId'  => $trx,
 				'leadId'        => (string) $order->get_meta( self::META_LEAD ),
+			),
+			5,
+			false
+		);
+	}
+
+	/**
+	 * The shop fixed the buyer's name or address in WooCommerce (for example an incomplete address)
+	 * without changing the status: send it so the SalesRescue order shows the same. Sent only when
+	 * the name, phone or address really changed, and SalesRescue only updates an order it already has.
+	 *
+	 * @param int           $order_id Order ID.
+	 * @param WC_Order|null $order    Order.
+	 */
+	public function order_edited( $order_id, $order = null ) {
+		static $busy = false;
+		if ( $busy || ! self::on( 'order_sync' ) ) {
+			return;
+		}
+		if ( ! $order instanceof WC_Order ) {
+			$order = wc_get_order( $order_id );
+		}
+		if ( ! $order || ! $order->get_billing_phone() || in_array( $order->get_status(), array( 'checkout-draft', 'auto-draft' ), true ) ) {
+			return;
+		}
+		$name    = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() );
+		$address = trim( $order->get_billing_address_1() . ' ' . $order->get_billing_address_2() );
+		$sig     = md5( implode( '|', array( $order->get_billing_phone(), $name, $address, $order->get_billing_city(), $order->get_billing_state() ) ) );
+		$old     = (string) $order->get_meta( self::META_ADDR );
+		if ( $sig === $old ) {
+			return;
+		}
+		$busy = true;
+		$order->update_meta_data( self::META_ADDR, $sig );
+		$order->save_meta_data();
+		$busy = false;
+		if ( '' === $old && ! is_admin() ) {
+			// First save of a new order at checkout: the order itself is reported separately.
+			return;
+		}
+		self::api(
+			'order',
+			array(
+				'orderId' => (string) $order->get_order_number(),
+				'status'  => (string) $order->get_status(),
+				'edit'    => true,
+				'phone'   => $order->get_billing_phone(),
+				'name'    => $name,
+				'address' => $address,
+				'city'    => $order->get_billing_city(),
+				'state'   => $order->get_billing_state(),
+				'leadId'  => (string) $order->get_meta( self::META_LEAD ),
 			),
 			5,
 			false

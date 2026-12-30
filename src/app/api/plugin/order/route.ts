@@ -23,6 +23,7 @@ export async function POST(request: Request) {
       orderId,
       status,
       leadId: /^[0-9a-f-]{36}$/i.test(leadId) ? leadId : null,
+      editOnly: body.edit === true || body.edit === "1",
       draft: {
         source: "woocommerce",
         customerName: optionalText(body.name, 120),
