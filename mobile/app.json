@@ -2,7 +2,7 @@
   "expo": {
     "name": "SalesRescue",
     "slug": "salesrescue",
-    "version": "2.3.9",
+    "version": "2.3.10",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.salesrescue.app",
-      "versionCode": 49,
+      "versionCode": 50,
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/android-icon-foreground.png",

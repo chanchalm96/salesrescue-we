@@ -19,11 +19,13 @@ const STATUS_FILTERS = [
   { id: "recovered", get label() { return tr("রিকভার", "Recovered"); } },
   { id: "ordered", get label() { return tr("অর্ডার", "Ordered"); } },
   { id: "blocked", get label() { return tr("ব্লক", "Blocked"); } },
+  // Set aside by the shop: hidden from "All", shown only here.
+  { id: "closed", get label() { return tr("বন্ধ", "Closed"); } },
 ];
 
 /** Same counting as the web panel's status filters. */
 function tallyStatus(list: Lead[]): Record<string, number> {
-  const out: Record<string, number> = { "": list.length, incomplete: 0, recovered: 0, ordered: 0, blocked: 0 };
+  const out: Record<string, number> = { "": list.length, incomplete: 0, recovered: 0, ordered: 0, blocked: 0, closed: 0 };
   // A lead marked fake after a call is no longer an open (incomplete) one.
   for (const l of list) if (l.status in out && l.status !== "" && !(l.status === "incomplete" && l.callStatus === "fake")) out[l.status] += 1;
   return out;
@@ -136,12 +138,15 @@ export default function LeadsScreen() {
       if (assignee) allSearch.set("assignee", assignee);
       const allPath = allSearch.toString() ? `/api/dashboard/leads?${allSearch.toString()}` : "/api/dashboard/leads";
       const [data, all] = await Promise.all([
-        api<{ leads: Lead[]; callCounts?: Record<string, number>; tryCounts?: Record<string, number> }>(path),
+        api<{ leads: Lead[]; callCounts?: Record<string, number>; tryCounts?: Record<string, number>; closedCount?: number }>(path),
         filtered ? api<{ leads: Lead[] }>(allPath).catch(() => null) : Promise.resolve(null),
       ]);
       if (id !== requestId.current) return;
       const tally = tallyStatus(all?.leads ?? data.leads);
       if (status && !call && !risk) tally[status] = Math.max(tally[status] ?? 0, data.leads.length);
+      // "All" leaves out closed orders, so their count comes from the server.
+      if (typeof data.closedCount === "number") tally.closed = data.closedCount;
+      if (status === "closed" && all) tally[""] = all.leads.length;
       setStatusCounts(tally);
       if (!query.trim() && (all || !filtered)) setIncompleteCount(tally.incomplete);
       rememberLeads(data.leads);
