@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ProductSearch, pickedItems, type PickedProduct } from "@/components/product-search";
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
@@ -28,6 +29,7 @@ export default function NewLead() {
   const [isDhaka, setIsDhaka] = useState(true);
   const [product, setProduct] = useState("");
   const [price, setPrice] = useState("");
+  const [item, setItem] = useState<PickedProduct | null>(null);
   const [status, setStatus] = useState<"ordered" | "incomplete">("ordered");
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<{ name: string; phone: string; risk: SavedRisk } | null>(null);
@@ -83,6 +85,7 @@ export default function NewLead() {
           district,
           productSummary: product,
           cartValue: price,
+          items: pickedItems(item, product, price),
           source: pasted.trim() ? "paste" : "manual",
           status,
           isDhaka,
@@ -170,7 +173,7 @@ export default function NewLead() {
             <Chip label={tr("ঢাকার ভেতরে", "Inside Dhaka")} active={isDhaka} onPress={() => setIsDhaka(true)} />
             <Chip label={tr("ঢাকার বাইরে", "Outside Dhaka")} active={!isDhaka} onPress={() => setIsDhaka(false)} />
           </View>
-          <Field label={tr("পণ্য", "Product")} value={product} onChange={setProduct} placeholder={tr("যেমন: লাল শাড়ি ১টা", "e.g. 1 red saree")} />
+          <ProductSearch label={tr("পণ্য", "Product")} value={product} onChange={setProduct} onPrice={(n) => setPrice(String(n))} picked={item} onPicked={setItem} />
           <Field label={tr("দাম (টাকা)", "Price (taka)")} value={price} onChange={(v) => setPrice(v.replace(/[^0-9০-৯.]/g, ""))} keyboard="numeric" placeholder="0" />
           <Text style={styles.label}>{tr("অবস্থা", "Status")}</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>

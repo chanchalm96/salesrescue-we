@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Alert, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Image, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { Button, Card } from "@/components/ui";
@@ -7,8 +7,9 @@ import { api, errorText } from "@/lib/api";
 import { bn } from "@/lib/format";
 import { colors, themed } from "@/lib/theme";
 import { tr } from "@/lib/prefs";
+import { landingImageUrl, pickLandingImage } from "@/lib/landing-image";
 
-type Item = { id: string; name: string; aliases: string; unit: string; lowAlert: number; stockIn: number; sold: number; returned: number; available: number; low: boolean };
+type Item = { id: string; name: string; aliases: string; unit: string; lowAlert: number; price?: number; image?: string; stockIn: number; sold: number; returned: number; available: number; low: boolean };
 type Payload = { items: Item[]; defaultUnit?: string };
 
 /** Common ways shops count stock. Stored in Bangla, shown in English when the app is in English. */
@@ -97,6 +98,21 @@ function DirectStock() {
   const [unitFor, setUnitFor] = useState("");
   const [addFor, setAddFor] = useState("");
   const [addQty, setAddQty] = useState("");
+  const [price, setPrice] = useState("");
+  const [photo, setPhoto] = useState("");
+  // "দাম ও ছবি" on one product: its price and photo, shown when picking it in an order.
+  const [priceFor, setPriceFor] = useState("");
+  const [editPrice, setEditPrice] = useState("");
+  const [editPhoto, setEditPhoto] = useState("");
+
+  async function choosePhoto(set: (id: string) => void) {
+    try {
+      const id = await pickLandingImage(true);
+      if (id) set(id);
+    } catch (e) {
+      Alert.alert(tr("ছবি আপলোড হয়নি", "Photo not uploaded"), errorText(e));
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -183,8 +199,10 @@ function DirectStock() {
           {(items ?? []).map((item) => (
             <View key={item.id} style={styles.item}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                {item.image ? <Image source={{ uri: landingImageUrl(item.image) }} style={styles.thumb} /> : null}
                 <View style={{ flex: 1 }}>
                   <Text style={styles.label}>{item.name}</Text>
+                  {item.price ? <Text style={{ color: colors.brand, fontWeight: "700" }}>৳{bn(item.price)}</Text> : null}
                   <Text style={styles.small}>
                     {tr(`আনা ${bn(item.stockIn)} · বিক্রি ${bn(item.sold)} · ফেরত ${bn(item.returned)}`, `Added ${item.stockIn} · Sold ${item.sold} · Returned ${item.returned}`)}
                   </Text>
@@ -194,7 +212,7 @@ function DirectStock() {
                   <Text style={styles.small}>{tr(`${unitLabel(item.unit)} আছে`, `${unitLabel(item.unit)} left`)}</Text>
                 </View>
               </View>
-              <View style={{ flexDirection: "row", gap: 8 }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 <Button
                   small
                   tone="soft"
@@ -215,6 +233,20 @@ function DirectStock() {
                   onPress={() => {
                     setUnitFor(unitFor === item.id ? "" : item.id);
                     setAddFor("");
+                    setPriceFor("");
+                  }}
+                />
+                <Button
+                  small
+                  tone="soft"
+                  icon="pricetag-outline"
+                  label={tr("দাম ও ছবি", "Price & photo")}
+                  onPress={() => {
+                    setPriceFor(priceFor === item.id ? "" : item.id);
+                    setEditPrice(item.price ? String(item.price) : "");
+                    setEditPhoto(item.image ?? "");
+                    setAddFor("");
+                    setUnitFor("");
                   }}
                 />
                 <Pressable
@@ -253,6 +285,33 @@ function DirectStock() {
                   />
                 </View>
               ) : null}
+              {priceFor === item.id ? (
+                <View style={{ gap: 8 }}>
+                  <TextInput
+                    value={editPrice}
+                    onChangeText={(v) => setEditPrice(v.replace(/[^0-9০-৯.]/g, ""))}
+                    placeholder={tr("বিক্রির দাম (টাকা)", "Selling price (taka)")}
+                    placeholderTextColor={colors.placeholder}
+                    keyboardType="numeric"
+                    style={styles.input}
+                  />
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    {editPhoto ? <Image source={{ uri: landingImageUrl(editPhoto) }} style={styles.thumb} /> : null}
+                    <Button small tone="outline" icon="image-outline" label={editPhoto ? tr("ছবি বদলান", "Change photo") : tr("ছবি দিন", "Add photo")} onPress={() => void choosePhoto(setEditPhoto)} />
+                    {editPhoto ? <Button small tone="outline" label={tr("সরান", "Remove")} onPress={() => setEditPhoto("")} /> : null}
+                  </View>
+                  <Button
+                    small
+                    label={tr("রাখুন", "Save")}
+                    loading={busy === `price-${item.id}`}
+                    onPress={() =>
+                      void run(`price-${item.id}`, () => api<Payload>("/api/dashboard/stock", { method: "PATCH", body: { id: item.id, price: editPrice, image: editPhoto } })).then(
+                        (ok) => ok && setPriceFor(""),
+                      )
+                    }
+                  />
+                </View>
+              ) : null}
               {unitFor === item.id ? (
                 <UnitPicker
                   saveOnDone
@@ -278,22 +337,36 @@ function DirectStock() {
             style={styles.input}
             maxLength={300}
           />
+          <TextInput
+            value={price}
+            onChangeText={(v) => setPrice(v.replace(/[^0-9০-৯.]/g, ""))}
+            placeholder={tr("বিক্রির দাম (ঐচ্ছিক)", "Selling price (optional)")}
+            placeholderTextColor={colors.placeholder}
+            keyboardType="numeric"
+            style={styles.input}
+          />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            {photo ? <Image source={{ uri: landingImageUrl(photo) }} style={styles.thumb} /> : null}
+            <Button small tone="outline" icon="image-outline" label={photo ? tr("ছবি বদলান", "Change photo") : tr("পণ্যের ছবি দিন (ঐচ্ছিক)", "Add a photo (optional)")} onPress={() => void choosePhoto(setPhoto)} />
+          </View>
           <Button
             icon="cube"
             label={tr("পণ্য যোগ করুন", "Add product")}
             loading={busy === "new"}
             disabled={name.trim().length < 2}
             onPress={() =>
-              void run("new", () => api<Payload>("/api/dashboard/stock", { body: { name: name.trim(), stock, aliases } })).then((ok) => {
+              void run("new", () => api<Payload>("/api/dashboard/stock", { body: { name: name.trim(), stock, aliases, price, image: photo } })).then((ok) => {
                 if (ok) {
                   setName("");
                   setStock("");
                   setAliases("");
+                  setPrice("");
+                  setPhoto("");
                 }
               })
             }
           />
-          <Text style={styles.small}>{tr("কাস্টমার যেসব বানানে নাম লেখেন, সেগুলো \"অন্য নাম\"-এ দিলে সব বানানেই মিলবে।", "Put the spellings buyers use in \"Other names\" so they all match.")}</Text>
+          <Text style={styles.small}>{tr("কাস্টমার যেসব বানানে নাম লেখেন, সেগুলো \"অন্য নাম\"-এ দিলে সব বানানেই মিলবে। দাম আর ছবি দিলে লিডে পণ্য বসানোর সময় ছবিসহ বেছে নিতে পারবেন।", "Put the spellings buyers use in \"Other names\" so they all match. With a price and photo you can pick the product, with its photo, on a lead.")}</Text>
         </Card>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -302,6 +375,7 @@ function DirectStock() {
 
 const styles = themed(() =>
   StyleSheet.create({
+    thumb: { width: 48, height: 48, borderRadius: 10, backgroundColor: "#ffffff" },
     title: { fontSize: 17, fontWeight: "800", color: colors.text },
     label: { fontSize: 15, fontWeight: "700", color: colors.text },
     muted: { fontSize: 14, color: colors.muted, lineHeight: 20 },

@@ -6,6 +6,7 @@ import { Badge, Button, Card, Chip } from "@/components/ui";
 import { WaPicker } from "@/components/wa-picker";
 import { CourierBookSheet } from "@/components/courier-book-sheet";
 import { ParcelMoneySheet } from "@/components/parcel-money-sheet";
+import { LeadDetailsSheet } from "@/components/lead-details-sheet";
 import { api, errorText, serverText } from "@/lib/api";
 import { bn, dialNumber, prettyPhone, taka, timeAgo } from "@/lib/format";
 import {
@@ -96,6 +97,7 @@ export default function LeadDetail() {
   const [busy, setBusy] = useState("");
   const [bookOpen, setBookOpen] = useState(false);
   const [moneyOpen, setMoneyOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [wa, setWa] = useState(false);
 
   const phone = lead?.phoneNormalized || lead?.phoneRaw || "";
@@ -283,6 +285,14 @@ export default function LeadDetail() {
         <Info icon="location" text={lead.address || tr("ঠিকানা লেখা নেই", "No address")} muted={!lead.address} />
         <Info icon="navigate" text={lead.isDhaka ? tr("ঢাকার ভেতরে", "Inside Dhaka") : tr("ঢাকার বাইরে", "Outside Dhaka")} />
         <Info icon="time" text={`${SOURCE_LABEL[lead.source ?? ""] ?? lead.source ?? ""} · ${timeAgo(lead.createdAt)}`} />
+        {!lead.courierConsignmentId && lead.status !== "blocked" ? (
+          <Button
+            label={!lead.productSummary || !lead.address ? tr("অর্ডারের তথ্য বসান", "Add order details") : tr("তথ্য বদলান", "Edit details")}
+            icon="create-outline"
+            tone="soft"
+            onPress={() => setDetailsOpen(true)}
+          />
+        ) : null}
         {lead.otpVerified ? <Info icon="shield-checkmark" text={tr("SMS কোড দিয়ে নম্বর যাচাই করা", "Number verified by SMS code")} /> : null}
         {lead.fromVpn ? <Info icon="warning" text={tr("VPN বা প্রক্সি দিয়ে অর্ডার করা হয়েছে", "Ordered through a VPN or proxy")} /> : null}
         {lead.buyerReply ? (
@@ -483,6 +493,21 @@ export default function LeadDetail() {
         {lead.status !== "blocked" ? <Button label={tr("ব্ল্যাকলিস্টে দিন", "Add to blacklist")} icon="ban" tone="danger" onPress={blacklist} loading={busy === "blacklist"} /> : null}
       </Card>
       <WaPicker target={wa ? { phone, name: lead.customerName, product: lead.productSummary, price: lead.cartValue } : null} onClose={() => setWa(false)} />
+      <LeadDetailsSheet<Lead>
+        leadId={lead.id}
+        visible={detailsOpen}
+        initial={{
+          customerName: lead.customerName,
+          address: lead.address,
+          isDhaka: lead.isDhaka,
+          productSummary: lead.productSummary,
+          cartValue: lead.cartValue,
+          wcOrderState: lead.wcOrderState,
+          linkedProduct: items[0]?.name ?? null,
+        }}
+        onClose={() => setDetailsOpen(false)}
+        onSaved={(next) => apply(next)}
+      />
       <ParcelMoneySheet<Lead>
         leadId={lead.id}
         provider={provider}
