@@ -1598,7 +1598,7 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
                 </span>
               ) : null}
               {productFocus && siteHits.length ? (
-                <ul role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-2xl border border-white/10 bg-[#0F1D19] p-1 shadow-2xl">
+                <ul role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-2xl border border-white/10 bg-[#101614] p-1 shadow-2xl">
                   {siteHits.flatMap((hit) =>
                     (hit.options.length ? hit.options.map((o) => ({ key: `${hit.id}-${o.variantId}`, label: `${hit.name} - ${o.label}`, variant: o.variantId, hit })) : [{ key: hit.id, label: hit.name, variant: "", hit }]).map((row) => (
                       <li key={row.key}>
