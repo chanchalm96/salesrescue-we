@@ -191,7 +191,7 @@ export function Pricing() {
         </div>
 
         <p className="mt-6 text-center text-sm text-muted">
-          {t("শীঘ্রই আসছে, সব প্যাকেজে: Messenger আর WhatsApp ইনবক্স থেকে অটো লিড।", "Coming soon on every plan: automatic leads from your Messenger and WhatsApp inbox.")}
+          {t("সব প্যাকেজে: Facebook পেজের Messenger থেকে অটো লিড আর অটো-রিপ্লাই। WhatsApp ইনবক্স শীঘ্রই আসছে।", "On every plan: automatic leads and auto-replies from your Facebook page's Messenger. WhatsApp inbox is coming soon.")}
         </p>
 
         <p className="mt-6 max-w-3xl text-sm leading-7 text-muted">

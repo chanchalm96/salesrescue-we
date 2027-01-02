@@ -92,7 +92,7 @@ checks, courier booking, and COD money tracking. Customers are small shop owners
   `HOSTINGER_SERVER_IP` (195.35.62.72); "check" parks the domain on salesrescue.com through the Hostinger API
   (`HOSTINGER_API_TOKEN`, else an email to support to park it in hPanel). `src/proxy.ts` rewrites any non-app host
   to `/d/<host>/...`, which shows only that shop's published pages.
-- Messenger auto lead collection (needs Meta App Review to work for all shops), Telegram weekly
+- Messenger auto lead collection (Meta App Review approved and app published 2 Jan 2027), Telegram weekly
   report and alerts, email notifications, web push, Android app, super-admin billing and plans.
 - Business details (trade license) shown in the footer and legal pages; Meta domain
   verification tag is in `src/app/layout.tsx`.
@@ -100,8 +100,8 @@ checks, courier booking, and COD money tracking. Customers are small shop owners
 ## Waiting / next
 
 - Meta Business Verification: **Verified** (21 Dec 2026) as "Sales Rescue".
-- Next: Meta App Review for Messenger permissions, then remove the "শীঘ্রই"
-  (soon) labels for Messenger, then **Phase E**: AI sales assistant for Messenger and comments
-  (needs an AI API key from the owner).
+- Meta App Review: all Messenger permissions **approved**, app **published** (2 Jan 2027).
+- Next: **Phase E**: AI sales assistant for Messenger and comments (needs an AI API key from
+  the owner). WhatsApp inbox is still "শীঘ্রই" (soon).
 - wordpress.org: plugin 2.3.0 is live (approved and uploaded 28 Dec 2026, with banner, icon and
   3 screenshots). Its checkout already has the SMS-code (OTP) step for risky numbers.
