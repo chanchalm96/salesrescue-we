@@ -809,7 +809,7 @@ function SitePicker({ siteName, onPick }: { siteName: string; onPick: (product: 
   );
 }
 
-function ImageField({ title, value, onChange, help }: { title: string; value: string; onChange: (id: string) => void; help?: string }) {
+export function ImageField({ title, value, onChange, help }: { title: string; value: string; onChange: (id: string) => void; help?: string }) {
   const { tr } = useI18n();
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);

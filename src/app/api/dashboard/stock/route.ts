@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   try {
     const store = await requireOwner();
     const body = await readJson(request);
-    await createProduct(store.id, { name: body.name, aliases: body.aliases, unit: body.unit, stock: body.stock, lowAlert: body.lowAlert });
+    await createProduct(store.id, { name: body.name, aliases: body.aliases, unit: body.unit, stock: body.stock, lowAlert: body.lowAlert, price: body.price, image: body.image });
     return json(await payload(store.id));
   } catch (error) {
     return toErrorResponse(error);
@@ -43,7 +43,7 @@ export async function PATCH(request: Request) {
     }
     const id = textField(body.id, 60);
     if (!id) throw new HttpError(400, "পণ্যটা পাওয়া যায়নি।");
-    await updateProduct(store.id, id, { name: body.name, aliases: body.aliases, unit: body.unit, lowAlert: body.lowAlert, add: body.add, note: body.note });
+    await updateProduct(store.id, id, { name: body.name, aliases: body.aliases, unit: body.unit, lowAlert: body.lowAlert, add: body.add, note: body.note, price: body.price, image: body.image });
     return json(await payload(store.id));
   } catch (error) {
     return toErrorResponse(error);

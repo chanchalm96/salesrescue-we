@@ -883,6 +883,9 @@ CREATE INDEX IF NOT EXISTS stores_created_idx ON stores (created_at);
 -- different unit for one product (products.unit, empty = the shop's default).
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS stock_unit TEXT;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS unit TEXT;
+-- Selling price and a photo (a landing_images id), so orders typed in the panel can pick the product.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS price NUMERIC(12,2);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS image TEXT;
 
 -- IP block: order-page, landing-page and checkout leads keep the buyer's IP (hashed, never the IP
 -- itself). Blacklisting a lead can also block that IP; the IP part lasts 7 days, because many

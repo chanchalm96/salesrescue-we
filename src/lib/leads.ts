@@ -601,6 +601,54 @@ export async function findLead(storeId: string, id: string): Promise<LeadRecord 
   return leadFrom(rows);
 }
 
+/** What "অর্ডারের তথ্য বসান" may change on a lead; a field left undefined keeps its value. */
+export type LeadDetails = {
+  customerName?: string | null;
+  address?: string | null;
+  district?: string | null;
+  isDhaka?: boolean;
+  productSummary?: string | null;
+  cartValue?: number;
+  /** Website product lines; an empty list removes them (the product was typed by hand). */
+  cartItems?: CartItem[];
+};
+
+export async function updateLeadDetails(storeId: string, id: string, details: LeadDetails): Promise<LeadRecord | null> {
+  const has = (key: keyof LeadDetails) => details[key] !== undefined;
+  const rows = await getSql().query(
+    `UPDATE leads
+        SET customer_name = CASE WHEN $3::boolean THEN $4 ELSE customer_name END,
+            address = CASE WHEN $5::boolean THEN $6 ELSE address END,
+            district = CASE WHEN $7::boolean THEN $8 ELSE district END,
+            is_dhaka = CASE WHEN $9::boolean THEN $10::boolean ELSE is_dhaka END,
+            product_summary = CASE WHEN $11::boolean THEN $12 ELSE product_summary END,
+            cart_value = CASE WHEN $13::boolean THEN $14::numeric ELSE cart_value END,
+            cart_items = CASE WHEN $15::boolean THEN $16::jsonb ELSE cart_items END,
+            updated_at = now()
+      WHERE store_id = $1 AND id = $2
+      RETURNING ${LEAD_RETURNING}`,
+    [
+      storeId,
+      id,
+      has("customerName"),
+      details.customerName ?? null,
+      has("address"),
+      details.address ?? null,
+      has("district"),
+      details.district ?? null,
+      has("isDhaka"),
+      details.isDhaka ?? true,
+      has("productSummary"),
+      details.productSummary ?? null,
+      has("cartValue"),
+      details.cartValue ?? 0,
+      has("cartItems"),
+      details.cartItems && details.cartItems.length ? JSON.stringify(details.cartItems) : null,
+    ],
+  );
+  return leadFrom(rows);
+}
+
 export async function updateLeadStatus(storeId: string, id: string, status: LeadStatus): Promise<LeadRecord | null> {
   const sql = getSql();
   const rows = await sql.query(

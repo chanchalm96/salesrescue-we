@@ -2,13 +2,16 @@ import { connection } from "next/server";
 import { OWNER_ONLY_MESSAGE, requireStore } from "@/lib/auth";
 import { assignLead } from "@/lib/team";
 import { getSql } from "@/lib/db";
-import { HttpError, json, optionalText, readJson, textField, toErrorResponse } from "@/lib/http";
+import { boolField, HttpError, json, moneyField, optionalText, readJson, textField, toErrorResponse } from "@/lib/http";
+import { dhakaFromText } from "@/lib/message-parse";
 import {
   CALL_STATUSES,
   deleteLead,
   findLead,
   LEAD_STATUSES,
+  readCartItems,
   updateLeadCall,
+  updateLeadDetails,
   updateLeadStatus,
   type CallStatus,
   type LeadStatus,
@@ -66,6 +69,36 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       );
       const updated = await updateLeadStatus(store.id, id, "blocked");
       return json({ ok: true, lead: updated });
+    }
+
+    // "অর্ডারের তথ্য বসান": name, address, area, product and price, e.g. on a Messenger lead that came without them.
+    if (body.details && typeof body.details === "object") {
+      const d = body.details as Record<string, unknown>;
+      const lead = await findLead(store.id, id);
+      if (!lead) throw new HttpError(404, "লিডটি পাওয়া যায়নি।");
+      if (lead.courierConsignmentId) throw new HttpError(409, "পার্সেল কুরিয়ারে চলে গেছে, এখন তথ্য বদলালে কুরিয়ারে যাবে না। কুরিয়ারের প্যানেল থেকে বদলান।");
+      const items = "items" in d ? readCartItems(d.items) : undefined;
+      if (items !== undefined && lead.wcOrderState && lead.wcOrderState !== "failed") {
+        throw new HttpError(409, "এই লিডের WooCommerce অর্ডার আগেই বানানো হয়েছে। পণ্য বদলাতে সাইটের অর্ডারে বদলান।");
+      }
+      const address = "address" in d ? optionalText(d.address, 500) : undefined;
+      const district = "district" in d ? optionalText(d.district, 80) : undefined;
+      const updated = await updateLeadDetails(store.id, id, {
+        customerName: "customerName" in d ? optionalText(d.customerName, 120) : undefined,
+        address,
+        district,
+        isDhaka:
+          "isDhaka" in d && d.isDhaka !== null && d.isDhaka !== ""
+            ? boolField(d.isDhaka, true)
+            : address !== undefined || district !== undefined
+              ? dhakaFromText(district ?? lead.district, address ?? lead.address)
+              : undefined,
+        productSummary: "productSummary" in d ? optionalText(d.productSummary, 300) : undefined,
+        cartValue: "cartValue" in d ? moneyField(d.cartValue) : undefined,
+        cartItems: items,
+      });
+      const addressIncomplete = updated ? !updated.courierConsignmentId && updated.status !== "closed" && updated.status !== "blocked" && addressNeedsDetail(updated.address) : false;
+      return json({ ok: true, lead: updated ? { ...updated, addressIncomplete } : null });
     }
 
     if ("assignedMemberId" in body) {

@@ -1,6 +1,8 @@
 "use client";
 
+import { ImageField } from "@/components/dashboard/landing-tab";
 import { useI18n } from "@/components/dashboard/prefs";
+import { imageUrl } from "@/lib/landing/content";
 import { darkField, panel, quietBtn } from "@/components/dashboard/theme";
 import { api } from "@/lib/api-client";
 import { AlertTriangle, Check, Package, PackagePlus, Pencil, RefreshCw, Trash2 } from "lucide-react";
@@ -87,6 +89,8 @@ type StockItem = {
   aliases: string;
   unit: string;
   lowAlert: number;
+  price: number;
+  image: string;
   stockIn: number;
   sold: number;
   returned: number;
@@ -363,11 +367,11 @@ function DirectStock() {
   const [busy, setBusy] = useState(false);
   const unitLabel = useUnitLabel();
   const [defaultUnit, setDefaultUnit] = useState("পিস");
-  const [form, setForm] = useState({ name: "", stock: "", aliases: "", lowAlert: "3" });
+  const [form, setForm] = useState({ name: "", stock: "", aliases: "", lowAlert: "3", price: "", image: "" });
   const [addFor, setAddFor] = useState<string | null>(null);
   const [addQty, setAddQty] = useState("");
   const [editFor, setEditFor] = useState<string | null>(null);
-  const [edit, setEdit] = useState({ name: "", aliases: "", unit: "", lowAlert: "" });
+  const [edit, setEdit] = useState({ name: "", aliases: "", unit: "", lowAlert: "", price: "", image: "" });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -409,7 +413,7 @@ function DirectStock() {
       () => api<StockPayload>("/api/dashboard/stock", { method: "POST", body: JSON.stringify(form) }),
       tr("পণ্য যোগ হয়েছে।", "Product added."),
     );
-    if (ok) setForm({ name: "", stock: "", aliases: "", lowAlert: "3" });
+    if (ok) setForm({ name: "", stock: "", aliases: "", lowAlert: "3", price: "", image: "" });
   }
 
   if (!items) {
@@ -485,7 +489,16 @@ function DirectStock() {
                 {items.map((item) => (
                   <tr key={item.id} className="border-t border-white/[0.06] align-top text-white">
                     <td className="py-2.5 pr-3">
-                      <span className="font-semibold">{item.name}</span>
+                      <span className="flex items-center gap-2.5">
+                        {item.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- the shop's own product photo
+                          <img src={imageUrl(item.image)} alt="" className="h-10 w-10 flex-none rounded-lg object-cover" />
+                        ) : null}
+                        <span>
+                          <span className="font-semibold">{item.name}</span>
+                          {item.price ? <span className="block font-numeric text-xs text-[#34D399]">৳{count(item.price)}</span> : null}
+                        </span>
+                      </span>
                       {item.aliases ? <span className="block text-xs text-[#94A3B8]">{tr("অন্য নাম: ", "Also: ")}{item.aliases}</span> : null}
                       {addFor === item.id ? (
                         <form
@@ -536,6 +549,17 @@ function DirectStock() {
                             aria-label={tr("অন্য নাম", "Other names")}
                           />
                           <UnitPicker value={edit.unit} onChange={(unit) => setEdit({ ...edit, unit })} />
+                          <input
+                            className={darkField}
+                            inputMode="decimal"
+                            value={edit.price}
+                            onChange={(event) => setEdit({ ...edit, price: event.target.value })}
+                            placeholder={tr("বিক্রির দাম (ঐচ্ছিক)", "Selling price (optional)")}
+                            aria-label={tr("বিক্রির দাম", "Selling price")}
+                          />
+                          <div className="sm:col-span-2">
+                            <ImageField title={tr("পণ্যের ছবি (ঐচ্ছিক)", "Product photo (optional)")} value={edit.image} onChange={(image) => setEdit({ ...edit, image })} />
+                          </div>
                           <div className="flex gap-2">
                             <input
                               className={`${darkField} w-20`}
@@ -576,7 +600,7 @@ function DirectStock() {
                           onClick={() => {
                             setEditFor(editFor === item.id ? null : item.id);
                             setAddFor(null);
-                            setEdit({ name: item.name, aliases: item.aliases, unit: item.unit, lowAlert: String(item.lowAlert) });
+                            setEdit({ name: item.name, aliases: item.aliases, unit: item.unit, lowAlert: String(item.lowAlert), price: item.price ? String(item.price) : "", image: item.image });
                           }}
                         >
                           <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -630,6 +654,11 @@ function DirectStock() {
             {tr("কতটায় নামলে সতর্ক করবে", "Warn when it falls to")}
             <input className={darkField} inputMode="numeric" value={form.lowAlert} onChange={(event) => setForm({ ...form, lowAlert: event.target.value })} />
           </label>
+          <label className="grid gap-1 text-xs text-[#94A3B8]">
+            {tr("বিক্রির দাম (ঐচ্ছিক)", "Selling price (optional)")}
+            <input className={darkField} inputMode="decimal" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder={tr("যেমন: ১২৫০", "e.g. 1250")} />
+          </label>
+          <ImageField title={tr("পণ্যের ছবি (ঐচ্ছিক)", "Product photo (optional)")} value={form.image} onChange={(image) => setForm({ ...form, image })} />
           <div className="sm:col-span-2">
             <button type="submit" className={primaryBtn} disabled={busy || form.name.trim().length < 2}>
               <PackagePlus className="h-4 w-4" aria-hidden="true" />
@@ -639,8 +668,8 @@ function DirectStock() {
         </form>
         <p className="text-xs leading-5 text-[#94A3B8]">
           {tr(
-            "কাস্টমার পণ্যের নাম নানাভাবে লেখেন। \"অন্য নাম\"-এ সেগুলো দিলে সব বানানেই মিলবে।",
-            "Buyers spell product names in different ways. Put those in \"Other names\" so every spelling matches.",
+            "কাস্টমার পণ্যের নাম নানাভাবে লেখেন। \"অন্য নাম\"-এ সেগুলো দিলে সব বানানেই মিলবে। দাম আর ছবি দিলে লিডে পণ্য বসানোর সময় ছবিসহ বেছে নিতে পারবেন, দাম নিজে থেকে বসে যাবে।",
+            "Buyers spell product names in different ways. Put those in \"Other names\" so every spelling matches. With a price and photo you can pick the product, with its photo, when adding it to a lead, and the price fills in by itself.",
           )}
         </p>
       </section>

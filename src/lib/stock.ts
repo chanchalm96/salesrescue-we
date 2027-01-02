@@ -12,6 +12,9 @@ export type StockItem = {
   /** How it is counted: পিস, কেজি, লিটার... */
   unit: string;
   lowAlert: number;
+  /** Selling price (0 = not set) and photo (a landing image id, "" = none), for picking it in orders. */
+  price: number;
+  image: string;
   /** All stock added since the product was created. */
   stockIn: number;
   /** Units in parcels booked since the product was created (returns put back). */
@@ -75,11 +78,11 @@ export async function listStock(storeId: string): Promise<StockItem[]> {
   const sql = getSql();
   const shopUnit = await getDefaultUnit(storeId);
   const products = (await sql.query(
-    `SELECT p.id, p.name, p.aliases, p.unit, p.low_alert, p.created_at,
+    `SELECT p.id, p.name, p.aliases, p.unit, p.low_alert, p.created_at, COALESCE(p.price, 0)::float AS price, COALESCE(p.image, '') AS image,
             COALESCE((SELECT sum(qty) FROM stock_entries e WHERE e.product_id = p.id), 0)::int AS stock_in
        FROM products p WHERE p.store_id = $1 ORDER BY lower(p.name)`,
     [storeId],
-  )) as { id: string; name: string; aliases: string | null; unit: string | null; low_alert: number; created_at: string; stock_in: number }[];
+  )) as { id: string; name: string; aliases: string | null; unit: string | null; low_alert: number; created_at: string; price: number; image: string; stock_in: number }[];
   if (!products.length) return [];
   const since = products.reduce((min, p) => (p.created_at < min ? p.created_at : min), products[0].created_at);
   const leads = (await sql.query(
@@ -114,6 +117,8 @@ export async function listStock(storeId: string): Promise<StockItem[]> {
       name: p.name,
       aliases: p.aliases ?? "",
       unit: p.unit || shopUnit,
+      price: Number(p.price) || 0,
+      image: p.image || "",
       lowAlert: p.low_alert,
       stockIn: p.stock_in,
       sold: out,
@@ -167,7 +172,26 @@ function cleanQty(value: unknown, min: number): number {
   return n;
 }
 
-export async function createProduct(storeId: string, input: { name: unknown; aliases?: unknown; unit?: unknown; stock?: unknown; lowAlert?: unknown }): Promise<void> {
+/** A price typed by the shop: 0 to 10 lakh taka, "" = not set. */
+function cleanPrice(value: unknown): number | null {
+  if (value === undefined || value === null || value === "") return null;
+  const n = Number(String(value).replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d))).replace(/[,\s৳]/g, ""));
+  if (!Number.isFinite(n) || n < 0 || n > 1_000_000) throw new HttpError(400, "দামটা ঠিক করে লিখুন।");
+  return Math.round(n * 100) / 100;
+}
+
+/** A photo id from the landing photo store ("" removes it). */
+function cleanImage(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const id = value.trim();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400, "ছবিটা আবার দিন।");
+  return id;
+}
+
+export async function createProduct(
+  storeId: string,
+  input: { name: unknown; aliases?: unknown; unit?: unknown; stock?: unknown; lowAlert?: unknown; price?: unknown; image?: unknown },
+): Promise<void> {
   const sql = getSql();
   const name = cleanName(input.name);
   const count = (await sql.query(`SELECT count(*)::int AS n FROM products WHERE store_id = $1`, [storeId])) as { n: number }[];
@@ -177,8 +201,8 @@ export async function createProduct(storeId: string, input: { name: unknown; ali
   const stock = input.stock === undefined || input.stock === "" ? 0 : cleanQty(input.stock, 0);
   const lowAlert = input.lowAlert === undefined || input.lowAlert === "" ? 3 : cleanQty(input.lowAlert, 0);
   const rows = (await sql.query(
-    `INSERT INTO products (store_id, name, aliases, unit, low_alert) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [storeId, name, cleanAliases(input.aliases), await cleanUnit(storeId, input.unit), lowAlert],
+    `INSERT INTO products (store_id, name, aliases, unit, low_alert, price, image) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [storeId, name, cleanAliases(input.aliases), await cleanUnit(storeId, input.unit), lowAlert, cleanPrice(input.price), cleanImage(input.image)],
   )) as { id: string }[];
   if (stock > 0) {
     await sql.query(`INSERT INTO stock_entries (store_id, product_id, qty, note) VALUES ($1, $2, $3, 'শুরুর স্টক')`, [storeId, rows[0].id, stock]);
@@ -188,11 +212,17 @@ export async function createProduct(storeId: string, input: { name: unknown; ali
 export async function updateProduct(
   storeId: string,
   id: string,
-  input: { name?: unknown; aliases?: unknown; unit?: unknown; lowAlert?: unknown; add?: unknown; note?: unknown },
+  input: { name?: unknown; aliases?: unknown; unit?: unknown; lowAlert?: unknown; add?: unknown; note?: unknown; price?: unknown; image?: unknown },
 ): Promise<void> {
   const sql = getSql();
   const found = (await sql.query(`SELECT id FROM products WHERE id = $1 AND store_id = $2`, [id, storeId])) as unknown[];
   if (!found.length) throw new HttpError(404, "পণ্যটা পাওয়া যায়নি।");
+  if (input.price !== undefined) {
+    await sql.query(`UPDATE products SET price = $3, updated_at = now() WHERE id = $1 AND store_id = $2`, [id, storeId, cleanPrice(input.price)]);
+  }
+  if (input.image !== undefined) {
+    await sql.query(`UPDATE products SET image = $3, updated_at = now() WHERE id = $1 AND store_id = $2`, [id, storeId, cleanImage(input.image)]);
+  }
   if (input.unit !== undefined) {
     await sql.query(`UPDATE products SET unit = $3, updated_at = now() WHERE id = $1 AND store_id = $2`, [id, storeId, await cleanUnit(storeId, input.unit)]);
   }

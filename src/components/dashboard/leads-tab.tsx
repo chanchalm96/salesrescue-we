@@ -7,6 +7,7 @@ import { CourierPickupBar } from "@/components/dashboard/courier-pickup";
 import { ParcelMoneyDialog } from "@/components/dashboard/parcel-money";
 import { WOO_CANCELLED_STATUSES, wooStatusSent } from "@/lib/woo-status";
 import { useI18n } from "@/components/dashboard/prefs";
+import { ProductPicker, pickedItems, type PickedProduct } from "@/components/dashboard/product-picker";
 import { api } from "@/lib/api-client";
 import { formatLeadWhen } from "@/lib/locale-format";
 import { formatPhone, toWaDigits } from "@/lib/format";
@@ -14,7 +15,7 @@ import { darkField, panel } from "@/components/dashboard/theme";
 import type { LeadView } from "@/lib/view-types";
 import { DISTRICT_BN, parseCustomerMessage } from "@/lib/message-parse";
 import { DEFAULT_WA_TEMPLATES, normalizeWaTemplates, renderWaTemplate, type WaTemplate } from "@/lib/wa-templates";
-import { BellRing, Check, ChevronDown, ClipboardPaste, Download, Flame, History, Link2, MessageCircle, NotebookPen, Phone, RotateCcw, Search, ShoppingCart, Truck, Wallet, X } from "lucide-react";
+import { BellRing, Check, ChevronDown, ClipboardPaste, Download, Flame, History, Link2, MessageCircle, NotebookPen, PackageOpen, Phone, RotateCcw, Search, ShoppingCart, Truck, Wallet, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 type FilterId = "" | "incomplete" | "recovered" | "ordered" | "blocked" | "closed" | "delivery_issue";
@@ -180,6 +181,7 @@ export function LeadsTab({
   const [profilePhone, setProfilePhone] = useState("");
   const closeProfile = useCallback(() => setProfilePhone(""), []);
   const [wooLead, setWooLead] = useState<LeadView | null>(null);
+  const [detailsLead, setDetailsLead] = useState<LeadView | null>(null);
   const [courierLead, setCourierLead] = useState<LeadView | null>(null);
   const closeCourier = useCallback(() => setCourierLead(null), []);
   const closeWoo = useCallback(() => setWooLead(null), []);
@@ -645,6 +647,16 @@ export function LeadsTab({
           onClose={closeCourier}
         />
       ) : null}
+      {detailsLead ? (
+        <LeadDetailsDialog
+          lead={detailsLead}
+          onClose={() => setDetailsLead(null)}
+          onSaved={(updated) => {
+            updateLocal(updated);
+            setDetailsLead(null);
+          }}
+        />
+      ) : null}
       {wooLead ? (
         <WooOrderDialog
           site={site}
@@ -975,6 +987,16 @@ export function LeadsTab({
                   >
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
                     {tr("পাঠানো হয়নি, ফেরান", "Not sent, undo")}
+                  </button>
+                ) : null}
+                {!lead.courierConsignmentId && lead.status !== "blocked" ? (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 text-sm font-semibold text-white"
+                    onClick={() => setDetailsLead(lead)}
+                  >
+                    <PackageOpen className="h-4 w-4" aria-hidden="true" />
+                    {!lead.productSummary || !lead.address ? tr("অর্ডারের তথ্য বসান", "Add order details") : tr("তথ্য বদলান", "Edit details")}
                   </button>
                 ) : null}
                 {wooOrders && !wooCancelled && lead.status !== "blocked" && lead.status !== "closed" && lead.wcOrderState !== "created" && !lead.externalOrderId ? (
@@ -1336,7 +1358,7 @@ type SavedRisk = {
 };
 
 function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const { t, tr, message, count } = useI18n();
+  const { t, tr, message } = useI18n();
   const copy = t.leads;
   const [pasted, setPasted] = useState("");
   const [phones, setPhones] = useState<string[]>([]);
@@ -1347,49 +1369,13 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
   const [isDhaka, setIsDhaka] = useState(true);
   const [product, setProduct] = useState("");
   const [price, setPrice] = useState("");
-  // Products from the shop's own website, shown while typing in "product".
-  const [siteSource, setSiteSource] = useState<string | null>(null);
-  const [siteHits, setSiteHits] = useState<{ id: string; name: string; price: number; image: string; inStock: boolean; source: string; options: { label: string; variantId: string }[] }[]>([]);
-  // The website product picked from the list; it lets "Woo-তে অর্ডার বানান" (or the auto order) use the real product.
-  const [item, setItem] = useState<{ productId: number; variationId: number; name: string; image: string } | null>(null);
-  const [productFocus, setProductFocus] = useState(false);
-  const picked = useRef("");
+  // The product picked from the shop's list (website or panel); website ones can become a WooCommerce order.
+  const [item, setItem] = useState<PickedProduct | null>(null);
   const [status, setStatus] = useState<"ordered" | "incomplete">("ordered");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<{ name: string; phone: string; risk: SavedRisk; wooOrder?: string | null; wooNumber?: string | null } | null>(null);
   const firstField = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const q = product.trim();
-    if (q.length < 2 || q === picked.current) {
-      setSiteHits([]);
-      return;
-    }
-    let live = true;
-    const timer = window.setTimeout(() => {
-      void fetch(`/api/dashboard/site-products?q=${encodeURIComponent(q)}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (!live || !d) return;
-          setSiteSource(d.source ?? null);
-          setSiteHits(Array.isArray(d.products) ? d.products : []);
-        })
-        .catch(() => undefined);
-    }, 350);
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-    };
-  }, [product]);
-
-  function pickProduct(name: string, amount: number, productId: string, variationId: string, source: string, image: string) {
-    picked.current = name;
-    setProduct(name);
-    setItem(source === "woo" ? { productId: Number(productId), variationId: Number(variationId) || 0, name, image } : null);
-    if (amount > 0) setPrice(String(amount));
-    setSiteHits([]);
-  }
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -1450,7 +1436,7 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
           productSummary: product,
           cartValue: price,
           // One line for the picked website product, priced at what the customer agreed to pay.
-          ...(item && product === picked.current ? { items: [{ productId: item.productId, variationId: item.variationId, qty: 1, name: item.name, price: Number(price) || 0 }] } : {}),
+          items: pickedItems(item, product, price),
           source: pasted.trim() ? "paste" : "manual",
           status,
           isDhaka,
@@ -1573,57 +1559,7 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
                 ))}
               </div>
             </div>
-            <div className="relative grid content-start gap-1.5 text-sm font-medium text-white/80 sm:col-span-2">
-              <label htmlFor="new-lead-product">{copy.product}</label>
-              <input
-                id="new-lead-product"
-                className={darkField}
-                value={product}
-                autoComplete="off"
-                placeholder={siteSource ? tr("নাম লিখুন, সাইটের পণ্য দেখাবে", "Type to see your site's products") : undefined}
-                onFocus={() => setProductFocus(true)}
-                onBlur={() => window.setTimeout(() => setProductFocus(false), 150)}
-                onChange={(event) => {
-                  setProduct(event.target.value);
-                  if (event.target.value !== picked.current) setItem(null);
-                }}
-              />
-              {item ? (
-                <span className="flex items-center gap-3 rounded-xl border border-[#10B981]/30 bg-[#10B981]/10 p-2 text-xs font-normal text-[#34D399]">
-                  {item.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- the shop's own site photo
-                    <img src={item.image} alt="" className="h-14 w-14 flex-none rounded-lg bg-white object-cover" />
-                  ) : null}
-                  <span>{tr("ওয়েবসাইটের পণ্য বাছা হয়েছে, এই লিড থেকে WooCommerce অর্ডার বানানো যাবে", "Website product picked: this lead can become a WooCommerce order")}</span>
-                </span>
-              ) : null}
-              {productFocus && siteHits.length ? (
-                <ul role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-2xl border border-white/10 bg-[#101614] p-1 shadow-2xl">
-                  {siteHits.flatMap((hit) =>
-                    (hit.options.length ? hit.options.map((o) => ({ key: `${hit.id}-${o.variantId}`, label: `${hit.name} - ${o.label}`, variant: o.variantId, hit })) : [{ key: hit.id, label: hit.name, variant: "", hit }]).map((row) => (
-                      <li key={row.key}>
-                        <button
-                          type="button"
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => pickProduct(row.label, row.hit.price, row.hit.id, row.variant, row.hit.source, row.hit.image)}
-                          className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-white/5"
-                        >
-                          {row.hit.image ? (
-                            // eslint-disable-next-line @next/next/no-img-element -- the shop's own site photo, shown small
-                            <img src={row.hit.image} alt="" loading="lazy" className="h-12 w-12 flex-none rounded-lg bg-white object-cover" />
-                          ) : (
-                            <span className="h-12 w-12 flex-none rounded-lg bg-white/5" />
-                          )}
-                          <span className="min-w-0 flex-1 text-white [overflow-wrap:anywhere]">{row.label}</span>
-                          {row.hit.price > 0 ? <span className="font-numeric text-[#34D399]">৳{count(row.hit.price)}</span> : null}
-                          {!row.hit.inStock ? <span className="text-xs text-[#FCA5A5]">{tr("স্টক নেই", "Out of stock")}</span> : null}
-                        </button>
-                      </li>
-                    )),
-                  )}
-                </ul>
-              ) : null}
-            </div>
+            <ProductPicker id="new-lead-product" label={copy.product} value={product} onChange={setProduct} onPrice={(n) => setPrice(String(n))} picked={item} onPicked={setItem} />
             <label className="grid gap-1.5 text-sm font-medium text-white/80">
               {copy.price}
               <input className={darkField} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} />
@@ -1712,6 +1648,114 @@ function ManualResult({
         <button type="button" className="min-h-11 rounded-full border border-white/10 px-4 text-sm font-semibold text-white" onClick={close}>
           {copy.close}
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** "অর্ডারের তথ্য বসান": fill in or correct name, address, area, product and price on an existing lead. */
+function LeadDetailsDialog({ lead, onClose, onSaved }: { lead: LeadView; onClose: () => void; onSaved: (lead: LeadView) => void }) {
+  const { t, tr, message } = useI18n();
+  const copy = t.leads;
+  const firstItem = lead.cartItems?.[0];
+  const [name, setName] = useState(lead.customerName ?? "");
+  const [address, setAddress] = useState(lead.address ?? "");
+  const [isDhaka, setIsDhaka] = useState(lead.isDhaka);
+  const [product, setProduct] = useState(lead.productSummary ?? "");
+  const [price, setPrice] = useState(lead.cartValue ? String(lead.cartValue) : "");
+  const [item, setItem] = useState<PickedProduct | null>(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const wooLocked = Boolean(lead.wcOrderState && lead.wcOrderState !== "failed");
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    const productChanged = product !== (lead.productSummary ?? "");
+    const details: Record<string, unknown> = { customerName: name, address, isDhaka, productSummary: product, cartValue: price };
+    // A newly picked website product replaces the lines; a product typed by hand clears old ones.
+    if (!wooLocked && (item || productChanged)) details.items = pickedItems(item, product, price) ?? [];
+    try {
+      const body = await api<{ lead: LeadView }>(`/api/dashboard/leads/${lead.id}`, { method: "PATCH", body: JSON.stringify({ details }) });
+      onSaved(body.lead);
+    } catch (caught) {
+      setError(message(caught instanceof Error ? caught.message : "সেভ করা যায়নি।"));
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="lead-details-title" className={`${panel} max-h-[92vh] w-full max-w-xl overflow-y-auto p-5`} onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="lead-details-title" className="text-lg font-semibold text-white">{tr("অর্ডারের তথ্য", "Order details")}</h2>
+            <p className="mt-1 text-sm text-[#94A3B8]">{lead.phoneNormalized || lead.phoneRaw}</p>
+          </div>
+          <button type="button" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 text-[#94A3B8]" onClick={onClose} aria-label={tr("বন্ধ করুন", "Close")}>
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={save}>
+          <label className="grid gap-1.5 text-sm font-medium text-white/80 sm:col-span-2">
+            {tr("নাম", "Name")}
+            <input className={darkField} value={name} onChange={(event) => setName(event.target.value)} maxLength={120} />
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium text-white/80 sm:col-span-2">
+            {tr("ঠিকানা", "Address")}
+            <input className={darkField} value={address} onChange={(event) => setAddress(event.target.value)} maxLength={500} />
+          </label>
+          <div className="grid gap-1.5 text-sm font-medium text-white/80 sm:col-span-2">
+            {tr("ডেলিভারি এলাকা", "Delivery area")}
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { value: true, label: tr("ঢাকার ভেতরে", "Inside Dhaka") },
+                { value: false, label: tr("ঢাকার বাইরে", "Outside Dhaka") },
+              ].map((option) => (
+                <button
+                  key={String(option.value)}
+                  type="button"
+                  aria-pressed={isDhaka === option.value}
+                  onClick={() => setIsDhaka(option.value)}
+                  className={`min-h-10 rounded-xl border px-3 text-sm font-semibold ${isDhaka === option.value ? "border-[#34D399] bg-[#10B981]/15 text-[#34D399]" : "border-white/10 text-white/80"}`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {wooLocked ? (
+            <p className="text-xs text-[#94A3B8] sm:col-span-2">
+              {tr("এই লিডের WooCommerce অর্ডার আগেই বানানো হয়েছে, তাই সাইটের পণ্য বদলানো যাবে না। নাম আর দাম এখানে বদলালে সাইটের অর্ডারে বদলাবে না।", "This lead's WooCommerce order already exists, so its site product can't change here. Name and price changes here don't reach the site order.")}
+            </p>
+          ) : null}
+          <ProductPicker id="lead-details-product" label={copy.product} value={product} onChange={setProduct} onPrice={(n) => setPrice(String(n))} picked={item} onPicked={setItem} />
+          {firstItem && !item && product === (lead.productSummary ?? "") ? (
+            <p className="text-xs text-[#34D399] sm:col-span-2">{tr("ওয়েবসাইটের পণ্য যুক্ত আছে", "A website product is linked")}: {firstItem.name}</p>
+          ) : null}
+          <label className="grid gap-1.5 text-sm font-medium text-white/80">
+            {copy.price}
+            <input className={darkField} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} />
+          </label>
+          {error ? <p className="text-sm text-[#FCA5A5] sm:col-span-2" role="alert">{error}</p> : null}
+          <button type="submit" disabled={pending} className="glow-btn sm:col-span-2">
+            {pending ? tr("সেভ হচ্ছে…", "Saving…") : tr("সেভ করুন", "Save")}
+          </button>
+        </form>
       </div>
     </div>
   );
