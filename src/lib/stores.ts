@@ -79,6 +79,8 @@ export type StoreRecord = {
   allowedDomains: string | null;
   /** Create the WooCommerce order as soon as a call marks the lead confirmed. */
   autoWcOrder: boolean;
+  /** Create the WooCommerce order as soon as a lead typed in the panel is saved as an order. */
+  wcOrderOnSave: boolean;
   alsoFacebook: boolean;
   /** Every platform the shop sells on, in display order. */
   platforms: Platform[];
@@ -110,7 +112,7 @@ const STORE_COLUMNS = `
   followup_enabled, followup_min_cart, followup_delay_hours, followup_template_bn,
   checkout_url, checkout_alert_open, checkout_checked_at, checkout_last_error,
   plan_id, paid_until, suspended, website_url, created_at,
-  wa_templates, review_link, allowed_domains, auto_wc_order, also_facebook, platforms, plugin_site_url, plugin_version, courier_booking_provider, shopify_domain,
+  wa_templates, review_link, allowed_domains, auto_wc_order, wc_order_on_save, also_facebook, platforms, plugin_site_url, plugin_version, courier_booking_provider, shopify_domain,
   (SELECT p.is_trial FROM plans p WHERE p.id = plan_id) AS plan_is_trial,
   (SELECT p.name FROM plans p WHERE p.id = plan_id) AS plan_name
 `;
@@ -187,6 +189,7 @@ export function mapStore(row: Record<string, unknown>): StoreRecord {
     reviewLink: asText(row.review_link),
     allowedDomains: asText(row.allowed_domains),
     autoWcOrder: asBoolean(row.auto_wc_order, false),
+    wcOrderOnSave: asBoolean(row.wc_order_on_save, false),
     alsoFacebook: asBoolean(row.also_facebook, false),
     platforms: platformsOf(row),
     pluginSiteUrl: asText(row.plugin_site_url),
@@ -239,6 +242,7 @@ export function sessionStore(store: StoreRecord) {
     wooOrders: Boolean(store.pluginVersion),
     siteOrders: (store.pluginVersion ? "woo" : store.shopifyDomain ? "shopify" : null) as "woo" | "shopify" | null,
     autoWcOrder: store.autoWcOrder,
+    wcOrderOnSave: store.wcOrderOnSave,
     alsoFacebook: store.alsoFacebook,
     platforms: store.platforms,
     courierBooking: store.courierBooking,
@@ -391,6 +395,7 @@ const SETTINGS_COLUMNS = {
   review_link: "review_link",
   allowed_domains: "allowed_domains",
   auto_wc_order: "auto_wc_order",
+  wc_order_on_save: "wc_order_on_save",
   also_facebook: "also_facebook",
 } as const;
 

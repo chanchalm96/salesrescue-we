@@ -22,6 +22,7 @@ export type SessionStore = {
   /** Where "make the order on my site" goes: WooCommerce (plugin) or Shopify. */
   siteOrders?: "woo" | "shopify" | null;
   autoWcOrder?: boolean;
+  wcOrderOnSave?: boolean;
   alsoFacebook?: boolean;
   platforms?: string[];
   /** A courier account (Steadfast) is connected, so leads can be booked from the panel. */

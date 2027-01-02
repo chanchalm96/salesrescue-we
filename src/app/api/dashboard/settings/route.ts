@@ -84,6 +84,7 @@ export async function PATCH(request: Request) {
     }
     if ("partialCodEnabled" in body) patch.partial_cod_enabled = boolField(body.partialCodEnabled, true);
     if ("autoWcOrder" in body) patch.auto_wc_order = boolField(body.autoWcOrder, false);
+    if ("wcOrderOnSave" in body) patch.wc_order_on_save = boolField(body.wcOrderOnSave, false);
     if ("alsoFacebook" in body) {
       patch.also_facebook = boolField(body.alsoFacebook, false);
       if (!("platforms" in body)) patch.platforms = null;

@@ -1357,7 +1357,7 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
   const [status, setStatus] = useState<"ordered" | "incomplete">("ordered");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<{ name: string; phone: string; risk: SavedRisk } | null>(null);
+  const [result, setResult] = useState<{ name: string; phone: string; risk: SavedRisk; wooOrder?: string | null; wooNumber?: string | null } | null>(null);
   const firstField = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -1440,7 +1440,7 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
     setPending(true);
     setError("");
     try {
-      const body = await api<{ risk: SavedRisk }>("/api/dashboard/leads", {
+      const body = await api<{ risk: SavedRisk; wooOrder?: string | null; lead?: { wcOrderNumber?: string | null } }>("/api/dashboard/leads", {
         method: "POST",
         body: JSON.stringify({
           customerName: name,
@@ -1456,7 +1456,7 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
           isDhaka,
         }),
       });
-      setResult({ name, phone, risk: body.risk });
+      setResult({ name, phone, risk: body.risk, wooOrder: body.wooOrder ?? null, wooNumber: body.lead?.wcOrderNumber ?? null });
       setPending(false);
       onCreated();
     } catch (caught) {
@@ -1665,7 +1665,7 @@ function ManualResult({
   onAnother,
   onClose: close,
 }: {
-  result: { name: string; phone: string; risk: SavedRisk };
+  result: { name: string; phone: string; risk: SavedRisk; wooOrder?: string | null; wooNumber?: string | null };
   onAnother: () => void;
   onClose: () => void;
 }) {
@@ -1682,8 +1682,17 @@ function ManualResult({
         : risk.riskLevel === "medium"
           ? { box: "border-[#FBBF24]/40 bg-[#F59E0B]/10", text: "text-[#FCD34D]", title: tr("মাঝারি ঝুঁকি", "Medium risk"), advice: risk.advanceRequired > 0 ? tr(`${taka(risk.advanceRequired)} অগ্রিম নিলে নিরাপদ।`, `Safer with ${taka(risk.advanceRequired)} in advance.`) : tr("একটা কনফার্ম কল করে পাঠান।", "Ship after a quick confirm call.") }
           : { box: "border-[#34D399]/40 bg-[#10B981]/10", text: "text-[#34D399]", title: tr("ভালো কাস্টমার", "Good customer"), advice: tr("নিশ্চিন্তে পুরো COD-তে পাঠাতে পারেন।", "Safe to ship on full COD.") };
+  const woo =
+    saved.wooOrder === "created"
+      ? tr(`WooCommerce-এ অর্ডার তৈরি হয়েছে${saved.wooNumber ? ` (#${saved.wooNumber})` : ""}।`, `WooCommerce order created${saved.wooNumber ? ` (#${saved.wooNumber})` : ""}.`)
+      : saved.wooOrder === "queued"
+        ? tr("সাইটে সাড়া পাওয়া যায়নি, অর্ডারটা লাইনে রাখা হলো। সাইট চালু হলে নিজে থেকে তৈরি হবে।", "The site didn't answer; the order is queued and will be made when it's back.")
+        : saved.wooOrder === "failed"
+          ? tr("WooCommerce অর্ডার তৈরি হয়নি। লিড খুলে কারণ দেখুন।", "The WooCommerce order wasn't created. Open the lead to see why.")
+          : null;
   return (
     <div className="mt-4 grid gap-3">
+      {woo ? <p className={`rounded-2xl border px-4 py-3 text-sm font-semibold ${saved.wooOrder === "failed" ? "border-[#F87171]/40 text-[#FCA5A5]" : "border-[#7F54B3]/40 text-[#C4B5FD]"}`}>{woo}</p> : null}
       <div className={`rounded-2xl border p-4 ${tone.box}`}>
         <p className={`text-base font-semibold ${tone.text}`}>{tone.title}</p>
         <p className="mt-1 text-sm text-white">{tone.advice}</p>

@@ -320,7 +320,7 @@ export function ConnectionsTab({
 
       {has("woocommerce") ? (
         <>
-          <PluginCard autoWcOrder={Boolean(store.autoWcOrder)} keyBlock={keyBlock} />
+          <PluginCard autoWcOrder={Boolean(store.autoWcOrder)} onSave={Boolean(store.wcOrderOnSave)} keyBlock={keyBlock} />
           <details className={`${panel} group p-5 sm:p-6`}>
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-white">
               {tr("প্লাগইন ছাড়া সংযোগ (ডেভেলপারদের জন্য)", "Connect without the plugin (for developers)")}
@@ -525,11 +525,12 @@ function olderVersion(a: string, b: string) {
 type PluginStatus = { latest: string; download: string; version: string | null; seenAt: string | null };
 
 /** The easy path for WooCommerce shops: one plugin does the snippet, risk check and order sync. */
-function PluginCard({ keyBlock, autoWcOrder }: { keyBlock: ReactNode; autoWcOrder: boolean }) {
+function PluginCard({ keyBlock, autoWcOrder, onSave }: { keyBlock: ReactNode; autoWcOrder: boolean; onSave: boolean }) {
   const { locale, tr } = useI18n();
   const [status, setStatus] = useState<PluginStatus | null>(null);
   const [auto, setAuto] = useState(autoWcOrder);
   const [autoSaving, setAutoSaving] = useState(false);
+  const [saveOrder, setSaveOrder] = useState(onSave);
   async function toggleAuto(next: boolean) {
     setAuto(next);
     setAutoSaving(true);
@@ -537,6 +538,17 @@ function PluginCard({ keyBlock, autoWcOrder }: { keyBlock: ReactNode; autoWcOrde
       await api("/api/dashboard/settings", { method: "PATCH", body: JSON.stringify({ autoWcOrder: next }) });
     } catch {
       setAuto(!next);
+    } finally {
+      setAutoSaving(false);
+    }
+  }
+  async function toggleSaveOrder(next: boolean) {
+    setSaveOrder(next);
+    setAutoSaving(true);
+    try {
+      await api("/api/dashboard/settings", { method: "PATCH", body: JSON.stringify({ wcOrderOnSave: next }) });
+    } catch {
+      setSaveOrder(!next);
     } finally {
       setAutoSaving(false);
     }
@@ -594,7 +606,7 @@ function PluginCard({ keyBlock, autoWcOrder }: { keyBlock: ReactNode; autoWcOrde
       </ol>
       <div className="mt-4">{keyBlock}</div>
       <div className="mt-4 rounded-2xl border border-white/10 p-4">
-        <p className="text-sm font-semibold text-white">{tr("কলে কনফার্ম হলে WooCommerce অর্ডার", "WooCommerce order after a confirm call")}</p>
+        <p className="text-sm font-semibold text-white">{tr("লিড থেকে WooCommerce অর্ডার", "WooCommerce orders from leads")}</p>
         <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
           {tr(
             "অসম্পূর্ণ লিডের কাস্টমার ফোনে রাজি হলে লিডের \"Woo-তে অর্ডার বানান\" বোতাম চাপুন, পণ্যসহ অর্ডার আপনার সাইটে তৈরি হবে (plugin 2.0 বা নতুন লাগবে)।",
@@ -606,6 +618,13 @@ function PluginCard({ keyBlock, autoWcOrder }: { keyBlock: ReactNode; autoWcOrde
           <span>
             {tr("\"Confirmed\" চাপলেই নিজে থেকে অর্ডার বানাও", "Create it automatically when I mark a call \"Confirmed\"")}
             <span className="block text-xs text-[#94A3B8]">{tr("ভুল করে Confirmed চাপলেও অর্ডার হয়ে যাবে, তাই সাবধানে চালু করুন।", "A mistaken \"Confirmed\" also creates the order, so turn this on with care.")}</span>
+          </span>
+        </label>
+        <label className="mt-3 flex items-start gap-2 text-sm text-white">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#7F54B3]" checked={saveOrder} disabled={autoSaving} onChange={(event) => void toggleSaveOrder(event.target.checked)} />
+          <span>
+            {tr("\"নতুন লিড যোগ করুন\"-এ অর্ডার সেভ করলেই অর্ডার বানাও", "Create it as soon as I save an order in \"Add a new lead\"")}
+            <span className="block text-xs text-[#94A3B8]">{tr("শুধু তালিকা থেকে সাইটের পণ্য বাছলে হবে। ঝুঁকি বেশি বা ব্লক করা নম্বরে হবে না, সেগুলো কল করে কনফার্ম করলে হবে।", "Only when a site product is picked from the list. Not for high-risk or blocked numbers: those need a confirm call.")}</span>
           </span>
         </label>
       </div>

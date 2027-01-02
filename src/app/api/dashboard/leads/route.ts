@@ -2,6 +2,7 @@ import { addressNeedsDetail } from "@/lib/place-suggest";
 import { connection } from "next/server";
 import { requireStore } from "@/lib/auth";
 import { draftFromBody } from "@/lib/draft";
+import { requestWooOrder, wooOrderBlocker } from "@/lib/woo-orders";
 import { HttpError, json, readJson, textField, toErrorResponse } from "@/lib/http";
 import {
   CALL_STATUSES,
@@ -65,7 +66,19 @@ export async function POST(request: Request) {
     if (!LEAD_STATUSES.includes(statusRaw as LeadStatus)) throw new HttpError(400, "স্ট্যাটাস সঠিক নয়।");
     const draft = draftFromBody(body, textField(body.source, 40) || "manual", statusRaw as LeadStatus);
     const saved = await upsertLead(store, draft);
-    return json({ ok: true, lead: saved.lead, risk: saved.risk });
+    let lead = saved.lead;
+    let wooOrder: string | null = null;
+    // "Make the Woo order when I save an order" is on: only for an order typed in the panel with a
+    // website product, never for blocked or high-risk numbers (those still need a confirm call).
+    const typed = draft.source === "manual" || draft.source === "paste";
+    if (store.wcOrderOnSave && typed && lead && lead.status === "ordered" && !lead.wcOrderState && saved.risk.riskLevel !== "high" && !wooOrderBlocker(store, lead)) {
+      const result = await requestWooOrder(store, lead.id).catch(() => null);
+      if (result) {
+        wooOrder = result.state;
+        lead = result.lead ?? lead;
+      }
+    }
+    return json({ ok: true, lead, risk: saved.risk, wooOrder });
   } catch (error) {
     return toErrorResponse(error);
   }
