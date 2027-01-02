@@ -1336,7 +1336,7 @@ type SavedRisk = {
 };
 
 function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const { t, tr, message } = useI18n();
+  const { t, tr, message, count } = useI18n();
   const copy = t.leads;
   const [pasted, setPasted] = useState("");
   const [phones, setPhones] = useState<string[]>([]);
@@ -1347,11 +1347,49 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
   const [isDhaka, setIsDhaka] = useState(true);
   const [product, setProduct] = useState("");
   const [price, setPrice] = useState("");
+  // Products from the shop's own website, shown while typing in "product".
+  const [siteSource, setSiteSource] = useState<string | null>(null);
+  const [siteHits, setSiteHits] = useState<{ id: string; name: string; price: number; image: string; inStock: boolean; source: string; options: { label: string; variantId: string }[] }[]>([]);
+  // The website product picked from the list; it lets "Woo-তে অর্ডার বানান" (or the auto order) use the real product.
+  const [item, setItem] = useState<{ productId: number; variationId: number; name: string; image: string } | null>(null);
+  const [productFocus, setProductFocus] = useState(false);
+  const picked = useRef("");
   const [status, setStatus] = useState<"ordered" | "incomplete">("ordered");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<{ name: string; phone: string; risk: SavedRisk } | null>(null);
   const firstField = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const q = product.trim();
+    if (q.length < 2 || q === picked.current) {
+      setSiteHits([]);
+      return;
+    }
+    let live = true;
+    const timer = window.setTimeout(() => {
+      void fetch(`/api/dashboard/site-products?q=${encodeURIComponent(q)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!live || !d) return;
+          setSiteSource(d.source ?? null);
+          setSiteHits(Array.isArray(d.products) ? d.products : []);
+        })
+        .catch(() => undefined);
+    }, 350);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [product]);
+
+  function pickProduct(name: string, amount: number, productId: string, variationId: string, source: string, image: string) {
+    picked.current = name;
+    setProduct(name);
+    setItem(source === "woo" ? { productId: Number(productId), variationId: Number(variationId) || 0, name, image } : null);
+    if (amount > 0) setPrice(String(amount));
+    setSiteHits([]);
+  }
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -1411,6 +1449,8 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
           district,
           productSummary: product,
           cartValue: price,
+          // One line for the picked website product, priced at what the customer agreed to pay.
+          ...(item && product === picked.current ? { items: [{ productId: item.productId, variationId: item.variationId, qty: 1, name: item.name, price: Number(price) || 0 }] } : {}),
           source: pasted.trim() ? "paste" : "manual",
           status,
           isDhaka,
@@ -1533,10 +1573,57 @@ function ManualLead({ onClose, onCreated }: { onClose: () => void; onCreated: ()
                 ))}
               </div>
             </div>
-            <label className="grid gap-1.5 text-sm font-medium text-white/80">
-              {copy.product}
-              <input className={darkField} value={product} onChange={(event) => setProduct(event.target.value)} />
-            </label>
+            <div className="relative grid content-start gap-1.5 text-sm font-medium text-white/80 sm:col-span-2">
+              <label htmlFor="new-lead-product">{copy.product}</label>
+              <input
+                id="new-lead-product"
+                className={darkField}
+                value={product}
+                autoComplete="off"
+                placeholder={siteSource ? tr("নাম লিখুন, সাইটের পণ্য দেখাবে", "Type to see your site's products") : undefined}
+                onFocus={() => setProductFocus(true)}
+                onBlur={() => window.setTimeout(() => setProductFocus(false), 150)}
+                onChange={(event) => {
+                  setProduct(event.target.value);
+                  if (event.target.value !== picked.current) setItem(null);
+                }}
+              />
+              {item ? (
+                <span className="flex items-center gap-3 rounded-xl border border-[#10B981]/30 bg-[#10B981]/10 p-2 text-xs font-normal text-[#34D399]">
+                  {item.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- the shop's own site photo
+                    <img src={item.image} alt="" className="h-14 w-14 flex-none rounded-lg bg-white object-cover" />
+                  ) : null}
+                  <span>{tr("ওয়েবসাইটের পণ্য বাছা হয়েছে, এই লিড থেকে WooCommerce অর্ডার বানানো যাবে", "Website product picked: this lead can become a WooCommerce order")}</span>
+                </span>
+              ) : null}
+              {productFocus && siteHits.length ? (
+                <ul role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-2xl border border-white/10 bg-[#0F1D19] p-1 shadow-2xl">
+                  {siteHits.flatMap((hit) =>
+                    (hit.options.length ? hit.options.map((o) => ({ key: `${hit.id}-${o.variantId}`, label: `${hit.name} - ${o.label}`, variant: o.variantId, hit })) : [{ key: hit.id, label: hit.name, variant: "", hit }]).map((row) => (
+                      <li key={row.key}>
+                        <button
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => pickProduct(row.label, row.hit.price, row.hit.id, row.variant, row.hit.source, row.hit.image)}
+                          className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-white/5"
+                        >
+                          {row.hit.image ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- the shop's own site photo, shown small
+                            <img src={row.hit.image} alt="" loading="lazy" className="h-12 w-12 flex-none rounded-lg bg-white object-cover" />
+                          ) : (
+                            <span className="h-12 w-12 flex-none rounded-lg bg-white/5" />
+                          )}
+                          <span className="min-w-0 flex-1 text-white [overflow-wrap:anywhere]">{row.label}</span>
+                          {row.hit.price > 0 ? <span className="font-numeric text-[#34D399]">৳{count(row.hit.price)}</span> : null}
+                          {!row.hit.inStock ? <span className="text-xs text-[#FCA5A5]">{tr("স্টক নেই", "Out of stock")}</span> : null}
+                        </button>
+                      </li>
+                    )),
+                  )}
+                </ul>
+              ) : null}
+            </div>
             <label className="grid gap-1.5 text-sm font-medium text-white/80">
               {copy.price}
               <input className={darkField} inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} />

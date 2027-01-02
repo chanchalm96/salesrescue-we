@@ -49,7 +49,8 @@ export function wooJob(lead: LeadRecord): WooJob {
     advancePaid: lead.advanceTrxId && lead.advanceRequired > 0 ? lead.advanceRequired : 0,
     advanceTrxId: lead.advanceTrxId,
     note: lead.callNote,
-    itemPrices: lead.source === "landing",
+    // Landing pages and orders typed in the panel carry the agreed price, not the site's list price.
+    itemPrices: lead.source === "landing" || lead.source === "manual" || lead.source === "paste",
     callConfirmed: lead.callStatus === "confirmed",
   };
 }
